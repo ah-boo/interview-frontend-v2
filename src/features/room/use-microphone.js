@@ -1,3 +1,5 @@
+// 가져온 곳: 개발팀 interview-frontend 의 features/room/use-microphone.js. 그대로다.
+// 목업(가짜 데이터로 도는 빌드)은 마이크를 요청하지 않고 소리 막대만 움직인다(RoomPage 가 simulate 를 켠다).
 import { onBeforeUnmount, ref } from 'vue'
 
 const MESSAGES = {

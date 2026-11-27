@@ -1,9 +1,10 @@
 <script setup>
-// 가운데: 실시간 전사. 지원자 답변을 크게, 면접관 질문은 작게. 새 글이 오면 아래로 따라간다.
+// 면접 방 오른쪽(펼쳤을 때): 실시간으로 받아 적은 대화. 지원자의 답변을 크게, 면접위원의 질문은 작게. 새 글이 오면 아래로 따라간다.
+// 가져온 곳: 개발팀 interview-frontend 의 features/room/TranscriptPane.vue. 낱말만 바꿨다(면접관 → 면접위원).
 import { computed, nextTick, ref, watch } from 'vue'
 import { ArrowDown, AudioLines, Link2 } from 'lucide-vue-next'
 import { groupTurns } from './room-state.js'
-import { SPEAKER, SPEAKER_METHOD } from '@/lib/labels.js'
+import { SPEAKER, SPEAKER_METHOD, labelOf, toneOf } from '@/lib/labels.js'
 import { clock } from '@/lib/format.js'
 
 const props = defineProps({
@@ -56,13 +57,14 @@ const other = (s) => (s === 'CANDIDATE' ? 'INTERVIEWER' : 'CANDIDATE')
       <article v-for="t in turns" :key="t.key" class="animate-rise" :class="t.speaker === 'INTERVIEWER' ? 'pr-10' : ''">
         <div class="mb-1 flex items-center gap-2">
           <button
+            type="button"
             class="badge h-[22px] px-2 text-[0.76rem]"
-            :class="t.speaker === 'CANDIDATE' ? 'tone-brand' : t.speaker === 'INTERVIEWER' ? 'tone-neutral' : 'tone-warn'"
+            :class="`tone-${toneOf(SPEAKER, SPEAKER[t.speaker] ? t.speaker : 'UNKNOWN')}`"
             :disabled="readonly"
             :title="readonly ? '' : `눌러서 ${SPEAKER[other(t.speaker)].label}(으)로 바꾸기 · ${SPEAKER_METHOD[t.items[0].speakerMethod] || ''}`"
             @click="t.items.forEach((u) => emit('fix-speaker', u, other(t.speaker)))"
           >
-            {{ SPEAKER[t.speaker]?.label || '미확인' }}
+            {{ labelOf(SPEAKER, t.speaker, labelOf(SPEAKER, 'UNKNOWN')) }}
           </button>
           <span class="text-[0.76rem] tabular-nums text-faint">{{ clock(t.items[0].startMs) }}</span>
           <span v-if="t.items[0].matchedQuestionId" class="flex min-w-0 items-center gap-1 text-[0.78rem] font-semibold text-ok" :title="questionText(t.items[0].matchedQuestionId)">
@@ -88,6 +90,6 @@ const other = (s) => (s === 'CANDIDATE' ? 'INTERVIEWER' : 'CANDIDATE')
       </p>
     </div>
 
-    <button v-if="!pinned" class="btn btn-sm absolute bottom-3 left-1/2 -translate-x-1/2 shadow-pop" @click="toBottom"><ArrowDown :size="15" />최신 대화로</button>
+    <button v-if="!pinned" type="button" class="btn btn-sm absolute bottom-3 left-1/2 -translate-x-1/2 shadow-pop" @click="toBottom"><ArrowDown :size="15" />최신 대화로</button>
   </section>
 </template>

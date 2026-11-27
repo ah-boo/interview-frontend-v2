@@ -1,0 +1,105 @@
+import { computed, ref } from 'vue'
+import { useUi } from '@/stores/ui.js'
+import { usePolling } from '@/lib/poll.js'
+
+/**
+ * 지원자 · 질문 탭의 "질문 확인"에 드는 움직임을 한데 모은 것. 신입 · 경력 탭이 같이 쓴다(서로의 파일을 가져오지 않으려고 lib 에 둔다).
+ * - 목록의 요약(정상 · 확인 필요 · 만드는 중), "확인 필요만" 거르기
+ * - 줄의 다시 만들기, 확인 필요 모두 다시 만들기
+ * - 지원자 팝업 열기 · 넘기기 · 팝업에서 다시 만들기
+ * - 만드는 중인 것이 있으면 1.5초마다 다시 읽어 결과가 저절로 바뀌게 한다
+ * - 경력만: 첨부파일의 글자 추출 확인(요약, 다시 추출, 추출 중이면 다시 읽기). api 에 reextract · reextractCheck 를 넘긴 탭에서만 쓴다
+ *
+ * list: 목록 응답 ref({ items, total, questionSummary }), loadList: 목록을 다시 읽는 함수, idOf: 줄 → 지원자 번호,
+ * api: { detail(id), regenerate(id, interviewType?), regenerateCheck(), reextract?(id, seq?), reextractCheck?() } — 탭이 api/index.js 의 함수를 넘긴다
+ */
+export function useQuestionCheck({ list, loadList, idOf, api }) {
+  const ui = useUi()
+  const summary = computed(() => list.value.questionSummary || null)
+  const attachmentSummary = computed(() => list.value.attachmentSummary || null) // 경력만. 없으면 null
+  const onlyCheck = ref(false) // 확인이 필요한 지원자만 보기
+  const busy = ref(false)
+  const openId = ref('') // 팝업에 띄운 지원자
+  const detail = ref(null)
+
+  const fail = (e) => ui.fail(e)
+  async function refresh() {
+    await loadList()
+    if (openId.value) detail.value = await api.detail(openId.value)
+  }
+
+  // 만드는 중 · 추출 중이 끝나면 한 번씩 알린다
+  const was = { question: false, extract: false }
+  const questionRunning = () => (summary.value?.running || 0) > 0 || !!detail.value?.interviews.some((x) => x.status === 'RUNNING')
+  const extractRunning = () => (attachmentSummary.value?.running || 0) > 0 || !!detail.value?.attachments?.some((x) => x.status === 'RUNNING')
+  usePolling(async () => {
+    await refresh()
+    const q = questionRunning()
+    const x = extractRunning()
+    if (was.question && !q) ui.toast(summary.value?.check ? `질문과 사전 리포트를 다시 만들었습니다. 확인이 필요한 지원자가 ${summary.value.check}명 남았습니다.` : '질문과 사전 리포트를 다시 만들었습니다. 모든 지원자의 질문이 정상입니다.', 'ok')
+    if (was.extract && !x) ui.toast(attachmentSummary.value?.check ? `첨부파일을 다시 추출했습니다. 확인이 필요한 지원자가 ${attachmentSummary.value.check}명 남았습니다.` : '첨부파일을 다시 추출했습니다. 모든 첨부파일이 정상입니다.', 'ok')
+    was.question = q
+    was.extract = x
+  }, { interval: 1500, when: () => was.question || was.extract || questionRunning() || extractRunning() })
+
+  async function run(fn, kind = 'question') {
+    if (busy.value) return
+    busy.value = true
+    try {
+      await fn()
+      was[kind] = true
+      await refresh()
+    } catch (e) {
+      fail(e)
+    } finally {
+      busy.value = false
+    }
+  }
+  /** 줄의 "다시 만들기": 그 지원자의 확인이 필요한 면접 종류 모두 */
+  const regenerateRow = (a) => run(async () => {
+    await api.regenerate(idOf(a))
+    ui.toast(`${a.name} 지원자의 질문과 사전 리포트를 다시 만들기 시작했습니다.`)
+  })
+  /** 팝업의 "질문 다시 만들기": 보고 있는 면접 종류(정상이어도) */
+  const regenerateOne = (interviewType) => run(async () => {
+    detail.value = await api.regenerate(openId.value, interviewType)
+  })
+  /** 제목 줄의 "질문 n명 다시 만들기"(확인이 필요한 지원자 모두) */
+  const regenerateCheck = () => run(async () => {
+    const r = await api.regenerateCheck()
+    ui.toast(`확인이 필요한 지원자 ${r.applicants}명의 질문 ${r.sets}건과 사전 리포트를 다시 만들기 시작했습니다.`)
+  })
+
+  /** 팝업의 "다시 추출": 그 파일 하나(정상이어도) */
+  const reextractOne = (seq) => run(async () => {
+    detail.value = await api.reextract(openId.value, seq)
+  }, 'extract')
+  /** 제목 줄의 "첨부파일 n명 다시 추출" */
+  const reextractCheck = () => run(async () => {
+    const r = await api.reextractCheck()
+    ui.toast(`확인이 필요한 지원자 ${r.applicants}명의 첨부파일 ${r.files}개를 다시 추출하기 시작했습니다.`)
+  }, 'extract')
+
+  // ---- 지원자 팝업 ----
+  const openIndex = computed(() => list.value.items.findIndex((a) => idOf(a) === openId.value))
+  async function open(a) {
+    openId.value = idOf(a)
+    detail.value = null
+    try {
+      detail.value = await api.detail(openId.value)
+    } catch (e) {
+      fail(e)
+      openId.value = ''
+    }
+  }
+  const close = () => {
+    openId.value = ''
+    detail.value = null
+  }
+  const step = (d) => {
+    const next = list.value.items[openIndex.value + d]
+    if (next) open(next)
+  }
+
+  return { summary, attachmentSummary, onlyCheck, busy, openId, detail, openIndex, open, close, prev: () => step(-1), next: () => step(1), regenerateRow, regenerateOne, regenerateCheck, reextractOne, reextractCheck }
+}

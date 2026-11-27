@@ -7,7 +7,8 @@ import Modal from '@/components/Modal.vue'
 import SystemStatusPanel from '@/components/SystemStatusPanel.vue'
 import { systemApi } from '@/api/index.js'
 import { usePolling } from '@/lib/poll.js'
-import { SYSTEM_STATUS, toneOf } from '@/lib/labels.js'
+import { SYSTEM_STATUS, labelOf, toneOf } from '@/lib/labels.js'
+import { useAuth } from '@/stores/auth.js'
 
 const status = ref(null)
 const open = ref(false)
@@ -19,13 +20,15 @@ onMounted(() => load().catch(() => {}))
 usePolling(load, { interval: 30000 })
 
 // 가장 나쁜 상태 하나로 요약한다
+const auth = useAuth()
 const RANK = { OK: 0, DEGRADED: 1, DOWN: 2 }
 const worst = computed(() => (status.value?.services || []).reduce((w, s) => (RANK[s.status] > RANK[w.status] ? s : w), { status: 'OK' }))
 const briefing = computed(() => status.value?.waits?.find((w) => w.key === 'BRIEFING'))
 const text = computed(() => {
   if (!status.value) return '상태 확인 중'
   if (worst.value.status === 'OK') return 'AI 정상'
-  return `${worst.value.name} ${worst.value.status === 'DOWN' ? '멈춤' : '지연'}`
+  // 서비스 이름(LLM · DB 같은 개발 말)은 관리자에게만 보인다. 면접위원에게는 "AI"라고만 적는다
+  return `${auth.isAdmin ? worst.value.name : 'AI'} ${labelOf(SYSTEM_STATUS, worst.value.status)}`
 })
 </script>
 

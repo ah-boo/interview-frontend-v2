@@ -73,7 +73,13 @@ async function refresh() {
 async function request(method, path, { params, body, form, retry = true } = {}) {
   if (isMock) {
     const { mockRequest } = await import('@/mocks/server.js')
-    return mockRequest(method, path, { params, body, form })
+    try {
+      return await mockRequest(method, path, { params, body, form })
+    } catch (e) {
+      // 가짜 서버의 401 도 실제 서버처럼 로그인 화면으로 보낸다(로그인 요청 자체는 빼고)
+      if (e?.status === 401 && !path.startsWith('/auth/')) onUnauthorized()
+      throw e
+    }
   }
   const headers = {}
   const t = tokens.get()

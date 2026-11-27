@@ -1,20 +1,10 @@
 // API 명세의 엔드포인트를 기능별로 묶은 함수들. 경로 문자열은 이 파일에만 둔다.
-// 엔드포인트를 더할 때: API 명세 → 여기 → src/mocks/server.js(같은 경로) 순서로 고친다.
+// 엔드포인트를 더할 때: 여기 → src/mocks/server.js(같은 경로) → 화면 순서로 고친다.
+// 목업에는 가져온 화면이 쓰는 것만 둔다. 개발팀 interview-frontend 의 api/index.js 와 이름 · 경로를 맞춘다.
 import { http } from './http.js'
 
-/**
- * 페이지가 있는 목록을 끝까지 읽는다(백엔드의 한 페이지 상한은 200).
- * 예: fetchAll((p) => interviewApi.list({ recruitmentId, ...p }))
- */
-export async function fetchAll(fn, { size = 200, max = 5000 } = {}) {
-  const items = []
-  for (let page = 0; items.length < max; page += 1) {
-    const res = await fn({ page, size })
-    items.push(...res.items)
-    if (!res.items.length || items.length >= (res.total ?? items.length)) break
-  }
-  return items
-}
+// 모의 데이터로 돌고 있는가(화면이 http.js 를 직접 가져오지 않게 여기서 내보낸다)
+export { isMock } from './http.js'
 
 export const authApi = {
   devLogin: (employeeNo) => http.post('/auth/dev-login', { employeeNo }),
@@ -22,90 +12,157 @@ export const authApi = {
   me: () => http.get('/me'),
 }
 
+// 채용 시즌 = API 명세의 채용(Recruitment). 지금 쓰는 화면은 없다(채용 시즌 목록을 지웠다). 개발팀 원본과 맞추려고 둔다.
 export const recruitmentApi = {
   list: (track) => http.get('/recruitments', { track }),
-  get: (id) => http.get(`/recruitments/${id}`),
-  jobs: (id) => http.get(`/recruitments/${id}/jobs`),
-}
-
-export const candidateApi = {
-  list: (recruitmentId, params) => http.get(`/recruitments/${recruitmentId}/candidates`, params),
-  get: (id) => http.get(`/candidates/${id}`),
-  progress: (id) => http.get(`/candidates/${id}/progress`),
-  upload(recruitmentId, file) {
-    const form = new FormData()
-    form.append('file', file)
-    return http.upload(`/recruitments/${recruitmentId}/uploads`, form)
-  },
-  uploads: (recruitmentId) => http.get(`/recruitments/${recruitmentId}/uploads`),
-  uploadDetail: (uploadId) => http.get(`/uploads/${uploadId}`),
-  template: () => http.blob('/uploads/template'),
-  autoAssign: (recruitmentId) => http.post(`/recruitments/${recruitmentId}/assignments/auto`),
-  addInterview: (candidateId, body) => http.post(`/candidates/${candidateId}/interviews`, body),
 }
 
 export const interviewApi = {
   list: (params) => http.get('/interviews', params),
-  get: (id) => http.get(`/interviews/${id}`),
-  briefing: (id) => http.get(`/interviews/${id}/briefing`),
-  // target: 'ALL'(요약과 질문 모두) | 'SUMMARY'(요약만) | 'QUESTIONS'(질문만). API 명세 2.6
-  generateBriefing: (id, target = 'ALL') => http.post(`/interviews/${id}/briefing/generate`, { target }),
+  // 경력 면접 방의 질문(API 명세의 Question). 준비된 질문 · 예상 꼬리 질문 · 채택한 꼬리 질문이 한 목록이다
   questions: (id) => http.get(`/interviews/${id}/questions`),
-  addQuestion: (id, body) => http.post(`/interviews/${id}/questions`, body),
-  patchQuestion: (questionId, body) => http.patch(`/questions/${questionId}`, body),
-  criteria: (id) => http.get(`/interviews/${id}/criteria`),
-  myEvaluation: (id) => http.get(`/interviews/${id}/my-evaluation`),
-  saveMyEvaluation: (id, body) => http.put(`/interviews/${id}/my-evaluation`, body),
-  aiEvaluation: (id) => http.get(`/interviews/${id}/ai-evaluation`),
-  report: (id) => http.get(`/interviews/${id}/report`),
-  reportVersions: (id) => http.get(`/interviews/${id}/report/versions`),
-  regenerateReport: (id) => http.post(`/interviews/${id}/report/regenerate`),
-  jobs: (id) => http.get(`/interviews/${id}/jobs`),
-  questionFeedback: (id) => http.get(`/interviews/${id}/question-feedback`),
-  saveQuestionFeedback: (id, body) => http.put(`/interviews/${id}/question-feedback`, body), // { overall, votes[{ questionId, vote }] }
+  addQuestion: (id, body) => http.post(`/interviews/${id}/questions`, body), // { text, category }
+  patchQuestion: (questionId, body) => http.patch(`/questions/${encodeURIComponent(questionId)}`, body), // { asked }
+  // 면접 방의 내 메모(명세에 없는 제안. 개발팀 원본은 내 평가(my-evaluation)에 함께 저장했다)
+  myMemo: (id) => http.get(`/interviews/${id}/my-memo`), // { memo, savedAt }
+  saveMyMemo: (id, memo) => http.put(`/interviews/${id}/my-memo`, { memo }),
 }
 
+// 면접 방(API 명세 2.7 · 3장). 경로와 이름은 개발팀 원본과 같다
 export const roomApi = {
-  open: (interviewId) => http.post(`/interviews/${interviewId}/room`),
+  open: (interviewId) => http.post(`/interviews/${interviewId}/room`), // { id, interviewId, status(CREATED · LIVE · ENDED), startedAt, endedAt, endedBy }
   get: (id) => http.get(`/rooms/${id}`),
-  start: (id) => http.post(`/rooms/${id}/start`),
+  start: (id) => http.post(`/rooms/${id}/start`), // 면접일이 아니면 409 INTERVIEW_NOT_TODAY
   end: (id) => http.post(`/rooms/${id}/end`),
-  ticket: (id, audio) => http.post(`/rooms/${id}/ticket`, { audio }),
+  ticket: (id, audio) => http.post(`/rooms/${id}/ticket`, { audio }), // 면접 AI를 쓰지 않는 면접이면 409 LIVE_DISABLED
   utterances: (id, afterSeq) => http.get(`/rooms/${id}/utterances`, { afterSeq }),
   followUps: (id) => http.get(`/rooms/${id}/follow-ups`),
   useFollowUp: (followUpId) => http.post(`/follow-ups/${followUpId}/use`),
 }
 
-// 관리자 집계(API 명세 2.11). 모두 ADMIN 전용, 읽기 전용.
-export const adminApi = {
-  operations: (recruitmentId, date) => http.get('/admin/operations', { recruitmentId, date }),
-  quality: (recruitmentId) => http.get('/admin/quality', { recruitmentId }),
-  interviewerStats: (recruitmentId) => http.get('/admin/interviewer-stats', { recruitmentId }),
+// 에이전트(구분 · 유형 · 면접 종류마다 하나). API 명세에 아직 없는 제안이다(docs/dev-reference-v2.md 15절).
+export const agentApi = {
+  // 에이전트 = 면접 종류 하나(구분 · 유형 · 면접 종류). 유형 하나에 면접 종류 여러 개(1대N. 2026-11-27).
+  // 줄마다 { id, track, applicantType, interviewType(면접 종류 코드), name(이름), order, liveEnabled, enabled, everUsed, questionTypes[], maxQuestions(최대 질문 수), maxFollowUps(예상 꼬리 질문 수), followUpCount(실시간 꼬리 질문을 한 번에 추천하는 수), reportItemCount(리포트 항목 수), use{ applicants, interviews, reports, any }, last(유형의 마지막 면접 종류인가) }
+  list: () => http.get('/agents'),
+  get: (id) => http.get(`/agents/${id}`),
+  // 면접 종류 추가: { track, applicantType, name, code(경력만. 채용 시스템의 면접 종류 코드), liveEnabled?, copyFrom: { agentId, parts['QUESTION'|'FOLLOW_UP'|'REPORT'] } | null } → 추가한 면접 종류(사용 여부 N)
+  create: (body) => http.post('/agents', body),
+  update: (id, body) => http.patch(`/agents/${id}`, body), // { liveEnabled?, enabled?, name?, code?(경력만, 쓰인 곳이 없을 때만) }
+  remove: (id) => http.del(`/agents/${id}`), // 쓰인 곳이 있으면 409 AGENT_IN_USE, 유형의 마지막이면 409 AGENT_LAST
+  // 질문 준비: 공통 금지 질문과 질문 유형(우선순위 순)
+  questionTypes: (id) => http.get(`/agents/${id}/question-types`),
+  addQuestionType: (id, body) => http.post(`/agents/${id}/question-types`, body),
+  saveQuestionType: (id, questionTypeId, body) => http.put(`/agents/${id}/question-types/${questionTypeId}`, body),
+  removeQuestionType: (id, questionTypeId) => http.del(`/agents/${id}/question-types/${questionTypeId}`),
+  orderQuestionTypes: (id, ids) => http.post(`/agents/${id}/question-types/order`, { ids }),
+  saveQuestionBan: (id, ban) => http.put(`/agents/${id}/question-ban`, { ban }),
+  // 질문 생성 설정: { maxQuestions(1~10), maxFollowUps(0~4. 질문마다 예상 꼬리 질문), personaId(기본 페르소나. null 이면 없음) }. 답은 questionTypes 와 같은 모양(setting · limits 가 들어 있다)
+  saveQuestionSetting: (id, body) => http.put(`/agents/${id}/question-setting`, body),
+  // 꼬리 질문 추천: 면접 중 실시간 꼬리 질문의 지침
+  followUp: (id) => http.get(`/agents/${id}/follow-up`),
+  followUpDefault: (id) => http.get(`/agents/${id}/follow-up/default`),
+  saveFollowUp: (id, body) => http.put(`/agents/${id}/follow-up`, body),
+  testFollowUp: (id, body) => http.post(`/agents/${id}/follow-up/test`, body), // { answer, setting }
+  // 리포트 작성: 리포트 항목과 작성 기준
+  report: (id) => http.get(`/agents/${id}/report`),
+  reportDefault: (id) => http.get(`/agents/${id}/report/default`),
+  saveReport: (id, body) => http.put(`/agents/${id}/report`, body),
 }
 
-// 면접 페르소나(API 명세 2.12)
+// 파일은 요청 한 번에 하나씩 올린다(개발팀의 엑셀 업로드와 같은 방식). 신입의 지원자 파일 · 면접 일정 파일이 쓴다
+const fileForm = (fields, file) => {
+  const form = new FormData()
+  Object.entries(fields).forEach(([k, v]) => form.append(k, v))
+  form.append('file', file)
+  return form
+}
+// 경력: 지원자 정보와 면접 정보를 채용 시스템에서 API로 가져온다(모두 명세에 없는 제안)
+export const experiencedApi = {
+  applicantSync: () => http.get('/experienced/applicant-sync'), // { items[{ table, name, rows }], lastSync, applicantCount }
+  runApplicantSync: () => http.post('/experienced/applicant-sync'), // 지금 가져온다. 끝나면 위와 같은 모양. 면접일이 지난 지원자의 정보는 바꾸지 않는다(lastSync.kept = 그대로 둔 지원자 수)
+  // { q, applicantType, needsCheck('Y' 면 질문이나 첨부파일에 확인이 필요한 지원자만), page, size } → 줄마다 questions[] · questionState · attachments{ total, ok, low, failed, running, check, state }, 응답에 questionSummary · attachmentSummary · checkCount
+  applicants: (params) => http.get('/experienced/applicants', params),
+  applicant: (applicantId) => http.get(`/experienced/applicants/${applicantId}`), // 지원자 팝업: { applicant, brief, interviews[면접 종류마다 생성 결과와 질문], questionState, attachments[첨부파일마다 추출 결과와 뽑힌 글], attachmentState }
+  // 그 지원자의 질문을 다시 만든다. interviewType 을 주면 그 면접 종류(정상이어도), 안 주면 확인이 필요한 면접 종류 모두. 답은 applicant 와 같은 모양
+  regenerateQuestions: (applicantId, interviewType) => http.post(`/experienced/applicants/${applicantId}/questions/regenerate`, interviewType ? { interviewType } : {}),
+  regenerateCheckQuestions: () => http.post('/experienced/questions/regenerate-check'), // 확인이 필요한 지원자 모두 → { applicants, sets }
+  // 첨부파일의 글자를 다시 추출한다. seq 를 주면 그 파일(정상이어도), 안 주면 그 지원자의 확인이 필요한 파일 모두. 답은 applicant 와 같은 모양
+  reextractAttachments: (applicantId, seq) => http.post(`/experienced/applicants/${applicantId}/attachments/re-extract`, seq ? { seq } : {}),
+  reextractCheckAttachments: () => http.post('/experienced/attachments/re-extract-check'), // 확인이 필요한 첨부파일 모두 → { applicants, files }
+  schedule: (params) => http.get('/experienced/schedule', params), // { q, date } → 가져온 면접 일정(보기만)
+  reports: (params) => http.get('/experienced/reports', params), // { q, state, page, size } → 끝난 면접마다 AI 리포트 · 메일 작업의 상태
+  report: (interviewId) => http.get(`/experienced/reports/${interviewId}`), // 리포트 내용과 면접위원별 메일 발송
+}
+
+// 신입: 지원자 파일 8개(테이블마다 하나)와 면접 일정 파일 2개(지원자 · 면접위원). API 명세에 아직 없는 제안이다(docs/dev-reference-v2.md 18절).
+export const newGradApi = {
+  applicantFiles: () => http.get('/new-grad/applicant-files'),
+  uploadApplicantFile: (table, file) => http.upload('/new-grad/applicant-files', fileForm({ table }, file)),
+  applicants: (params) => http.get('/new-grad/applicants', params), // { q, applicantType, questionState(CHECK 면 확인이 필요한 지원자만), page, size } → 줄마다 questions[] · questionState, 응답에 questionSummary
+  applicant: (applicantNo) => http.get(`/new-grad/applicants/${applicantNo}`), // 지원자 팝업: { applicant, brief, interviews[면접 종류마다 생성 결과와 질문], questionState }
+  // 그 지원자의 질문을 다시 만든다. interviewType 을 주면 그 면접 종류(정상이어도), 안 주면 확인이 필요한 면접 종류 모두. 답은 applicant 와 같은 모양
+  regenerateQuestions: (applicantNo, interviewType) => http.post(`/new-grad/applicants/${applicantNo}/questions/regenerate`, interviewType ? { interviewType } : {}),
+  regenerateCheckQuestions: () => http.post('/new-grad/questions/regenerate-check'), // 확인이 필요한 지원자 모두 → { applicants, sets }
+  // 면접 질문 엑셀 내려받기(정상으로 만들어진 질문만, 한 줄에 질문 하나). { date(없으면 전체), interviewTypes('PERSONALITY,JOB'), followUps('Y'|'N'), countOnly('Y' 면 줄 없이 수만) }
+  // → { date, days[{ date, applicants }], applicants, questions, excluded{ check, running, other }, fileName, sheetName, columns, rows, widths }. 목업은 줄을 받아 화면에서 엑셀 파일로 만든다(실제로는 서버가 파일을 준다)
+  questionExport: (params) => http.get('/new-grad/questions/export', params),
+  scheduleFiles: () => http.get('/new-grad/schedule-files'),
+  uploadScheduleFile: (kind, file) => http.upload('/new-grad/schedule-files', fileForm({ kind }, file)),
+  schedule: () => http.get('/new-grad/schedule'), // { items[조: groupCode, date, locked(면접일이 지나 고칠 수 없는가), applicants, interviewers], unassigned[조가 없는 지원자], summary }
+  // 면접 일정을 화면에서 고치기(면접일이 지난 조는 409 SCHEDULE_LOCKED)
+  scheduleMembers: (q, groupCode) => http.get('/new-grad/schedule/members', { q, groupCode }), // 넣을 면접위원 찾기 → { items[{ employeeNo, name, department, knoxId, sameDay[같은 날 들어 있는 다른 조] }] }
+  scheduleApplicants: (q, groupCode) => http.get('/new-grad/schedule/applicants', { q, groupCode }), // 넣을 지원자 찾기 → { items[{ applicantNo, name, jobCategory, …, groupCode(지금 조 | null), order, locked }] }
+  saveScheduleGroup: (groupCode, body) => http.put(`/new-grad/schedule/groups/${encodeURIComponent(groupCode)}`, body), // { interviewers[{ employeeNo }], applicants[접수번호] } → 고친 조
+  // 엑셀 내려받기: 올리는 양식과 같은 열. date 가 없으면 전체. 목업은 줄({ files[{ kind, fileName, columns, rows }] })을 받아 화면에서 엑셀 파일로 만든다(실제로는 서버가 파일을 준다)
+  scheduleExport: (date) => http.get('/new-grad/schedule/export', date ? { date } : {}),
+}
+
+// 페르소나(API 명세 2.12). 고치기 · 더하기 · 지우기는 ADMIN 전용
 export const personaApi = {
   list: () => http.get('/personas'),
-  update: (id, body) => http.patch(`/admin/personas/${id}`, body), // { recommended?, enabled?, name?, description?, … } ADMIN 전용
-  create: (body) => http.post('/admin/personas', body), // { name, description, questionType, followUpType, fit, guard, tone } ADMIN 전용
-  remove: (id) => http.del(`/admin/personas/${id}`), // 직접 만든 것만 지울 수 있다. ADMIN 전용
-  choose: (interviewId, personaId) => http.put(`/interviews/${interviewId}/persona`, { personaId }),
+  create: (body) => http.post('/admin/personas', body), // { name, description, questionType, followUpType, fit, guard, tone }
+  update: (id, body) => http.patch(`/admin/personas/${id}`, body), // { enabled?, name?, description?, … }
+  remove: (id) => http.del(`/admin/personas/${id}`), // 직접 만든 것만 지울 수 있다
 }
-// 시스템 상태(API 명세 2.13)
-export const systemApi = {
-  status: () => http.get('/system/status'),
+
+// 시스템 관리 > 사용자와 권한(명세에 없는 제안). ADMIN 전용
+export const adminApi = {
+  users: () => http.get('/admin/users'),
+  lookupUser: (employeeNo) => http.get('/admin/users/lookup', { employeeNo }), // 인사 정보에서 사번으로 찾기
+  addUser: (body) => http.post('/admin/users', body), // { employeeNo, role }
+  setRole: (id, role) => http.patch(`/admin/users/${id}`, { role }),
 }
-// 화면 시안: API 명세에 아직 없다(명세 2.14). 모의 서버(mocks/server.js)만 답한다.
+
+// 시스템 관리 > AI 모델(화면 시안. 명세에 아직 없다). ADMIN 전용
 export const modelApi = {
-  get: () => http.get('/admin/models'), // { models, tasks, history } ADMIN 전용
+  get: () => http.get('/admin/models'), // { models, tasks, history }
   assign: (taskKey, modelId) => http.put(`/admin/models/tasks/${taskKey}`, { modelId }),
 }
 
+// 시스템 관리 > 질문 은행. agentId 는 명세에 없는 제안 값
 export const miscApi = {
-  dashboard: (recruitmentId) => http.get('/dashboard/summary', { recruitmentId }),
-  job: (jobId) => http.get(`/ai-jobs/${jobId}`),
-  questionBank: (params) => http.get('/question-bank', params),
-  addBankQuestion: (body) => http.post('/question-bank', body),
-  saveQuestionToBank: (questionId, body) => http.post(`/question-bank/from-question/${questionId}`, body),
+  questionBank: (params) => http.get('/question-bank', params), // { q, agentId }
+  addBankQuestion: (body) => http.post('/question-bank', body), // { jobCode, category, agentId, text }
   removeBankQuestion: (id) => http.del(`/question-bank/${id}`),
+}
+
+// 면접위원 화면: 내가 들어가는 면접(명세에 없는 제안). 서버가 로그인한 사람으로 거른다
+export const myApi = {
+  newGradGroups: () => http.get('/me/new-grad/groups'), // { items[{ groupCode, date, interviewers, applicants }] }
+  newGradGroup: (code) => http.get(`/me/new-grad/groups/${encodeURIComponent(code)}`), // 조 하나(조 면접 화면)
+  newGradGroupApplicant: (code, applicantNo) => http.get(`/me/new-grad/groups/${encodeURIComponent(code)}/applicants/${applicantNo}`), // { applicant, brief, interviews[{ interviewType, agent, questions }] }
+  // 조 면접에서 그 지원자의 질문을 나만 다시 만든다. body: { interviewType, personaId(null 이면 페르소나 없이), reasons[이유 키], note(직접 쓴 글) }. 답은 위와 같은 모양
+  regenerateNewGradQuestions: (code, applicantNo, body) => http.post(`/me/new-grad/groups/${encodeURIComponent(code)}/applicants/${applicantNo}/questions/regenerate`, body),
+  resetNewGradQuestions: (code, applicantNo, interviewType) => http.post(`/me/new-grad/groups/${encodeURIComponent(code)}/applicants/${applicantNo}/questions/reset`, { interviewType }), // 처음 질문으로
+  experiencedInterviews: () => http.get('/me/experienced/interviews'), // { items[면접 + report(끝난 면접의 AI 리포트 작업 상태)] }
+  experiencedInterview: (id) => http.get(`/me/experienced/interviews/${id}`), // 면접 하나: { …면접, agent, brief, myPersona, defaultPersona, regen, regenLocked, questions, report, myMail }
+  // 경력 면접 전: 그 면접의 질문을 나만 다시 만든다(신입 조 면접과 같다). { personaId(null 이면 페르소나 없이), reasons[REGEN_REASON], note } → 위와 같은 모양
+  regenerateExperiencedQuestions: (id, body) => http.post(`/me/experienced/interviews/${id}/questions/regenerate`, body),
+  resetExperiencedQuestions: (id) => http.post(`/me/experienced/interviews/${id}/questions/reset`), // 처음 질문으로. 위와 같은 모양
+}
+
+// 시스템 상태(API 명세 2.13)
+export const systemApi = {
+  status: () => http.get('/system/status'),
 }

@@ -1,10 +1,11 @@
+// 가져온 곳: 개발팀 interview-frontend 의 features/room/room-socket.js. 바꾼 것: 모의 소켓에 주소를 넘긴다(이 단말이 마이크를 보내는지 알린다. 2026-11-27).
 // Agent WebSocket(API 명세 3장)을 감싼다. mock 주소(mock://)면 모의 소켓을 쓴다.
 // 돌려주는 객체: { send(json), sendAudio(arrayBuffer), close() }
 
 export async function openRoomSocket({ url, ticket, roomId, onEvent, onOpen, onClose }) {
   if (url.startsWith('mock://')) {
     const { MockRoomSocket } = await import('@/mocks/socket.js')
-    const mock = new MockRoomSocket(roomId)
+    const mock = new MockRoomSocket(roomId, url)
     mock.onmessage = onEvent
     mock.onclose = (e) => onClose?.(e.code)
     onOpen?.()

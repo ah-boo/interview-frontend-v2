@@ -1,13 +1,11 @@
 <script setup>
-// 개발용 로그인(사번 선택). 사내에서는 AD SSO로 바뀐다: docs/auth.md
-import { defineAsyncComponent, ref } from 'vue'
+// 개발용 로그인(사번 선택). 사내에서는 AD SSO로 바뀐다.
+// 개발팀 interview-frontend 의 LoginPage.vue 그대로다. 바꾼 것: 계정 설명 "면접위원", 로그인 뒤 역할의 처음 화면으로,
+// 면접위원 권한이 회수된 견본 계정(2026-11-27. 로그인하면 서버가 403 GRANT_EXPIRED 로 막고 그 글을 아래에 보여 준다).
+import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowRight, ShieldCheck } from 'lucide-vue-next'
 import { useAuth } from '@/stores/auth.js'
-import { isMock } from '@/api/http.js'
-
-// 시연용 빌드에서만: 몇 주 차 목업인지와 달라진 것을 보여 주는 버튼
-const DemoChangelog = isMock && import.meta.env.VITE_DEMO_GUIDE === 'on' ? defineAsyncComponent(() => import('@/components/DemoChangelog.vue')) : null
 
 const auth = useAuth()
 const route = useRoute()
@@ -15,8 +13,9 @@ const router = useRouter()
 
 const presets = [
   { employeeNo: 'E1001', name: '김서연', hint: '관리자 · People팀' },
-  { employeeNo: 'E1002', name: '박준호', hint: '면접관 · SW개발' },
-  { employeeNo: 'E1003', name: '이하린', hint: '면접관 · HW설계' },
+  { employeeNo: 'E1002', name: '박준호', hint: '면접위원 · SW개발1그룹' },
+  { employeeNo: 'E1003', name: '이하린', hint: '면접위원 · HW설계팀' },
+  { employeeNo: 'E1009', name: '배성훈', hint: '면접위원 · 권한이 회수된 견본' },
 ]
 const employeeNo = ref('E1001')
 const busy = ref(false)
@@ -28,7 +27,7 @@ async function submit() {
   error.value = ''
   try {
     await auth.devLogin(employeeNo.value.trim())
-    router.replace(route.query.next ? String(route.query.next) : { name: 'today' })
+    router.replace(route.query.next ? String(route.query.next) : { name: auth.home })
   } catch (e) {
     error.value = e.message
   } finally {
@@ -46,7 +45,7 @@ async function submit() {
         </span>
         <div>
           <h1 class="text-xl font-extrabold tracking-[-0.02em]">DS<span class="text-brand">Interview</span></h1>
-          <p class="text-[0.9rem] text-sub">면접 전 준비부터 보고서까지 한곳에서</p>
+          <p class="text-[0.9rem] text-sub">면접 전 준비부터 리포트까지 한곳에서</p>
         </div>
       </div>
 
@@ -83,7 +82,6 @@ async function submit() {
       <p class="mt-4 flex items-center justify-center gap-1.5 text-[0.84rem] text-faint">
         <ShieldCheck :size="15" /> 사내에서는 AD 계정(SSO)으로 로그인합니다
       </p>
-      <div v-if="DemoChangelog" class="mt-4 flex justify-center"><component :is="DemoChangelog" /></div>
     </div>
   </div>
 </template>

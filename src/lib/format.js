@@ -14,6 +14,27 @@ export function md(iso) {
   return `${pad(d.getMonth() + 1)}.${pad(d.getDate())} (${'일월화수목금토'[d.getDay()]})`
 }
 
+/** 오늘 "2026-11-27"(보는 사람의 시간대) */
+export function todayYmd() {
+  return ymd(new Date())
+}
+/** 시각 → "2026-11-27"(보는 사람의 시간대. ISO 글자를 자르면 자정~오전 9시에 하루 어긋난다) */
+export function ymd(iso) {
+  if (!iso) return ''
+  const d = new Date(iso)
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+/** 날짜 글자 "2026-11-27" → "11.27 (금)" */
+export function mdOf(date) {
+  return date ? md(`${date}T00:00:00`) : ''
+}
+/** 낱말 뒤에 "로" / "으로"를 붙인다(받침에 따라) */
+export function withRo(word) {
+  const code = String(word).charCodeAt(String(word).length - 1) - 0xac00
+  const final = code >= 0 && code <= 11171 ? code % 28 : 0
+  return `${word}${final === 0 || final === 8 ? '로' : '으로'}`
+}
+
 export function mdhm(iso) {
   return iso ? `${md(iso)} ${hm(iso)}` : '-'
 }
@@ -31,16 +52,6 @@ export function isToday(iso) {
   const d = new Date(iso)
   const n = new Date()
   return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate()
-}
-
-/** "방금", "3분 전", "2시간 전" */
-export function ago(iso) {
-  if (!iso) return ''
-  const s = Math.floor((Date.now() - new Date(iso).getTime()) / 1000)
-  if (s < 60) return '방금'
-  if (s < 3600) return `${Math.floor(s / 60)}분 전`
-  if (s < 86400) return `${Math.floor(s / 3600)}시간 전`
-  return md(iso)
 }
 
 export function initials(name) {

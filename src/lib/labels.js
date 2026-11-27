@@ -1,53 +1,118 @@
-// API 명세(docs/contract/api-contract.md)의 열거형 → 화면에 쓰는 한국어와 색.
+// API 명세의 열거형 → 화면에 쓰는 한국어와 색.
 // 열거형이 늘면 여기만 고친다. tone은 main.css의 .tone-* 이름이다.
+// 목업에는 가져온 화면이 쓰는 표만 둔다. 이름과 값은 개발팀 interview-frontend 의 lib/labels.js 와 맞춘다.
 
 export const TRACK = {
   NEW_GRAD: { label: '신입', tone: 'brand' },
   EXPERIENCED: { label: '경력', tone: 'ok' },
 }
 
-// 면접자 유형(API 명세의 ApplicantType)
+// 유형(API 명세의 ApplicantType). 이름은 2026-11-26 사용자가 정한 에이전트 목록의 표기다.
+// 개발팀 표와 다른 곳: INTERN "인턴 전환", PHD "박사", CAREER "일반 경력", CAREER_MASTER "경력 석사". CAREER_PHD 는 명세에 없는 새 값(제안).
 export const APPLICANT_TYPE = {
-  SCHOLARSHIP: { label: '장학생' },
   OPEN: { label: '공채' },
-  INTERN: { label: '인턴 전환' },
-  CAREER: { label: '일반 경력' },
-  PHD: { label: '박사' },
-  CAREER_MASTER: { label: '경력 석사' },
+  INTERN: { label: '인턴' },
+  SCHOLARSHIP: { label: '장학생' },
+  PHD: { label: '신입박사' },
+  CAREER: { label: '기업경력' },
+  CAREER_PHD: { label: '기업경력+박사' },
+  CAREER_MASTER: { label: '기업경력+석사' },
 }
 
+// 견본 면접 종류의 처음 이름. 면접 종류는 유형마다 관리자가 더하고 이름을 고친다(2026-11-27 사용자 결정) — 화면은 서버가 준 이름(interviewTypeName · name)을 먼저 쓰고(kindName), 없을 때만 이 표를 쓴다
 export const INTERVIEW_TYPE = {
   PERSONALITY: { label: '인성 면접' },
   JOB: { label: '직무 면접' },
 }
 
-export const INTERVIEW_MODE = {
-  OFFLINE: { label: '대면' },
-  ONLINE: { label: '화상' },
+// 질문 생성 결과(지원자 × 면접 종류. 명세에 없는 제안 값). 정상이 아닌 넷(개수 부족 · 대체 질문 · 실패 · 만들기 전)을 묶어 "확인 필요"라고 부른다.
+// NONE · SKIPPED 의 tone 'idle' 은 main.css 에 없는 이름이라 회색 점이 나온다(한 칸에서 점 있는 배지와 없는 배지를 섞지 않는다)
+export const QUESTION_RESULT = {
+  OK: { label: '정상', tone: 'ok' },
+  SHORT: { label: '개수 부족', tone: 'warn' },
+  FALLBACK: { label: '대체 질문', tone: 'warn' },
+  FAILED: { label: '실패', tone: 'bad' },
+  NONE: { label: '만들기 전', tone: 'idle' },
+  RUNNING: { label: '만드는 중', tone: 'brand' },
+  SKIPPED: { label: '만들지 않음', tone: 'idle' },
 }
 
+// 경력 첨부파일의 글자 추출 결과(지원자 · 질문 탭의 "첨부파일" 칸, 지원자 팝업의 첨부파일 탭)
+export const EXTRACT_RESULT = {
+  OK: { label: '정상', tone: 'ok' },
+  LOW: { label: '글자 적음', tone: 'warn' },
+  FAILED: { label: '실패', tone: 'bad' },
+  RUNNING: { label: '추출 중', tone: 'brand' },
+}
+// 글자를 뽑는 방법: 워드 · PPT · PDF는 텍스트 추출, 이미지와 스캔한 PDF는 OCR
+export const EXTRACT_METHOD = {
+  TEXT: { label: '텍스트 추출' },
+  OCR: { label: 'OCR' },
+}
+// 첨부파일의 원본 형식
+export const FILE_KIND = {
+  WORD: { label: '워드' },
+  PPT: { label: 'PPT' },
+  PDF: { label: 'PDF' },
+  IMAGE: { label: '이미지' },
+  OTHER: { label: '기타' },
+}
+
+// 4차 미팅(2026-11-25): 시스템 안에서 평가를 받지 않는다. 끝난 면접은 모두 "완료"로 보인다.
+// 개발팀 표에는 EVALUATING 이 "평가 대기"(warn)다. 전환할 때 상태 자체를 DONE 하나로 줄일지 정한다.
 export const INTERVIEW_STATUS = {
   WAITING: { label: '일정 전', tone: 'neutral' },
   SCHEDULED: { label: '예정', tone: 'brand' },
   IN_PROGRESS: { label: '진행 중', tone: 'live' },
-  EVALUATING: { label: '평가 대기', tone: 'warn' },
+  EVALUATING: { label: '완료', tone: 'ok' },
   DONE: { label: '완료', tone: 'ok' },
   CANCELED: { label: '취소', tone: 'neutral' },
 }
 
-export const JOB_STATUS = {
-  PENDING: { label: '대기', tone: 'neutral' },
-  RUNNING: { label: '생성 중', tone: 'brand' },
-  SUCCEEDED: { label: '준비됨', tone: 'ok' },
+// 자동 작업(경력의 AI 리포트 만들기 · 메일 보내기)의 상태. 실패하면 서버가 다시 시도한다(2026-11-27 사용자 결정). 값은 명세에 없는 제안이다.
+// RETRY: 실패해서 다시 시도를 기다리는 중. FAILED: 정한 횟수를 모두 실패.
+// PENDING 의 tone 'idle' 은 main.css 에 없는 이름이라 회색 점이 나온다(한 표에서 점 있는 배지와 없는 배지를 섞지 않으려고 neutral 을 쓰지 않았다).
+// SKIPPED: 만들지 않는 면접(그 에이전트의 면접 AI 사용 여부 · 사용 여부가 N이거나 맞는 에이전트가 없다)
+export const REPORT_JOB = {
+  SKIPPED: { label: '만들지 않음', tone: 'idle' },
+  PENDING: { label: '대기', tone: 'idle' },
+  RUNNING: { label: '만드는 중', tone: 'brand' },
+  RETRY: { label: '다시 시도 예정', tone: 'warn' },
+  SUCCEEDED: { label: '만들어짐', tone: 'ok' },
   FAILED: { label: '실패', tone: 'bad' },
 }
-
-export const SPEAKER = {
-  INTERVIEWER: { label: '면접관', short: '면' },
-  CANDIDATE: { label: '지원자', short: '지' },
-  UNKNOWN: { label: '미확인', short: '?' },
+export const MAIL_JOB = {
+  SKIPPED: { label: '보내지 않음', tone: 'idle' },
+  PENDING: { label: '대기', tone: 'idle' },
+  RUNNING: { label: '보내는 중', tone: 'brand' },
+  RETRY: { label: '다시 시도 예정', tone: 'warn' },
+  SUCCEEDED: { label: '발송됨', tone: 'ok' },
+  FAILED: { label: '실패', tone: 'bad' },
+}
+// 면접 평가 목록의 한 줄(끝난 면접)의 상태: 리포트와 메일이 모두 끝났는가
+export const REPORT_STATE = {
+  SKIPPED: { label: '리포트 없음', tone: 'idle' },
+  DONE: { label: '완료', tone: 'ok' },
+  RUNNING: { label: '진행 중', tone: 'brand' },
+  CHECK: { label: '확인 필요', tone: 'bad' },
 }
 
+// 면접위원이 질문을 다시 만드는 이유(명세에 없는 제안 값). 고른 이유는 AI가 질문을 다시 만들 때 참고한다
+export const REGEN_REASON = {
+  NOT_FIT: { label: '지원자의 이력과 맞지 않음' },
+  TOO_GENERAL: { label: '질문이 너무 일반적임' },
+  ALREADY_KNOWN: { label: '서류로 이미 확인한 내용' },
+  GO_DEEPER: { label: '더 깊이 묻고 싶음' },
+  TONE: { label: '말투를 바꾸고 싶음' },
+}
+
+// 면접 방: 말한 사람(API 명세의 Speaker). 개발팀 표의 "면접관"을 "면접위원"으로 바꿨다
+export const SPEAKER = {
+  INTERVIEWER: { label: '면접위원', tone: 'neutral' },
+  CANDIDATE: { label: '지원자', tone: 'brand' },
+  UNKNOWN: { label: '미확인', tone: 'warn' },
+}
+// 말한 사람을 어떻게 알아냈는가
 export const SPEAKER_METHOD = {
   MANUAL: '사람이 지정',
   QUESTION_MATCH: '질문과 일치',
@@ -56,18 +121,10 @@ export const SPEAKER_METHOD = {
   CHANNEL: '마이크 분리',
   NONE: '',
 }
-
-export const QUESTION_SOURCE = {
-  JD: { label: 'JD', tone: 'brand' },
-  RESUME: { label: '이력서', tone: 'ok' },
-  BANK: { label: '질문 은행', tone: 'neutral' },
-  FOLLOW_UP: { label: '꼬리질문', tone: 'warn' },
-  MANUAL: { label: '직접 추가', tone: 'neutral' },
-}
-
-export const REPORT_BASIS = {
-  LIVE: { label: '실시간 전사 기반 초안', tone: 'warn' },
-  REFINED: { label: '보정본', tone: 'ok' },
+// 면접 방에서 추천한 꼬리 질문의 출처(명세에 없는 제안 값). PREPARED 는 회색 점, ANSWER 는 파란 점
+export const FOLLOW_UP_ORIGIN = {
+  PREPARED: { label: '미리 만든 질문', tone: 'idle' },
+  ANSWER: { label: '답변에서 만듦', tone: 'brand' },
 }
 
 // 서비스 상태(API 명세의 ServiceStatus)
@@ -77,23 +134,53 @@ export const SYSTEM_STATUS = {
   DOWN: { label: '멈춤', tone: 'bad' },
 }
 
-export const BLIND_FIELD = {
-  gender: '성별',
-  birthDate: '생년월일',
-  family: '가족사항',
-  photo: '사진',
-  address: '주소',
-  hometown: '출신 지역',
-  religion: '종교',
-  marriage: '결혼 여부',
-  age: '나이',
+// 면접위원 권한의 상태(명세에 없는 제안 값. 2026-11-27 사용자 결정: 면접 일정에 들어오면 저절로 주고, 마지막 면접일 + 3일이 만료일)
+// ACTIVE: 쓰는 중 / SOON: 만료일까지 3일 안(마지막 면접일이 지났거나 오늘) / REVOKED: 만료일이 지나 거둠 / NONE: 맡은 면접이 없어 받은 적이 없다
+export const GRANT_STATE = {
+  ACTIVE: { label: '사용 중', tone: 'ok' },
+  SOON: { label: '곧 만료', tone: 'warn' },
+  REVOKED: { label: '회수됨', tone: 'idle' },
+  NONE: { label: '맡은 면접 없음', tone: 'idle' },
+}
+// 권한을 준 곳(면접위원이 들어온 일정)
+export const GRANT_SOURCE = {
+  NEW_GRAD: { label: '신입 일정' },
+  EXPERIENCED: { label: '경력 일정' },
 }
 
-// 면접자 profile.extra의 키 → 화면 이름. 표에 없는 키는 그대로 보여 준다.
-export const PROFILE_EXTRA = {
-  languages: '어학',
-  awards: '수상',
+// AI 모델의 종류와, 모델을 쓰는 작업의 묶음(시스템 관리 > AI 모델)
+export const MODEL_KIND = {
+  LLM: { label: 'LLM' },
+  STT: { label: '음성 인식' },
 }
+export const MODEL_TASK_GROUP = {
+  REALTIME: { label: '면접 중(빠른 응답이 필요한 작업)' },
+  QUALITY: { label: '면접 전 · 후(품질이 중요한 작업)' },
+  STT: { label: '음성 인식' },
+}
+// AI 리포트를 만들지 않는 까닭(서버의 skipReason). short 는 목록에 쓰는 짧은 글
+export const REPORT_SKIP = {
+  LIVE_OFF: { label: '이 면접의 에이전트는 면접 AI 사용 여부가 N이라 녹음을 하지 않습니다.', short: '면접 AI 사용 여부 N' },
+  AGENT_OFF: { label: '이 면접의 에이전트는 사용 여부가 N입니다.', short: '에이전트 사용 여부 N' },
+  NO_AGENT: { label: '이 지원자의 유형과 면접 종류에 맞는 에이전트가 없습니다.', short: '맞는 에이전트 없음' },
+}
+// 질문 유형의 대상 조건을 잇는 방식. join 은 조건 사이에 적는 말
+export const CONDITION_MODE = {
+  AND: { label: '모두 만족', join: '그리고' },
+  OR: { label: '하나라도 만족', join: '또는' },
+}
+
+// 사용자 역할
+// tone 은 시스템 관리 > 사용자와 권한의 역할 배지 색이다(한 표에서 두 배지 모두 점이 있게 둘 다 색을 준다)
+export const ROLE = {
+  ADMIN: { label: '관리자', tone: 'brand' },
+  INTERVIEWER: { label: '면접위원', tone: 'ok' },
+}
+
+/** 면접 종류의 이름: 서버가 준 이름, 없으면 견본의 처음 이름, 그것도 없으면 코드 */
+export const kindName = (code, name) => name || labelOf(INTERVIEW_TYPE, code, code || '')
+/** 에이전트(= 면접 종류 하나)의 이름: "신입 · 공채 · 인성 면접" */
+export const agentLabel = (a) => (a ? [labelOf(TRACK, a.track), labelOf(APPLICANT_TYPE, a.applicantType), kindName(a.interviewType, a.name)].join(' · ') : '')
 
 export function labelOf(map, key, fallback = '-') {
   return map[key]?.label ?? fallback

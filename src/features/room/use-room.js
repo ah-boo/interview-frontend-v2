@@ -3,9 +3,13 @@ import { interviewApi, roomApi } from '@/api/index.js'
 import { applyEvent, createRoomState, lastSeq, upsertUtterance } from './room-state.js'
 import { FINAL_CLOSE_CODES, openRoomSocket } from './room-socket.js'
 
+// 가져온 곳: 개발팀 interview-frontend 의 features/room/use-room.js.
+// 바꾼 것: 추천한 꼬리 질문의 출처(origin)를 함께 읽는다 / 미리 만든 예상 꼬리 질문을 채택하면 숨겨 둔 그 질문을 보이게 바꾼다 /
+//          "질문 직접 추가"를 뺐다(기존 목업에서 숨겨 둔 기능) / 낱말(면접위원, 꼬리 질문) /
+//          물었음 · 채택한 꼬리 질문은 면접위원마다 따로이고, 받아 적은 대화로 저절로 붙는 것은 마이크를 맡은 면접위원(메인)만이다(2026-11-27 사용자 결정).
 /**
  * 면접 방 하나의 데이터와 연결을 맡는다.
- * - 백엔드: 방·질문·저장된 전사·꼬리질문 (새로 고침·재접속 복구)
+ * - 백엔드: 방 · 질문 · 받아 적은 말 · 꼬리 질문(새로 고침 · 재접속 복구)
  * - Agent 소켓: 실시간 이벤트. 끊기면 입장권을 새로 받아 다시 붙는다.
  */
 export function useRoom(interviewId) {
@@ -13,6 +17,9 @@ export function useRoom(interviewId) {
   const room = ref(null)
   const connection = ref('idle') // idle | connecting | open | reconnecting | closed
   const audioOwner = ref(true) // 이 단말이 마이크를 보내는가
+  // 마이크를 맡은 단말이 없다(맡은 면접위원의 연결이 끊겼다): 듣기 전용 단말이 이어 받을 수 있다(2026-11-27 사용자 결정)
+  const audioFree = ref(false)
+  let switching = false // 마이크를 이어 받느라 연결을 다시 맺는 중(앞 연결의 닫힘을 무시한다)
   let socket = null
   let retry = 0
   let retryTimer = null
@@ -27,13 +34,16 @@ export function useRoom(interviewId) {
     ])
     state.questions = qs.items
     us.items.forEach((u) => upsertUtterance(state, u))
-    // 저장된 꼬리질문을 발화별 묶음으로 되살린다
-    const groups = new Map()
+    // 저장된 꼬리 질문을 추천한 묶음별로 되살린다(한 번에 추천한 것이 한 묶음. 저장된 순서가 추천한 순서다)
+    const groups = []
     fs.items.forEach((f) => {
-      if (!groups.has(f.basedOnSeq)) groups.set(f.basedOnSeq, [])
-      groups.get(f.basedOnSeq).push({ id: f.clientId ?? f.id, text: f.text, rationale: f.rationale, used: !!f.used })
+      const id = String(f.clientId ?? f.id)
+      const batch = `${f.basedOnSeq}:${id.replace(/-\d+$/, '')}`
+      let g = groups.find((x) => x.batch === batch)
+      if (!g) groups.push((g = { batch, basedOnSeq: f.basedOnSeq, items: [] }))
+      g.items.push({ id: f.clientId ?? f.id, text: f.text, rationale: f.rationale, origin: f.origin, used: !!f.used })
     })
-    state.followUps = [...groups.entries()].sort((a, b) => b[0] - a[0]).map(([basedOnSeq, items]) => ({ basedOnSeq, items }))
+    state.followUps = groups.reverse().map(({ basedOnSeq, items }) => ({ basedOnSeq, items }))
   }
 
   async function connect() {
@@ -52,10 +62,16 @@ export function useRoom(interviewId) {
         onEvent: (e) => {
           if (e.type === 'ready') fillGap(e.lastSeq)
           if (e.type === 'error' && e.code === 'AUDIO_ALREADY_CONNECTED') audioOwner.value = false
+          // Agent 가 알려 주는 마이크 단말의 연결 상태. 듣기 전용인데 마이크 단말이 없으면 이어 받기를 보여 준다
+          if (e.type === 'status' && typeof e.audioConnected === 'boolean') audioFree.value = !audioOwner.value && !e.audioConnected
+          // 받아 적은 대화로 저절로 붙는 물었음 · 채택은 마이크를 맡은 면접위원(메인)의 질문 목록에만 붙는다(2026-11-27 사용자 결정).
+          // 듣기 전용 단말은 이 두 이벤트를 쓰지 않는다. 자기 목록은 손으로 표시한다
+          if (!audioOwner.value && (e.type === 'question.matched' || e.type === 'followup.matched')) return
           applyEvent(state, e)
           if (e.type === 'followup.matched') onFollowUpSpoken(e)
         },
         onClose: (code) => {
+          if (switching) return
           socket = null
           if (disposed) return
           if (code === 4409) {
@@ -70,7 +86,7 @@ export function useRoom(interviewId) {
         },
       })
     } catch (e) {
-      // 다시 해도 같은 답이 오는 오류(권한 없음 403, 실시간 기능을 쓰지 않는 면접·끝난 방 409)면 다시 붙지 않고 알린다
+      // 다시 해도 같은 답이 오는 오류(권한 없음 403, 실시간 기능을 쓰지 않는 면접 · 끝난 방 409)면 다시 붙지 않고 알린다
       if (e?.status === 403 || e?.status === 409) {
         connection.value = 'closed'
         applyEvent(state, { type: 'error', code: e.code || 'TICKET_REFUSED', message: e.message || '면접 방에 연결할 수 없습니다.' })
@@ -86,7 +102,7 @@ export function useRoom(interviewId) {
     retryTimer = setTimeout(connect, Math.min(8000, 800 * 2 ** Math.min(retry, 4)))
   }
 
-  /** 끊긴 동안 놓친 전사를 백엔드에서 채운다 */
+  /** 끊긴 동안 놓친 말을 백엔드에서 채운다 */
   async function fillGap(serverLastSeq) {
     if (!serverLastSeq || serverLastSeq <= lastSeq(state)) return
     try {
@@ -104,6 +120,17 @@ export function useRoom(interviewId) {
     connection.value = 'closed'
   }
 
+  /** 마이크를 이어 받는다: 마이크를 보내는 단말로 다시 연결한다(마이크 단말이 끊겼을 때만 보인다) */
+  async function takeOverAudio() {
+    switching = true
+    socket?.close()
+    socket = null
+    switching = false
+    audioOwner.value = true
+    audioFree.value = false
+    await connect()
+  }
+
   const send = (msg) => socket?.send(msg)
   const sendAudio = (buf) => audioOwner.value && socket?.sendAudio(buf)
 
@@ -117,20 +144,14 @@ export function useRoom(interviewId) {
   async function toggleAsked(q) {
     const asked = !q.asked
     q.asked = asked
-    // 손으로 표시한 질문도 "언제 물었는지"를 남긴다: 그 뒤에 나온 꼬리질문이 이 질문 아래에 붙는다(room-state.js questionTree)
+    // 손으로 표시한 질문도 "언제 물었는지"를 남긴다: 그 뒤에 나온 꼬리 질문이 이 질문 아래에 붙는다(room-state.js questionTree)
     // 아직 받아 적은 말이 없으면(실시간 기능을 쓰지 않는 면접 포함) 누른 순서가 남도록 지금까지의 가장 큰 값보다 하나 크게 둔다
     const latest = state.questions.reduce((m, x) => Math.max(m, x.askedAtSeq || 0), 0)
     q.askedAtSeq = asked ? lastSeq(state) || latest + 1 : null
     if (asked) send({ type: 'question.asked', questionId: q.id })
     await interviewApi.patchQuestion(q.id, { asked })
   }
-  async function addQuestion(text) {
-    const q = await interviewApi.addQuestion(interviewId, { text, category: '직접 추가' })
-    state.questions.push(q)
-    send({ type: 'question.added', questionId: q.id }) // Agent 가 이 질문도 말로 인식하도록 알린다
-    return q
-  }
-  /** 꼬리질문 후보를 질문 목록에 올린다 */
+  /** 추천된 꼬리 질문을 질문 목록에 올린다 */
   async function adoptFollowUp(item) {
     if (item.used) return
     item.used = true
@@ -141,31 +162,26 @@ export function useRoom(interviewId) {
     } catch {
       q = null
     }
-    q ||= await interviewApi.addQuestion(interviewId, { text: item.text, category: '꼬리질문' })
-    if (!state.questions.some((x) => x.id === q.id)) state.questions.push(q)
-    send({ type: 'question.added', questionId: q.id })
-    return q
+    q ||= await interviewApi.addQuestion(interviewId, { text: item.text, category: '꼬리 질문' })
+    // 미리 만든 예상 꼬리 질문은 숨긴 채로 목록에 이미 있다. 그때는 보이게 바꾸고, 새 질문이면 목록에 더한다
+    const i = state.questions.findIndex((x) => x.id === q.id)
+    if (i >= 0) state.questions[i] = { ...state.questions[i], ...q }
+    else state.questions.push(q)
+    send({ type: 'question.added', questionId: q.id }) // Agent 가 이 질문도 말로 알아듣도록 알린다
+    return state.questions.find((x) => x.id === q.id)
   }
   /**
-   * 면접관이 제안된 꼬리질문을 누르지 않고 말로 물었다(Agent 의 followup.matched).
-   * 누른 것과 똑같이 질문 목록에 올리고 "물었음"으로 표시한다.
-   * 저장은 마이크를 보내는 단말 하나만 한다(여러 단말이 동시에 올려 질문이 겹치지 않게). 나머지는 잠시 뒤 목록을 다시 읽는다.
+   * 면접위원이 추천된 꼬리 질문을 누르지 않고 말로 물었다(Agent 의 followup.matched).
+   * 누른 것과 똑같이 질문 목록에 올리고 "물었음"으로 표시한다. 마이크를 맡은 단말(메인 면접위원)만 이 일을 하고, 그 사람의 목록에만 올라간다(위의 onEvent).
    */
   async function onFollowUpSpoken(e) {
     const item = state.followUps.flatMap((g) => g.items).find((f) => String(f.id) === String(e.id))
-    if (!item) return
+    if (!item || !audioOwner.value) return
     try {
-      if (!audioOwner.value) {
-        item.used = true
-        setTimeout(async () => {
-          if (!disposed) state.questions = (await interviewApi.questions(interviewId)).items
-        }, 1500)
-        return
-      }
       const q = (await adoptFollowUp(item)) || state.questions.find((x) => x.text === item.text)
       if (q && !q.asked) await toggleAsked(q)
     } catch {
-      /* 자동 채택이 실패해도 면접은 계속된다. 면접관이 눌러서 올릴 수 있다 */
+      /* 자동 채택이 실패해도 면접은 계속된다. 면접위원이 눌러서 올릴 수 있다 */
     }
   }
 
@@ -174,5 +190,5 @@ export function useRoom(interviewId) {
     disconnect()
   })
 
-  return { state, room, connection, audioOwner, load, connect, disconnect, sendAudio, send, setRole, fixSpeaker, toggleAsked, addQuestion, adoptFollowUp }
+  return { state, room, connection, audioOwner, audioFree, takeOverAudio, load, connect, disconnect, sendAudio, send, setRole, fixSpeaker, toggleAsked, adoptFollowUp }
 }

@@ -1,0 +1,19 @@
+<script setup>
+// 경력: 탭 셋(지원자 · 질문, 면접 일정, 면접 평가). 2026-11-26 사용자 결정.
+// 신입 화면(features/newgrad)과 같은 틀이다. 탭은 주소의 ?tab= 에 남긴다(없으면 지원자 · 질문).
+// 경력은 엑셀을 올리지 않고 채용 시스템에서 API로 지원자 정보를 가져온다. 면접 일정도 그때 함께 들어온다(2026-11-27).
+// 면접 평가 탭에는 평가 입력이 없다. 끝난 면접마다 AI 리포트가 만들어졌는지, 면접위원에게 메일이 갔는지 본다(4차 미팅: 시스템 안의 평가 기능 제외).
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+import ApplicantsTab from './ApplicantsTab.vue'
+import ScheduleTab from './ScheduleTab.vue'
+import ReportTab from './ReportTab.vue'
+
+const route = useRoute()
+const TAB = { applicants: ApplicantsTab, schedule: ScheduleTab, report: ReportTab }
+const tab = computed(() => (TAB[route.query.tab] ? String(route.query.tab) : 'applicants'))
+</script>
+
+<template>
+  <component :is="TAB[tab]" :key="tab" />
+</template>

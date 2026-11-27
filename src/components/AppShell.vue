@@ -1,18 +1,15 @@
 <script setup>
-// 로그인 뒤의 공통 틀: 왼쪽 좁은 메뉴 + 위쪽 채용 선택 줄. 면접 방과 로그인 화면은 이 틀을 쓰지 않는다(meta.bare).
-import { computed, defineAsyncComponent, onMounted } from 'vue'
+// 로그인 뒤의 공통 틀: 왼쪽 좁은 메뉴 + 위쪽 줄. 로그인 화면은 이 틀을 쓰지 않는다(meta.bare).
+// 개발팀 interview-frontend 의 AppShell.vue 에서 가져왔다. 바꾼 것: 메뉴 목록, 역할 이름(면접위원), 위쪽 줄의 신입/경력 탭은 아직 가져오지 않음.
+import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { CalendarClock, Users, GitBranch, Library, LayoutDashboard, Moon, Sun, LogOut, FlaskConical } from 'lucide-vue-next'
+import { GraduationCap, Briefcase, Bot, Drama, LayoutGrid, Moon, Sun, LogOut, FlaskConical } from 'lucide-vue-next'
 import SystemStatusChip from './SystemStatusChip.vue'
 import { useAuth } from '@/stores/auth.js'
 import { useUi } from '@/stores/ui.js'
-import { isMock } from '@/api/http.js'
-import { has } from '@/lib/features.js'
-import { TRACK } from '@/lib/labels.js'
-import { initials } from '@/lib/format.js'
-
-// 시연용 빌드에서만: 몇 주 차 목업인지와 달라진 것을 보여 주는 버튼
-const DemoChangelog = isMock && import.meta.env.VITE_DEMO_GUIDE === 'on' ? defineAsyncComponent(() => import('./DemoChangelog.vue')) : null
+import { isMock } from '@/api/index.js'
+import { ROLE, labelOf } from '@/lib/labels.js'
+import { initials, mdOf } from '@/lib/format.js'
 
 const auth = useAuth()
 const ui = useUi()
@@ -20,22 +17,23 @@ const route = useRoute()
 const router = useRouter()
 
 // 메뉴를 더할 때 여기에 한 줄. match는 이 메뉴가 켜져 보일 라우트 이름들.
-// admin: true인 메뉴는 관리자에게만 보인다.
+// admin: true 는 관리자에게만, interviewer: true 는 면접위원에게만 보인다.
+// 2026-11-26 사용자 요청으로 모든 메뉴를 지운 뒤 관리자 메뉴 다섯 개를 넣었다. 2026-11-27 면접위원 메뉴 둘(신입 · 경력)을 넣었다.
+// 면접위원의 신입 · 경력은 관리자의 것과 이름 · 아이콘이 같고 화면이 다르다(내가 들어가는 면접만 보인다).
 const allNav = [
-  { to: { name: 'today' }, label: '오늘', icon: CalendarClock, match: ['today', 'prep', 'review'] },
-  { to: { name: 'candidates' }, label: '면접자', icon: Users, match: ['candidates', 'candidate'] },
-  { to: { name: 'pipeline' }, label: '진행 현황', icon: GitBranch, match: ['pipeline'], feature: 'pipeline' },
-  { to: { name: 'bank' }, label: '질문 은행', icon: Library, match: ['bank'], feature: 'questionBank' },
-  { to: { name: has('operations') ? 'admin' : 'admin-setup' }, label: '관리', icon: LayoutDashboard, match: ['admin', 'admin-setup', 'admin-quality', 'admin-interviewers', 'admin-calendar', 'admin-personas', 'admin-models', 'admin-system'], admin: true },
+  { to: { name: 'newgrad' }, label: '신입', icon: GraduationCap, match: ['newgrad'], admin: true },
+  { to: { name: 'experienced' }, label: '경력', icon: Briefcase, match: ['experienced'], admin: true },
+  { to: { name: 'agent' }, label: '에이전트 관리', icon: Bot, match: ['agent', 'agent-detail'], admin: true },
+  { to: { name: 'personas' }, label: '페르소나', icon: Drama, match: ['personas'], admin: true },
+  { to: { name: 'admin' }, label: '시스템 관리', icon: LayoutGrid, match: ['admin'], admin: true },
+  { to: { name: 'iv-newgrad' }, label: '신입', icon: GraduationCap, match: ['iv-newgrad', 'group-room'], interviewer: true },
+  { to: { name: 'iv-experienced' }, label: '경력', icon: Briefcase, match: ['iv-experienced', 'prep', 'room', 'review'], interviewer: true },
 ]
-// feature 가 있는 메뉴는 주차별 목업에서 그 주차부터 보인다(lib/features.js)
-const nav = computed(() => allNav.filter((item) => (!item.admin || auth.isAdmin) && (!item.feature || has(item.feature))))
+// 면접위원의 권한 만료일(로그인할 때 받은 값). 관리자는 없다
+const grantUntil = computed(() => mdOf(auth.user?.grant?.expiresOn))
+const grantTip = computed(() => (grantUntil.value ? `면접위원 권한은 맡은 마지막 면접일 3일 뒤인 ${grantUntil.value}까지입니다. 그다음 날 0시에 회수됩니다.` : ''))
+const nav = computed(() => allNav.filter((item) => (!item.admin || auth.isAdmin) && (!item.interviewer || !auth.isAdmin)))
 const active = (item) => item.match.includes(route.name)
-// 신입/경력 탭은 목록 화면에서만 보인다. 면접 한 건의 화면(면접 전·후, 면접자 상세)에서는 숨긴다.
-const showTrackTabs = computed(() => ['today', 'candidates', 'pipeline'].includes(route.name) || String(route.name).startsWith('admin'))
-const TRACK_TAB = { NEW_GRAD: '신입 공채', EXPERIENCED: '경력 채용' }
-
-onMounted(() => ui.loadRecruitments().catch((e) => ui.fail(e)))
 
 async function logout() {
   await auth.logout()
@@ -46,7 +44,7 @@ async function logout() {
 <template>
   <div class="flex h-screen overflow-hidden">
     <aside class="flex w-[76px] shrink-0 flex-col items-center border-r border-line bg-sunken/50 py-3">
-      <RouterLink :to="{ name: 'today' }" class="mb-4 flex h-9 w-9 items-center justify-center rounded-md bg-brand text-[0.84rem] font-extrabold tracking-tight text-white dark:text-[#0d0f16]" aria-label="DSInterview 홈">
+      <RouterLink :to="{ name: auth.home }" class="mb-4 flex h-9 w-9 items-center justify-center rounded-md bg-brand text-[0.84rem] font-extrabold tracking-tight text-white dark:text-[#0d0f16]" aria-label="DSInterview 홈">
         DS
       </RouterLink>
       <nav class="flex flex-1 flex-col gap-1" aria-label="주 메뉴">
@@ -72,43 +70,15 @@ async function logout() {
       <header class="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-5">
         <span class="text-[1rem] font-extrabold tracking-[-0.02em]">DS<span class="text-brand">Interview</span></span>
         <span class="h-4 w-px bg-line" />
-        <template v-if="showTrackTabs && ui.tracks.length">
-          <div class="flex h-full items-stretch gap-1" role="tablist" aria-label="채용 구분">
-            <button
-              v-for="t in ui.tracks"
-              :key="t"
-              class="relative flex items-center gap-2 px-3 text-[0.95rem] font-bold transition-colors"
-              :class="t === ui.track ? 'text-ink' : 'text-faint hover:text-sub'"
-              role="tab"
-              :aria-selected="t === ui.track"
-              @click="ui.selectTrack(t)"
-            >
-              <span class="h-2 w-2 rounded-full" :class="t === 'NEW_GRAD' ? 'bg-brand' : 'bg-ok'" />
-              {{ TRACK_TAB[t] || TRACK[t]?.label }}
-              <span v-if="t === ui.track" class="absolute inset-x-0 bottom-0 h-0.5 bg-ink" />
-            </button>
-          </div>
-          <select
-            v-if="ui.trackRecruitments.length > 1"
-            class="input h-8 w-auto max-w-[260px] text-[0.88rem]"
-            aria-label="채용 선택"
-            :value="ui.recruitmentId"
-            @change="ui.selectRecruitment(Number($event.target.value))"
-          >
-            <option v-for="r in ui.trackRecruitments" :key="r.id" :value="r.id">{{ r.title }}</option>
-          </select>
-          <span v-else class="hidden text-[0.86rem] text-faint md:inline">{{ ui.recruitment?.title }}</span>
-        </template>
         <slot name="title" />
         <div class="ml-auto flex items-center gap-3">
-          <SystemStatusChip v-if="has('systemStatus')" />
-          <component :is="DemoChangelog" v-if="DemoChangelog" />
+          <SystemStatusChip />
           <span v-if="isMock" class="badge tone-warn" title="백엔드 없이 모의 데이터로 동작 중"><FlaskConical :size="13" />모의 데이터</span>
           <div class="flex items-center gap-2">
             <span class="flex h-8 w-8 items-center justify-center rounded-full bg-sunken text-[0.86rem] font-bold text-sub">{{ initials(auth.user?.name) }}</span>
             <div class="leading-tight">
               <p class="text-[0.9rem] font-semibold">{{ auth.user?.name }}</p>
-              <p class="text-[0.76rem] text-faint">{{ auth.user?.department }} · {{ auth.isAdmin ? '관리자' : '면접관' }}</p>
+              <p class="text-[0.76rem] text-faint" :title="grantTip">{{ auth.user?.department }} · {{ labelOf(ROLE, auth.user?.role) }}<template v-if="grantUntil"> · {{ grantUntil }}까지</template></p>
             </div>
           </div>
         </div>

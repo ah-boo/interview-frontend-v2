@@ -1,14 +1,13 @@
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import { CHANGELOG, weekOf } from './src/mocks/changelog.js'
 
-// 시연용 빌드(npm run build:demo): 스크립트·스타일·글꼴을 HTML 한 파일에 넣는다.
-// 파일은 주차 이름(interview-mockup-<week>.html)으로 남는다. 주차는 환경변수 VITE_DEMO_WEEK 로 받고
-// (scripts/build-mockups.mjs 가 주차마다 넣는다), 없으면 src/mocks/changelog.js 의 가장 최근 주차다.
-// 다른 주차의 파일은 지우지 않는다(emptyOutDir: false). 가장 최근 주차는 interview-mockup.html 로도 나온다.
+// 목업 빌드(npm run build:mockup): 스크립트·스타일·글꼴을 HTML 한 파일에 넣어 저장소 맨 위에 둔다.
 // 서버 없이 파일을 더블클릭해 열 수 있어야 하므로 바깥 파일을 하나도 참조하지 않는다.
-function singleFile(fileName, alsoAs) {
+// 개발팀 interview-frontend 의 vite.config.js 와 같은 방식이다(주차별 목업 부분만 뺐다).
+const MOCKUP_FILE = 'dsinterview-mockup-v2.html'
+
+function singleFile(fileName) {
   return {
     name: 'single-file',
     enforce: 'post',
@@ -32,26 +31,22 @@ function singleFile(fileName, alsoAs) {
       }
       html.source = out
       html.fileName = fileName
-      // 같은 내용을 고정된 이름으로도 남긴다(가장 최근 것을 찾기 쉽게)
-      if (alsoAs) this.emitFile({ type: 'asset', fileName: alsoAs, source: out })
     },
   }
 }
 
 export default defineConfig(({ mode }) => {
   const demo = mode === 'demo'
-  const week = weekOf(process.env.VITE_DEMO_WEEK).week
-  const latest = week === CHANGELOG[0].week
   return {
-    plugins: [vue(), demo && singleFile(`interview-mockup-${week}.html`, latest ? 'interview-mockup.html' : null)],
+    plugins: [vue(), demo && singleFile(MOCKUP_FILE)],
     resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
-    server: { port: 5173, strictPort: true },
-    test: { environment: 'jsdom', globals: true, include: ['src/**/*.test.js'] },
+    server: { port: 5173 },
     ...(demo && {
       base: './',
       publicDir: false,
       build: {
-        outDir: 'dist-demo',
+        // 저장소 맨 위(frontend 의 한 칸 위)에 파일 하나만 쓴다. 다른 파일은 지우지 않는다.
+        outDir: fileURLToPath(new URL('..', import.meta.url)),
         emptyOutDir: false,
         cssCodeSplit: false,
         assetsInlineLimit: 100 * 1024 * 1024,

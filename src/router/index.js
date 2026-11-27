@@ -1,31 +1,40 @@
-import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router'
+import { NavigationFailureType, createRouter, createWebHashHistory, createWebHistory, isNavigationFailure } from 'vue-router'
 import { useAuth } from '@/stores/auth.js'
-import { has } from '@/lib/features.js'
 
 // 화면을 더할 때: features/<기능>/<Page>.vue를 만들고 여기에 한 줄, components/AppShell.vue의 allNav에 한 줄.
+// meta.admin: 관리자만, meta.interviewer: 면접위원만. 실제 권한 검사는 백엔드가 한다.
+// 주소에 이어져 있지 않던 화면 파일 셋(오늘 · 채용 시즌 목록 · 자리 화면)은 2026-11-27 사용자 지시로 지웠다. 필요하면 git 기록에서 되살린다.
+
 const routes = [
   { path: '/login', name: 'login', component: () => import('@/features/auth/LoginPage.vue'), meta: { public: true, bare: true } },
-  { path: '/', name: 'today', component: () => import('@/features/today/TodayPage.vue') },
-  { path: '/candidates', name: 'candidates', component: () => import('@/features/candidates/CandidatesPage.vue') },
-  { path: '/candidates/:id', name: 'candidate', component: () => import('@/features/candidates/CandidateDetailPage.vue'), props: true },
-  { path: '/interviews/:id', name: 'prep', component: () => import('@/features/interview/PrepPage.vue'), props: true },
-  { path: '/interviews/:id/room', name: 'room', component: () => import('@/features/room/RoomPage.vue'), props: true, meta: { bare: true } },
-  { path: '/interviews/:id/review', name: 'review', component: () => import('@/features/review/ReviewPage.vue'), props: true },
-  { path: '/pipeline', name: 'pipeline', component: () => import('@/features/pipeline/PipelinePage.vue'), meta: { feature: 'pipeline' } },
-  // 관리(관리자 전용). 하위 탭은 features/admin/AdminTabs.vue의 표와 맞춘다.
-  { path: '/admin', name: 'admin', component: () => import('@/features/admin/OperationsPage.vue'), meta: { admin: true, feature: 'operations' } },
-  { path: '/admin/setup', name: 'admin-setup', component: () => import('@/features/admin/SetupPage.vue'), meta: { admin: true } },
-  { path: '/admin/quality', name: 'admin-quality', component: () => import('@/features/admin/QualityPage.vue'), meta: { admin: true, feature: 'quality' } },
-  { path: '/admin/interviewers', name: 'admin-interviewers', component: () => import('@/features/admin/InterviewersPage.vue'), meta: { admin: true, feature: 'interviewerStats' } },
-  { path: '/admin/calendar', name: 'admin-calendar', component: () => import('@/features/admin/CalendarPage.vue'), meta: { admin: true, feature: 'calendar' } },
-  { path: '/admin/personas', name: 'admin-personas', component: () => import('@/features/admin/PersonaPage.vue'), meta: { admin: true, feature: 'persona' } },
-  { path: '/admin/models', name: 'admin-models', component: () => import('@/features/admin/ModelPage.vue'), meta: { admin: true, feature: 'modelSwitch' } },
-  { path: '/admin/system', name: 'admin-system', component: () => import('@/features/admin/SystemStatusPage.vue'), meta: { admin: true, feature: 'systemStatus' } },
-  { path: '/question-bank', name: 'bank', component: () => import('@/features/bank/QuestionBankPage.vue'), meta: { feature: 'questionBank' } },
-  { path: '/:rest(.*)*', redirect: '/' },
+
+  // 관리자 메뉴(2026-11-26 사용자 요청: 신입, 경력, 에이전트 관리, 페르소나, 시스템 관리). 다섯 메뉴 모두 화면이 있다(페르소나 · 시스템 관리는 2026-11-27 기존 목업에서 가져옴).
+  { path: '/new-grad', name: 'newgrad', component: () => import('@/features/newgrad/NewGradPage.vue'), meta: { admin: true } },
+  { path: '/experienced', name: 'experienced', component: () => import('@/features/experienced/ExperiencedPage.vue'), meta: { admin: true } },
+  { path: '/agent', name: 'agent', component: () => import('@/features/agent/AgentListPage.vue'), meta: { admin: true } },
+  { path: '/agent/:id', name: 'agent-detail', component: () => import('@/features/agent/AgentDetailPage.vue'), props: true, meta: { admin: true } },
+  { path: '/personas', name: 'personas', component: () => import('@/features/personas/PersonaPage.vue'), meta: { admin: true } },
+  // 시스템 관리의 탭(사용자와 권한 · AI 모델 · 시스템 상태 · 질문 은행)은 ?tab= 으로 나눈다
+  { path: '/admin', name: 'admin', component: () => import('@/features/admin/AdminPage.vue'), meta: { admin: true } },
+
+  // 면접위원 메뉴(2026-11-27 사용자 결정: 신입 · 경력 둘로 나눈다). 관리자의 신입 · 경력과 주소가 다르다
+  { path: '/interviewer/new-grad', name: 'iv-newgrad', component: () => import('@/features/interviewer/NewGradPage.vue'), meta: { interviewer: true } },
+  { path: '/interviewer/experienced', name: 'iv-experienced', component: () => import('@/features/interviewer/ExperiencedPage.vue'), meta: { interviewer: true } },
+  // 신입 조 면접: 조의 지원자를 순번대로 넘기며 사전 리포트와 질문을 본다. 보고 있는 지원자는 ?applicant= 에 남긴다
+  { path: '/interviewer/new-grad/groups/:code', name: 'group-room', component: () => import('@/features/interviewer/GroupRoomPage.vue'), props: true, meta: { interviewer: true } },
+  // 경력 면접 하나: 사전 리포트(면접 전) → 면접 방(면접 중) → 면접 후. 주소와 이름은 개발팀 원본과 같다.
+  // 면접 방은 왼쪽 메뉴 없이 화면 전체를 쓴다(bare. 개발팀 원본과 같다)
+  { path: '/interviews/:id', name: 'prep', component: () => import('@/features/interviewer/PrepPage.vue'), props: true, meta: { interviewer: true } },
+  { path: '/interviews/:id/room', name: 'room', component: () => import('@/features/room/RoomPage.vue'), props: true, meta: { interviewer: true, bare: true } },
+  { path: '/interviews/:id/review', name: 'review', component: () => import('@/features/interviewer/ReviewPage.vue'), props: true, meta: { interviewer: true } },
+
+  // 주소 없이 열면 자기 역할의 처음 화면으로 간다(관리자: 신입, 면접위원: 신입)
+  { path: '/', redirect: () => (useAuth().isLoggedIn ? { name: useAuth().home } : { name: 'login' }) },
+  // 없는 주소는 처음 화면으로 보낸다. 주소에 붙어 있던 ?값과 #값은 버린다(처음 화면의 것이 아니다)
+  { path: '/:rest(.*)*', redirect: () => ({ path: '/', query: {}, hash: '' }) },
 ]
 
-// 파일로 여는 시연용 빌드(VITE_ROUTER=hash)는 서버가 없으므로 주소의 # 뒤로 화면을 구분한다
+// 파일로 여는 목업 빌드(VITE_ROUTER=hash)는 서버가 없으므로 주소의 # 뒤로 화면을 구분한다
 const history = import.meta.env.VITE_ROUTER === 'hash' ? createWebHashHistory() : createWebHistory()
 
 export const router = createRouter({ history, routes })
@@ -33,10 +42,16 @@ export const router = createRouter({ history, routes })
 router.beforeEach((to) => {
   const auth = useAuth()
   if (!to.meta.public && !auth.isLoggedIn) return { name: 'login', query: to.fullPath !== '/' ? { next: to.fullPath } : {} }
-  if (to.name === 'login' && auth.isLoggedIn) return { name: 'today' }
-  // 관리자 전용 화면. 실제 권한 검사는 백엔드가 한다.
-  if (to.meta.admin && !auth.isAdmin) return { name: 'today' }
-  // 주차별 목업에서 아직 보여 주지 않는 화면(lib/features.js). 그 밖의 빌드에서는 항상 통과한다.
-  if (to.meta.feature && !has(to.meta.feature)) return { name: to.meta.admin ? 'admin-setup' : 'today' }
+  if (to.name === 'login' && auth.isLoggedIn) return { name: auth.home }
+  // 자기 역할의 화면이 아니면 처음 화면으로 보낸다
+  if ((to.meta.admin && !auth.isAdmin) || (to.meta.interviewer && auth.isAdmin)) return { name: auth.home }
   return true
+})
+
+// 없는 주소나 자기 역할이 아닌 주소로 오면 처음 화면으로 보내는데, 그 화면이 이미 열려 있던 화면이면
+// 라우터가 "같은 화면"이라며 이동을 멈춰 주소창에 잘못된 주소가 그대로 남는다. 그때 주소를 지금 화면의 주소로 바로잡는다(2026-11-27 사용자 결정).
+router.afterEach((to, from, failure) => {
+  if (!failure || !isNavigationFailure(failure, NavigationFailureType.duplicated)) return
+  const href = router.resolve(router.currentRoute.value.fullPath).href
+  if (new URL(href, window.location.href).href !== window.location.href) window.history.replaceState(window.history.state, '', href)
 })

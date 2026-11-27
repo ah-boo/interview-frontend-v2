@@ -1,0 +1,243 @@
+<script setup>
+// 경력 > 지원자 · 질문: 채용 시스템에서 API로 지원자 정보를 가져오고, 가져온 지원자를 목록으로 본다.
+// 신입의 지원자 · 질문 탭(features/newgrad/ApplicantsTab.vue)과 같은 구성이다: 왼쪽 목록 + 오른쪽 380px 카드.
+// 다른 점: 엑셀 파일을 올리지 않는다. "지원자 정보 가져오기"를 누르면 서버가 채용 시스템을 불러 테이블 7개를 채운다. 면접 일정도 함께 들어온다(면접 일정 탭).
+// 목록에서 지원자마다 면접 질문이 제대로 만들어졌는지 보고, 필요한 지원자만 다시 만든다. 지원자를 누르면 사전 리포트와 만들어진 질문이 팝업으로 뜬다(2026-11-27 사용자 요청).
+// 질문은 화면에서 만들지 않는다. 정해진 때에 도는 자동 작업이 한꺼번에 만들고, 이 화면은 결과만 본다. 신입 탭과 같은 부품을 쓴다.
+// 첨부파일(2026-11-27 사용자 요청): 채용 시스템은 원본(워드 · PPT · PDF · 이미지 등)을 넘겨주고 우리 시스템이 글자를 뽑는다. 순서는 가져오기 → 추출 → 사전 리포트 → 질문이다. 목록의 "첨부파일" 칸에서 제대로 뽑혔는지 보고,
+//   확인이 필요한 지원자를 한꺼번에 다시 추출한다. 파일마다 뽑힌 글을 읽고 다시 추출하는 것은 지원자 팝업의 "첨부파일"에서 한다. 신입에는 없다(엑셀로 올린다).
+import { computed, onMounted, ref, watch } from 'vue'
+import { ChevronRight, CircleCheckBig, CircleOff, DatabaseZap, Lock, RefreshCw, ScanText, Users } from 'lucide-vue-next'
+import ExperiencedHead from './ExperiencedHead.vue'
+import CardHead from '@/components/CardHead.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import SearchBox from '@/components/SearchBox.vue'
+import FilterTabs from '@/components/FilterTabs.vue'
+import Pager from '@/components/Pager.vue'
+import StatStrip from '@/components/StatStrip.vue'
+import QuestionResultBadges from '@/components/QuestionResultBadges.vue'
+import QuestionStatusCard from '@/components/QuestionStatusCard.vue'
+import ApplicantQuestionDialog from '@/components/ApplicantQuestionDialog.vue'
+import AttachmentBadge from '@/components/AttachmentBadge.vue'
+import AttachmentStatusCard from './AttachmentStatusCard.vue'
+import { experiencedApi } from '@/api/index.js'
+import { useQuestionCheck } from '@/lib/question-check.js'
+import { useUi } from '@/stores/ui.js'
+import { md, mdhm } from '@/lib/format.js'
+import { APPLICANT_TYPE, labelOf } from '@/lib/labels.js'
+
+
+const ui = useUi()
+const sync = ref(null) // { items[{ table, name, rows }], lastSync, applicantCount }
+const list = ref({ items: [], total: 0 })
+const loaded = ref(false)
+const syncing = ref(false)
+const q = ref('')
+const type = ref('')
+const page = ref(0)
+const SIZE = 50
+
+const TYPE_TABS = [{ value: '', label: '전체' }, ...['PHD', 'CAREER', 'CAREER_PHD', 'CAREER_MASTER'].map((k) => ({ value: k, label: labelOf(APPLICANT_TYPE, k) }))]
+
+// ---- 면접 질문: 제대로 만들어졌는지 보고, 필요한 지원자만 다시 만든다(lib/question-check.js) ----
+const { summary, attachmentSummary, onlyCheck, busy, openId, detail, openIndex, open, close, prev, next, regenerateRow, regenerateOne, regenerateCheck, reextractOne, reextractCheck } = useQuestionCheck({
+  list, loadList, idOf: (a) => a.applicantId,
+  api: {
+    detail: experiencedApi.applicant, regenerate: experiencedApi.regenerateQuestions, regenerateCheck: experiencedApi.regenerateCheckQuestions,
+    reextract: experiencedApi.reextractAttachments, reextractCheck: experiencedApi.reextractCheckAttachments,
+  },
+})
+// "확인 필요만"은 질문이나 첨부파일에 확인이 필요한 지원자를 함께 거른다
+async function loadList() {
+  list.value = await experiencedApi.applicants({ q: q.value.trim(), applicantType: type.value, needsCheck: onlyCheck.value ? 'Y' : '', page: page.value, size: SIZE })
+}
+const checkCount = computed(() => list.value.checkCount || 0)
+async function reload() {
+  try {
+    sync.value = await experiencedApi.applicantSync()
+    await loadList()
+  } catch (e) {
+    ui.fail(e)
+  } finally {
+    loaded.value = true
+  }
+}
+onMounted(reload)
+// 검색 · 유형 · "확인 필요만"을 바꾸면 첫 쪽부터 다시 읽는다. 지원부서로 거르는 고르기는 지웠다(2026-11-27 사용자 지시). 지원부서는 목록의 칸에서 본다
+watch([q, type, () => onlyCheck.value], () => {
+  page.value = 0
+  loadList().catch((e) => ui.fail(e))
+})
+watch(page, () => loadList().catch((e) => ui.fail(e)))
+
+const total = computed(() => sync.value?.applicantCount || 0)
+// 면접일이 지난 지원자: 정보를 고칠 수 없다(이름 옆 자물쇠의 도움말)
+const closedTip = (a) => `면접일(${md(`${a.lastInterviewDate}T00:00:00`)})이 지나 고칠 수 없습니다`
+
+async function runSync() {
+  if (syncing.value) return
+  syncing.value = true
+  try {
+    sync.value = await experiencedApi.runApplicantSync()
+    page.value = 0
+    await loadList()
+    const s = sync.value.lastSync
+    // 면접일이 지난 지원자의 정보는 바꾸지 않는다(2026-11-27 사용자 결정)
+    ui.toast(`지원자 정보를 가져왔습니다. 지원자 ${s.applicants}명${s.added ? ` (새 지원자 ${s.added}명)` : ''}, 면접 일정 ${s.interviews}건.${s.kept ? ` 면접일이 지난 ${s.kept}명은 그대로 두었습니다.` : ''}`, 'ok')
+  } catch (e) {
+    ui.fail(e)
+  } finally {
+    syncing.value = false
+  }
+}
+
+const educationOf = (a) => (a.finalEducation ? `${a.finalEducation.level}${a.finalEducation.integratedPhd ? '(석박사통합)' : ''} · ${a.finalEducation.majorName}` : '')
+// 지원자마다 가져온 정보: [이름, 줄 수]
+const infoOf = (a) => [['학력', a.counts.education], ['근무', a.counts.work], ['연구', a.counts.research], ['어학 · 자격', a.counts.certificate], ['활동', a.counts.activity], ['첨부', a.counts.attachment]]
+
+const stats = computed(() => [
+  { label: '지원자', value: summary.value?.total ?? 0, unit: '명' },
+  { label: '질문 정상', value: summary.value?.ok ?? 0, unit: '명' },
+  { label: '질문 확인 필요', value: summary.value?.check ?? 0, unit: '명', tone: summary.value?.check ? 'text-bad' : '' },
+  { label: '첨부파일 확인 필요', value: attachmentSummary.value?.check ?? 0, unit: '명', tone: attachmentSummary.value?.check ? 'text-bad' : '' },
+  ...(summary.value?.running ? [{ label: '질문 만드는 중', value: summary.value.running, unit: '명', tone: 'text-brand' }] : []),
+  ...(attachmentSummary.value?.running ? [{ label: '첨부파일 추출 중', value: attachmentSummary.value.running, unit: '명', tone: 'text-brand' }] : []),
+])
+// 확인이 필요한 면접 종류의 까닭(첫 번째 것)
+const reasonOf = (a) => a.questions.find((x) => x.check)?.reason || ''
+// 정보 가운데 줄이 있는 것의 수와 없는 것의 이름
+const infoSummary = (a) => {
+  const all = infoOf(a)
+  const missing = all.filter((x) => !x[1]).map((x) => x[0])
+  return { have: all.length - missing.length, all: all.length, missing, title: `${all.map((x) => `${x[0]} ${x[1]}`).join(' · ')}${missing.length ? ` (없음: ${missing.join(', ')})` : ''}` }
+}
+</script>
+
+<template>
+  <div class="space-y-4">
+    <ExperiencedHead tab="applicants">
+      <template #actions>
+        <div class="flex flex-wrap items-center justify-end gap-2">
+        <button v-if="summary?.check" type="button" class="btn" :disabled="busy" title="질문이 정상적으로 만들어지지 않은 지원자 모두의 질문을 다시 만듭니다" @click="regenerateCheck"><RefreshCw :size="16" />질문 {{ summary.check }}명 다시 만들기</button>
+        <button v-if="attachmentSummary?.check" type="button" class="btn" :disabled="busy" title="첨부파일의 글자가 제대로 추출되지 않은 지원자 모두의 첨부파일을 다시 추출합니다" @click="reextractCheck"><ScanText :size="16" />첨부파일 {{ attachmentSummary.check }}명 다시 추출</button>
+        <button class="btn" :class="{ 'btn-primary': loaded && !total }" :disabled="!sync || syncing" @click="runSync">
+          <RefreshCw :size="16" :class="{ 'animate-spin': syncing }" />{{ syncing ? '가져오는 중…' : '지원자 정보 가져오기' }}
+        </button>
+        </div>
+      </template>
+    </ExperiencedHead>
+
+    <StatStrip v-if="total" :items="stats" />
+
+    <!-- 목록의 열이 넓어 화면이 1400px보다 좁으면 오른쪽 카드를 목록 아래로 내린다(좁은 칸에서 표가 찌그러지지 않게) -->
+    <div class="grid items-start gap-4 min-[1400px]:grid-cols-[minmax(0,1fr)_380px]">
+      <section class="card min-w-0">
+        <div class="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
+          <SearchBox v-model="q" placeholder="이름 또는 지원자ID" style="width: 170px" />
+          <FilterTabs v-model="type" :options="TYPE_TABS" label="유형" />
+          <button type="button" class="btn btn-sm" :aria-pressed="onlyCheck" :class="onlyCheck ? 'border-brand text-brand' : ''" :disabled="!checkCount && !onlyCheck" title="질문이나 첨부파일에 확인이 필요한 지원자만 봅니다" @click="onlyCheck = !onlyCheck">확인 필요만<span v-if="checkCount" class="tabular-nums">{{ checkCount }}</span></button>
+          <span class="ml-auto pr-1 text-[0.88rem] tabular-nums text-faint">{{ list.total }}명</span>
+        </div>
+
+        <template v-if="list.items.length">
+          <table class="w-full">
+            <thead>
+              <tr class="border-b border-line">
+                <th class="th w-[128px] whitespace-nowrap">지원자</th>
+                <th class="th w-[140px] whitespace-nowrap">유형 · 지원부서</th>
+                <th class="th w-[136px] whitespace-nowrap">학력 · 대표 경력</th>
+                <th class="th w-[88px] whitespace-nowrap">가져온 정보</th>
+                <th class="th w-[76px] whitespace-nowrap">첨부파일</th>
+                <th class="th whitespace-nowrap">질문</th>
+                <th class="th w-9" />
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="a in list.items" :key="a.applicantId" class="row-line cursor-pointer" tabindex="0" :title="a.closed ? `${closedTip(a)}. 눌러서 사전 리포트와 면접 질문, 첨부파일 보기` : '눌러서 사전 리포트와 면접 질문, 첨부파일 보기'" @click="open(a)" @keydown.enter="open(a)">
+                <td class="td">
+                  <span class="flex items-center gap-1 whitespace-nowrap font-semibold">{{ a.name }}<Lock v-if="a.closed" :size="12" class="shrink-0 text-faint" :aria-label="closedTip(a)" /></span>
+                  <span class="block whitespace-nowrap text-[0.84rem] tabular-nums text-faint">{{ a.applicantId }}</span>
+                </td>
+                <td class="td">
+                  <span class="block whitespace-nowrap">{{ labelOf(APPLICANT_TYPE, a.applicantType) }}</span>
+                  <span class="block max-w-[116px] truncate text-[0.84rem] text-faint" :title="a.applyDeptName">{{ a.applyDeptName }}</span>
+                </td>
+                <td class="td">
+                  <span v-if="a.finalEducation" class="block max-w-[112px] truncate" :title="educationOf(a)">{{ educationOf(a) }}</span>
+                  <span v-else class="block text-[0.86rem] text-faint">학력 없음</span>
+                  <span v-if="a.mainCareer" class="block max-w-[112px] truncate text-[0.84rem] text-faint" :title="`${a.mainCareer.companyName} · ${a.mainCareer.jobDuty}`">{{ a.mainCareer.companyName }} · {{ a.mainCareer.jobDuty }}{{ a.mainCareer.employed ? ' (재직 중)' : '' }}</span>
+                  <span v-else class="block text-[0.84rem] text-faint">근무경력 없음</span>
+                </td>
+                <td class="td whitespace-nowrap text-[0.86rem] tabular-nums" :title="infoSummary(a).title">
+                  <span class="block text-sub">{{ infoSummary(a).have }} / {{ infoSummary(a).all }}가지</span>
+                  <span class="block text-[0.82rem] text-faint">{{ infoSummary(a).missing.length ? `${infoSummary(a).missing.length}가지 없음` : '모두 있음' }}</span>
+                </td>
+                <td class="td"><AttachmentBadge :info="a.attachments" /></td>
+                <td class="td">
+                  <QuestionResultBadges :items="a.questions" />
+                  <button v-if="a.questionState === 'CHECK'" type="button" class="btn btn-sm mt-1 h-7 px-2 text-[0.82rem]" :disabled="busy" :title="`${reasonOf(a)} 눌러서 확인이 필요한 면접 종류의 질문을 다시 만듭니다`" @click.stop="regenerateRow(a)"><RefreshCw :size="13" />다시 만들기</button>
+                </td>
+                <td class="td text-faint"><ChevronRight :size="17" /></td>
+              </tr>
+            </tbody>
+          </table>
+          <Pager v-model:page="page" :size="SIZE" :total="list.total" unit="명" />
+        </template>
+        <template v-else-if="loaded">
+          <EmptyState v-if="total && onlyCheck && !q && !type" title="확인이 필요한 지원자가 없습니다" hint="모든 지원자의 질문이 정상적으로 만들어졌고, 첨부파일의 글자도 모두 추출됐습니다.">
+            <template #icon><CircleCheckBig :size="22" /></template>
+          </EmptyState>
+          <EmptyState v-else-if="total" title="찾는 지원자가 없습니다" hint="이름이나 지원자ID, 유형을 다시 확인해 주세요.">
+            <template #icon><Users :size="22" /></template>
+          </EmptyState>
+          <EmptyState v-else title="가져온 지원자가 없습니다" hint="지원자 정보 가져오기를 눌러 채용 시스템에서 경력 지원자 정보를 가져와 주세요.">
+            <template #icon><Users :size="22" /></template>
+            <button type="button" class="btn btn-primary" :disabled="syncing" @click="runSync"><RefreshCw :size="16" :class="{ 'animate-spin': syncing }" />{{ syncing ? '가져오는 중…' : '지원자 정보 가져오기' }}</button>
+          </EmptyState>
+        </template>
+        <p v-if="list.items.length" class="border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">‘지원자 기본’에 있는 지원자가 목록에 나옵니다. ‘가져온 정보’는 나머지 여섯 정보 가운데 그 지원자의 줄이 있는 정보의 수입니다(마우스를 올리면 줄 수가 보입니다). 대표 경력은 근무경력 가운데 대표경력으로 표시된 줄입니다. ‘첨부파일’은 글자를 추출한 첨부파일의 수이고, 잘못 추출된 파일이 있으면 ‘확인 n’으로 나옵니다. ‘질문’은 면접 종류마다 만들어진 질문의 수이고, 지원자를 누르면 사전 리포트와 질문, 첨부파일에서 추출된 글이 보입니다.</p>
+      </section>
+
+      <div class="flex flex-col gap-4">
+      <QuestionStatusCard v-if="total" :summary="summary" />
+      <AttachmentStatusCard v-if="total" :summary="attachmentSummary" />
+      <section class="card">
+        <CardHead :icon="DatabaseZap" title="가져온 지원자 정보"><span v-if="sync" class="text-[0.86rem] tabular-nums text-faint">{{ sync.items.length }}가지</span></CardHead>
+        <div v-if="sync" class="space-y-3 p-4">
+          <p class="flex items-center gap-2 text-[0.95rem]">
+            <template v-if="syncing"><RefreshCw :size="17" class="animate-spin text-brand" />채용 시스템에서 가져오는 중입니다…</template>
+            <template v-else-if="sync.lastSync"><CircleCheckBig :size="17" class="text-ok" />지원자 {{ sync.applicantCount }}명의 정보를 가져왔습니다</template>
+            <template v-else><CircleOff :size="17" class="text-faint" />아직 가져온 적이 없습니다</template>
+          </p>
+          <p class="text-[0.86rem] leading-relaxed text-sub">경력 지원자 정보는 엑셀로 올리지 않고 채용 시스템에서 가져옵니다. 면접 일정도 함께 들어옵니다. 지원자는 지원자ID로 찾습니다.</p>
+          <ul class="divide-y divide-line rounded-md bg-sunken text-[0.88rem]">
+            <li v-for="t in sync.items" :key="t.table" class="flex items-center justify-between gap-3 px-3 py-2">
+              <span class="font-semibold" :class="sync.lastSync ? '' : 'text-faint'">{{ t.name }}</span>
+              <span v-if="sync.lastSync" class="tabular-nums text-sub">{{ t.rows.toLocaleString() }}건</span>
+              <span v-else class="text-faint">가져오지 않음</span>
+            </li>
+          </ul>
+          <p v-if="sync.lastSync" class="text-[0.86rem] tabular-nums text-sub">마지막으로 가져온 때 {{ mdhm(sync.lastSync.at) }} · {{ sync.lastSync.by }}</p>
+          <p class="text-[0.78rem] leading-snug text-faint">다시 가져오면 채용 시스템의 지금 내용으로 바뀝니다. 면접일이 지난 지원자(이름 옆 자물쇠)의 정보는 바뀌지 않습니다. 이 화면에서는 지원자 정보를 고치지 않습니다.</p>
+        </div>
+      </section>
+      </div>
+    </div>
+
+    <ApplicantQuestionDialog
+      v-if="openId"
+      :detail="detail"
+      :sub="detail ? `${detail.applicant.applicantId} · ${detail.applicant.applyDeptName}` : ''"
+      :index="page * SIZE + Math.max(0, openIndex)"
+      :total="list.total"
+      :can-prev="openIndex > 0"
+      :can-next="openIndex >= 0 && openIndex < list.items.length - 1"
+      :busy="busy"
+      @prev="prev"
+      @next="next"
+      @regenerate="regenerateOne"
+      @reextract="reextractOne"
+      @close="close"
+    />
+  </div>
+</template>

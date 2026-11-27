@@ -1,11 +1,16 @@
-// 방의 화면 상태와, Agent 이벤트(API 명세 3.2)를 그 상태에 반영하는 순수 함수.
-// 화면·소켓과 떨어져 있어 단위 테스트가 쉽다: room-state.test.js
+// 방의 화면 상태와, Agent 이벤트(API 명세 3.2)를 그 상태에 반영하는 순수 함수. 화면 · 소켓과 떨어져 있다.
+// 가져온 곳: 개발팀 interview-frontend 의 features/room/room-state.js.
+// 바꾼 것:
+//   - 추천한 꼬리 질문에 출처(origin: PREPARED 미리 만든 질문 · ANSWER 답변에서 만듦)가 붙는다(기존 목업의 규칙. 제안 값).
+//   - questionTree: 미리 만든 예상 꼬리 질문을 추천해서 채택하면 그 질문이 가지로 나타나므로, 같은 글의 추천을 한 번 더 그리지 않는다.
+//   - 같은 발화에 추천이 두 번 오면(자동 추천 뒤에 "꼬리 질문 지금 만들기") 앞의 추천을 지우지 않고 둘 다 둔다(기존 목업: 앞서 추천한 것은 숫자 없이 남는다).
+//   - 안내 글의 낱말(꼬리 질문). 단위 테스트 파일(room-state.test.js)은 가져오지 않았다(목업에 테스트 도구가 없다).
 
 export function createRoomState() {
   return {
     utterances: [], // seq 오름차순
     partial: null, // { seq, text }
-    followUps: [], // [{ basedOnSeq, items: [{ id, text, rationale, used, spoken }] }] 최신이 앞. spoken = 말로 물어 자동 채택됨
+    followUps: [], // [{ basedOnSeq, items: [{ id, text, rationale, origin, used, spoken }] }] 최신이 앞. spoken = 말로 물어 자동 채택됨
     questions: [],
     lastMatchedQuestionId: null,
     status: { stt: 'OK', llm: 'OK', queueDepth: 0, audioConnected: false },
@@ -14,7 +19,7 @@ export function createRoomState() {
   }
 }
 
-const MAX_FOLLOW_UP_GROUPS = 6
+const MAX_FOLLOW_UP_GROUPS = 12
 
 export function upsertUtterance(state, u) {
   const i = state.utterances.findIndex((x) => x.seq === u.seq)
@@ -58,14 +63,17 @@ export function applyEvent(state, e) {
       state.lastMatchedQuestionId = e.questionId
       break
     }
-    case 'followup.suggested':
+    case 'followup.suggested': {
+      // 같은 묶음이 다시 오면(재접속) 바꿔 끼우고, 같은 발화의 다른 묶음은 그대로 둔다
+      const ids = new Set(e.items.map((x) => String(x.id)))
       state.followUps = [
         { basedOnSeq: e.basedOnSeq, items: e.items.map((x) => ({ ...x, used: false })) },
-        ...state.followUps.filter((g) => g.basedOnSeq !== e.basedOnSeq),
+        ...state.followUps.filter((g) => !g.items.some((x) => ids.has(String(x.id)))),
       ].slice(0, MAX_FOLLOW_UP_GROUPS)
       break
+    }
     case 'followup.matched': {
-      // 면접관이 제안된 꼬리질문을 말로 물었다. 표시만 남기고, 질문 목록에 올리는 일은 use-room.js 가 한다.
+      // 면접위원이 추천된 꼬리 질문을 말로 물었다. 표시만 남기고, 질문 목록에 올리는 일은 use-room.js 가 한다.
       const item = state.followUps.flatMap((g) => g.items).find((x) => String(x.id) === String(e.id))
       if (item) Object.assign(item, { spoken: true, spokenAtSeq: e.seq })
       break
@@ -84,14 +92,14 @@ export function applyEvent(state, e) {
 }
 
 /**
- * 모델 상태(status 이벤트의 stt·llm)를 면접관에게 보여 줄 문장으로 바꾼다. 알릴 것이 없으면 ''.
- * 상태가 풀릴 때까지 계속 떠 있어야 하는 안내다: 왜 글이나 꼬리질문이 안 나오는지, 그동안 무엇을 하면 되는지.
+ * 모델 상태(status 이벤트의 stt·llm)를 면접위원에게 보여 줄 문장으로 바꾼다. 알릴 것이 없으면 ''.
+ * 상태가 풀릴 때까지 계속 떠 있어야 하는 안내다: 왜 글이나 꼬리 질문이 안 나오는지, 그동안 무엇을 하면 되는지.
  */
 export function statusNotice(status) {
   const stt = status?.stt
   const llm = status?.llm
   if (stt === 'DOWN') return '음성 인식이 멈췄습니다. 음성은 계속 받고 있어 면접 뒤에 글로 바뀝니다. 그동안 메모를 써 주세요.'
-  if (llm === 'DOWN') return '꼬리질문 제안과 문장 다듬기가 멈췄습니다. 전사와 준비한 질문은 그대로 쓸 수 있습니다.'
+  if (llm === 'DOWN') return '꼬리 질문 추천과 문장 다듬기가 멈췄습니다. 받아 적기와 준비한 질문은 그대로 쓸 수 있습니다.'
   if (stt === 'DEGRADED') return '음성 인식이 밀리고 있습니다. 글이 평소보다 늦게 나타납니다.'
   return ''
 }
@@ -108,12 +116,12 @@ export function groupTurns(utterances) {
 }
 
 /**
- * 질문과 꼬리질문을 나무 모양으로 묶는다(면접 방 가운데 칸). 꼬리질문은 그것이 나온 질문 아래에 가지로 붙는다.
+ * 질문과 꼬리 질문을 나무 모양으로 묶는다(면접 방 가운데 칸). 꼬리 질문은 그것이 나온 질문 아래에 가지로 붙는다.
  *
  * - 줄기: 부모가 없는 질문(준비된 질문, 직접 추가한 질문).
- * - 가지 ①: parentQuestionId 가 다른 질문을 가리키는 질문(면접 전에 만든 예상 꼬리질문).
- * - 가지 ②: 면접 중 제안된 꼬리질문. 제안의 근거가 된 발화(basedOnSeq) 바로 전에 물은 질문 아래에 붙인다.
- *   그 질문이 채택한 꼬리질문이면 그 아래에 한 단계 더 들어간다(꼬리의 꼬리).
+ * - 가지 ①: parentQuestionId 가 다른 질문을 가리키는 질문(면접 전에 만든 예상 꼬리 질문).
+ * - 가지 ②: 면접 중 제안된 꼬리 질문. 제안의 근거가 된 발화(basedOnSeq) 바로 전에 물은 질문 아래에 붙인다.
+ *   그 질문이 채택한 꼬리 질문이면 그 아래에 한 단계 더 들어간다(꼬리의 꼬리).
  *   채택해서 질문 목록에 올라간 것(같은 글의 FOLLOW_UP 질문)은 제안 대신 그 질문을 보여 준다.
  * - 어디에도 붙지 못한 것은 loose 로 돌려준다.
  *
@@ -170,10 +178,16 @@ export function questionTree(questions, followUps, utterances = []) {
     return best ? byId.get(best.id) : null
   }
 
-  // 오래된 제안부터 붙여야 화면에서 시간 순서가 되고, 채택한 꼬리질문이 그 뒤의 제안보다 먼저 자리를 잡는다(followUps 는 최신이 앞)
+  // 오래된 제안부터 붙여야 화면에서 시간 순서가 되고, 채택한 꼬리 질문이 그 뒤의 제안보다 먼저 자리를 잡는다(followUps 는 최신이 앞)
   ;[...followUps].reverse().forEach((g) => {
     const parent = askedBefore(g.basedOnSeq)
     g.items.forEach((f) => {
+      // 미리 만든 예상 꼬리 질문을 추천해서 채택했으면 그 질문이 이미 가지로 자리 잡았다. 추천을 한 번 더 그리지 않는다
+      const placed = f.used && visible.find((x) => x.parentQuestionId && x.text === f.text && byId.has(x.id))
+      if (placed) {
+        if (f.spoken) byId.get(placed.id).node.spoken = true
+        return
+      }
       const q = adopted.find((x) => x.text === f.text && !byId.has(x.id))
       if (q && parent) attach(parent, { q, spoken: !!f.spoken })
       else if (q) {

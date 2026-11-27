@@ -1,64 +1,155 @@
 // 모의 백엔드. src/api/http.js가 VITE_API_MODE=mock일 때 여기를 부른다.
 // 경로와 응답 모양은 API 명세와 같게 유지한다. 엔드포인트를 더하면 routes 배열에 한 줄을 더한다.
+// 개발팀 interview-frontend 의 mocks/server.js 와 같은 구조다. 목업에는 가져온 화면이 쓰는 경로만 둔다.
+// 예외: /recruitments · /interviews · /me 와 그 견본(db.recruitments · candidates · interviews)은 지금 부르는 화면이 없지만 명세에 있는 경로라 남겨 두었다.
 import { ApiError } from '@/api/http.js'
 import * as D from './data.js'
-import { adminRoutes } from './admin.js'
-import { has } from '@/lib/features.js'
+import { questionTypeSeeds } from './question-types.js'
+import * as NG from './newgrad.js'
+import * as EX from './experienced.js'
+// 엑셀 내려받기의 칸에 한국어 이름을 넣는다(실제로는 서버가 파일을 만들 때 같은 표를 쓴다)
+import { APPLICANT_TYPE, INTERVIEW_TYPE, labelOf } from '@/lib/labels.js'
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
-// 신입(대면) 면접은 실시간 기능을 쓰지 않는다(백엔드의 app.live.new-grad-enabled=false 와 같은 동작). 4주 차 목업부터.
-// 풀어서 보려면 VITE_NEW_GRAD_LIVE=on 으로 빌드한다.
-const liveLocked = (track) => has('feedback1118') && track === 'NEW_GRAD' && import.meta.env.VITE_NEW_GRAD_LIVE !== 'on'
 const clone = (x) => JSON.parse(JSON.stringify(x))
 
 // ---- 상태 (새로 고침하면 처음으로 돌아간다) ----
 const db = {
   me: null,
+  // 사용자. roleAt · roleBy: 역할을 정한 날과 정한 사람(시스템 관리 > 사용자와 권한)
+  users: [
+    ...D.users.map((u) => ({ ...u, roleAt: '2026-11-02T09:00:00', roleBy: '김서연' })),
+    // 지난 채용의 면접위원(견본). 마지막 면접일이 12일 전이라 권한이 회수됐다. 로그인하면 막힌다
+    { id: 8009, employeeNo: 'E1009', name: '배성훈', department: '공정개발팀', role: 'INTERVIEWER', jobCodes: [], roleAt: '2026-11-02T09:00:00', roleBy: '면접 일정', grant: (() => { const last = ymdAdd(todayYmd(), -12); return { newGradLast: last, experiencedLast: null, lastDate: last, expiresOn: ymdAdd(last, 3) } })() },
+  ],
+  personas: clone(D.personas),
+  aiModels: { tasks: clone(D.aiModelTasks), history: [] },
+  bank: clone(D.questionBank),
+  recruitments: clone(D.recruitments),
   candidates: clone(D.candidates),
   interviews: clone(D.interviews),
-  briefings: new Map(),
-  questions: new Map(),
-  utterances: new Map(),
-  followUps: new Map(),
-  evaluations: new Map(),
-  reports: new Map(),
-  uploads: [],
-  jobs: new Map(),
-  bank: clone(D.questionBank),
-  personas: clone(D.personas),
-  questionFeedback: new Map(), // '면접 id:사용자 id' → 의견
-  aiModels: { tasks: clone(D.aiModelTasks), history: [] }, // 화면 시안: 작업별 모델과 바꾼 기록
+  agents: clone(D.agents),
+  agentPrep: new Map(), // 에이전트 id → { ban, banAt, banBy, items[질문 유형, 우선순위 순] }
+  agentFollowUp: new Map(), // 에이전트 id → 꼬리 질문 지침
+  agentReport: new Map(), // 에이전트 id → 리포트 작성 기준
+  // 신입: 테이블 이름 → { fileName, rows[], uploadedAt, uploadedBy }. 올리기 전에는 없다
+  newGradTables: {},
+  // 신입 면접 일정: APPLICANT | INTERVIEWER → { fileName, rows[], uploadedAt, uploadedBy }
+  newGradSchedule: {},
+  // 경력: 테이블 이름 → rows[]. 가져오기 전에는 비어 있다
+  expTables: {},
+  // 경력 지원자 정보를 마지막으로 가져온 기록 { at, by, applicants } | null
+  expApplicantSync: null,
+  // 경력: 면접 id → 리포트 · 메일 작업의 견본(언제 시작해 몇 번 실패하는지). 가져올 때 만든다
+  expJobs: new Map(),
+  expMyQuestions: new Map(), // 경력 면접 전에 면접위원이 다시 만든 질문: "면접ID:사번" → { personaId, reasons, note, at, round }
+  // 신입 조 면접: "조:접수번호:면접 종류:사번" → 그 면접위원이 질문을 다시 만든 기록 { personaId, reasons[], note, at, round }
+  ngMyQuestions: new Map(),
+  // 경력 면접 방: 면접 id → { id, interviewId, startedAt, endedAt, startedBy, endedBy, audioBy(마이크를 맡은 면접위원의 사번 = 메인 면접위원),
+  //   asked(사번 → 질문 id → { asked, askedAtSeq }), revealed(사번 → 추천해서 보이게 된 예상 꼬리 질문 id), adopted(사번 → [채택한 꼬리 질문]), utterances[], followUps[{ …, usedBy[사번] }] }
+  //   물었음 · 채택한 꼬리 질문은 면접위원마다 따로다(2026-11-27 사용자 결정). 받아 적은 대화와 꼬리 질문 추천은 모두가 같이 본다
+  // 면접위원이 면접 방을 열 때 만든다. 방이 없는 면접은 면접 시간으로 상태를 정한다(견본)
+  expRooms: new Map(),
+  // 경력 면접 방의 내 메모: "면접 id:사번" → { memo, savedAt }
+  expMemo: new Map(),
+  // 질문 다시 만들기 작업: "구분:지원자 번호:면접 종류" → { round(몇 번째 다시 만들기), startedAt, runMs, by }. 끝나는 때(startedAt + runMs)가 지나면 다시 만든 질문이 나온다
+  questionJobs: new Map(),
+  frozenQuestions: new Map(), // 잠긴 질문(면접일부터)을 굳힌 것: questionKey → 질문 목록
+  // 경력 첨부파일 다시 추출 작업: "지원자ID:순번" → { round, startedAt, runMs, by }. 끝나는 때가 지나면 다시 추출된 것으로 본다. 지원자 정보를 다시 가져오면 비운다
+  extractJobs: new Map(),
+  // 신입 평가위원조의 면접일: 조 → { date }. 화면에서 조를 고칠 때 적어 둔다(지원자를 모두 빼도 조의 날짜가 남게)
+  ngGroupMeta: new Map(),
 }
-let seq = 90000
+let seq = 9000
 const nextId = () => ++seq
 
-// 지금 로그인한 사람. 화면을 새로 읽으면 db.me가 사라지므로 브라우저에 남은 로그인 정보로 되찾는다.
+// ---- 면접위원 권한(2026-11-27 사용자 결정) ----
+// 면접위원은 신입 일정 파일(면접위원 파일)이나 경력 채용 시스템의 면접 일정에 들어오면 사용자로 저절로 추가되고 권한을 받는다.
+// 만료일 = 그 사람이 맡은 면접 가운데 마지막 면접일 + 3일(신입 · 경력을 합쳐 가장 늦은 날). 만료일 하루까지 쓰고 다음 날 0시에 거둔다.
+// 일정을 다시 올리거나 다시 가져오면 일정에 든 사람의 만료일을 새로 계산한다. 일정에서 빠진 사람은 앞서 받은 만료일을 그대로 둔다(임의).
+// 관리자는 이 규칙을 받지 않는다(기한 없음). 목업은 읽을 때마다 계산한다. 실제로는 일정을 받을 때 저장하고, 매일 0시에 만료된 권한을 거둔다.
+const GRANT_DAYS = 3
+function todayYmd() {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+function ymdAdd(ymd, n) {
+  const d = new Date(`${ymd}T00:00:00`)
+  d.setDate(d.getDate() + n)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+const ymdDot = (ymd) => { const d = new Date(`${ymd}T00:00:00`); return `${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')} (${'일월화수목금토'[d.getDay()]})` }
+const ymdDiff = (a, b) => Math.round((new Date(`${b}T00:00:00`) - new Date(`${a}T00:00:00`)) / 86400000)
+/** 지금 일정(신입 · 경력)에 든 면접위원에게 권한을 주고 만료일을 맞춘다. 사용자로 없으면 더한다 */
+function syncGrants() {
+  const found = new Map() // 사번 → { name, department, NEW_GRAD: 마지막 날, EXPERIENCED: 마지막 날 }
+  const put = (no, name, department, track, date) => {
+    if (!no || !date) return
+    const g = found.get(no) || { name, department }
+    if (!g[track] || g[track] < date) g[track] = date
+    found.set(no, g)
+  }
+  scheduleGroups().forEach((g) => g.interviewers.forEach((m) => put(m.employeeNo, m.name, m.department, 'NEW_GRAD', g.date)))
+  exRows('exp_interview').forEach((r) => r.interviewers.forEach((v) => put(v.employee_no, v.name, v.dept_name, 'EXPERIENCED', r.interview_date)))
+  found.forEach((g, no) => {
+    let u = db.users.find((x) => x.employeeNo === no)
+    if (!u) {
+      u = { id: nextId(), employeeNo: no, name: g.name, department: g.department, role: 'INTERVIEWER', jobCodes: [], roleAt: new Date().toISOString(), roleBy: '면접 일정' }
+      db.users.push(u)
+    }
+    const last = [g.NEW_GRAD, g.EXPERIENCED].filter(Boolean).sort().pop()
+    u.grant = { newGradLast: g.NEW_GRAD || null, experiencedLast: g.EXPERIENCED || null, lastDate: last, expiresOn: ymdAdd(last, GRANT_DAYS) }
+  })
+}
+/** 면접위원의 권한(관리자는 null). state: ACTIVE | SOON(만료일까지 3일 안) | REVOKED(만료일이 지남) | NONE(맡은 면접 없음) */
+function grantView(u) {
+  if (u.role !== 'INTERVIEWER') return null
+  const g = u.grant
+  if (!g) return { state: 'NONE', sources: [] }
+  const left = ymdDiff(todayYmd(), g.expiresOn)
+  const sources = [g.newGradLast && 'NEW_GRAD', g.experiencedLast && 'EXPERIENCED'].filter(Boolean)
+  return { ...g, sources, daysLeft: left, state: left < 0 ? 'REVOKED' : left <= GRANT_DAYS ? 'SOON' : 'ACTIVE' }
+}
+
 /** 관리자가 아니면 403(백엔드의 ADMIN 전용 경로와 같게) */
 function adminOnly() {
   if (me().role !== 'ADMIN') throw new ApiError(403, 'FORBIDDEN', '관리자만 할 수 있습니다.')
 }
 
+// 지금 로그인한 사람. 화면을 새로 읽으면 db.me가 사라지므로 브라우저에 남은 로그인 정보로 되찾는다.
 function me() {
   if (db.me) return db.me
+  let saved = null
   try {
-    const saved = JSON.parse(sessionStorage.getItem('iv.user') || 'null')
-    db.me = D.users.find((u) => u.id === saved?.id) || null
+    saved = JSON.parse(sessionStorage.getItem('iv.user') || 'null')
   } catch {
     /* 저장소를 못 쓰는 환경 */
   }
-  return db.me || D.users[0]
+  // 로그인 전(로그인 화면의 시스템 상태 확인 등)
+  if (!saved?.employeeNo) return db.users[0]
+  // 사번으로 찾는다(번호는 새로 고치면 다시 매겨진다). 일정으로 들어온 면접위원은 견본 일정을 다시 채운 뒤에 찾는다
+  let u = db.users.find((x) => x.employeeNo === saved.employeeNo)
+  if (!u && saved.role === 'INTERVIEWER') {
+    seedForInterviewer()
+    syncGrants()
+    u = db.users.find((x) => x.employeeNo === saved.employeeNo)
+  }
+  // 새로 고쳐 사라진 사용자(화면에서 추가한 관리자 등)는 다시 로그인하게 한다. 다른 사람(첫 사용자)으로 떨어뜨리지 않는다
+  if (!u) throw new ApiError(401, 'UNAUTHORIZED', '로그인 정보가 없습니다. 다시 로그인해 주세요.')
+  db.me = u
+  return u
 }
 const cand = (id) => db.candidates.find((c) => c.id === Number(id))
-const intv = (id) => {
-  const it = db.interviews.find((i) => i.id === Number(id))
-  if (!it) throw new ApiError(404, 'INTERVIEW_NOT_FOUND', '면접을 찾을 수 없습니다.')
-  return it
-}
-const byRoom = (roomId) => {
-  const it = db.interviews.find((i) => i.roomId === Number(roomId))
-  if (!it) throw new ApiError(404, 'ROOM_NOT_FOUND', '면접 방을 찾을 수 없습니다.')
-  return it
-}
+
+// ---- 페르소나 · 사용자 ----
+const personasOn = () => db.personas.filter((p) => p.enabled)
+/** 관리자가 적는 페르소나의 글 항목만 골라 다듬는다 */
+const personaFields = (b) => ({
+  description: (b.description || '').trim(), questionType: (b.questionType || '').trim(), followUpType: (b.followUpType || '').trim(),
+  fit: (b.fit || '').trim(), guard: (b.guard || '').trim(), tone: ['brand', 'ok', 'warn', 'bad', 'neutral'].includes(b.tone) ? b.tone : 'neutral',
+})
+/** 사용자 목록의 한 줄. me: 지금 로그인한 본인인가 */
+const userView = (u) => ({ id: u.id, employeeNo: u.employeeNo, name: u.name, department: u.department, role: u.role, roleAt: u.roleAt, roleBy: u.roleBy, grant: grantView(u), me: u.id === me().id })
 const userRef = (id, matchedBy = 'JD') => {
   const u = D.users.find((x) => x.id === id)
   return { id: u.id, name: u.name, matchedBy }
@@ -68,118 +159,1200 @@ function interviewView(it) {
   const c = cand(it.candidateId)
   return {
     id: it.id,
-    candidate: { id: c.id, name: c.name, applicantNo: c.applicantNo, jobTitle: c.jobTitle, ...(has('feedback1118') ? { applicantType: c.applicantType } : {}) },
+    candidate: { id: c.id, name: c.name, applicantNo: c.applicantNo, jobTitle: c.jobTitle },
     track: c.track, type: it.type, seq: it.seq, mode: it.mode, status: it.status,
     scheduledAt: it.scheduledAt, durationMinutes: it.durationMinutes,
-    liveEnabled: !liveLocked(c.track),
-    ...(has('persona') ? { persona: !personaOf(it) ? null : (({ id, name, tone, questionType, followUpType }) => ({ id, name, tone, questionType, followUpType }))(personaOf(it)) } : {}),
+    // 면접 AI를 쓰는지는 구분이 아니라 에이전트가 정한다(예전에는 신입은 쓰지 않는다고 박아 두었다)
+    liveEnabled: db.agents.some((a) => a.track === c.track && a.enabled && a.liveEnabled),
     interviewers: it.interviewerIds.map((id) => userRef(id)),
-    roomId: it.roomId, roomStatus: it.roomStatus,
-    // 신입은 실시간 녹음을 잠가 두어 대화 기록이 없고, 그래서 보고서도 없다
-    briefingStatus: it.briefingStatus, reportStatus: liveLocked(c.track) ? null : it.reportStatus,
-    // 보정본은 주차별 목업에서 그 주차부터 보인다(lib/features.js). 그 전에는 초안으로 보인다.
-    reportBasis: it.reportBasis === 'REFINED' && !has('refinedReport') ? 'LIVE' : it.reportBasis,
+    briefingStatus: it.briefingStatus,
+    reportStatus: c.track === 'NEW_GRAD' ? null : it.reportStatus,
+    reportBasis: it.reportBasis,
   }
 }
 
-/** 지금 차수(API 명세 2.10): 끝나지 않은 첫 면접, 없으면 마지막으로 완료된 면접. 취소된 면접은 세지 않는다. */
-function currentOf(its) {
-  return its.find((i) => i.status !== 'DONE' && i.status !== 'CANCELED') || [...its].reverse().find((i) => i.status === 'DONE') || null
+// ---- 신입 ----
+/** 올린 파일(목업은 내용을 읽지 않는다)에서 이름만 꺼내고 엑셀인지 본다 */
+function excelName(form) {
+  const file = form?.get?.('file')
+  const name = file?.name || ''
+  if (!/\.xlsx?$/i.test(name)) throw new ApiError(400, 'NOT_EXCEL', '엑셀 파일(.xlsx)만 올릴 수 있습니다.')
+  return name
 }
-/** 방(API 명세 2.10의 모양) */
-function roomView(it) {
-  const us = db.utterances.get(it.roomId) || []
+// edits · editedAt · editedBy: 올린 뒤 화면(면접 일정 탭)에서 고친 횟수와 마지막으로 고친 때 · 사람
+const uploadView = (u) => (u ? { fileName: u.fileName, rows: u.rows.length, uploadedAt: u.uploadedAt, uploadedBy: u.uploadedBy, edits: u.edits || 0, editedAt: u.editedAt || null, editedBy: u.editedBy || '', kept: u.kept || 0 } : null)
+const ngRows = (table) => db.newGradTables[table]?.rows || []
+/** 기본사항에 없는 접수번호의 행 수(다른 일곱 테이블을 합쳐서) */
+function orphanRows() {
+  const known = new Set(ngRows('applicant').map((r) => r.applicant_no))
+  return NG.APPLICANT_TABLES.filter((t) => t.key !== 'applicant').reduce((n, t) => n + ngRows(t.key).filter((r) => !known.has(r.applicant_no)).length, 0)
+}
+const countOf = (table, no) => ngRows(table).filter((r) => r.applicant_no === no).length
+function applicantRow(r) {
   return {
-    id: it.roomId, interviewId: it.id, status: it.roomStatus, createdAt: it._createdAt || null,
-    startedAt: it._startedAt || null, endedAt: it._endedAt || null,
-    lastSeq: us.reduce((m, u) => Math.max(m, u.seq), 0), refined: it.reportBasis === 'REFINED',
+    ...closedView('NEW_GRAD', r.applicant_no),
+    applicantNo: r.applicant_no, name: r.name, applicantType: r.applicant_type, applyDivision: r.apply_division, jobGroup: r.job_group,
+    jobCategory: r.job_category, majorField: r.major_field, finalEducation: r.final_education,
+    counts: {
+      education: countOf('applicant_education', r.applicant_no), course: countOf('applicant_course', r.applicant_no),
+      certificate: countOf('applicant_certificate', r.applicant_no), award: countOf('applicant_award', r.applicant_no),
+      activity: countOf('applicant_activity', r.applicant_no), career: countOf('applicant_career', r.applicant_no),
+      essay: countOf('applicant_essay', r.applicant_no),
+    },
   }
 }
+// ---- 경력 ----
+const exRows = (table) => db.expTables[table] || []
+const exOf = (table, id) => exRows(table).filter((r) => r.applicant_id === id)
 
-function candidateRow(c) {
-  const its = db.interviews.filter((i) => i.candidateId === c.id).sort((a, b) => a.seq - b.seq)
-  const current = currentOf(its)
-  const ids = current ? current.interviewerIds : [] // 지금 차수 면접의 면접관(API 명세 2.10)
-  return {
-    id: c.id, applicantNo: c.applicantNo, name: c.name, track: c.track, jobCode: c.jobCode, jobTitle: c.jobTitle,
-    ...(has('feedback1118') ? { applicantType: c.applicantType } : {}),
-    interviewers: ids.map((id) => ({ id, name: D.users.find((u) => u.id === id).name })),
-    briefingStatus: current?.briefingStatus ?? null,
-    currentStage: current ? { type: current.type, status: current.status } : null,
-  }
+// ---- 면접일이 지난 지원자(신입 · 경력) ----
+// 면접일이 지난 지원자의 정보는 고칠 수 없다(2026-11-27 사용자 결정). "지났다" = 면접일 다음 날부터(당일은 급한 수정을 할 수 있어야 한다).
+// 면접이 여럿이면(경력의 인성 · 직무) 마지막 면접일을 본다. 일정이 없는 지원자는 잠기지 않는다.
+// 막는 것: 첨부파일 다시 추출, 다시 가져오기 · 엑셀 다시 올리기로 정보가 바뀌는 것. 질문 다시 만들기는 따로 면접 당일부터 잠긴다(questionLock).
+function applicantClosed(track, id) {
+  const dates = track === 'EXPERIENCED' ? exRows('exp_interview').filter((x) => x.applicant_id === id).map((x) => x.interview_date) : [ngInterviewDate(id)].filter(Boolean)
+  const last = dates.sort().pop() || null
+  return { closed: !!last && last < todayYmd(), date: last }
 }
-
-// ---- 면접 페르소나(화면 시안) ----
-const personasOn = () => db.personas.filter((p) => p.enabled)
-/** 관리자가 적는 페르소나의 글 항목만 골라 다듬는다 */
-const personaFields = (b) => ({
-  description: (b.description || '').trim(), questionType: (b.questionType || '').trim(), followUpType: (b.followUpType || '').trim(),
-  fit: (b.fit || '').trim(), guard: (b.guard || '').trim(), tone: ['brand', 'ok', 'warn', 'bad', 'neutral'].includes(b.tone) ? b.tone : 'neutral',
-})
-/** 새 면접의 기본 선택: 추천으로 켠 것 가운데 맨 위, 없으면 쓰는 것 가운데 맨 위 */
-const defaultPersona = () => personasOn().find((p) => p.recommended) || personasOn()[0] || null
-/** 이 면접의 페르소나. 고른 것이 꺼졌으면 기본 선택으로 돌아간다(이미 시작한 면접은 그대로 둔다) */
-function personaOf(it) {
-  const chosen = db.personas.find((p) => p.id === it.personaId)
-  if (chosen && (chosen.enabled || it.roomStatus === 'LIVE' || it.roomStatus === 'ENDED')) return chosen
-  return defaultPersona()
-}
-/** 준비된 질문(가지가 아닌 것)의 표현을 페르소나에 맞춘다. 원래 표현은 _base 에 둔다 */
-function applyPersona(it, list) {
-  const texts = D.personaTexts(cand(it.candidateId), it, personaOf(it)?.id)
-  list.filter((q) => !q.parentQuestionId && ['RESUME', 'JD', 'BANK'].includes(q.source)).forEach((q, i) => {
-    q._base ??= q.text
-    q.text = texts?.[i] || D.personaRewrite(q._base, personaOf(it)?.id)
+const closedView = (track, id) => { const c = applicantClosed(track, id); return { closed: c.closed, lastInterviewDate: c.date } }
+/**
+ * 새로 받은 줄(fresh)로 바꾸되, 면접일이 지난 지원자(closed)의 줄은 앞의 것(old)을 그대로 둔다. 줄의 순서는 새로 받은 순서를 따른다.
+ * 돌려주는 값 { rows, kept(그대로 둔 지원자 수) }
+ */
+function keepClosedRows(fresh, old, idKey, closed) {
+  if (!closed.size || !old?.length) return { rows: fresh, kept: 0 }
+  const oldBy = new Map()
+  old.forEach((r) => { if (closed.has(r[idKey])) oldBy.set(r[idKey], [...(oldBy.get(r[idKey]) || []), r]) })
+  const out = []
+  const done = new Set()
+  fresh.forEach((r) => {
+    const id = r[idKey]
+    if (!oldBy.has(id)) return out.push(r)
+    if (done.has(id)) return
+    done.add(id)
+    out.push(...oldBy.get(id))
   })
+  // 새로 받은 것에는 없는 지난 지원자도 지우지 않는다
+  oldBy.forEach((rows, id) => { if (!done.has(id)) out.push(...rows) })
+  return { rows: out, kept: oldBy.size }
 }
-
-function questionsOf(it) {
-  if (!db.questions.has(it.id)) {
-    // 질문 은행에서 온 질문은 주차별 목업에서 질문 은행이 보이는 주차부터 넣는다(lib/features.js)
-    const c = cand(it.candidateId)
-    db.questions.set(it.id, D.questionsFor(c, it, { predicted: liveLocked(c.track) }).filter((q) => q.source !== 'BANK' || has('questionBank')))
-    if (has('persona')) applyPersona(it, db.questions.get(it.id))
+/** 가져온 지원자 정보의 상태: 정보마다 건수, 마지막으로 가져온 기록, 지원부서 목록 */
+function expSyncView() {
+  return {
+    items: EX.EXP_TABLES.map((t) => ({ table: t.key, name: t.name, rows: exRows(t.key).length })),
+    lastSync: db.expApplicantSync,
+    applicantCount: exRows('exp_applicant').length,
   }
-  return db.questions.get(it.id)
 }
-function utterancesOf(it) {
-  if (!db.utterances.has(it.roomId)) db.utterances.set(it.roomId, it.roomStatus === 'ENDED' && !liveLocked(cand(it.candidateId).track) ? clone(D.transcriptFor(cand(it.candidateId).track)) : [])
-  return db.utterances.get(it.roomId)
+function expApplicantRow(r) {
+  const edu = exOf('exp_education', r.applicant_id)
+  const final = edu.find((e) => e.is_final_education === 'Y') || edu[edu.length - 1]
+  const works = exOf('exp_work_career', r.applicant_id)
+  const main = works.find((w) => w.is_main_career === 'Y') || works[works.length - 1]
+  return {
+    ...closedView('EXPERIENCED', r.applicant_id),
+    applicantId: r.applicant_id, name: r.name, applicantType: r.career_type, applyDeptCode: r.apply_dept_code, applyDeptName: r.apply_dept_name,
+    finalEducation: final ? { level: final.edu_level, majorName: final.major_name, integratedPhd: final.is_integrated_phd === 'Y' } : null,
+    mainCareer: main ? { companyName: main.company_name, jobDuty: main.job_duty, employed: main.is_employed === 'Y' } : null,
+    counts: {
+      education: edu.length, work: works.length, research: exOf('exp_research_career', r.applicant_id).length,
+      certificate: exOf('exp_language_cert', r.applicant_id).length, activity: exOf('exp_activity', r.applicant_id).length,
+      attachment: exOf('exp_attachment', r.applicant_id).length,
+    },
+  }
 }
 
-function startJob(type, interviewId, ms, done) {
-  const job = { id: nextId(), type, status: 'RUNNING', interviewId, createdAt: new Date().toISOString(), startedAt: new Date().toISOString(), finishedAt: null, errorCode: null, errorMessage: null }
-  db.jobs.set(job.id, job)
-  setTimeout(() => {
-    done()
-    job.status = 'SUCCEEDED'
-    job.finishedAt = new Date().toISOString()
-  }, ms)
-  return job
+// ---- 경력: 첨부파일의 글자 추출 ----
+// 채용 시스템은 첨부파일을 원본(워드 · PPT · PDF · 이미지 등)으로 넘겨준다. 우리 시스템이 글자를 뽑아(워드 · PPT · PDF는 텍스트 추출, 이미지와 스캔한 PDF는 OCR) 질문 생성과 사전 리포트에 쓴다(2026-11-27 사용자 요청).
+// 순서(사용자 결정): 지원자 정보 가져오기 → 첨부파일의 글자 추출 → 사전 리포트 만들기 → 질문 만들기. 화면에서는 파일마다 결과를 보고, 잘못 뽑힌 파일만 다시 추출한다.
+// 파일 형식(사용자 결정): 이미지 · PDF · PPT · 워드는 꼭 되어야 하고, 그 밖의 형식도 되는 데까지 지원한다. 목업은 네 형식만 알고 나머지는 "지원하지 않는 파일 형식"으로 실패하게 둔다.
+// 목업은 지원자 번호로 몇 파일에 문제(글자 적음 · 실패)를 정해 두고, 다시 추출하면 몇 초 뒤에 정상으로 바뀐다. 암호가 걸린 파일은 다시 추출해도 실패로 남는다.
+const EXTRACT_RUN_MS = 3000 // 다시 추출하는 데 걸리는 시간(견본)
+const EXTRACT_LOW_CHARS = 50 // 뽑힌 글자(빈칸 빼고)가 이보다 적으면 "글자 적음"(임의)
+const FILE_KINDS = { docx: 'WORD', doc: 'WORD', pptx: 'PPT', ppt: 'PPT', pdf: 'PDF', jpg: 'IMAGE', jpeg: 'IMAGE', png: 'IMAGE' }
+// 스캔한 PDF(글자가 그림으로 들어 있다)는 OCR로 읽는다. 견본: 여덟에 한 명의 PDF 이력서
+const scannedPdf = (row, kind) => kind === 'PDF' && row.seq === 1 && (Number(String(row.applicant_id).slice(-4)) - 1) % 8 === 5
+const extractMethod = (row, kind) => (kind === 'IMAGE' || scannedPdf(row, kind) ? 'OCR' : 'TEXT')
+const fileKind = (name) => FILE_KINDS[String(name).split('.').pop().toLowerCase()] || 'OTHER'
+// 견본의 문제: i = 지원자ID의 끝 네 자리 - 1. LOCKED(암호) · LOW(스캔한 이력서를 거의 읽지 못함) · TIMEOUT(PPT 경력기술서의 시간 초과)
+// i === 8(EX-2026-0009)은 면접일이 지난 지원자다. 실패한 첨부파일이 있어도 다시 추출할 수 없는 것을 보이려고 둔다
+const extractIssue = (row, kind) => {
+  const i = Number(String(row.applicant_id).slice(-4)) - 1
+  return kind === 'OTHER' ? 'UNSUPPORTED' : i === 33 && row.seq === 1 ? 'LOCKED' : kind === 'IMAGE' && row.seq === 1 && i % 20 === 7 ? 'LOW' : (kind === 'PPT' && row.seq === 2 && i % 30 === 12) || (i === 8 && row.seq === 2) ? 'TIMEOUT' : ''
+}
+const EXTRACT_REASON = {
+  LOW: '이미지에서 글자를 거의 읽지 못했습니다. 해상도가 낮거나 기울어진 스캔일 수 있습니다.',
+  SHORT: '뽑힌 글자가 너무 적습니다. 내용이 그림으로만 되어 있을 수 있습니다.',
+  TIMEOUT: '추출 시간이 초과되어 글자를 뽑지 못했습니다.',
+  LOCKED: '암호가 걸려 있어 열 수 없습니다. 채용 시스템에서 암호를 푼 파일로 바꾼 뒤 지원자 정보를 다시 가져와 주세요.',
+  UNSUPPORTED: '지원하지 않는 파일 형식입니다. 워드 · PPT · PDF · 이미지는 추출할 수 있습니다.',
+}
+const extractKey = (id, seq) => `${id}:${seq}`
+/** 그 파일의 t 시각의 추출 상태. status: OK(정상) · LOW(글자 적음) · FAILED(실패) · RUNNING(추출 중) */
+function extractStateAt(row, t) {
+  const kind = fileKind(row.file_name)
+  const issue = extractIssue(row, kind)
+  const job = db.extractJobs.get(extractKey(row.applicant_id, row.seq)) || null
+  const doneAt = job ? job.startedAt + job.runMs : null
+  if (job && t >= job.startedAt && t < doneAt) return { kind, job, doneAt, status: 'RUNNING', why: '' }
+  const redone = !!job && t >= doneAt
+  if (issue === 'LOCKED' || issue === 'UNSUPPORTED') return { kind, job, doneAt, redone, status: 'FAILED', why: issue }
+  if (!redone && issue === 'TIMEOUT') return { kind, job, doneAt, redone, status: 'FAILED', why: issue }
+  if (!redone && issue === 'LOW') return { kind, job, doneAt, redone, status: 'LOW', why: issue }
+  return String(row.content || '').replace(/\s/g, '').length < EXTRACT_LOW_CHARS ? { kind, job, doneAt, redone, status: 'LOW', why: 'SHORT' } : { kind, job, doneAt, redone, status: 'OK', why: '' }
+}
+/** 첨부파일 하나(팝업의 첨부파일 탭). text: 뽑힌 글, chars: 글자 수, check: 확인이 필요한가(글자 적음 · 실패) */
+function attachmentView(row, now = Date.now()) {
+  const s = extractStateAt(row, now)
+  const full = String(row.content || '')
+  // 글자 적음의 견본: 앞의 두 줄만, 군데군데 읽지 못한 글자(□)로
+  const text = s.status === 'OK' ? full : s.status === 'LOW' ? (s.why === 'SHORT' ? full : full.split('\n').slice(0, 2).join('\n').replace(/[가-힣]/g, (c, k) => (k % 3 === 1 ? '□' : c))) : ''
+  return {
+    seq: row.seq, docType: row.doc_type, fileName: row.file_name, fileSize: row.file_size, kind: s.kind, method: extractMethod(row, s.kind),
+    status: s.status, reason: EXTRACT_REASON[s.why] || '', text, chars: text.replace(/\s/g, '').length, check: s.status === 'LOW' || s.status === 'FAILED',
+    round: s.job ? s.job.round : 0, reextractedBy: s.job ? s.job.by : '', extractedAt: s.redone ? iso(s.doneAt) : s.status === 'RUNNING' ? null : db.expApplicantSync?.at || null,
+  }
+}
+/** 그 지원자의 첨부파일들. 면접일이 지난 지원자의 파일은 locked(다시 추출할 수 없다)이고 확인 필요(check)로 세지 않는다 */
+const attachmentsOf = (id, now = Date.now()) => {
+  const locked = applicantClosed('EXPERIENCED', id).closed
+  return exOf('exp_attachment', id).map((r) => { const f = attachmentView(r, now); return { ...f, locked, issue: f.check, check: f.check && !locked } })
+}
+/**
+ * 지원자 한 명의 첨부파일 요약(목록의 "첨부파일" 칸). state: NONE(첨부파일 없음) · RUNNING · CHECK · OK
+ * locked: 면접일이 지나 다시 추출할 수 없다. 그때는 잘못 추출된 파일이 있어도 check 는 0이고 state 는 OK 다(issues 에 그 수가 남는다)
+ */
+function attachmentBrief(files) {
+  const n = (k) => files.filter((f) => f.status === k).length
+  const b = { total: files.length, ok: n('OK'), low: n('LOW'), failed: n('FAILED'), running: n('RUNNING') }
+  const locked = files.some((f) => f.locked)
+  const check = files.filter((f) => f.check).length
+  return { ...b, locked, issues: b.low + b.failed, check, state: !b.total ? 'NONE' : b.running ? 'RUNNING' : check ? 'CHECK' : 'OK', reason: files.find((f) => f.issue)?.reason || '' }
+}
+/** 첨부파일 전체의 요약(오른쪽 카드 "첨부파일 추출") */
+function attachmentSummary() {
+  const now = Date.now()
+  const sum = { total: 0, byStatus: { OK: 0, LOW: 0, FAILED: 0, RUNNING: 0 }, byMethod: { TEXT: 0, OCR: 0 }, check: 0, running: 0, noFile: 0, locked: 0, lockedIssues: 0, lastExtractAt: db.expApplicantSync?.at || null }
+  exRows('exp_applicant').forEach((a) => {
+    const files = attachmentsOf(a.applicant_id, now)
+    files.forEach((f) => {
+      sum.total += 1
+      sum.byStatus[f.status] += 1
+      sum.byMethod[f.method] += 1
+    })
+    const b = attachmentBrief(files)
+    if (b.state === 'CHECK') sum.check += 1
+    if (b.state === 'RUNNING') sum.running += 1
+    if (b.state === 'NONE') sum.noFile += 1
+    // 면접일이 지나 잠긴 지원자 수와, 그 가운데 잘못 추출된 파일이 남아 있는 지원자 수
+    if (b.locked) sum.locked += 1
+    if (b.locked && b.issues) sum.lockedIssues += 1
+  })
+  return sum
+}
+const startExtractJob = (id, seq, delay = 0) => {
+  const key = extractKey(id, seq)
+  db.extractJobs.set(key, { round: (db.extractJobs.get(key)?.round || 0) + 1, startedAt: Date.now(), runMs: EXTRACT_RUN_MS + delay, by: me().name })
+}
+/** 지원자 한 명의 첨부파일을 다시 추출한다. seq 를 주면 그 파일(정상이어도), 안 주면 확인이 필요한 파일 모두. 돌려주는 값: 다시 추출을 건 파일 수 */
+function reextractAttachments(id, seq) {
+  if (applicantClosed('EXPERIENCED', id).closed) throw new ApiError(409, 'APPLICANT_CLOSED', '면접일이 지난 지원자의 정보는 고칠 수 없습니다.')
+  const files = attachmentsOf(id)
+  if (seq) {
+    const f = files.find((x) => x.seq === Number(seq))
+    if (!f) throw new ApiError(404, 'ATTACHMENT_NOT_FOUND', '첨부파일을 찾을 수 없습니다.')
+    if (f.status === 'RUNNING') throw new ApiError(409, 'EXTRACT_RUNNING', '이미 추출하는 중입니다.')
+    startExtractJob(id, f.seq)
+    return 1
+  }
+  const targets = files.filter((f) => f.check)
+  if (!targets.length) throw new ApiError(409, 'EXTRACT_NOTHING', '다시 추출할 첨부파일이 없습니다.')
+  targets.forEach((f) => startExtractJob(id, f.seq))
+  return targets.length
+}
+/** 확인이 필요한 첨부파일 모두를 다시 추출한다. 돌려주는 값 { applicants, files } */
+function reextractCheckAttachments() {
+  let applicants = 0
+  let count = 0
+  exRows('exp_applicant').forEach((a) => {
+    const targets = attachmentsOf(a.applicant_id).filter((f) => f.check)
+    if (!targets.length) return
+    targets.forEach((f) => startExtractJob(a.applicant_id, f.seq, Math.min(applicants, 20) * 300))
+    applicants += 1
+    count += targets.length
+  })
+  if (!applicants) throw new ApiError(409, 'EXTRACT_NOTHING', '다시 추출할 첨부파일이 없습니다.')
+  return { applicants, files: count }
+}
+/**
+ * 질문을 만든 때(generatedAt)를 기준으로 첨부파일이 질문에 쓰였는지를 본다(경력만).
+ * missing: 그때 추출에 실패해 쓰지 못했고 지금도 쓸 수 없는 문서 → "첨부파일 없이 만듦"
+ * changed: 질문을 만든 뒤에 다시 추출되어 지금은 쓸 수 있는 문서 → "첨부파일의 추출 내용이 바뀌었습니다. 질문을 다시 만들까요?"
+ */
+function attachmentUse(id, generatedAt) {
+  if (!generatedAt) return { missing: [], changed: [] }
+  const g = new Date(generatedAt).getTime()
+  const now = Date.now()
+  const missing = []
+  const changed = []
+  exOf('exp_attachment', id).forEach((row) => {
+    const then = extractStateAt(row, g)
+    const cur = extractStateAt(row, now)
+    if (cur.redone && cur.doneAt > g && cur.status !== 'FAILED') changed.push(row.doc_type)
+    else if (then.status === 'FAILED' || (then.status === 'RUNNING' && cur.status === 'FAILED')) missing.push(row.doc_type)
+  })
+  return { missing, changed }
 }
 
-// 실시간 방(모의 소켓)이 쓰는 저장 함수
-export const mockStore = {
-  questions: (roomId) => questionsOf(byRoom(roomId)),
-  /** 이 방 면접자의 트랙(대본을 고르는 데 쓴다) */
-  track: (roomId) => cand(byRoom(roomId).candidateId).track,
-  saveUtterance(roomId, u) {
-    const list = utterancesOf(byRoom(roomId))
-    const i = list.findIndex((x) => x.seq === u.seq)
-    if (i >= 0) list[i] = { ...list[i], ...u }
-    else list.push(u)
-  },
-  saveFollowUps(roomId, basedOnSeq, items) {
-    const list = db.followUps.get(Number(roomId)) || []
-    items.forEach((f) => list.push({ id: nextId(), clientId: f.id, basedOnSeq, text: f.text, rationale: f.rationale, used: false, questionId: null, createdAt: new Date().toISOString() }))
-    db.followUps.set(Number(roomId), list)
-  },
-  markAsked(questionId, atSeq) {
-    for (const qs of db.questions.values()) {
-      const q = qs.find((x) => x.id === questionId)
-      if (q) Object.assign(q, { asked: true, askedAtSeq: atSeq })
+// ---- 경력: 면접 일정, AI 리포트 · 메일 작업(job) ----
+// 리포트 만들기와 메일 보내기는 화면에서 누르는 일이 아니라 서버의 자동 작업이다. 실패하면 서버가 다시 시도한다(2026-11-27 사용자 결정).
+// 목업은 작업마다 "언제 시작해 몇 번 실패하는지"를 정해 두고, 지금 시각으로 상태를 계산한다. 그래서 화면을 열어 두면 실패 → 다시 시도 → 완료로 넘어간다.
+const EXP_JOB_MAX = 3 // 한 작업을 시도하는 횟수(임의). 모두 실패하면 "실패"로 남는다
+const EXP_GAP = 10 * 60 * 1000 // 실패한 뒤 다시 시도할 때까지(임의 10분). 견본 몇 건은 눈으로 볼 수 있게 짧게 둔다
+const expIvAt = (r, time) => new Date(`${r.interview_date}T${time}:00`).getTime()
+/**
+ * 면접 방의 지금 상태. CREATED(시작 전) · LIVE(진행 중) · ENDED(끝남)
+ * 면접 방에서 "면접 시작" · "면접 종료"를 눌렀으면 그 시각이 먼저다. 아무도 누르지 않은 면접은 견본이므로 면접 시간으로 정한다
+ * (시작 시각이 되면 다른 면접위원이 시작한 것으로, 끝 시각이 지나면 끝난 것으로 본다).
+ */
+function expRoomState(r, now) {
+  const room = db.expRooms.get(r.interview_id)
+  const startAt = expIvAt(r, r.start_time)
+  const endAt = expIvAt(r, r.end_time)
+  if (room?.endedAt) return { status: 'ENDED', startedAt: room.startedAt ?? startAt, endedAt: room.endedAt, by: room.endedBy }
+  if (room?.startedAt) return { status: 'LIVE', startedAt: room.startedAt, endedAt: null, by: room.startedBy }
+  if (now >= endAt) return { status: 'ENDED', startedAt: startAt, endedAt: endAt, by: '' }
+  if (now >= startAt) return { status: 'LIVE', startedAt: startAt, endedAt: null, by: '' }
+  return { status: 'CREATED', startedAt: null, endedAt: null, by: '' }
+}
+const expIvStatus = (r, now) => ({ ENDED: 'DONE', LIVE: 'IN_PROGRESS', CREATED: 'SCHEDULED' })[expRoomState(r, now).status]
+const expApplicantRef = (id) => {
+  const a = exRows('exp_applicant').find((x) => x.applicant_id === id)
+  return { applicantId: id, name: a?.name || '', applicantType: a?.career_type || null, applyDeptCode: a?.apply_dept_code || '', applyDeptName: a?.apply_dept_name || '' }
+}
+/** 면접 일정의 한 줄 */
+const expInterviewRow = (r, now) => ({
+  interviewId: r.interview_id, applicant: expApplicantRef(r.applicant_id), interviewType: r.interview_type,
+  // 면접 일정의 면접 종류 코드로 그 유형의 면접 종류를 찾는다(2026-11-27 사용자 결정: 채용 시스템이 면접 종류 코드를 준다고 가정). 없거나 한 번도 쓰지 않은 것이면 kindMissing
+  ...expKindOf(r),
+  date: r.interview_date, startTime: r.start_time, endTime: r.end_time, scheduledAt: new Date(expIvAt(r, r.start_time)).toISOString(), endedAt: new Date(expRoomState(r, now).endedAt ?? expIvAt(r, r.end_time)).toISOString(),
+  room: r.room_name, interviewers: r.interviewers.map((v) => ({ employeeNo: v.employee_no, name: v.name, department: v.dept_name, knoxId: v.knox_id })),
+  status: expIvStatus(r, now),
+})
+
+/**
+ * 자동 작업 하나의 지금 상태. spec: { startAt, runMs, gapMs, fails[실패한 시도의 오류 글] }
+ * 상태: PENDING(시작 전) · RUNNING(하는 중) · RETRY(실패해서 다시 시도를 기다림) · SUCCEEDED(끝남) · FAILED(정한 횟수를 모두 실패)
+ */
+function runJob(spec, now) {
+  const none = { status: 'PENDING', attempts: 0, doneAt: null, error: '', nextRetryAt: null }
+  if (spec.startAt == null || now < spec.startAt) return none
+  const fails = spec.fails || []
+  for (let i = 0; i < EXP_JOB_MAX; i++) {
+    const end = spec.startAt + i * (spec.runMs + spec.gapMs) + spec.runMs
+    if (now < end) return { ...none, status: 'RUNNING', attempts: i + 1, error: i ? fails[i - 1] : '' }
+    if (i >= fails.length) return { ...none, status: 'SUCCEEDED', attempts: i + 1, doneAt: end }
+    if (i === EXP_JOB_MAX - 1) return { ...none, status: 'FAILED', attempts: i + 1, error: fails[i] }
+    if (now < end + spec.gapMs) return { ...none, status: 'RETRY', attempts: i + 1, error: fails[i], nextRetryAt: end + spec.gapMs }
+  }
+  return none
+}
+const iso = (ms) => (ms ? new Date(ms).toISOString() : null)
+
+/** 가져올 때 면접마다 작업의 견본을 정한다. 가져온 때에 이미 끝난 면접 가운데 몇 건에 실패 · 다시 시도를 넣는다 */
+function buildExpJobs(syncAt) {
+  const jobs = new Map()
+  const rows = exRows('exp_interview')
+  rows.forEach((r) => jobs.set(r.interview_id, { report: { startAt: expIvAt(r, r.end_time), runMs: 40000, gapMs: EXP_GAP, fails: [] }, mails: r.interviewers.map(() => ({ startAt: null, runMs: 5000, gapMs: EXP_GAP, fails: [] })) }))
+  const ended = rows.filter((r) => expIvStatus(r, syncAt) === 'DONE').sort((a, b) => expIvAt(a, a.end_time) - expIvAt(b, b.end_time))
+  const of = (k) => (ended[k] ? jobs.get(ended[k].interview_id) : null)
+  // 리포트를 한 번 실패하고 곧 다시 시도한다(35초 뒤 다시 시작 → 20초 뒤 완료)
+  if (of(3)) Object.assign(of(3).report, { startAt: syncAt - 25000, runMs: 20000, gapMs: 40000, fails: ['AI 응답 시간이 넘었습니다.'] })
+  // 리포트를 한 번 실패한 뒤 다시 만들어 끝났다(지난 일)
+  if (of(7)) of(7).report.fails = ['AI 응답 시간이 넘었습니다.']
+  // 메일 한 통이 세 번 모두 실패했다(주소가 없어 다시 해도 안 된다) → 확인 필요
+  if (of(10)) of(10).mails[1].fails = Array(EXP_JOB_MAX).fill('받는 사람의 메일 주소를 찾을 수 없습니다.')
+  // 메일 한 통이 한 번 실패하고 곧 다시 시도한다(44초 뒤 다시 시작 → 6초 뒤 완료)
+  if (of(15)) Object.assign(of(15).mails[0], { startAt: syncAt - 12000, runMs: 6000, gapMs: 50000, fails: ['메일 서버가 응답하지 않았습니다.'] })
+  // 리포트를 지금 만들고 있다(25초 뒤 완료)
+  if (of(20)) Object.assign(of(20).report, { startAt: syncAt - 5000, runMs: 30000 })
+  return jobs
+}
+/** 그 면접의 리포트 · 메일 작업의 지금 상태. 메일은 리포트가 만들어진 2초 뒤에 시작한다 */
+function expJobState(r, now) {
+  // 리포트를 만들지 않는 면접: 맞는 에이전트가 없거나, 에이전트의 사용 여부가 N이거나, 면접 AI 사용 여부가 N이다(녹음이 없어 리포트를 만들 수 없다).
+  // 에이전트 화면의 안내("꺼져 있으면 AI 리포트를 만들지 않습니다")와 같게 맞춘다. 메일도 보내지 않는다
+  const a = expAgentOf(r)
+  const skipReason = !a ? 'NO_AGENT' : !a.enabled ? 'AGENT_OFF' : !a.liveEnabled ? 'LIVE_OFF' : ''
+  if (skipReason) {
+    const skipped = { status: 'SKIPPED', attempts: 0, doneAt: null, error: '', nextRetryAt: null, skipReason }
+    return { report: skipped, mails: r.interviewers.map(() => skipped), mail: { total: r.interviewers.length, sent: 0, failed: 0, retrying: 0 }, state: 'SKIPPED' }
+  }
+  const j = db.expJobs.get(r.interview_id)
+  // 면접 방에서 끝낸 면접은 끝낸 그때 리포트를 만들기 시작한다
+  const closedAt = db.expRooms.get(r.interview_id)?.endedAt
+  const report = runJob(closedAt ? { ...j.report, startAt: closedAt } : j.report, now)
+  const mails = j.mails.map((m) => runJob({ ...m, startAt: m.startAt ?? (report.status === 'SUCCEEDED' ? report.doneAt + 2000 : null) }, now))
+  const sent = mails.filter((m) => m.status === 'SUCCEEDED').length
+  const failed = mails.filter((m) => m.status === 'FAILED').length
+  // 확인 필요: 정한 횟수를 모두 실패한 작업이 있다 / 완료: 리포트와 메일이 모두 끝났다 / 그 밖은 진행 중(다시 시도를 기다리는 것 포함)
+  const state = report.status === 'FAILED' || failed ? 'CHECK' : report.status === 'SUCCEEDED' && sent === mails.length ? 'DONE' : 'RUNNING'
+  return { report, mails, mail: { total: mails.length, sent, failed, retrying: mails.filter((m) => m.status === 'RETRY' || (m.status === 'RUNNING' && m.attempts > 1)).length }, state }
+}
+const jobView = (j) => ({ status: j.status, attempts: j.attempts, maxAttempts: EXP_JOB_MAX, doneAt: iso(j.doneAt), error: j.error, nextRetryAt: iso(j.nextRetryAt), skipReason: j.skipReason || '' })
+/** 면접 평가 목록의 한 줄(끝난 면접) */
+function expReportRow(r, now) {
+  const s = expJobState(r, now)
+  const row = expInterviewRow(r, now)
+  return { interviewId: row.interviewId, applicant: row.applicant, interviewType: row.interviewType, interviewTypeName: row.interviewTypeName, scheduledAt: row.scheduledAt, endedAt: row.endedAt, room: row.room, report: jobView(s.report), mail: s.mail, state: s.state }
+}
+/** 그 면접의 에이전트와 AI 리포트(작업 상태 + 만든 모델 + 내용). 내용은 만들어진 뒤에만 있고, 리포트 항목은 그 에이전트의 리포트 작성 기준을 따른다 */
+function expReportBody(r, s) {
+  const a = expAgentOf(r)
+  const setting = a ? reportOf(a) : null
+  const model = D.aiModels.find((m) => m.id === db.aiModels.tasks.find((t) => t.key === 'REPORT')?.modelId)
+  return {
+    agent: agentBrief(a),
+    report: {
+      ...jobView(s.report), model: model?.name || '',
+      // 모든 면접위원의 질문을 참고한다(basis. 2026-11-27 사용자 결정). 전체 의견에 적는 질문 수도 그 수를 쓴다
+      content: s.report.status === 'SUCCEEDED' && setting ? (() => { const basis = expReportBasis(r); return { ...EX.expReportSample(r.applicant_id, r.interview_type, setting.items, setting.include, basis.questions || 5), basis } })() : null,
+    },
+  }
+}
+
+// ---- 면접위원 > 경력 면접 상세: 사전 리포트, 준비된 질문(내가 다시 만든 질문 포함) ----
+/** 내가 면접위원인 경력 면접. 아니면 404 */
+function myExpInterview(id) {
+  const no = me().employeeNo
+  const r = exRows('exp_interview').find((x) => x.interview_id === id && x.interviewers.some((v) => v.employee_no === no))
+  if (!r) throw new ApiError(404, 'MY_INTERVIEW_NOT_FOUND', '내가 면접위원인 면접이 아닙니다.')
+  return r
+}
+const ym = (d) => String(d || '').slice(0, 7)
+const monthsBetween = (a, b) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7))
+/**
+ * 사전 리포트를 마지막으로 다시 만든 기록. 관리자가 질문을 다시 만들면 사전 리포트도 함께 다시 만든다(2026-11-27 사용자 결정).
+ * 그 지원자의 질문 다시 만들기 작업 가운데 가장 늦게 끝난 것을 본다. 없으면 null(처음 만든 그대로).
+ */
+function briefRedo(track, id) {
+  const now = Date.now()
+  let last = null
+  ;[...db.questionJobs].forEach(([key, job]) => {
+    if (!key.startsWith(`${track}:${id}:`)) return
+    const doneAt = job.startedAt + job.runMs
+    if (doneAt <= now && (!last || doneAt > last.doneAt)) last = { doneAt, by: job.by }
+  })
+  return last
+}
+/** 팝업에 붙이는 사전 리포트의 기록. stale: 사전 리포트를 만든 뒤에 다시 추출된 첨부파일이 있다(경력) */
+function briefInfo(track, id) {
+  const redo = briefRedo(track, id)
+  const at = redo ? redo.doneAt : 0
+  const now = Date.now()
+  const changed = track === 'EXPERIENCED' ? exOf('exp_attachment', id).filter((row) => { const s = extractStateAt(row, now); return s.redone && s.doneAt > at && s.status !== 'FAILED' }).map((row) => row.doc_type) : []
+  return { regeneratedAt: redo ? iso(redo.doneAt) : null, regeneratedBy: redo ? redo.by : '', changedAttachments: changed, stale: changed.length > 0 }
+}
+/** 경력 지원자 정보(테이블 7개)로 만든 사전 리포트 */
+function expBrief(applicantId) {
+  // 사전 리포트는 만든 때의 첨부파일 추출 결과를 담는다. 그 뒤에 다시 추출해도 질문을 다시 만들기 전에는 바뀌지 않는다
+  const madeAt = briefRedo('EXPERIENCED', applicantId)?.doneAt || 0
+  const a = exRows('exp_applicant').find((x) => x.applicant_id === applicantId)
+  if (!a) return null
+  const edus = exOf('exp_education', applicantId)
+  const final = edus.find((e) => e.is_final_education === 'Y') || edus[edus.length - 1]
+  const works = exOf('exp_work_career', applicantId)
+  const main = works.find((w) => w.is_main_career === 'Y') || works[works.length - 1]
+  const research = exOf('exp_research_career', applicantId)
+  const certs = exOf('exp_language_cert', applicantId)
+  const acts = exOf('exp_activity', applicantId)
+  const docs = exOf('exp_attachment', applicantId)
+  const short = works.filter((w) => w.leave_date && monthsBetween(w.join_date, w.leave_date) < 24).length
+  const checks = []
+  if (short >= 2) checks.push(`재직 기간이 2년에 못 미치는 회사가 ${short}곳 있습니다. 옮긴 이유와 기준을 확인해 주세요.`)
+  if (!works.length) checks.push('근무경력이 없습니다. 연구에서 본인이 맡은 부분과 현업에 바로 쓸 수 있는 점을 확인해 주세요.')
+  if (main?.is_employed === 'Y') checks.push('지금 재직 중입니다. 맡고 있는 일을 어떻게 마무리할지와 입사할 수 있는 때를 확인해 주세요.')
+  if (works.some((w) => w.work_country !== '대한민국')) checks.push('해외 근무 경력이 있습니다. 그곳에서 맡은 역할을 확인해 주세요.')
+  return {
+    headline: `${final ? `${final.edu_level} · ${final.major_name}` : '학력 없음'} · ${main ? `${main.company_name} ${main.job_duty}` : '근무경력 없음'}`,
+    points: [
+      works.length ? `근무경력 ${works.length}곳. 대표 경력은 ${main.company_name}의 ${main.job_duty}${main.is_employed === 'Y' ? '(재직 중)' : ''}` : '근무경력 없이 학위 과정에서 연구했습니다',
+      research.length ? `연구 ${research.length}건: ${research[0].research_title}` : `맡은 일: ${main.responsibilities}`,
+      certs.length ? `어학 · 자격: ${certs.map((c) => [c.cert_name, c.grade_score].filter(Boolean).join(' ')).join(', ')}` : '어학 · 자격은 적지 않았습니다',
+    ],
+    checks: checks.slice(0, 3),
+    history: [
+      ...edus.map((e) => ({ label: '학력', text: `${e.edu_level}${e.is_integrated_phd === 'Y' ? '(석박사통합)' : ''} · ${e.school_name} ${e.major_name} · ${ym(e.admission_date)} ~ ${ym(e.graduation_date)}${e.lab_name ? ` · ${e.lab_name}` : ''}` })),
+      ...works.map((w) => ({ label: '근무경력', text: `${w.company_name} · ${w.job_duty} · ${ym(w.join_date)} ~ ${w.leave_date ? ym(w.leave_date) : '재직 중'} · ${w.responsibilities}` })),
+      ...research.map((x) => ({ label: '연구경력', text: `${x.research_org} · ${x.research_title}(${ym(x.start_date)} ~ ${ym(x.end_date)})` })),
+      ...acts.map((x) => ({ label: '활동', text: `${x.activity_name} · ${x.activity_detail}` })),
+      ...(docs.length ? [{ label: '첨부파일', text: docs.map((d) => `${d.doc_type}${extractStateAt(d, madeAt).status === 'FAILED' ? '(추출 실패)' : ''}`).join(', ') }] : []),
+    ],
+    excluded: ['성별', '국적', '병역'],
+  }
+}
+// 페르소나에 맞춘 질문 표현(견본). 개발팀 원본의 규칙 그대로: 기본 페르소나 1 · 2 · 3 · 5만 문장을 덧붙이고, 표준 구조화형(4)과 직접 만든 페르소나는 원래 문장을 쓴다
+const PERSONA_REWRITE = {
+  1: (t) => `${t} 판단한 근거와 검토한 대안까지 단계별로 설명해 주세요.`,
+  2: (t) => `${t} 본인이 직접 한 일만, 수치나 사례를 근거로 말씀해 주세요.`,
+  3: (t) => `${t} 그때의 상황, 본인이 한 일, 결과 순서로 말씀해 주세요.`,
+  5: (t) => `편하게 말씀해 주세요. ${t}`,
+}
+/** 면접위원 한 사람의 그 면접 기록(메모 · 다시 만든 질문)의 키. 면접위원마다 따로다(4차 미팅: 한 면접에 여러 페르소나) */
+const myPersonaKey = (r) => `${r.interview_id}:${me().employeeNo}`
+/**
+ * 면접위원 한 사람(사번)의 그 면접 질문(2026-11-27 사용자 결정: "내 페르소나"를 빼고 신입처럼 "질문 다시 만들기"로 페르소나를 입힌다).
+ * 다시 만들지 않았으면 관리자 화면의 생성 결과를 에이전트의 기본 페르소나 말투로, 다시 만들었으면 그 사람이 다시 만든 질문(고른 페르소나의 말투)
+ */
+function expQuestionsFor(r, employeeNo) {
+  const a = expAgentOf(r)
+  const mineQ = db.expMyQuestions.get(`${r.interview_id}:${employeeNo}`) || null
+  const agentDefault = a ? agentPersona(a) : null
+  const persona = mineQ ? db.personas.find((p) => p.id === mineQ.personaId && p.enabled) || null : agentDefault
+  const rewrite = (persona && PERSONA_REWRITE[persona.id]) || null
+  const qset = questionSet('EXPERIENCED', r.applicant_id, expApplicantRef(r.applicant_id).applicantType, r.interview_type)
+  const base = mineQ && a ? sampleQuestions(a, Number(String(r.applicant_id).slice(-4)) + 7 + mineQ.round * 2, false, prepSetting(a)) : qset.questions
+  return { mineQ, persona, agentDefault, qset, questions: base.map((q) => ({ ...q, baseText: q.text, text: rewrite ? rewrite(q.text) : q.text, rewritten: !!rewrite })) }
+}
+function myExpInterviewView(r) {
+  const now = Date.now()
+  const row = expInterviewRow(r, now)
+  const s = expJobState(r, now)
+  const body = expReportBody(r, s)
+  const a = expAgentOf(r)
+  const { mineQ, persona, agentDefault, qset, questions } = expQuestionsFor(r, me().employeeNo)
+  const mine = r.interviewers.findIndex((v) => v.employee_no === me().employeeNo)
+  return {
+    ...row, agent: body.agent,
+    brief: expBrief(r.applicant_id),
+    // 지금 질문에 쓰인 페르소나(다시 만들 때 고른 것, 아니면 에이전트의 기본 페르소나). 면접 방의 제목 줄에 보인다
+    myPersona: persona ? { id: persona.id, name: persona.name, tone: persona.tone } : null,
+    defaultPersona: agentDefault,
+    // 내가 다시 만든 기록. 없으면 null
+    regen: mineQ ? { personaId: persona ? persona.id : null, personaName: persona ? persona.name : '', personaTone: persona ? persona.tone : 'neutral', reasons: mineQ.reasons, note: mineQ.note, at: mineQ.at, round: mineQ.round } : null,
+    durationMinutes: Math.round((expIvAt(r, r.end_time) - expIvAt(r, r.start_time)) / 60000),
+    // 면접 방의 꼬리 질문 추천: pick = 한 번에 추천하는 수(에이전트의 꼬리 질문 추천 설정), max = 질문 하나에 자동으로 추천하는 횟수
+    followUp: { pick: a ? followUpOf(a).count : 0, max: EXP_FOLLOWUP_MAX },
+    myMemo: db.expMemo.get(myPersonaKey(r))?.memo || '',
+    // 면접이 시작되면(진행 중 · 완료) 질문을 다시 만들 수 없다
+    regenLocked: row.status !== 'SCHEDULED',
+    // 준비된 질문: 다시 만들지 않았으면 관리자 화면(경력 > 지원자 · 질문)의 생성 결과와 같은 것이다. 만들지 못했으면 비어 있고 questionNote 에 까닭이 온다
+    questions,
+    questionNote: mineQ ? '' : questionNote(qset),
+    // 끝난 면접에만: AI 리포트와 내게 보내는 메일
+    report: row.status === 'DONE' ? body.report : null,
+    myMail: row.status === 'DONE' ? jobView(s.mails[mine]) : null,
+  }
+}
+
+// ---- 면접위원 > 경력 > 면접 방 ----
+const EXP_FOLLOWUP_MAX = 2 // 질문 하나에 실시간 꼬리 질문을 자동으로 추천하는 횟수(임의. 기존 목업은 면접마다 정했는데 새 목업에는 정하는 곳이 아직 없다)
+/** 그 면접의 방. 없으면 만든다 */
+function expRoomOf(r) {
+  if (!db.expRooms.has(r.interview_id)) {
+    db.expRooms.set(r.interview_id, { id: nextId(), interviewId: r.interview_id, startedAt: null, endedAt: null, startedBy: '', endedBy: '', audioBy: '', asked: new Map(), revealed: new Map(), adopted: new Map(), utterances: [], followUps: [] })
+  }
+  return db.expRooms.get(r.interview_id)
+}
+/** 방 번호로 찾는다(내가 면접위원인 면접의 방만) */
+function expRoomById(id) {
+  const room = [...db.expRooms.values()].find((x) => x.id === Number(id))
+  if (!room) throw new ApiError(404, 'ROOM_NOT_FOUND', '면접 방을 찾을 수 없습니다.')
+  return { room, r: myExpInterview(room.interviewId) }
+}
+function roomView(r) {
+  const room = expRoomOf(r)
+  const s = expRoomState(r, Date.now())
+  return { id: room.id, interviewId: r.interview_id, status: s.status, startedAt: iso(s.startedAt), endedAt: iso(s.endedAt), endedBy: s.status === 'ENDED' ? s.by : '' }
+}
+/**
+ * 면접 방의 질문 목록(개발팀 API 명세의 Question 모양). 준비된 질문은 내가 다시 만든 질문이 있으면 그것을 준다.
+ * - 준비된 질문: parentQuestionId 없음. source 'QUESTION_TYPE'(제안 값. 에이전트의 질문 유형으로 만든 질문), category = 질문 유형 이름
+ * - 예상 꼬리 질문: parentQuestionId = 그 질문. 면접 AI를 쓰는 면접에서는 추천되기 전까지 숨긴다(hidden)
+ * - 채택한 실시간 꼬리 질문: source 'FOLLOW_UP', parentQuestionId 없음
+ * "물었음"과 채택한 꼬리 질문은 **면접위원마다 따로다**(2026-11-27 사용자 결정). 그 사람의 질문 목록(처음 질문 또는 다시 만든 질문)에 그 사람의 표시만 붙인다.
+ * employeeNo 를 주지 않으면 로그인한 사람
+ */
+const perPerson = (map, employeeNo, make) => {
+  if (!map.has(employeeNo)) map.set(employeeNo, make())
+  return map.get(employeeNo)
+}
+function expRoomQuestions(r, employeeNo = me().employeeNo) {
+  const room = db.expRooms.get(r.interview_id)
+  const live = !!expAgentOf(r)?.liveEnabled
+  const asked = room?.asked.get(employeeNo)
+  const revealed = room?.revealed.get(employeeNo)
+  const st = (id) => asked?.get(id) || { asked: false, askedAtSeq: null }
+  const out = []
+  expQuestionsFor(r, employeeNo).questions.forEach((q) => {
+    const id = `${r.interview_id}.q${q.id.split('-')[1]}`
+    out.push({ id, interviewId: r.interview_id, source: 'QUESTION_TYPE', category: q.typeName, intent: q.basis.length ? `참고한 지원자 정보: ${q.basis.join(', ')}` : '', text: q.text, orderNo: q.order, fallback: q.fallback, expected: false, hidden: false, parentQuestionId: null, ...st(id) })
+    q.followUps.forEach((text, i) => {
+      const fid = `${id}.f${i + 1}`
+      out.push({ id: fid, interviewId: r.interview_id, source: 'FOLLOW_UP', category: '예상 꼬리 질문', intent: '', text, orderNo: i + 1, fallback: false, expected: true, hidden: live && !revealed?.has(fid), parentQuestionId: id, ...st(fid) })
+    })
+  })
+  ;(room?.adopted.get(employeeNo) || []).forEach((q) => out.push({ ...q, ...st(q.id) }))
+  return out
+}
+const lastUtteranceSeq = (room) => room.utterances.reduce((m, u) => Math.max(m, u.seq), 0)
+/** 그 면접위원(사번)의 질문을 물었음으로 표시한다. atSeq 를 주지 않으면 지금까지 받아 적은 마지막 말(없으면 누른 순서) */
+function markExpAsked(room, employeeNo, questionId, asked, atSeq) {
+  const mine = perPerson(room.asked, employeeNo, () => new Map())
+  if (!asked) return mine.set(questionId, { asked: false, askedAtSeq: null })
+  const latest = [...mine.values()].reduce((m, x) => Math.max(m, x.askedAtSeq || 0), 0)
+  return mine.set(questionId, { asked: true, askedAtSeq: atSeq ?? (lastUtteranceSeq(room) || latest + 1) })
+}
+/** 채택한 꼬리 질문을 그 면접위원의 질문 목록에 올린다(다른 면접위원의 목록에는 올라가지 않는다) */
+function addExpQuestion(r, text, employeeNo = me().employeeNo) {
+  const room = expRoomOf(r)
+  const list = perPerson(room.adopted, employeeNo, () => [])
+  const q = { id: `${r.interview_id}.a${employeeNo}-${list.length + 1}`, interviewId: r.interview_id, source: 'FOLLOW_UP', category: '꼬리 질문', intent: '', text, orderNo: list.length + 1, fallback: false, expected: false, hidden: false, parentQuestionId: null }
+  list.push(q)
+  return { ...q, asked: false, askedAtSeq: null }
+}
+/**
+ * AI 리포트가 참고하는 질문(2026-11-27 사용자 결정: 면접 후 리포트는 모든 면접위원의 질문을 참고한다).
+ * 면접위원마다 그 사람의 질문 목록(처음 질문 또는 다시 만든 질문 + 채택한 꼬리 질문)과 그 사람의 물었음 표시를 모은다.
+ * questions: 서로 다른 질문의 수(같은 질문 유형에서 나온 것은 하나로 센다), asked: 한 사람이라도 물었다고 표시한 질문의 수
+ */
+function expReportBasis(r) {
+  const room = db.expRooms.get(r.interview_id)
+  const all = new Set()
+  const askedAny = new Set()
+  r.interviewers.forEach((v) => {
+    const mine = room?.asked.get(v.employee_no)
+    expQuestionsFor(r, v.employee_no).questions.forEach((q) => {
+      const key = `q${q.id.split('-')[1]}`
+      all.add(key)
+      if (mine?.get(`${r.interview_id}.${key}`)?.asked) askedAny.add(key)
+    })
+    ;(room?.adopted.get(v.employee_no) || []).forEach((q) => {
+      all.add(`a:${q.text}`)
+      if (mine?.get(q.id)?.asked) askedAny.add(`a:${q.text}`)
+    })
+  })
+  return { interviewers: r.interviewers.length, questions: all.size, asked: askedAny.size }
+}
+
+const expAgentOf = (r) => db.agents.find((a) => a.track === 'EXPERIENCED' && a.applicantType === expApplicantRef(r.applicant_id).applicantType && a.interviewType === r.interview_type)
+
+/** 면접 일정: 두 파일을 평가위원조로 이어 조마다 한 줄로 만든다 */
+function scheduleGroups() {
+  const apps = db.newGradSchedule.APPLICANT?.rows || []
+  const mems = db.newGradSchedule.INTERVIEWER?.rows || []
+  const known = new Set(ngRows('applicant').map((r) => r.applicant_no))
+  // 화면에서 지원자와 면접위원을 모두 뺀 조도 남는다(ngGroupMeta 에 그 조의 날짜가 있다)
+  const codes = [...new Set([...apps.map((r) => r.group_code), ...mems.map((r) => r.group_code), ...db.ngGroupMeta.keys()])]
+  return codes.map((code) => {
+    const a = apps.filter((r) => r.group_code === code).sort((x, y) => x.order_no - y.order_no)
+    const m = mems.filter((r) => r.group_code === code).sort((x, y) => x.member_no - y.member_no)
+    const meta = db.ngGroupMeta.get(code)
+    const date = a[0]?.interview_date || meta?.date || null
+    return {
+      // 시간(오전 · 오후)은 조가 아니라 지원자마다의 값이라 조에 붙이지 않는다. 화면에 내지 않는다(2026-11-27 사용자 지시)
+      groupCode: code, date,
+      // 면접일이 지난 조는 고칠 수 없다. 오늘의 조는 고칠 수 있다(2026-11-27 사용자 결정)
+      locked: !!date && date < todayYmd(),
+      applicants: a.map((r) => ({ order: r.order_no, applicantNo: r.applicant_no, name: r.name, applyDivision: r.division, jobCategory: r.job_category, majorField: r.major_field, known: known.has(r.applicant_no) })),
+      interviewers: m.map((r) => ({ memberNo: r.member_no, employeeNo: r.employee_no, name: r.name, company: r.company, department: r.department, knoxId: r.knox_id })),
     }
-  },
+  }).sort((x, y) => String(x.date || '9').localeCompare(String(y.date || '9')) || x.groupCode.localeCompare(y.groupCode, 'ko', { numeric: true }))
+}
+
+// ---- 신입 면접 일정을 화면에서 고치기 ----
+/** 면접위원으로 넣을 수 있는 사람: 일정 파일의 면접위원(사번마다 한 번) + 인사 정보(견본: 인사 정보 네 명과 처음부터 있는 면접위원 일곱 명). 등록된 사용자 목록은 쓰지 않는다 — 관리자 · 권한이 회수된 사람이 섞이고, 사용자 화면을 열었는지에 따라 결과가 달라진다(2026-11-27 전체 점검) */
+function ngMemberPool() {
+  const pool = new Map()
+  ;(db.newGradSchedule.INTERVIEWER?.rows || []).forEach((r) => pool.has(r.employee_no) || pool.set(r.employee_no, { employeeNo: r.employee_no, name: r.name, department: r.department, company: r.company, knoxId: r.knox_id }))
+  ;[...D.users.filter((u) => u.role === 'INTERVIEWER'), ...D.hrDirectory].forEach((u) => pool.has(u.employeeNo) || pool.set(u.employeeNo, { employeeNo: u.employeeNo, name: u.name, department: u.department, company: '삼성전자', knoxId: '' }))
+  return [...pool.values()]
+}
+/** 조에 넣을 수 있는 지원자: 지원자 목록(기본사항) + 일정 파일에만 있는 지원자 */
+function ngApplicantPool() {
+  const pool = new Map()
+  ngRows('applicant').forEach((r) => pool.set(r.applicant_no, { applicantNo: r.applicant_no, name: r.name, applyDivision: r.apply_division, jobCategory: r.job_category, majorField: r.major_field }))
+  ;(db.newGradSchedule.APPLICANT?.rows || []).forEach((r) => pool.has(r.applicant_no) || pool.set(r.applicant_no, { applicantNo: r.applicant_no, name: r.name, applyDivision: r.division, jobCategory: r.job_category, majorField: r.major_field }))
+  return [...pool.values()]
+}
+/** 지원자 목록에는 있는데 어느 조에도 없는 지원자 */
+function ngUnassigned(groups) {
+  const inGroup = new Set(groups.flatMap((g) => g.applicants.map((a) => a.applicantNo)))
+  return ngRows('applicant').filter((r) => !inGroup.has(r.applicant_no))
+}
+/**
+ * 조 하나의 면접위원과 지원자를 바꾼다. body: { interviewers: [{ employeeNo }], applicants: [접수번호](순번대로) }
+ * - 면접일이 지난 조는 고칠 수 없다(오늘의 조는 된다). 지난 조에 있는 지원자를 데려올 수도 없다.
+ * - 위원장 · 위원 구분은 없다(2026-11-27 사용자 지시). 파일의 구분 칸은 있던 값을 그대로 두고, 화면에서 넣은 사람은 빈칸이다.
+ * - 올린 두 파일의 줄을 고친다(다시 내려받으면 고친 내용이 나온다). 파일을 다시 올리면 새 파일의 내용으로 바뀐다.
+ */
+function saveNgGroup(code, body) {
+  const groups = scheduleGroups()
+  const g = groups.find((x) => x.groupCode === code)
+  if (!g) throw new ApiError(404, 'GROUP_NOT_FOUND', '조를 찾을 수 없습니다.')
+  if (g.locked) throw new ApiError(409, 'SCHEDULE_LOCKED', '면접일이 지난 조는 고칠 수 없습니다.')
+  const members = Array.isArray(body.interviewers) ? body.interviewers : []
+  const applicants = Array.isArray(body.applicants) ? body.applicants.map(String) : []
+  if (new Set(members.map((m) => m.employeeNo)).size !== members.length) throw new ApiError(400, 'VALIDATION', '같은 면접위원이 두 번 들어 있습니다.')
+  if (new Set(applicants).size !== applicants.length) throw new ApiError(400, 'VALIDATION', '같은 지원자가 두 번 들어 있습니다.')
+  const memberPool = new Map(ngMemberPool().map((p) => [p.employeeNo, p]))
+  const applicantPool = new Map(ngApplicantPool().map((p) => [p.applicantNo, p]))
+  if (members.some((m) => !memberPool.has(m.employeeNo))) throw new ApiError(400, 'MEMBER_NOT_FOUND', '찾을 수 없는 면접위원이 있습니다.')
+  if (applicants.some((no) => !applicantPool.has(no))) throw new ApiError(400, 'APPLICANT_NOT_FOUND', '찾을 수 없는 지원자가 있습니다.')
+  const where = new Map(groups.flatMap((x) => x.applicants.map((a) => [a.applicantNo, x])))
+  if (applicants.some((no) => where.get(no) && where.get(no).groupCode !== code && where.get(no).locked)) throw new ApiError(409, 'SCHEDULE_LOCKED', '면접일이 지난 조의 지원자는 옮길 수 없습니다.')
+
+  db.ngGroupMeta.set(code, { date: g.date })
+  const stamp = { editedAt: new Date().toISOString(), editedBy: me().name }
+  const fileOf = (kind) => db.newGradSchedule[kind] || { fileName: '화면에서 만듦', rows: [], uploadedAt: stamp.editedAt, uploadedBy: stamp.editedBy }
+  // 면접위원 파일: 이 조의 줄을 새로 쓴다
+  const mf = fileOf('INTERVIEWER')
+  // 이 조에 있던 사람의 구분 칸(파일에서 읽은 값)은 그대로 둔다
+  const keptCategory = new Map(mf.rows.filter((r) => r.group_code === code).map((r) => [r.employee_no, r.category || '']))
+  const memberRows = [
+    ...mf.rows.filter((r) => r.group_code !== code),
+    ...members.map((m, i) => {
+      const p = memberPool.get(m.employeeNo)
+      return { no: 0, group_code: code, member_no: i + 1, member_id: `${code}-${i + 1}`, category: keptCategory.get(p.employeeNo) || '', employee_no: p.employeeNo, name: p.name, birth_date: '', company: p.company || '삼성전자', department: p.department, last_logout: '', closed: 'N', knox_id: p.knoxId || '' }
+    }),
+  ].sort((x, y) => x.group_code.localeCompare(y.group_code, 'ko', { numeric: true }) || x.member_no - y.member_no).map((r, i) => ({ ...r, no: i + 1 }))
+  db.newGradSchedule.INTERVIEWER = { ...mf, rows: memberRows, edits: (mf.edits || 0) + 1, ...stamp }
+  // 지원자 일정 파일: 이 조의 줄을 새로 쓰고, 다른 조에서 데려온 지원자는 그 조에서 뺀 뒤 그 조의 순번을 다시 매긴다
+  const af = fileOf('APPLICANT')
+  const moved = new Set(applicants)
+  // 시간(오전 · 오후)은 지원자의 값이다. 조를 옮겨도 그 지원자의 값을 그대로 둔다(화면에서 처음 넣은 지원자는 빈칸)
+  const halfOf = new Map(af.rows.map((r) => [r.applicant_no, r.half || '']))
+  const rest = af.rows.filter((r) => r.group_code !== code && !moved.has(r.applicant_no)).sort((x, y) => x.group_code.localeCompare(y.group_code, 'ko', { numeric: true }) || x.order_no - y.order_no)
+  const reorder = new Map()
+  const others = rest.map((r) => {
+    const n = (reorder.get(r.group_code) || 0) + 1
+    reorder.set(r.group_code, n)
+    return { ...r, order_no: n }
+  })
+  const mine = applicants.map((no, i) => {
+    const p = applicantPool.get(no)
+    return { no: 0, name: p.name, applicant_no: no, division: p.applyDivision, job_category: p.jobCategory, major_field: p.majorField, group_code: code, order_no: i + 1, interview_date: g.date || '', half: halfOf.get(no) || '' }
+  })
+  const applicantRows = [...others, ...mine].sort((x, y) => String(x.interview_date || '9').localeCompare(String(y.interview_date || '9')) || x.group_code.localeCompare(y.group_code, 'ko', { numeric: true }) || x.order_no - y.order_no).map((r, i) => ({ ...r, no: i + 1 }))
+  db.newGradSchedule.APPLICANT = { ...af, rows: applicantRows, edits: (af.edits || 0) + 1, ...stamp }
+}
+
+/** 경력 지원자 정보(테이블 7개 + 면접 일정)를 견본으로 채우고 작업 견본을 다시 정한다. by: 가져온 사람 */
+function expSync(by) {
+  const before = new Set(exRows('exp_applicant').map((r) => r.applicant_id))
+  // 면접일이 지난 지원자의 정보는 바꾸지 않는다(2026-11-27 사용자 결정). 그 지원자의 줄 · 면접 방 · 다시 추출한 기록을 그대로 둔다
+  const closed = new Set([...before].filter((id) => applicantClosed('EXPERIENCED', id).closed))
+  const closedInterviews = new Set(exRows('exp_interview').filter((r) => closed.has(r.applicant_id)).map((r) => r.interview_id))
+  const old = { ...db.expTables }
+  EX.EXP_TABLES.forEach((t) => { db.expTables[t.key] = keepClosedRows(EX.expSampleRows(t.key), old[t.key], 'applicant_id', closed).rows })
+  const now = exRows('exp_applicant')
+  db.expApplicantSync = { at: new Date().toISOString(), by, applicants: now.length, added: now.filter((r) => !before.has(r.applicant_id)).length, interviews: exRows('exp_interview').length, kept: closed.size }
+  // 시작했거나 끝낸 면접의 방(받아 적은 대화 · 물었음 · 끝난 때)도 그대로 둔다. 다시 가져왔다고 오늘 한 면접이 "예정"으로 돌아가면 안 된다(2026-11-27 전체 점검)
+  const usedRooms = new Set([...db.expRooms].filter(([, room]) => room.startedAt || room.endedAt).map(([interviewId]) => interviewId))
+  const keepJobs = new Map([...(db.expJobs || new Map())].filter(([interviewId]) => usedRooms.has(interviewId)))
+  db.expRooms = new Map([...db.expRooms].filter(([interviewId]) => closedInterviews.has(interviewId) || usedRooms.has(interviewId)))
+  // 새 원본 파일이 들어오므로 다시 추출한 기록을 비운다(그대로 둔 지원자의 것은 남긴다)
+  db.extractJobs = new Map([...db.extractJobs].filter(([key]) => closed.has(key.split(':')[0])))
+  db.expJobs = buildExpJobs(Date.now())
+  keepJobs.forEach((job, interviewId) => db.expJobs.has(interviewId) && db.expJobs.set(interviewId, job))
+  syncGrants()
+}
+/**
+ * 목업 전용: 면접위원으로 바로 로그인해도 볼 것이 있도록, 일정이 하나도 없으면 관리자가 올리고 가져온 것처럼 견본을 넣는다.
+ * 실제로는 관리자가 일정 파일을 올리고(신입) 지원자 정보를 가져와야(경력) 면접위원에게 보인다.
+ */
+function seedForInterviewer() {
+  const admin = db.users.find((u) => u.role === 'ADMIN')?.name || ''
+  if (!db.newGradSchedule.APPLICANT && !db.newGradSchedule.INTERVIEWER) {
+    const at = new Date().toISOString()
+    db.newGradSchedule.APPLICANT = { fileName: '면접일정_지원자.xlsx', rows: NG.scheduleApplicantRows(), uploadedAt: at, uploadedBy: admin }
+    db.newGradSchedule.INTERVIEWER = { fileName: '면접일정_면접위원.xlsx', rows: NG.scheduleInterviewerRows(), uploadedAt: at, uploadedBy: admin }
+  }
+  if (!NG.APPLICANT_TABLES.some((t) => db.newGradTables[t.key])) {
+    const at = new Date().toISOString()
+    NG.APPLICANT_TABLES.forEach((t) => { db.newGradTables[t.key] = { fileName: `${t.name}.xlsx`, rows: NG.sampleRows(t.key), uploadedAt: at, uploadedBy: admin } })
+  }
+  if (!exRows('exp_applicant').length) expSync(admin)
+}
+
+// ---- 면접위원 > 신입 조 면접: 지원자의 사전 리포트와 질문(견본) ----
+// 질문을 다시 만드는 이유(화면의 이름은 lib/labels.js 의 REGEN_REASON). 실제로는 고른 이유와 적은 글을 AI에게 함께 준다
+const NG_REGEN_REASONS = ['NOT_FIT', 'TOO_GENERAL', 'ALREADY_KNOWN', 'GO_DEEPER', 'TONE']
+const ngMyQuestionKey = (code, applicantNo, interviewType) => `${code}:${applicantNo}:${interviewType}:${me().employeeNo}`
+/** 조 면접에서 지원자 한 명의 사전 리포트와 질문. 내가 질문을 다시 만들었으면 그 질문과 기록(regen)을 준다 */
+function ngApplicantView(code, no) {
+  const g = myGroup(code)
+  const row = g.applicants.find((x) => x.applicantNo === no)
+  if (!row) throw new ApiError(404, 'GROUP_APPLICANT_NOT_FOUND', '이 조의 지원자가 아닙니다.')
+  const info = ngRows('applicant').find((r) => r.applicant_no === no)
+  const applicantType = info?.applicant_type || 'OPEN'
+  return {
+    applicant: { ...row, applicantType, finalEducation: info?.final_education || '' },
+    brief: ngBrief(no),
+    // 그 유형에 등록된 면접 종류마다(2026-11-27 사용자 결정: 1개면 1개, 3개면 3개). 쓰다가 끈 면접 종류는 이미 만든 질문을 보여 준다
+    interviews: kindsFor('NEW_GRAD', applicantType).map((interviewType) => {
+      const a = db.agents.find((x) => x.track === 'NEW_GRAD' && x.applicantType === applicantType && x.interviewType === interviewType)
+      const agent = agentBrief(a)
+      const interviewTypeName = a ? a.name : kindName('NEW_GRAD', applicantType, interviewType)
+      if (!a || (!a.enabled && !a.everUsed)) return { interviewType, interviewTypeName, agent, questions: [], regen: null, note: '', defaultPersona: null }
+      const mine = db.ngMyQuestions.get(ngMyQuestionKey(code, no, interviewType))
+      // 에이전트의 기본 페르소나(질문 준비 탭의 질문 생성 설정). 내가 질문을 다시 만들지 않았으면 이 말투로 보인다
+      const defaultPersona = agentPersona(a)
+      const base = (defaultPersona && PERSONA_REWRITE[defaultPersona.id]) || null
+      // 처음 질문: 관리자 화면(신입 > 지원자 · 질문)의 생성 결과와 같은 것이다
+      const qset = questionSet('NEW_GRAD', no, applicantType, interviewType)
+      if (!mine) return { interviewType, interviewTypeName, agent, questions: qset.questions.map((q) => ({ ...q, text: base ? base(q.text) : q.text })), regen: null, note: questionNote(qset), defaultPersona }
+      // 다시 만든 질문: 견본은 질문 유형을 고르는 자리를 옮겨 다른 묶음이 나오게 하고, 페르소나의 표현을 입힌다
+      const persona = db.personas.find((p) => p.id === mine.personaId && p.enabled) || null
+      const rewrite = (persona && PERSONA_REWRITE[persona.id]) || null
+      return {
+        interviewType, interviewTypeName, agent, defaultPersona,
+        note: '',
+        questions: sampleQuestions(a, Number(no.slice(-4)) + 7 + mine.round * 2, false, prepSetting(a)).map((q) => ({ ...q, text: rewrite ? rewrite(q.text) : q.text })),
+        regen: { personaId: persona ? persona.id : null, personaName: persona ? persona.name : '', personaTone: persona ? persona.tone : 'neutral', reasons: mine.reasons, note: mine.note, at: mine.at, round: mine.round },
+      }
+    }),
+  }
+}
+/** 내가 평가위원으로 들어 있는 조. 아니면 404 */
+function myGroup(code) {
+  const no = me().employeeNo
+  const g = scheduleGroups().find((x) => x.groupCode === code && x.interviewers.some((m) => m.employeeNo === no))
+  if (!g) throw new ApiError(404, 'GROUP_NOT_FOUND', '내가 들어가는 조가 아닙니다.')
+  return {
+    // locked: 면접일이 지난 조다(면접일 다음 날부터). 볼 수만 있고 면접 시작 · 질문 다시 만들기를 할 수 없다(2026-11-27 사용자 결정)
+    groupCode: g.groupCode, date: g.date, locked: !!g.locked,
+    interviewers: g.interviewers.map((m) => ({ employeeNo: m.employeeNo, name: m.name, department: m.department })),
+    applicants: g.applicants.map((a) => ({ order: a.order, applicantNo: a.applicantNo, name: a.name, applyDivision: a.applyDivision, jobCategory: a.jobCategory, majorField: a.majorField })),
+  }
+}
+/** 지원자 정보(테이블 8개)로 만든 사전 리포트. 지원자 정보가 올라오지 않았으면 null */
+function ngBrief(applicantNo) {
+  const of = (table) => ngRows(table).filter((r) => r.applicant_no === applicantNo)
+  const a = of('applicant')[0]
+  if (!a) return null
+  const edus = of('applicant_education')
+  const last = edus.find((e) => e.is_apply_education === 'Y') || edus[edus.length - 1]
+  const careers = of('applicant_career')
+  const awards = of('applicant_award')
+  const acts = of('applicant_activity')
+  const certs = of('applicant_certificate')
+  const essay = of('applicant_essay')[0]
+  const note = edus.map((e) => e.academic_note).find(Boolean)
+  const checks = []
+  if (note) checks.push(`학업 중 특이사항이 있습니다: ${note}. 그 기간에 한 일을 확인해 주세요.`)
+  if (last && last.gpa_converted < 3.5) checks.push(`전공 학점이 낮은 편입니다(${last.gpa_converted} / ${last.gpa_max}). 전공 과목의 이해를 확인해 주세요.`)
+  if (last && last.gpa_converted >= 4.3) checks.push(`학점이 높습니다(${last.gpa_converted} / ${last.gpa_max}). 진학이 아니라 취업을 고른 이유를 확인해 주세요.`)
+  if (!careers.length) checks.push('인턴 · 현장 경험이 없습니다. 프로젝트에서 본인이 맡은 부분을 구체적으로 확인해 주세요.')
+  if (acts.some((x) => /회장|팀장|대표/.test(x.activity_detail))) checks.push('책임지는 자리를 맡았다고 적었습니다. 직접 내린 결정을 확인해 주세요.')
+  const history = [
+    ...edus.map((e) => ({ label: '학력', text: `${e.edu_level} · ${e.school_name} ${e.major_name} · ${e.admission_ym} ~ ${e.graduation_ym}(${e.graduation_status}) · 학점 ${e.gpa_converted} / ${e.gpa_max}` })),
+    ...careers.map((c) => ({ label: '경력', text: `${c.company_name} ${c.department} ${c.position} · ${c.career_detail}` })),
+    ...acts.map((x) => ({ label: '대내외활동', text: `${x.activity_name}(${x.start_ym} ~ ${x.end_ym}) · ${x.activity_detail}` })),
+    ...awards.map((w) => ({ label: '수상', text: `${w.award_ym} ${w.award_name} · ${w.award_org}` })),
+    ...certs.map((c) => ({ label: c.category === '어학' ? '어학' : '자격', text: [c.cert_name, c.cert_grade, c.score ? `${c.score}점` : ''].filter(Boolean).join(' ') })),
+  ]
+  return {
+    headline: `${last ? `${last.major_name} ${last.edu_level}` : a.final_education} · ${a.job_category} 지원${last ? ` · 학점 ${last.gpa_converted} / ${last.gpa_max}` : ''}`,
+    points: [
+      `주요 활동: ${a.main_activities}`,
+      awards.length ? `수상 ${awards.length}건: ${awards.map((w) => w.award_name).join(', ')}` : careers.length ? `현장 경험: ${careers[0].company_name} ${careers[0].position}` : '수상과 현장 경험은 적지 않았습니다',
+      essay ? `지원 동기: ${essay.essay1}` : '에세이가 올라오지 않았습니다',
+    ],
+    checks: checks.slice(0, 3),
+    history,
+    excluded: ['생년월일', '국적', '병역', '학교지역'],
+  }
+}
+/** 그 에이전트의 질문 유형으로 만든 질문 견본. 우선순위 순으로 보되, 지원자에 따라 몇 개를 건너뛰어(조건에 맞지 않는 것처럼) 사람마다 조금씩 다르게 한다 */
+// 예상 꼬리 질문의 견본이 모자랄 때 채우는 일반 질문(질문 유형의 예시에는 꼬리 질문이 한두 개뿐이다)
+// 여러 질문에 같은 문장이 되풀이되지 않게 질문의 순서만큼 돌려서 쓴다(2026-11-27 전체 점검)
+const GENERIC_FOLLOWUPS = [
+  '그때 본인이 직접 한 일은 무엇이었나요?', '결과를 어떻게 확인했나요?', '다시 한다면 무엇을 다르게 하겠습니까?', '그 경험에서 배운 것을 이후에 어디에 썼나요?',
+  '그 판단의 근거는 무엇이었나요?', '주변에서는 어떻게 반응했나요?', '가장 예상과 달랐던 점은 무엇이었나요?', '같은 상황이 지금 온다면 무엇부터 하겠습니까?',
+]
+function sampleQuestions(a, seed, onlyFallback = false, setting = PREP_DEFAULT) {
+  const names = Object.fromEntries([...NG.APPLICANT_TABLES, ...EX.EXP_TABLES].map((t) => [t.key, t.name]))
+  const types = prepOf(a).items.map((t, i) => ({ ...t, priority: i + 1 })).filter((t) => t.enabled).filter((t) => (seed + t.priority) % 4 !== 3)
+  return types.slice(0, setting.maxQuestions).map((t, i) => {
+    const lines = t.examples.split('\n').map((s) => s.trim()).filter(Boolean)
+    const fallback = onlyFallback || !lines.length
+    // 예상 꼬리 질문: 질문 유형의 예시에 있는 것을 먼저 쓰고, 모자라면 일반 질문으로 설정의 개수까지 채운다
+    const at = (i * 3) % GENERIC_FOLLOWUPS.length
+    const follow = [...lines.slice(1), ...GENERIC_FOLLOWUPS.slice(at), ...GENERIC_FOLLOWUPS.slice(0, at)].slice(0, setting.maxFollowUps)
+    return {
+      id: `${a.id}-${t.id}`, order: i + 1, text: fallback ? t.fallback : lines[0], followUps: fallback ? [] : follow,
+      typeName: t.name, priority: t.priority, basis: [...new Set(t.conditions.map((c) => names[c.source] || c.source))], fallback,
+    }
+  }).filter((q) => q.text)
+}
+
+// ---- 질문 생성 결과(지원자 × 면접 종류). 신입 · 경력이 같이 쓴다 ----
+// 질문은 화면에서 누르는 일이 아니라 정해진 때에 도는 자동 작업이 한꺼번에 만든다(2026-11-27 사용자 결정). 화면에서는 결과를 보고, 필요한 지원자만 다시 만든다.
+// 목업은 지원자 번호로 몇 명에게 문제(실패 · 대체 질문 · 개수 부족 · 만들기 전)를 정해 두고, 다시 만들면 몇 초 뒤에 정상으로 바뀐다.
+const QUESTION_RUN_MS = 4000 // 다시 만드는 데 걸리는 시간(견본)
+/** 지난 자동 생성: 오늘 02:00(지금이 그 전이면 어제 02:00). 다음은 그 하루 뒤 */
+function lastBatchAt() {
+  const d = new Date()
+  d.setHours(2, 0, 0, 0)
+  if (d.getTime() > Date.now()) d.setDate(d.getDate() - 1)
+  return d.getTime()
+}
+// 견본의 문제: i = 지원자 번호의 끝 네 자리 - 1
+const QUESTION_ISSUES = {
+  NEW_GRAD: (i, type) => (i % 97 === 30 ? 'NONE' : type === 'PERSONALITY' && i % 37 === 5 ? 'FAILED' : type === 'JOB' && i % 41 === 9 ? 'FALLBACK' : type === 'PERSONALITY' && i % 53 === 17 ? 'SHORT' : ''),
+  EXPERIENCED: (i, type) => (i === 50 ? 'NONE' : type === 'JOB' && i % 13 === 4 ? 'FAILED' : type === 'PERSONALITY' && i % 17 === 8 ? 'FALLBACK' : type === 'JOB' && i % 23 === 11 ? 'SHORT' : ''),
+}
+// 신입 지원자의 면접일(일정 파일의 지원자 줄). 파일이 바뀌면 다시 만든다
+let ngDateCache = { rows: null, map: new Map() }
+function ngInterviewDate(applicantNo) {
+  const rows = db.newGradSchedule.APPLICANT?.rows || null
+  if (ngDateCache.rows !== rows) ngDateCache = { rows, map: new Map((rows || []).map((r) => [r.applicant_no, r.interview_date])) }
+  return ngDateCache.map.get(applicantNo) || null
+}
+/**
+ * 질문 잠금: 면접일이 오늘이거나 지났으면(경력은 면접 방에서 시작했어도) 그 면접 종류의 질문을 다시 만들 수 없다. 면접에 쓴 질문을 기록으로 그대로 둔다.
+ * 일정이 없는 지원자는 잠기지 않는다.
+ */
+function questionLock(track, id, interviewType) {
+  const today = todayYmd()
+  if (track === 'EXPERIENCED') {
+    const r = exRows('exp_interview').find((x) => x.applicant_id === id && x.interview_type === interviewType)
+    // 이 면접 종류의 일정이 없어도, 지원자의 마지막 면접일이 지났으면 잠근다(다시 추출 · 가져오기와 같은 기준. 2026-11-27 전체 점검)
+    const closed = applicantClosed('EXPERIENCED', id).closed
+    if (!r) return { locked: closed, date: null }
+    return { locked: closed || r.interview_date <= today || expRoomState(r, Date.now()).status !== 'CREATED', date: r.interview_date }
+  }
+  const date = ngInterviewDate(id)
+  return { locked: !!date && date <= today, date }
+}
+const questionKey = (track, id, interviewType) => `${track}:${id}:${interviewType}`
+/**
+ * 지원자 한 명 × 면접 종류 하나의 질문과 생성 결과.
+ * status: OK(정상) · SHORT(개수 부족) · FALLBACK(대체 질문) · FAILED(실패) · NONE(만들기 전) · RUNNING(만드는 중) · SKIPPED(만들지 않음: 에이전트의 사용 여부가 N)
+ */
+function questionSet(track, id, applicantType, interviewType) {
+  const s0 = questionSetBase(track, id, applicantType, interviewType)
+  // 면접위원 화면에서 따로 고르지 않으면 쓰이는 그 에이전트의 기본 페르소나(지금 설정)
+  const agentRow = s0.agent ? db.agents.find((x) => x.id === s0.agent.id) : null
+  const s = { ...s0, defaultPersona: agentRow ? agentPersona(agentRow) : null }
+  // 경력: 질문을 만들 때 첨부파일을 쓰지 못했는지, 그 뒤에 첨부파일이 다시 추출됐는지(2026-11-27 사용자 결정: 실패한 첨부파일 없이 만들고 표시한다, 다시 추출해도 질문은 저절로 바꾸지 않는다)
+  if (track !== 'EXPERIENCED' || !s.questions.length) return { ...s, missingAttachments: [], changedAttachments: [] }
+  const use = attachmentUse(id, s.generatedAt)
+  const all = exOf('exp_attachment', id).length
+  // 첨부파일을 하나도 쓰지 못했으면 "참고한 지원자 정보"에서 첨부문서를 뺀다
+  const questions = use.missing.length && use.missing.length === all ? s.questions.map((q) => ({ ...q, basis: q.basis.filter((b) => b !== '첨부파일') })) : s.questions
+  return { ...s, questions, missingAttachments: use.missing, changedAttachments: use.changed }
+}
+function questionSetBase(track, id, applicantType, interviewType) {
+  const a = db.agents.find((x) => x.track === track && x.applicantType === applicantType && x.interviewType === interviewType) || null
+  const lock = questionLock(track, id, interviewType)
+  const job = db.questionJobs.get(questionKey(track, id, interviewType)) || null
+  // 질문을 만든 때의 설정: 다시 만든 것은 그때의 에이전트 설정, 자동 생성으로 만든 견본은 처음 값(질문 5개 · 꼬리 질문 2개)
+  const setting = job?.setting || PREP_DEFAULT
+  const base = {
+    interviewType, interviewTypeName: a ? a.name : kindName(track, applicantType, interviewType), agent: agentBrief(a),
+    target: setting.maxQuestions, maxFollowUps: setting.maxFollowUps, locked: lock.locked, interviewDate: lock.date, round: job ? job.round : 0, regeneratedBy: job ? job.by : '', generatedAt: null, reason: '', questions: [],
+  }
+  if (!a) return { ...base, status: 'FAILED', reason: `맞는 면접 종류가 없습니다(면접 종류 코드 ${interviewType}).` }
+  // 사용 여부가 N이면 만들지 않는다. 다만 쓰다가 끈 것은 이미 만든 질문을 그대로 보여 준다(kindOff. 다시 만들 수 없다. 2026-11-27 사용자 결정)
+  if (!a.enabled && !a.everUsed) return { ...base, status: 'SKIPPED', reason: '면접 종류의 사용 여부가 N이라 질문을 만들지 않습니다.' }
+  if (!a.enabled) base.kindOff = true
+  const now = Date.now()
+  if (job && now < job.startedAt + job.runMs) return { ...base, status: 'RUNNING' }
+  const seed = Number(String(id).slice(-4))
+  // 다시 만든 것과 잠긴 것(이미 면접에 쓴 질문)에는 견본의 문제를 넣지 않는다
+  const issue = job || lock.locked ? '' : QUESTION_ISSUES[track](seed - 1, interviewType)
+  if (issue === 'NONE') return { ...base, status: 'NONE', reason: '지난 자동 생성 뒤에 들어온 지원자입니다. 다음 자동 생성 때 만들어집니다.' }
+  if (issue === 'FAILED') return { ...base, status: 'FAILED', reason: 'AI 응답 형식이 맞지 않아 질문을 만들지 못했습니다.' }
+  // 다시 만들면 질문 유형을 고르는 자리를 옮겨 다른 묶음이 나오게 한다(견본)
+  // 잠긴 질문(면접일부터)은 처음 읽을 때의 것을 굳혀 둔다. 그 뒤에 질문 유형을 고치거나 지워도 바뀌지 않는다(2026-11-27 전체 점검. freezeLocked 가 고치기 전에 굳힌다)
+  const key = questionKey(track, id, interviewType)
+  let questions = lock.locked && db.frozenQuestions.has(key) ? db.frozenQuestions.get(key) : sampleQuestions(a, seed + (job ? job.round * 2 + 1 : 0), issue === 'FALLBACK', setting)
+  if (lock.locked && !db.frozenQuestions.has(key)) db.frozenQuestions.set(key, questions)
+  if (issue === 'SHORT') questions = questions.slice(0, Math.max(1, base.target - 2))
+  // 만든 때: 다시 만들었으면 그때, 아니면 지난 자동 생성. 면접일이 있으면 면접일 이틀 전의 자동 생성보다 늦지 않게 한다(지난 면접의 질문이 면접 뒤에 만들어진 것으로 보이지 않게)
+  const beforeInterview = lock.date ? new Date(`${lock.date}T02:00:00`).getTime() - 2 * 86400000 : Infinity
+  const generatedAt = iso(job ? job.startedAt + job.runMs : Math.min(lastBatchAt(), beforeInterview))
+  if (!questions.length) return { ...base, status: 'FAILED', reason: prepOf(a).items.some((x) => x.enabled) ? '조건을 만족하는 질문 유형이 없습니다.' : '사용 중인 질문 유형이 없습니다.' }
+  if (issue === 'FALLBACK') return { ...base, status: 'FALLBACK', reason: 'AI 응답 시간이 초과되어 대체 질문을 넣었습니다.', generatedAt, questions }
+  if (issue === 'SHORT' && questions.length < base.target) return { ...base, status: 'SHORT', reason: `AI가 질문 ${base.target}개 가운데 ${questions.length}개만 만들었습니다.`, generatedAt, questions }
+  // 질문 수는 "최대"다. 조건을 만족하는 질문 유형이 모자라 덜 만들어진 것은 정상으로 보고 까닭만 적는다
+  if (questions.length < base.target) return { ...base, status: 'OK', reason: `조건을 만족하는 질문 유형이 ${questions.length}개라 최대 ${base.target}개 가운데 ${questions.length}개를 만들었습니다.`, generatedAt, questions }
+  return { ...base, status: 'OK', generatedAt, questions }
+}
+/** 짧은 모양: 다른 응답(질문 생성 결과 · 리포트 · 면접 방)에 붙인다 */
+const agentBrief = (a) => (a ? { id: a.id, track: a.track, applicantType: a.applicantType, interviewType: a.interviewType, name: a.name, enabled: a.enabled, liveEnabled: a.liveEnabled } : null)
+/** 면접 종류 코드의 이름(그 구분 · 유형의 면접 종류에서). 없으면 정해 둔 이름 또는 코드 */
+const kindName = (track, applicantType, code) => db.agents.find((x) => x.track === track && x.applicantType === applicantType && x.interviewType === code)?.name || labelOf(INTERVIEW_TYPE, code, code)
+/**
+ * 질문을 만드는 면접 종류의 코드(순서대로): 그 구분 · 유형에 등록된 면접 종류 가운데 사용 여부가 Y인 것(2026-11-27 사용자 결정. 1개면 1개, 3개면 3개).
+ * 사용 여부를 켰다가 끈 것도 넣는다(이미 만든 질문을 보여 준다. kindOff)
+ */
+const kindsFor = (track, applicantType) => db.agents.filter((a) => a.track === track && a.applicantType === applicantType && (a.enabled || a.everUsed)).sort((x, y) => x.order - y.order).map((a) => a.interviewType)
+/** 경력 면접 일정의 면접 종류: 이름과, 맞는 면접 종류가 없는가(코드가 없거나 한 번도 쓰지 않은 면접 종류) */
+function expKindOf(r) {
+  const a = expAgentOf(r)
+  return { interviewTypeName: a ? a.name : labelOf(INTERVIEW_TYPE, r.interview_type, r.interview_type), kindMissing: !a || (!a.enabled && !a.everUsed) }
+}
+/** 확인이 필요한가: 정상이 아니고(개수 부족 · 대체 질문 · 실패 · 만들기 전) 잠기지 않았다 */
+const needsCheck = (s) => !s.locked && !s.kindOff && ['SHORT', 'FALLBACK', 'FAILED', 'NONE'].includes(s.status)
+/** 목록 한 줄에 붙이는 요약(질문 문장은 뺀다) */
+const questionBrief = (s) => ({ interviewType: s.interviewType, interviewTypeName: s.interviewTypeName, kindOff: !!s.kindOff, status: s.status, count: s.questions.length, target: s.target, reason: s.reason, locked: s.locked, interviewDate: s.interviewDate, generatedAt: s.generatedAt, round: s.round, check: needsCheck(s), missingAttachments: s.missingAttachments, changedAttachments: s.changedAttachments })
+/** 지원자 한 명의 상태: RUNNING(만드는 중인 것이 있다) · CHECK(확인이 필요한 것이 있다) · OK */
+const questionStateOf = (sets) => (sets.some((s) => s.status === 'RUNNING') ? 'RUNNING' : sets.some(needsCheck) ? 'CHECK' : 'OK')
+/** 지원자 전체의 요약. people: [{ id, applicantType }] */
+function questionSummary(track, people) {
+  const sum = { total: people.length, ok: 0, check: 0, running: 0, byStatus: { OK: 0, SHORT: 0, FALLBACK: 0, FAILED: 0, NONE: 0, RUNNING: 0, SKIPPED: 0 }, locked: 0, lastBatchAt: iso(lastBatchAt()), nextBatchAt: iso(lastBatchAt() + 86400000) }
+  people.forEach((p) => {
+    const sets = kindsFor(track, p.applicantType).map((type) => questionSet(track, p.id, p.applicantType, type))
+    sets.forEach((s) => { sum.byStatus[s.status] += 1 })
+    if (sets.some((s) => s.locked)) sum.locked += 1
+    sum[{ OK: 'ok', CHECK: 'check', RUNNING: 'running' }[questionStateOf(sets)]] += 1
+  })
+  return sum
+}
+/** 다시 만들기 작업을 건다. delay: 여러 명을 한꺼번에 걸 때 조금씩 늦게 끝나게 */
+function startQuestionJob(track, id, interviewType, delay = 0, agentId = null) {
+  const key = questionKey(track, id, interviewType)
+  // 다시 만들 때의 에이전트 설정(최대 질문 수 · 예상 꼬리 질문 수)을 적어 둔다. 그 뒤에 설정을 바꿔도 이 질문은 바뀌지 않는다
+  const a = agentId ? db.agents.find((x) => x.id === agentId) : null
+  const s = a ? prepSetting(a) : PREP_DEFAULT
+  db.questionJobs.set(key, { round: (db.questionJobs.get(key)?.round || 0) + 1, startedAt: Date.now(), runMs: QUESTION_RUN_MS + delay, by: me().name, setting: { maxQuestions: s.maxQuestions, maxFollowUps: s.maxFollowUps } })
+}
+/**
+ * 지원자 한 명의 질문을 다시 만든다. interviewType 을 주면 그 면접 종류(정상이어도), 안 주면 확인이 필요한 면접 종류 모두.
+ * 잠겼거나 만들지 않는 면접 종류는 409.
+ */
+function regenerateQuestions(track, id, applicantType, interviewType) {
+  const sets = kindsFor(track, applicantType).map((type) => questionSet(track, id, applicantType, type))
+  if (interviewType) {
+    const s = sets.find((x) => x.interviewType === interviewType)
+    if (!s) throw new ApiError(400, 'VALIDATION', '면접 종류를 확인해 주세요.')
+    if (s.locked) throw new ApiError(409, 'QUESTION_LOCKED', '면접일부터는 질문을 다시 만들 수 없습니다.')
+    if (s.status === 'SKIPPED' || !s.agent || s.kindOff) throw new ApiError(409, 'QUESTION_NO_AGENT', '이 면접 종류는 없거나 사용하지 않아 질문을 다시 만들 수 없습니다.')
+    if (s.status === 'RUNNING') throw new ApiError(409, 'QUESTION_RUNNING', '이미 질문을 만드는 중입니다.')
+    startQuestionJob(track, id, interviewType, 0, s.agent.id)
+    return 1
+  }
+  const targets = sets.filter((s) => needsCheck(s) && s.agent)
+  if (!targets.length) throw new ApiError(409, 'QUESTION_NOTHING', '다시 만들 질문이 없습니다.')
+  targets.forEach((s) => startQuestionJob(track, id, s.interviewType, 0, s.agent.id))
+  return targets.length
+}
+/** 확인이 필요한 지원자 모두의 질문을 다시 만든다. 돌려주는 값 { applicants, sets } */
+function regenerateCheckQuestions(track, people) {
+  let applicants = 0
+  let count = 0
+  people.forEach((p) => {
+    const targets = kindsFor(track, p.applicantType).map((type) => questionSet(track, p.id, p.applicantType, type)).filter((s) => needsCheck(s) && s.agent)
+    if (!targets.length) return
+    targets.forEach((s) => startQuestionJob(track, p.id, s.interviewType, Math.min(applicants, 20) * 350, s.agent.id))
+    applicants += 1
+    count += targets.length
+  })
+  if (!applicants) throw new ApiError(409, 'QUESTION_NOTHING', '다시 만들 질문이 없습니다.')
+  return { applicants, sets: count }
+}
+const ngPeople = () => ngRows('applicant').map((r) => ({ id: r.applicant_no, applicantType: r.applicant_type || 'OPEN' }))
+
+// ---- 신입 면접 질문 엑셀 내려받기(2026-11-27 사용자 결정) ----
+// 정상(OK)으로 만들어진 지원자 × 면접 종류의 질문만 넣는다. 대체 질문 · 개수 부족 · 실패 · 만들기 전 · 만드는 중 · 만들지 않음은 뺀다(면접 종류 단위).
+// 한 줄 = 질문 하나. 범위: 전체 또는 면접일 하루. 사전 리포트는 넣지 않는다. 목업은 줄을 주고 화면이 엑셀 파일로 만든다(실제로는 서버가 파일을 준다).
+const localYmdHm = (isoText) => {
+  if (!isoText) return ''
+  const d = new Date(isoText)
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+}
+function ngQuestionExport(params) {
+  // 고를 수 있는 면접 종류: 신입의 유형들에 등록된 면접 종류(코드마다 하나. 유형마다 이름이 다르면 " / "로 잇는다)
+  const kindList = []
+  db.agents.filter((a) => a.track === 'NEW_GRAD' && (a.enabled || a.everUsed)).sort((x, y) => x.order - y.order).forEach((a) => {
+    const k = kindList.find((x) => x.code === a.interviewType)
+    if (!k) kindList.push({ code: a.interviewType, names: [a.name] })
+    else if (!k.names.includes(a.name)) k.names.push(a.name)
+  })
+  const kinds = kindList.map((k) => ({ code: k.code, name: k.names.join(' / ') }))
+  const asked = params.interviewTypes === undefined ? kinds.map((k) => k.code) : txt(params.interviewTypes).split(',').map((s) => s.trim())
+  const types = asked.filter((t) => kinds.some((k) => k.code === t))
+  if (!types.length) throw new ApiError(400, 'VALIDATION', '면접 종류를 하나 이상 골라 주세요.')
+  const withFollowUps = params.followUps !== 'N'
+  const date = txt(params.date)
+  // 면접 일정: 접수번호 → 면접일 · 조 · 순번
+  const groups = scheduleGroups()
+  const where = new Map(groups.flatMap((g) => g.applicants.map((a) => [a.applicantNo, { date: g.date, groupCode: g.groupCode, order: a.order }])))
+  const known = ngRows('applicant')
+  const days = [...new Set(known.map((r) => where.get(r.applicant_no)?.date).filter(Boolean))].sort().map((d) => ({ date: d, applicants: known.filter((r) => where.get(r.applicant_no)?.date === d).length }))
+  const people = date ? known.filter((r) => where.get(r.applicant_no)?.date === date) : known
+  if (date && !people.length) throw new ApiError(404, 'SCHEDULE_DAY_NOT_FOUND', '그 날 면접을 보는 지원자가 없습니다.')
+  const excluded = { check: 0, running: 0, other: 0 }
+  const picked = [] // [{ r, w, sets[정상인 것] }]
+  people.forEach((r) => {
+    const sets = kindsFor('NEW_GRAD', r.applicant_type || 'OPEN').filter((t) => types.includes(t)).map((t) => questionSet('NEW_GRAD', r.applicant_no, r.applicant_type || 'OPEN', t))
+    const ok = sets.filter((s) => s.status === 'OK' && s.questions.length)
+    const bad = sets.filter((s) => !ok.includes(s))
+    if (bad.some(needsCheck)) excluded.check += 1
+    else if (bad.some((s) => s.status === 'RUNNING')) excluded.running += 1
+    else if (bad.length) excluded.other += 1
+    if (ok.length) picked.push({ r, w: where.get(r.applicant_no) || null, sets: ok })
+  })
+  const questions = picked.reduce((n, p) => n + p.sets.reduce((m, s) => m + s.questions.length, 0), 0)
+  const tag = date ? date.slice(5).replace('-', '') : '전체'
+  const today = todayYmd().replace(/-/g, '')
+  const summary = { date: date || null, days, kinds, types, applicants: picked.length, questions, excluded, fileName: `면접질문_신입_${tag}_${today}.xlsx` }
+  if (params.countOnly === 'Y') return summary
+  if (!questions) throw new ApiError(409, 'QUESTION_EXPORT_EMPTY', '받을 수 있는 질문이 없습니다. 정상적으로 만들어진 질문만 받을 수 있습니다.')
+  // 줄 순서: 면접일 → 조 → 순번 → 면접 종류 → 질문 순서. 일정이 없는 지원자는 맨 뒤에 접수번호 순
+  picked.sort((x, y) => (x.w && y.w ? String(x.w.date || '9').localeCompare(String(y.w.date || '9')) || x.w.groupCode.localeCompare(y.w.groupCode, 'ko', { numeric: true }) || x.w.order - y.w.order : x.w ? -1 : y.w ? 1 : 0) || x.r.applicant_no.localeCompare(y.r.applicant_no))
+  // 예상 꼬리 질문 열은 파일에 든 가장 많은 개수만큼만(설정의 최대가 4개라 많아야 4열)
+  const follow = withFollowUps ? Math.max(0, ...picked.flatMap((p) => p.sets.flatMap((s) => s.questions.map((q) => q.followUps.length)))) : 0
+  const columns = ['번호', '면접일', '조', '순번', '접수번호', '지원자', '유형', '지원 직군', '면접 종류', '질문 순서', '질문 유형', '질문', ...Array.from({ length: follow }, (_, i) => `예상 꼬리 질문 ${i + 1}`), '참고한 지원자 정보', '만든 때']
+  const rows = []
+  picked.forEach(({ r, w, sets }) => sets.forEach((s) => s.questions.forEach((q) => {
+    rows.push([rows.length + 1, w?.date || '', w?.groupCode || '', w ? w.order : '', r.applicant_no, r.name, labelOf(APPLICANT_TYPE, r.applicant_type || 'OPEN'), r.job_category, s.interviewTypeName, q.order, q.typeName, q.text, ...Array.from({ length: follow }, (_, i) => q.followUps[i] || ''), q.basis.join(', '), localYmdHm(s.generatedAt)])
+  })))
+  // 열 너비(글자 수). 질문 · 꼬리 질문 열은 넓게
+  const widths = [6, 11, 7, 6, 12, 9, 7, 16, 10, 8, 18, 60, ...Array(follow).fill(40), 22, 16]
+  return { ...summary, sheetName: '면접 질문', columns, rows, widths }
+}
+const exPeople = () => exRows('exp_applicant').map((r) => ({ id: r.applicant_id, applicantType: r.career_type }))
+/** 목록 응답에 질문 요약을 붙이고, questionState=CHECK 면 확인이 필요한 지원자만 남긴다 */
+function applicantsWithQuestions(track, rows, idOf, typeOf, toRow, params, people) {
+  const withSets = rows.map((r) => ({ r, sets: kindsFor(track, typeOf(r)).map((type) => questionSet(track, idOf(r), typeOf(r), type)) }))
+  const kept = params?.questionState === 'CHECK' ? withSets.filter((x) => questionStateOf(x.sets) === 'CHECK') : withSets
+  const res = paged(kept, params)
+  return { ...res, items: res.items.map((x) => ({ ...toRow(x.r), questions: x.sets.map(questionBrief), questionState: questionStateOf(x.sets) })), questionSummary: questionSummary(track, people) }
+}
+/** 지원자 팝업: 지원자 한 줄 + 사전 리포트 + 면접 종류마다 질문 */
+function applicantDetail(track, id) {
+  if (track === 'NEW_GRAD') {
+    const r = ngRows('applicant').find((x) => x.applicant_no === id)
+    if (!r) throw new ApiError(404, 'APPLICANT_NOT_FOUND', '지원자를 찾을 수 없습니다.')
+    const sets = kindsFor(track, r.applicant_type || 'OPEN').map((type) => questionSet(track, id, r.applicant_type || 'OPEN', type))
+    return { applicant: applicantRow(r), brief: ngBrief(id), briefInfo: briefInfo(track, id), interviews: sets.map((s) => ({ ...s, check: needsCheck(s) })), questionState: questionStateOf(sets) }
+  }
+  const r = exRows('exp_applicant').find((x) => x.applicant_id === id)
+  if (!r) throw new ApiError(404, 'APPLICANT_NOT_FOUND', '지원자를 찾을 수 없습니다.')
+  const sets = kindsFor(track, r.career_type).map((type) => questionSet(track, id, r.career_type, type))
+  const files = attachmentsOf(id)
+  return { applicant: expApplicantRow(r), brief: expBrief(id), briefInfo: briefInfo(track, id), interviews: sets.map((s) => ({ ...s, check: needsCheck(s) })), questionState: questionStateOf(sets), attachments: files, attachmentState: attachmentBrief(files).state }
+}
+/** 면접위원 화면에서 질문이 비어 있을 때 보여 줄 까닭 */
+const questionNote = (s) => (s.questions.length ? '' : s.status === 'RUNNING' ? '관리자가 질문을 다시 만드는 중입니다. 잠시 뒤에 다시 열어 주세요.' : s.status === 'NONE' ? '아직 이 지원자의 질문을 만들지 않았습니다. 다음 자동 생성 때 만들어집니다.' : s.reason ? `${s.reason} 관리자가 질문을 다시 만들면 여기에 나옵니다.` : '')
+
+// ---- 에이전트 ----
+const txt = (v) => String(v ?? '').trim()
+const agent = (id) => {
+  const a = db.agents.find((x) => x.id === Number(id))
+  if (!a) throw new ApiError(404, 'AGENT_NOT_FOUND', '에이전트를 찾을 수 없습니다.')
+  return a
+}
+// 질문 생성 설정(2026-11-27 사용자 결정): 지원자 한 명에게 만드는 질문의 최대 수(1~10), 질문마다 붙이는 예상 꼬리 질문의 최대 수(0~4), 기본 페르소나.
+// 저장한 뒤에 만드는 질문부터 쓴다. 이미 만든 질문은 바뀌지 않고, 다시 만들 때 새 값이 쓰인다.
+const PREP_DEFAULT = { maxQuestions: 5, maxFollowUps: 2, personaId: null }
+const PREP_LIMIT = { maxQuestions: { min: 1, max: 10 }, maxFollowUps: { min: 0, max: 4 } }
+/** 에이전트의 질문 유형 · 설정을 바꾸기 전에, 그 에이전트로 만든 잠긴 질문을 굳힌다(실제로는 만든 질문을 저장하므로 필요 없다) */
+function freezeLocked(a) {
+  const ids = a.track === 'NEW_GRAD' ? ngRows('applicant').filter((r) => (r.applicant_type || 'OPEN') === a.applicantType).map((r) => r.applicant_no) : exRows('exp_applicant').filter((r) => r.career_type === a.applicantType).map((r) => r.applicant_id)
+  ids.forEach((id) => questionSetBase(a.track, id, a.applicantType, a.interviewType))
+}
+function prepOf(a) {
+  // 처음 읽을 때 견본 질문 유형을 넣는다(mocks/question-types.js)
+  if (!db.agentPrep.has(a.id)) {
+    const items = questionTypeSeeds(a).map((x) => ({ id: nextId(), ...x, updatedAt: '2026-11-26T10:00:00', updatedBy: '김서연' }))
+    db.agentPrep.set(a.id, { ban: '', banAt: null, banBy: null, items, setting: { ...PREP_DEFAULT, savedAt: null, savedBy: null } })
+  }
+  return db.agentPrep.get(a.id)
+}
+/** 그 에이전트의 기본 페르소나(사용 중인 것만). 정하지 않았거나 꺼 두었으면 null */
+function agentPersona(a) {
+  const id = a ? prepOf(a).setting.personaId : null
+  const p = id ? db.personas.find((x) => x.id === id && x.enabled) : null
+  return p ? { id: p.id, name: p.name, tone: p.tone } : null
+}
+/** 질문 생성 설정의 지금 값. personaOff: 기본 페르소나로 정해 둔 것이 지워졌거나 꺼져 있어 쓰이지 않는다 */
+function prepSetting(a) {
+  const s = prepOf(a).setting
+  const p = agentPersona(a)
+  return { maxQuestions: s.maxQuestions, maxFollowUps: s.maxFollowUps, personaId: p ? p.id : null, personaOff: !!s.personaId && !p, savedAt: s.savedAt, savedBy: s.savedBy }
+}
+/** 질문 준비 탭의 응답: 공통 금지 질문 · 질문 유형 · 질문 생성 설정과 그 범위 */
+const prepView = (a) => ({ ...prepOf(a), setting: prepSetting(a), limits: PREP_LIMIT })
+function followUpOf(a) {
+  if (!db.agentFollowUp.has(a.id)) db.agentFollowUp.set(a.id, { ...D.followUpDefault(a), updatedAt: null, updatedBy: null })
+  return db.agentFollowUp.get(a.id)
+}
+function reportOf(a) {
+  if (!db.agentReport.has(a.id)) db.agentReport.set(a.id, { ...D.reportDefault(a), updatedAt: null, updatedBy: null })
+  return db.agentReport.get(a.id)
+}
+/** 목록과 상세에 주는 모양: 붙은 질문 유형의 id · 이름(우선순위 순)을 함께 준다 */
+function agentView(a) {
+  const p = prepOf(a)
+  return {
+    ...a, questionTypes: p.items.map((q) => ({ id: q.id, name: q.name, enabled: q.enabled })),
+    // 에이전트 관리 목록의 면접 종류 카드에 쓴다(제안 값): 최대 질문 수, 예상 꼬리 질문 수, 실시간 꼬리 질문을 한 번에 추천하는 수, 리포트 항목 수
+    maxQuestions: p.setting.maxQuestions, maxFollowUps: p.setting.maxFollowUps, followUpCount: followUpOf(a).count, reportItemCount: reportOf(a).items.length,
+    // 지울 수 있는가: 이 면접 종류로 만든 질문 · 면접 일정 · 리포트가 있으면 지울 수 없다(대신 사용 여부 N). 유형의 마지막 면접 종류도 지울 수 없다
+    use: agentUse(a), last: db.agents.filter((x) => x.track === a.track && x.applicantType === a.applicantType).length <= 1,
+  }
+}
+/** 이 면접 종류가 쓰인 곳: 질문을 만든 지원자 수(사용 여부를 켠 적이 있으면 그 유형의 지원자), 면접 일정 수(경력), 질문 은행의 질문 수 */
+function agentUse(a) {
+  const people = a.everUsed ? (a.track === 'NEW_GRAD' ? ngRows('applicant').filter((r) => (r.applicant_type || 'OPEN') === a.applicantType).length : exRows('exp_applicant').filter((r) => r.career_type === a.applicantType).length) : 0
+  const ivs = a.track === 'EXPERIENCED' ? exRows('exp_interview').filter((r) => r.interview_type === a.interviewType && expApplicantRef(r.applicant_id).applicantType === a.applicantType) : []
+  const bank = db.bank.filter((x) => x.agentId === a.id).length
+  return { applicants: people, interviews: ivs.length, bank, any: people + ivs.length + bank > 0 }
+}
+/** 쓰인 곳을 한 줄로(0인 것은 뺀다) */
+const useText = (u) => [u.applicants && `이 면접 종류로 만든 질문(${u.applicants}명)`, u.interviews && `면접 일정(${u.interviews}건)`, u.bank && `질문 은행의 질문(${u.bank}개)`].filter(Boolean).join(' · ')
+const AGENT_NAME_MAX = 20
+/** 면접 종류 이름 · 코드 검사. 같은 유형 안에서 겹치지 않는다 */
+function checkKind(track, applicantType, body, selfId) {
+  const siblings = db.agents.filter((x) => x.track === track && x.applicantType === applicantType && x.id !== selfId)
+  if (body.name !== undefined) {
+    const name = txt(body.name)
+    if (!name) throw new ApiError(400, 'VALIDATION', '면접 종류 이름을 적어 주세요.')
+    if (name.length > AGENT_NAME_MAX) throw new ApiError(400, 'VALIDATION', `면접 종류 이름은 ${AGENT_NAME_MAX}자까지 쓸 수 있습니다.`)
+    if (siblings.some((x) => x.name === name)) throw new ApiError(409, 'AGENT_NAME_DUPLICATE', '같은 유형에 같은 이름의 면접 종류가 있습니다.')
+  }
+  if (body.code !== undefined) {
+    const code = txt(body.code).toUpperCase()
+    if (!/^[A-Z0-9_-]{1,30}$/.test(code)) throw new ApiError(400, 'VALIDATION', '면접 종류 코드는 영문 대문자 · 숫자 · _ · - 로 30자까지 적어 주세요.')
+    if (siblings.some((x) => x.interviewType === code)) throw new ApiError(409, 'AGENT_CODE_DUPLICATE', '같은 유형에 같은 코드의 면접 종류가 있습니다.')
+  }
+}
+/** 다른 면접 종류의 설정을 복사한다. parts: QUESTION(질문 유형 · 질문 생성 설정 · 공통 금지 질문) · FOLLOW_UP · REPORT */
+function copyKind(to, from, parts) {
+  const now = new Date().toISOString()
+  const by = me().name
+  if (parts.includes('QUESTION')) {
+    const p = prepOf(from)
+    db.agentPrep.set(to.id, { ban: p.ban, banAt: p.ban ? now : null, banBy: p.ban ? by : null, items: clone(p.items).map((x) => ({ ...x, id: nextId(), updatedAt: now, updatedBy: by })), setting: { ...clone(p.setting), savedAt: now, savedBy: by } })
+  }
+  if (parts.includes('FOLLOW_UP')) db.agentFollowUp.set(to.id, { ...clone(followUpOf(from)), updatedAt: now, updatedBy: by })
+  if (parts.includes('REPORT')) db.agentReport.set(to.id, { ...clone(reportOf(from)), updatedAt: now, updatedBy: by })
+}
+const questionType = (p, qid) => {
+  const item = p.items.find((x) => x.id === Number(qid))
+  if (!item) throw new ApiError(404, 'QUESTION_TYPE_NOT_FOUND', '질문 유형을 찾을 수 없습니다.')
+  return item
+}
+function checkQuestionType(b, others) {
+  if (!b || !txt(b.name) || !txt(b.description) || !txt(b.criteria)) throw new ApiError(400, 'VALIDATION', '질문 유형 이름, 설명, 질문 생성 기준을 채워 주세요.')
+  if (!Array.isArray(b.conditions) || !b.conditions.length || b.conditions.some((c) => !c || !c.source || !Array.isArray(c.fields) || !c.fields.length || !txt(c.condition))) {
+    throw new ApiError(400, 'VALIDATION', '대상 조건마다 지원자 정보, 항목, 조건을 채워 주세요.')
+  }
+  if (others.some((x) => x.name === txt(b.name))) throw new ApiError(409, 'QUESTION_TYPE_EXISTS', '같은 이름의 질문 유형이 이미 있습니다.')
+}
+function cleanQuestionType(b) {
+  return {
+    name: txt(b.name), description: txt(b.description), criteria: txt(b.criteria),
+    conditionMode: b.conditionMode === 'OR' ? 'OR' : 'AND',
+    conditions: b.conditions.map((c) => ({ source: c.source, fields: [...c.fields], condition: txt(c.condition) })),
+    examples: txt(b.examples), fallback: txt(b.fallback), ban: txt(b.ban), enabled: b.enabled !== false,
+  }
 }
 
 function paged(all, params) {
@@ -191,93 +1364,32 @@ function paged(all, params) {
 // ---- 라우트 ----
 const routes = [
   ['POST', '/auth/dev-login', (_, { body }) => {
-    const user = D.users.find((u) => u.employeeNo === body.employeeNo)
+    // 일정에 든 면접위원은 사용자 화면을 연 적이 없어도 로그인할 수 있어야 한다: 찾기 전에 일정으로 사용자를 맞춘다
+    syncGrants()
+    const user = db.users.find((u) => u.employeeNo === String(body.employeeNo || '').trim().toUpperCase())
     if (!user) throw new ApiError(401, 'UNAUTHORIZED', '등록되지 않은 사번입니다.')
+    if (user.role === 'INTERVIEWER') {
+      // 권한이 이미 회수된 사람은 견본을 채우기 전에 막는다(막힌 로그인이 데이터를 바꾸지 않게)
+      const g0 = grantView(user)
+      if (g0.state === 'REVOKED') throw new ApiError(403, 'GRANT_EXPIRED', `면접위원 권한이 ${ymdDot(g0.expiresOn)}에 끝났습니다. 관리자에게 문의해 주세요.`)
+      // 목업: 면접위원이 처음 로그인하면 견본 일정을 채운다(seedForInterviewer). 그 일정으로 권한을 계산한다
+      seedForInterviewer()
+      syncGrants()
+      const g = grantView(user)
+      if (g.state === 'REVOKED') throw new ApiError(403, 'GRANT_EXPIRED', `면접위원 권한이 ${ymdDot(g.expiresOn)}에 끝났습니다. 관리자에게 문의해 주세요.`)
+      if (g.state === 'NONE') throw new ApiError(403, 'GRANT_NONE', '맡은 면접이 없어 면접위원 권한이 없습니다. 면접 일정에 들어가면 권한이 생깁니다.')
+    }
     db.me = user
-    return { accessToken: `mock.${user.id}`, refreshToken: `mock-r.${user.id}`, expiresIn: 1800, user }
+    return { accessToken: `mock.${user.id}`, refreshToken: `mock-r.${user.id}`, expiresIn: 1800, user: { ...user, grant: grantView(user) } }
   }],
-  ['POST', '/auth/logout', () => null],
+  ['POST', '/auth/logout', () => {
+    db.me = null
+    return null
+  }],
   ['GET', '/me', () => me()],
 
-  ['GET', '/recruitments', (_, { params }) => ({ items: D.recruitments.filter((r) => !params?.track || r.track === params.track) })],
-  ['GET', '/recruitments/:id', ([id]) => {
-    const r = D.recruitments.find((x) => x.id === Number(id))
-    const cs = db.candidates.filter((c) => c.recruitmentId === r.id).map((c) => c.id)
-    const its = db.interviews.filter((i) => cs.includes(i.candidateId))
-    return { ...r, candidateCount: cs.length, interviewCount: its.length, doneCount: its.filter((i) => i.status === 'DONE').length }
-  }],
-  ['GET', '/recruitments/:id/jobs', ([id]) => ({ items: D.jobs.filter((j) => j.recruitmentId === Number(id)) })],
-
-  ['GET', '/recruitments/:id/candidates', ([id], { params }) => {
-    let rows = db.candidates.filter((c) => c.recruitmentId === Number(id))
-    if (params?.jobCode) rows = rows.filter((c) => c.jobCode === params.jobCode)
-    if (params?.applicantType) rows = rows.filter((c) => c.applicantType === params.applicantType)
-    if (params?.q) rows = rows.filter((c) => (c.name + c.applicantNo).includes(params.q))
-    let all = rows.map(candidateRow)
-    if (params?.status) all = all.filter((c) => c.currentStage?.status === params.status)
-    if (params?.type) all = all.filter((c) => c.currentStage?.type === params.type)
-    return paged(all, params)
-  }],
-  ['GET', '/candidates/:id', ([id]) => {
-    const c = cand(id)
-    if (!c) throw new ApiError(404, 'CANDIDATE_NOT_FOUND', '면접자를 찾을 수 없습니다.')
-    return { ...c, interviews: db.interviews.filter((i) => i.candidateId === c.id).sort((a, b) => a.seq - b.seq).map(interviewView) }
-  }],
-  ['GET', '/candidates/:id/progress', ([id]) => {
-    const its = db.interviews.filter((i) => i.candidateId === Number(id)).sort((a, b) => a.seq - b.seq)
-    const current = currentOf(its)
-    return {
-      candidateId: Number(id),
-      currentStage: current ? { type: current.type, status: current.status } : null,
-      items: its.map((i) => ({ interviewId: i.id, seq: i.seq, type: i.type, mode: i.mode, status: i.status, scheduledAt: i.scheduledAt, reportStatus: i.reportStatus, current: i === current })),
-    }
-  }],
-  ['POST', '/candidates/:id/interviews', ([id], { body }) => {
-    const its = db.interviews.filter((i) => i.candidateId === Number(id))
-    const it = { id: nextId(), candidateId: Number(id), type: body.type, seq: its.length + 1, mode: body.mode, status: body.scheduledAt ? 'SCHEDULED' : 'WAITING', scheduledAt: body.scheduledAt || null, durationMinutes: body.durationMinutes || 30, interviewerIds: [me().id], roomId: null, roomStatus: null, briefingStatus: null, reportStatus: null, reportBasis: null }
-    db.interviews.push(it)
-    return interviewView(it)
-  }],
-
-  ['POST', '/recruitments/:id/uploads', async ([id], { form }) => {
-    adminOnly() // 엑셀 업로드와 이력 조회는 관리자만(API 명세 2.3)
-    await wait(900)
-    const file = form?.get?.('file')
-    const rid = Number(id)
-    const job = D.jobs.find((j) => j.recruitmentId === rid)
-    const names = ['차은호', '남궁지안', '설하린']
-    names.forEach((name, i) => {
-      const nid = nextId()
-      const base = clone(D.candidates.find((c) => c.recruitmentId === rid) || D.candidates[0])
-      db.candidates.push({ ...base, id: nid, name, applicantNo: `UP-${nid}`, recruitmentId: rid, jobCode: job.jobCode, jobTitle: job.title })
-      db.interviews.push({ id: nextId(), candidateId: nid, type: 'JOB', seq: 1, mode: 'OFFLINE', status: 'WAITING', scheduledAt: null, durationMinutes: 30, interviewerIds: [], roomId: null, roomStatus: null, briefingStatus: null, reportStatus: null, reportBasis: null, _n: i })
-    })
-    const batch = {
-      id: nextId(), fileName: file?.name || 'upload.xlsx', uploadedAt: new Date().toISOString(), uploadedBy: me().name,
-      totalRows: 5, successRows: 3, failedRows: 2,
-      errors: [
-        { rowNumber: 4, column: '지원직무코드', value: 'XX', message: '등록되지 않은 직무 코드입니다.' },
-        { rowNumber: 6, column: '성명', value: '', message: '필수 항목이 비어 있습니다.' },
-      ],
-    }
-    db.uploads.unshift(batch)
-    return batch
-  }],
-  ['GET', '/recruitments/:id/uploads', () => adminOnly() || ({ items: db.uploads.map((u) => ({ ...u, errors: [] })) })],
-  ['GET', '/uploads/:id', ([id]) => adminOnly() || db.uploads.find((u) => u.id === Number(id))],
-  ['POST', '/recruitments/:id/assignments/auto', async ([id]) => {
-    await wait(600)
-    let assigned = 0
-    db.interviews.forEach((it) => {
-      const c = cand(it.candidateId)
-      if (c.recruitmentId !== Number(id) || it.interviewerIds.length) return
-      const pool = D.users.filter((u) => u.jobCodes.includes(c.jobCode))
-      it.interviewerIds = pool.slice(0, 2).map((u) => u.id)
-      it.briefingStatus = 'SUCCEEDED'
-      assigned += 1
-    })
-    return { candidateCount: db.candidates.filter((c) => c.recruitmentId === Number(id)).length, createdInterviewCount: 0, assignedInterviewCount: assigned, unassignedInterviewCount: 0, briefingJobCount: assigned, unassigned: [] }
-  }],
+  // 채용 시즌 목록. summary 는 명세에 아직 없는 제안 값(docs/dev-reference-v2.md 7절)
+  ['GET', '/recruitments', (_, { params }) => ({ items: db.recruitments.filter((r) => !params?.track || r.track === params.track) })],
 
   ['GET', '/interviews', (_, { params }) => {
     let rows = db.interviews
@@ -286,151 +1398,587 @@ const routes = [
     if (params?.recruitmentId) rows = rows.filter((i) => cand(i.candidateId).recruitmentId === Number(params.recruitmentId))
     return paged(rows.map(interviewView), params)
   }],
-  ['GET', '/interviews/:id', ([id]) => interviewView(intv(id))],
-  ['GET', '/interviews/:id/briefing', ([id]) => {
-    const it = intv(id)
-    // 만든 적이 없으면 요약이 없다. 다시 만드는 중이면 예전 요약을 그대로 싣고 무엇을 만드는지(generating)를 알린다
-    if (it.briefingStatus == null || (it.briefingStatus !== 'SUCCEEDED' && !it._briefed)) return { status: it.briefingStatus, summary: null, excluded: [], generating: it.briefingStatus ? it._generating || 'ALL' : null }
-    if (!db.briefings.has(it.id)) db.briefings.set(it.id, D.briefingFor(cand(it.candidateId), it))
-    return { ...db.briefings.get(it.id), status: it.briefingStatus, generating: it.briefingStatus === 'SUCCEEDED' ? null : it._generating || 'ALL' }
+
+  // ---- 에이전트(명세에 아직 없는 제안). 모두 관리자만 ----
+  ['GET', '/agents', () => {
+    adminOnly()
+    return { items: db.agents.map(agentView) }
   }],
-  ['POST', '/interviews/:id/briefing/generate', ([id], { body }) => {
-    const it = intv(id)
-    // target: ALL(요약과 질문) | SUMMARY(요약만) | QUESTIONS(질문만). API 명세 2.6
-    const target = ['SUMMARY', 'QUESTIONS'].includes(body?.target) ? body.target : 'ALL'
-    it._briefed = it.briefingStatus === 'SUCCEEDED' || db.briefings.has(it.id)
-    it.briefingStatus = 'RUNNING'
-    it._generating = target
-    const job = startJob('BRIEFING', it.id, 2500, () => {
-      it.briefingStatus = 'SUCCEEDED'
-      it._generating = null
-      if (target !== 'QUESTIONS') db.briefings.set(it.id, { ...D.briefingFor(cand(it.candidateId), it), generatedAt: new Date().toISOString() })
-      if (target !== 'SUMMARY' && it.roomStatus !== 'LIVE' && it.roomStatus !== 'ENDED') db.questions.delete(it.id) // 질문을 새로 만든다
-    })
-    return { jobId: job.id }
+  ['GET', '/agents/:id', ([id]) => {
+    adminOnly()
+    return agentView(agent(id))
   }],
-  ['GET', '/interviews/:id/questions', ([id]) => ({ items: questionsOf(intv(id)) })],
-  ['POST', '/interviews/:id/questions', ([id], { body }) => {
-    const qs = questionsOf(intv(id))
-    const q = { id: nextId(), interviewId: Number(id), source: 'MANUAL', category: body.category || '직접 추가', text: body.text, intent: '', orderNo: qs.length + 1, asked: false, askedAtSeq: null, hidden: false, parentQuestionId: null }
-    qs.push(q)
-    return q
+  // 면접 종류 추가(2026-11-27 사용자 결정). 다른 면접 종류에서 설정을 복사할 수 있다(같은 구분에서만). 처음에는 사용 여부 N
+  ['POST', '/agents', (_, { body }) => {
+    adminOnly()
+    const track = body?.track
+    const applicantType = body?.applicantType
+    if (!db.agents.some((x) => x.track === track && x.applicantType === applicantType)) throw new ApiError(400, 'VALIDATION', '구분과 유형을 확인해 주세요.')
+    if (track === 'EXPERIENCED' && !txt(body?.code)) throw new ApiError(400, 'VALIDATION', '면접 종류 코드를 적어 주세요.')
+    checkKind(track, applicantType, { name: body?.name, ...(track === 'EXPERIENCED' ? { code: body.code } : {}) })
+    const from = body?.copyFrom?.agentId ? agent(body.copyFrom.agentId) : null
+    if (from && from.track !== track) throw new ApiError(400, 'COPY_TRACK_MISMATCH', '신입과 경력은 참고하는 지원자 정보가 달라 서로 복사할 수 없습니다.')
+    // 번호는 지운 면접 종류의 것을 다시 쓰지 않는다
+    db.agentSeq = Math.max(db.agentSeq || 0, ...db.agents.map((x) => x.id)) + 1
+    const id = db.agentSeq
+    const order = Math.max(0, ...db.agents.filter((x) => x.track === track && x.applicantType === applicantType).map((x) => x.order)) + 1
+    // 신입은 일정 파일에 면접 종류 칸이 없어 코드를 시스템이 붙인다. 경력은 채용 시스템의 면접 종류 코드를 관리자가 적는다
+    const a = { id, track, applicantType, interviewType: track === 'EXPERIENCED' ? txt(body.code).toUpperCase() : `KIND${id}`, name: txt(body.name), order, liveEnabled: typeof body?.liveEnabled === 'boolean' ? body.liveEnabled : from ? from.liveEnabled : false, enabled: false, everUsed: false }
+    db.agents.push(a)
+    if (from) copyKind(a, from, Array.isArray(body.copyFrom.parts) ? body.copyFrom.parts : ['QUESTION', 'FOLLOW_UP', 'REPORT'])
+    if (!db.agentPrep.has(a.id)) db.agentPrep.set(a.id, { ban: '', banAt: null, banBy: null, items: [], setting: { ...PREP_DEFAULT, savedAt: null, savedBy: null } })
+    return agentView(a)
   }],
-  ['PATCH', '/questions/:id', ([id], { body }) => {
-    for (const qs of db.questions.values()) {
-      const q = qs.find((x) => x.id === Number(id))
-      if (q) return Object.assign(q, body)
+  ['PATCH', '/agents/:id', ([id], { body }) => {
+    adminOnly()
+    const a = agent(id)
+    // 이름(언제든) · 코드(경력만. 쓰인 곳이 없을 때만: 이미 이어진 일정 · 질문이 끊기지 않게)
+    if (body?.name !== undefined || body?.code !== undefined) {
+      if (body.code !== undefined && a.track !== 'EXPERIENCED') throw new ApiError(400, 'VALIDATION', '신입의 면접 종류 코드는 시스템이 정합니다.')
+      if (body.code !== undefined && txt(body.code).toUpperCase() !== a.interviewType && agentUse(a).any) throw new ApiError(409, 'AGENT_IN_USE', '이 면접 종류로 만든 질문이나 면접 일정이 있어 코드를 바꿀 수 없습니다.')
+      checkKind(a.track, a.applicantType, body, a.id)
+      if (body.name !== undefined) a.name = txt(body.name)
+      if (body.code !== undefined) a.interviewType = txt(body.code).toUpperCase()
     }
-    throw new ApiError(404, 'QUESTION_NOT_FOUND', '질문을 찾을 수 없습니다.')
+    if (typeof body?.liveEnabled === 'boolean') a.liveEnabled = body.liveEnabled
+    if (typeof body?.enabled === 'boolean') {
+      a.enabled = body.enabled
+      if (a.enabled) a.everUsed = true
+    }
+    return agentView(a)
+  }],
+  // 면접 종류 삭제: 쓰인 곳이 없고 유형의 마지막이 아닐 때만
+  ['DELETE', '/agents/:id', ([id]) => {
+    adminOnly()
+    const a = agent(id)
+    if (db.agents.filter((x) => x.track === a.track && x.applicantType === a.applicantType).length <= 1) throw new ApiError(409, 'AGENT_LAST', '유형마다 면접 종류가 하나는 있어야 합니다.')
+    const use = agentUse(a)
+    if (use.any) throw new ApiError(409, 'AGENT_IN_USE', `${useText(use)}이 있어 지울 수 없습니다. 대신 사용 여부를 N으로 바꿔 주세요.`)
+    db.agents.splice(db.agents.indexOf(a), 1)
+    ;[db.agentPrep, db.agentFollowUp, db.agentReport].forEach((m) => m.delete(a.id))
+    return { ok: true }
+  }],
+  // 질문 준비
+  ['GET', '/agents/:id/question-types', ([id]) => {
+    adminOnly()
+    return prepView(agent(id))
+  }],
+  ['PUT', '/agents/:id/question-ban', ([id], { body }) => {
+    adminOnly()
+    const p = prepOf(agent(id))
+    Object.assign(p, { ban: txt(body?.ban), banAt: new Date().toISOString(), banBy: me().name })
+    return prepView(agent(id))
+  }],
+  // 질문 생성 설정: 최대 질문 수 · 질문마다 예상 꼬리 질문 수 · 기본 페르소나(null 이면 페르소나 없음)
+  ['PUT', '/agents/:id/question-setting', ([id], { body }) => {
+    adminOnly()
+    const a = agent(id)
+    const inRange = (v, lim) => Number.isInteger(v) && v >= lim.min && v <= lim.max
+    const maxQuestions = Number(body?.maxQuestions)
+    const maxFollowUps = Number(body?.maxFollowUps)
+    if (!inRange(maxQuestions, PREP_LIMIT.maxQuestions) || !inRange(maxFollowUps, PREP_LIMIT.maxFollowUps)) throw new ApiError(400, 'VALIDATION', '질문은 1~10개, 예상 꼬리 질문은 0~4개 사이에서 정해 주세요.')
+    const personaId = body?.personaId == null ? null : Number(body.personaId)
+    if (personaId && !db.personas.some((p) => p.id === personaId && p.enabled)) throw new ApiError(400, 'PERSONA_NOT_AVAILABLE', '쓸 수 없는 페르소나입니다.')
+    freezeLocked(a)
+    prepOf(a).setting = { maxQuestions, maxFollowUps, personaId, savedAt: new Date().toISOString(), savedBy: me().name }
+    return prepView(a)
+  }],
+  ['POST', '/agents/:id/question-types', ([id], { body }) => {
+    adminOnly()
+    const p = prepOf(agent(id))
+    checkQuestionType(body, p.items)
+    freezeLocked(agent(id))
+    const item = { id: nextId(), ...cleanQuestionType(body), updatedAt: new Date().toISOString(), updatedBy: me().name }
+    p.items.push(item)
+    return item
+  }],
+  ['POST', '/agents/:id/question-types/order', ([id], { body }) => {
+    adminOnly()
+    const p = prepOf(agent(id))
+    const ids = Array.isArray(body?.ids) ? body.ids.map(Number) : []
+    if (ids.length !== p.items.length || p.items.some((x) => !ids.includes(x.id))) throw new ApiError(400, 'VALIDATION', '질문 유형 순서를 다시 확인해 주세요.')
+    freezeLocked(agent(id))
+    p.items.sort((x, y) => ids.indexOf(x.id) - ids.indexOf(y.id))
+    return p
+  }],
+  ['PUT', '/agents/:id/question-types/:qid', ([id, qid], { body }) => {
+    adminOnly()
+    const p = prepOf(agent(id))
+    const item = questionType(p, qid)
+    checkQuestionType(body, p.items.filter((x) => x !== item))
+    freezeLocked(agent(id))
+    Object.assign(item, cleanQuestionType(body), { updatedAt: new Date().toISOString(), updatedBy: me().name })
+    return item
+  }],
+  ['DELETE', '/agents/:id/question-types/:qid', ([id, qid]) => {
+    adminOnly()
+    const p = prepOf(agent(id))
+    const item = questionType(p, qid)
+    freezeLocked(agent(id))
+    p.items = p.items.filter((x) => x !== item)
+    return null
+  }],
+  // 꼬리 질문 추천
+  ['GET', '/agents/:id/follow-up', ([id]) => {
+    adminOnly()
+    return followUpOf(agent(id))
+  }],
+  ['GET', '/agents/:id/follow-up/default', ([id]) => {
+    adminOnly()
+    return D.followUpDefault(agent(id))
+  }],
+  ['PUT', '/agents/:id/follow-up', ([id], { body }) => {
+    adminOnly()
+    const a = agent(id)
+    if (!txt(body?.prompt)) throw new ApiError(400, 'VALIDATION', 'AI에게 주는 지침을 적어 주세요.')
+    const s = { prompt: txt(body.prompt), count: Math.min(3, Math.max(1, Number(body.count) || 1)), usePersonaTone: body.usePersonaTone !== false, ban: txt(body.ban), updatedAt: new Date().toISOString(), updatedBy: me().name }
+    db.agentFollowUp.set(a.id, s)
+    return s
+  }],
+  // 리포트 작성
+  ['GET', '/agents/:id/report', ([id]) => {
+    adminOnly()
+    return reportOf(agent(id))
+  }],
+  ['GET', '/agents/:id/report/default', ([id]) => {
+    adminOnly()
+    return D.reportDefault(agent(id))
+  }],
+  ['PUT', '/agents/:id/report', ([id], { body }) => {
+    adminOnly()
+    const a = agent(id)
+    const items = Array.isArray(body?.items) ? body.items.map((x) => ({ name: txt(x?.name), description: txt(x?.description) })) : []
+    if (!items.length || items.some((x) => !x.name)) throw new ApiError(400, 'VALIDATION', '리포트 항목의 이름을 채워 주세요.')
+    if (new Set(items.map((x) => x.name)).size !== items.length) throw new ApiError(409, 'REPORT_ITEM_EXISTS', '같은 이름의 리포트 항목이 있습니다.')
+    const include = { good: !!body?.include?.good, bad: !!body?.include?.bad, quote: !!body?.include?.quote, unknown: !!body?.include?.unknown }
+    if (!Object.values(include).some(Boolean)) throw new ApiError(400, 'VALIDATION', '리포트 항목마다 정리할 내용을 하나 이상 골라 주세요.')
+    if (!txt(body?.prompt)) throw new ApiError(400, 'VALIDATION', '리포트 작성 지침을 적어 주세요.')
+    const s = { items, include, prompt: txt(body.prompt), updatedAt: new Date().toISOString(), updatedBy: me().name }
+    db.agentReport.set(a.id, s)
+    return s
+  }],
+  ['POST', '/agents/:id/follow-up/test', ([id], { body }) => {
+    adminOnly()
+    const a = agent(id)
+    if (!a.liveEnabled) throw new ApiError(409, 'LIVE_DISABLED', '면접 AI를 쓰지 않는 에이전트는 실시간 꼬리 질문이 없어 테스트할 수 없습니다.')
+    if (!txt(body?.answer)) throw new ApiError(400, 'VALIDATION', '샘플 답변을 적어 주세요.')
+    const count = Math.min(3, Math.max(1, Number(body?.setting?.count) || 1))
+    return { items: D.followUpSamples.slice(0, count) }
   }],
 
-  ['POST', '/interviews/:id/room', ([id]) => {
-    const it = intv(id)
-    if (!it.roomId) Object.assign(it, { roomId: nextId(), roomStatus: 'CREATED', _createdAt: new Date().toISOString() })
-    return roomView(it)
+  // ---- 신입(명세에 아직 없는 제안). 모두 관리자만 ----
+  ['GET', '/new-grad/applicant-files', () => {
+    adminOnly()
+    return {
+      items: NG.APPLICANT_TABLES.map((t) => ({ table: t.key, name: t.name, upload: uploadView(db.newGradTables[t.key]) })),
+      applicantCount: ngRows('applicant').length,
+      orphanRows: orphanRows(),
+    }
   }],
-  ['GET', '/rooms/:id', ([id]) => {
-    const it = byRoom(id)
-    return roomView(it)
+  ['POST', '/new-grad/applicant-files', (_, { form }) => {
+    adminOnly()
+    const fileName = excelName(form)
+    const table = String(form.get('table') || '')
+    const meta = NG.APPLICANT_TABLES.find((t) => t.key === table)
+    if (!meta) throw new ApiError(400, 'VALIDATION', '어느 정보의 파일인지 골라 주세요.')
+    // 같은 정보를 다시 올리면 그 테이블이 새 파일의 내용으로 바뀐다. 다만 면접일이 지난 지원자의 줄은 앞의 것을 그대로 둔다(2026-11-27 사용자 결정)
+    const closed = new Set(ngRows('applicant').map((r) => r.applicant_no).filter((no) => applicantClosed('NEW_GRAD', no).closed))
+    const kept = keepClosedRows(NG.sampleRows(table), db.newGradTables[table]?.rows, 'applicant_no', closed)
+    db.newGradTables[table] = { fileName, rows: kept.rows, uploadedAt: new Date().toISOString(), uploadedBy: me().name, kept: kept.kept }
+    return { table, name: meta.name, ...uploadView(db.newGradTables[table]) }
   }],
+  ['GET', '/new-grad/applicants', (_, { params }) => {
+    adminOnly()
+    const k = txt(params?.q).toLowerCase()
+    let rows = ngRows('applicant')
+    if (params?.applicantType) rows = rows.filter((r) => r.applicant_type === params.applicantType)
+    if (k) rows = rows.filter((r) => r.name.toLowerCase().includes(k) || r.applicant_no.toLowerCase().includes(k))
+    return applicantsWithQuestions('NEW_GRAD', rows, (r) => r.applicant_no, (r) => r.applicant_type || 'OPEN', applicantRow, params, ngPeople())
+  }],
+  // 지원자 한 명: 사전 리포트와 면접 종류마다 만들어진 질문(팝업)
+  ['GET', '/new-grad/applicants/:no', ([no]) => {
+    adminOnly()
+    return applicantDetail('NEW_GRAD', no)
+  }],
+  // 그 지원자의 질문을 다시 만든다. { interviewType } 을 주면 그 면접 종류(정상이어도), 안 주면 확인이 필요한 면접 종류 모두
+  ['POST', '/new-grad/applicants/:no/questions/regenerate', ([no], { body }) => {
+    adminOnly()
+    const d = applicantDetail('NEW_GRAD', no)
+    regenerateQuestions('NEW_GRAD', no, d.applicant.applicantType || 'OPEN', body?.interviewType || '')
+    return applicantDetail('NEW_GRAD', no)
+  }],
+  // 확인이 필요한 지원자 모두의 질문을 다시 만든다
+  ['POST', '/new-grad/questions/regenerate-check', () => {
+    adminOnly()
+    return regenerateCheckQuestions('NEW_GRAD', ngPeople())
+  }],
+  // 면접 질문 엑셀 내려받기(2026-11-27 사용자 요청). 정상(OK)으로 만들어진 질문만, 한 줄에 질문 하나. countOnly=Y 면 줄 없이 수만 준다(창을 열 때)
+  ['GET', '/new-grad/questions/export', (_, { params }) => {
+    adminOnly()
+    return ngQuestionExport(params || {})
+  }],
+  ['GET', '/new-grad/schedule-files', () => {
+    adminOnly()
+    return { items: NG.SCHEDULE_FILES.map((t) => ({ kind: t.key, name: t.name, upload: uploadView(db.newGradSchedule[t.key]) })) }
+  }],
+  ['POST', '/new-grad/schedule-files', (_, { form }) => {
+    adminOnly()
+    const fileName = excelName(form)
+    const kind = String(form.get('kind') || '')
+    const meta = NG.SCHEDULE_FILES.find((t) => t.key === kind)
+    if (!meta) throw new ApiError(400, 'VALIDATION', '지원자 일정 파일인지 면접위원 파일인지 골라 주세요.')
+    const rows = kind === 'APPLICANT' ? NG.scheduleApplicantRows() : NG.scheduleInterviewerRows()
+    db.newGradSchedule[kind] = { fileName, rows, uploadedAt: new Date().toISOString(), uploadedBy: me().name }
+    // 파일을 다시 올리면 화면에서 고친 내용은 새 파일의 내용으로 바뀐다
+    if (kind === 'APPLICANT') db.ngGroupMeta = new Map()
+    return { kind, name: meta.name, ...uploadView(db.newGradSchedule[kind]) }
+  }],
+  // 경력: 지원자 정보는 채용 시스템에서 API로 가져온다(엑셀을 올리지 않는다)
+  ['GET', '/experienced/applicant-sync', () => {
+    adminOnly()
+    return expSyncView()
+  }],
+  ['POST', '/experienced/applicant-sync', async () => {
+    adminOnly()
+    await wait(1400) // 채용 시스템을 부르는 시간 흉내
+    expSync(me().name)
+    return expSyncView()
+  }],
+  // 경력 면접 일정: 지원자 정보를 가져올 때 함께 들어온 일정. 보기만 한다
+  ['GET', '/experienced/schedule', (_, { params }) => {
+    adminOnly()
+    const now = Date.now()
+    const k = txt(params?.q).toLowerCase()
+    const all = exRows('exp_interview').map((r) => expInterviewRow(r, now))
+    let rows = all
+    if (k) rows = rows.filter((x) => x.applicant.name.toLowerCase().includes(k) || x.applicant.applicantId.toLowerCase().includes(k))
+    const days = new Map()
+    rows.forEach((x) => days.set(x.date, (days.get(x.date) || 0) + 1))
+    if (params?.date) rows = rows.filter((x) => x.date === params.date)
+    rows.sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt) || a.room.localeCompare(b.room, 'ko'))
+    const has = new Set(all.map((x) => x.applicant.applicantId))
+    return {
+      items: rows,
+      days: [...days.entries()].map(([date, count]) => ({ date, count })).sort((a, b) => a.date.localeCompare(b.date)),
+      total: all.length,
+      dayCount: new Set(all.map((x) => x.date)).size, // 전체 면접일 수(숫자 줄. days 는 검색에 맞는 날만)
+      // 면접 종류마다 건수(일정에 들어 있는 면접 종류 코드마다. 유형마다 이름이 다르면 ' / '로 잇는다)
+      byType: [...new Set(all.map((x) => x.interviewType))].map((t) => { const xs = all.filter((x) => x.interviewType === t); return { interviewType: t, interviewTypeName: [...new Set(xs.map((x) => x.interviewTypeName))].join(' / '), count: xs.length } }),
+      // 면접 종류 코드와 맞는 면접 종류가 없는 일정(2026-11-27 사용자 결정: 확인 필요로 표시)
+      kindMissing: all.filter((x) => x.kindMissing).length,
+      unscheduled: exRows('exp_applicant').filter((a) => !has.has(a.applicant_id)).map((a) => expApplicantRef(a.applicant_id)),
+      applicantCount: exRows('exp_applicant').length,
+      lastSync: db.expApplicantSync,
+      interviewerCount: new Set(all.flatMap((x) => x.interviewers.map((v) => v.employeeNo))).size, // 권한을 준 면접위원 수
+    }
+  }],
+  // 경력 면접 평가: 끝난 면접마다 AI 리포트와 메일 발송 작업의 상태
+  ['GET', '/experienced/reports', (_, { params }) => {
+    adminOnly()
+    const now = Date.now()
+    const k = txt(params?.q).toLowerCase()
+    const all = exRows('exp_interview').filter((r) => expIvStatus(r, now) === 'DONE').map((r) => expReportRow(r, now)).sort((a, b) => b.endedAt.localeCompare(a.endedAt))
+    let rows = all
+    if (params?.state) rows = rows.filter((x) => x.state === params.state)
+    if (k) rows = rows.filter((x) => x.applicant.name.toLowerCase().includes(k) || x.applicant.applicantId.toLowerCase().includes(k))
+    return {
+      ...paged(rows, params),
+      counts: {
+        ended: all.length, reportDone: all.filter((x) => x.report.status === 'SUCCEEDED').length,
+        mailDone: all.filter((x) => x.state !== 'SKIPPED' && x.mail.sent === x.mail.total).length, running: all.filter((x) => x.state === 'RUNNING').length, check: all.filter((x) => x.state === 'CHECK').length,
+        skipped: all.filter((x) => x.state === 'SKIPPED').length,
+      },
+      applicantCount: exRows('exp_applicant').length,
+    }
+  }],
+  ['GET', '/experienced/reports/:id', ([id]) => {
+    adminOnly()
+    const now = Date.now()
+    const r = exRows('exp_interview').find((x) => x.interview_id === id)
+    if (!r || expIvStatus(r, now) !== 'DONE') throw new ApiError(404, 'EXP_REPORT_NOT_FOUND', '끝난 면접을 찾을 수 없습니다.')
+    const s = expJobState(r, now)
+    const row = expInterviewRow(r, now)
+    return { ...row, state: s.state, mail: s.mail, ...expReportBody(r, s), mails: row.interviewers.map((v, i) => ({ ...v, ...jobView(s.mails[i]) })) }
+  }],
+  ['GET', '/experienced/applicants', (_, { params }) => {
+    adminOnly()
+    const k = txt(params?.q).toLowerCase()
+    let rows = exRows('exp_applicant')
+    if (params?.applicantType) rows = rows.filter((r) => r.career_type === params.applicantType)
+    if (k) rows = rows.filter((r) => r.name.toLowerCase().includes(k) || r.applicant_id.toLowerCase().includes(k))
+    const now = Date.now()
+    const brief = new Map(exRows('exp_applicant').map((r) => [r.applicant_id, attachmentBrief(attachmentsOf(r.applicant_id, now))]))
+    const qCheck = (r) => questionStateOf(kindsFor('EXPERIENCED', r.career_type).map((type) => questionSet('EXPERIENCED', r.applicant_id, r.career_type, type))) === 'CHECK'
+    const anyCheck = (r) => brief.get(r.applicant_id).state === 'CHECK' || qCheck(r)
+    // needsCheck=Y: 질문이나 첨부파일에 확인이 필요한 지원자만
+    if (params?.needsCheck === 'Y') rows = rows.filter(anyCheck)
+    const res = applicantsWithQuestions('EXPERIENCED', rows, (r) => r.applicant_id, (r) => r.career_type, (r) => ({ ...expApplicantRow(r), attachments: brief.get(r.applicant_id) }), params, exPeople())
+    return { ...res, attachmentSummary: attachmentSummary(), checkCount: exRows('exp_applicant').filter(anyCheck).length }
+  }],
+  ['GET', '/experienced/applicants/:id', ([id]) => {
+    adminOnly()
+    return applicantDetail('EXPERIENCED', id)
+  }],
+  ['POST', '/experienced/applicants/:id/questions/regenerate', ([id], { body }) => {
+    adminOnly()
+    const d = applicantDetail('EXPERIENCED', id)
+    regenerateQuestions('EXPERIENCED', id, d.applicant.applicantType, body?.interviewType || '')
+    return applicantDetail('EXPERIENCED', id)
+  }],
+  ['POST', '/experienced/questions/regenerate-check', () => {
+    adminOnly()
+    return regenerateCheckQuestions('EXPERIENCED', exPeople())
+  }],
+  // 첨부파일 다시 추출. seq 를 주면 그 파일(정상이어도), 안 주면 그 지원자의 확인이 필요한 파일 모두. 답은 지원자 팝업과 같은 모양
+  ['POST', '/experienced/applicants/:id/attachments/re-extract', ([id], { body }) => {
+    adminOnly()
+    applicantDetail('EXPERIENCED', id)
+    reextractAttachments(id, body?.seq || 0)
+    return applicantDetail('EXPERIENCED', id)
+  }],
+  ['POST', '/experienced/attachments/re-extract-check', () => {
+    adminOnly()
+    return reextractCheckAttachments()
+  }],
+  ['GET', '/new-grad/schedule', () => {
+    adminOnly()
+    const items = scheduleGroups()
+    return {
+      items,
+      // 조가 없는 지원자: 지원자 목록에는 있는데 어느 조에도 들어 있지 않다(2026-11-27 사용자 요청: 따로 보이게)
+      unassigned: ngUnassigned(items).map((r) => ({ applicantNo: r.applicant_no, name: r.name, applyDivision: r.apply_division, jobCategory: r.job_category, majorField: r.major_field })),
+      summary: {
+        days: new Set(items.map((g) => g.date).filter(Boolean)).size, groups: items.length,
+        applicants: items.reduce((n, g) => n + g.applicants.length, 0),
+        interviewers: new Set(items.flatMap((g) => g.interviewers.map((m) => m.employeeNo))).size,
+        unknownApplicants: items.reduce((n, g) => n + g.applicants.filter((a) => !a.known).length, 0),
+        // 지원자 목록에는 있는데 어느 조에도 없는 지원자(지원자 파일을 올린 뒤에만 센다)
+        unassignedApplicants: ngUnassigned(items).length,
+        lockedGroups: items.filter((g) => g.locked).length,
+      },
+    }
+  }],
+  // 조에 넣을 면접위원 찾기(이름 · 사번). 일정 파일의 면접위원과 인사 정보에서 찾는다. 같은 날 다른 조에 있으면 sameDay 에 그 조들이 온다
+  ['GET', '/new-grad/schedule/members', (_, { params }) => {
+    adminOnly()
+    const k = txt(params?.q).toLowerCase()
+    if (!k) return { items: [] }
+    const groups = scheduleGroups()
+    const date = groups.find((g) => g.groupCode === params?.groupCode)?.date || null
+    const items = ngMemberPool().filter((p) => p.name.toLowerCase().includes(k) || p.employeeNo.toLowerCase().includes(k)).slice(0, 8)
+    return { items: items.map((p) => ({ ...p, sameDay: date ? groups.filter((g) => g.date === date && g.groupCode !== params.groupCode && g.interviewers.some((m) => m.employeeNo === p.employeeNo)).map((g) => g.groupCode) : [] })) }
+  }],
+  // 조에 넣을 지원자 찾기(이름 · 접수번호). 지금 들어 있는 조와 순번을 함께 준다. 지난 조의 지원자는 옮길 수 없다(locked)
+  ['GET', '/new-grad/schedule/applicants', (_, { params }) => {
+    adminOnly()
+    const k = txt(params?.q).toLowerCase()
+    if (!k) return { items: [] }
+    const groups = scheduleGroups()
+    const where = new Map(groups.flatMap((g) => g.applicants.map((a) => [a.applicantNo, { groupCode: g.groupCode, order: a.order, locked: g.locked }])))
+    return { items: ngApplicantPool().filter((p) => p.name.toLowerCase().includes(k) || p.applicantNo.toLowerCase().includes(k)).slice(0, 8).map((p) => ({ ...p, ...(where.get(p.applicantNo) || { groupCode: null, order: null, locked: false }) })) }
+  }],
+  // 조 고치기: 그 조의 면접위원(구분 포함)과 지원자(순번대로)를 통째로 바꾼다. 다른 조에 있던 지원자를 넣으면 그 조에서 빠진다
+  ['PUT', '/new-grad/schedule/groups/:code', ([code], { body }) => {
+    adminOnly()
+    saveNgGroup(code, body || {})
+    return scheduleGroups().find((g) => g.groupCode === code)
+  }],
+  // 엑셀 내려받기: 올리는 양식과 같은 열로 준다. date 를 주면 그 면접일의 조만. 목업은 줄을 주고 화면이 엑셀 파일로 만든다
+  ['GET', '/new-grad/schedule/export', (_, { params }) => {
+    adminOnly()
+    const groups = scheduleGroups()
+    const date = txt(params?.date)
+    const codes = new Set(groups.filter((g) => !date || g.date === date).map((g) => g.groupCode))
+    if (date && !codes.size) throw new ApiError(404, 'SCHEDULE_DAY_NOT_FOUND', '그 날의 면접 일정이 없습니다.')
+    const tag = date ? date.replace(/-/g, '') : '전체'
+    return {
+      date: date || null,
+      files: NG.SCHEDULE_FILES.map((t) => {
+        const rows = (db.newGradSchedule[t.key]?.rows || []).filter((r) => codes.has(r.group_code)).sort((x, y) => x.no - y.no)
+        const cols = NG.SCHEDULE_COLUMNS[t.key]
+        return { kind: t.key, name: t.name, fileName: `면접일정_${t.key === 'APPLICANT' ? '지원자' : '면접위원'}_${tag}.xlsx`, columns: cols.map((c) => c[0]), rows: rows.map((r, i) => cols.map((c) => (c[1] === 'no' ? i + 1 : c[1] ? r[c[1]] ?? '' : ''))) } // 번호는 받는 파일 안에서 1부터 다시 매긴다
+      }),
+    }
+  }],
+
+  // ---- 면접위원 화면: 내가 들어가는 면접(명세에 없는 제안). 로그인한 사람의 사번으로 거른다 ----
+  // 신입: 내가 평가위원으로 들어 있는 평가위원조와 그 조의 지원자(순번대로)
+  ['GET', '/me/new-grad/groups', () => {
+    seedForInterviewer()
+    const no = me().employeeNo
+    return {
+      items: scheduleGroups().filter((g) => g.interviewers.some((m) => m.employeeNo === no)).map((g) => ({
+        groupCode: g.groupCode, date: g.date,
+        interviewers: g.interviewers.map((m) => ({ employeeNo: m.employeeNo, name: m.name, department: m.department })),
+        applicants: g.applicants.map((a) => ({ order: a.order, applicantNo: a.applicantNo, name: a.name, applyDivision: a.applyDivision, jobCategory: a.jobCategory, majorField: a.majorField })),
+      })),
+    }
+  }],
+  // 신입 조 면접: 조 하나(내가 들어가는 조만)
+  ['GET', '/me/new-grad/groups/:code', ([code]) => {
+    seedForInterviewer()
+    return myGroup(decodeURIComponent(code))
+  }],
+  // 신입 조 면접: 지원자 한 명의 사전 리포트와 질문. 그 유형의 면접 종류마다 그 에이전트의 질문을 준다
+  ['GET', '/me/new-grad/groups/:code/applicants/:no', ([code, no]) => {
+    seedForInterviewer()
+    return ngApplicantView(decodeURIComponent(code), no)
+  }],
+  // 신입 조 면접: 그 지원자의 질문을 나만 다시 만든다(페르소나를 입히고, 이유를 참고해서). 같은 조의 다른 면접위원에게는 처음 질문이 그대로 보인다
+  ['POST', '/me/new-grad/groups/:code/applicants/:no/questions/regenerate', async ([code, no], { body }) => {
+    const g = decodeURIComponent(code)
+    const view = ngApplicantView(g, no) // 내 조 · 이 조의 지원자인지 확인한다
+    if (myGroup(g).locked) throw new ApiError(409, 'GROUP_CLOSED', '면접일이 지난 조에서는 질문을 다시 만들 수 없습니다.')
+    const it = view.interviews.find((x) => x.interviewType === body.interviewType)
+    if (!it) throw new ApiError(400, 'INTERVIEW_TYPE_INVALID', '면접 종류를 골라 주세요.')
+    if (!it.agent || !it.agent.enabled) throw new ApiError(409, 'REGEN_NO_AGENT', '질문을 만들 에이전트가 없습니다.')
+    const personaId = body.personaId == null ? null : Number(body.personaId)
+    if (personaId != null && !db.personas.some((p) => p.id === personaId && p.enabled)) throw new ApiError(400, 'PERSONA_NOT_AVAILABLE', '쓸 수 없는 페르소나입니다.')
+    const reasons = (Array.isArray(body.reasons) ? body.reasons : []).filter((k) => NG_REGEN_REASONS.includes(k))
+    const note = txt(body.note).slice(0, 200)
+    await wait(1200) // AI가 다시 만드는 시간 흉내
+    const key = ngMyQuestionKey(g, no, body.interviewType)
+    db.ngMyQuestions.set(key, { personaId, reasons, note, at: new Date().toISOString(), round: (db.ngMyQuestions.get(key)?.round || 0) + 1 })
+    return ngApplicantView(g, no)
+  }],
+  // 다시 만든 것을 버리고 처음 질문으로 돌아간다
+  ['POST', '/me/new-grad/groups/:code/applicants/:no/questions/reset', ([code, no], { body }) => {
+    const g = decodeURIComponent(code)
+    ngApplicantView(g, no)
+    if (myGroup(g).locked) throw new ApiError(409, 'GROUP_CLOSED', '면접일이 지난 조에서는 질문을 바꿀 수 없습니다.')
+    db.ngMyQuestions.delete(ngMyQuestionKey(g, no, body.interviewType))
+    return ngApplicantView(g, no)
+  }],
+  // 경력: 내가 면접위원인 면접(시각 순). 끝난 면접에는 AI 리포트 작업의 상태가 붙는다
+  ['GET', '/me/experienced/interviews', () => {
+    seedForInterviewer()
+    const no = me().employeeNo
+    const now = Date.now()
+    return {
+      items: exRows('exp_interview').filter((r) => r.interviewers.some((v) => v.employee_no === no)).map((r) => {
+        const row = expInterviewRow(r, now)
+        return { ...row, report: row.status === 'DONE' ? jobView(expJobState(r, now).report) : null }
+      }).sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt)),
+    }
+  }],
+  // 경력 면접 하나(내가 면접위원인 면접만): 사전 리포트, 준비된 질문(내가 다시 만든 질문 포함), 끝난 뒤에는 AI 리포트
+  ['GET', '/me/experienced/interviews/:id', ([id]) => {
+    seedForInterviewer()
+    return myExpInterviewView(myExpInterview(id))
+  }],
+  // 경력 면접 전: 그 면접의 질문을 나만 다시 만든다(페르소나를 입히고, 이유를 참고해서. 신입 조 면접과 같다). 같은 면접의 다른 면접위원에게는 처음 질문이 그대로 보인다
+  ['POST', '/me/experienced/interviews/:id/questions/regenerate', async ([id], { body }) => {
+    const r = myExpInterview(id)
+    if (expIvStatus(r, Date.now()) !== 'SCHEDULED') throw new ApiError(409, 'REGEN_LOCKED', '면접이 시작된 뒤에는 질문을 다시 만들 수 없습니다.')
+    const a = expAgentOf(r)
+    if (!a || !a.enabled) throw new ApiError(409, 'REGEN_NO_AGENT', '질문을 만들 에이전트가 없습니다.')
+    const personaId = body?.personaId == null ? null : Number(body.personaId)
+    if (personaId != null && !db.personas.some((p) => p.id === personaId && p.enabled)) throw new ApiError(400, 'PERSONA_NOT_AVAILABLE', '쓸 수 없는 페르소나입니다.')
+    const reasons = (Array.isArray(body?.reasons) ? body.reasons : []).filter((k) => NG_REGEN_REASONS.includes(k))
+    const note = txt(body?.note).slice(0, 200)
+    await wait(1200) // AI가 다시 만드는 시간 흉내
+    const key = myPersonaKey(r)
+    db.expMyQuestions.set(key, { personaId, reasons, note, at: new Date().toISOString(), round: (db.expMyQuestions.get(key)?.round || 0) + 1 })
+    return myExpInterviewView(r)
+  }],
+  // 다시 만든 것을 버리고 처음 질문으로 돌아간다
+  ['POST', '/me/experienced/interviews/:id/questions/reset', ([id]) => {
+    const r = myExpInterview(id)
+    if (expIvStatus(r, Date.now()) !== 'SCHEDULED') throw new ApiError(409, 'REGEN_LOCKED', '면접이 시작된 뒤에는 질문을 바꿀 수 없습니다.')
+    db.expMyQuestions.delete(myPersonaKey(r))
+    return myExpInterviewView(r)
+  }],
+
+  // ---- 경력 면접 방(경로와 이름은 개발팀 API 명세 그대로). 내가 면접위원인 면접만 ----
+  // 방 열기: 없으면 만든다
+  ['POST', '/interviews/:id/room', ([id]) => roomView(myExpInterview(id))],
+  ['GET', '/rooms/:id', ([id]) => roomView(expRoomById(id).r)],
+  // 면접 시작: 면접일에만 된다(날짜만 본다)
   ['POST', '/rooms/:id/start', ([id]) => {
-    const it = byRoom(id)
-    Object.assign(it, { roomStatus: 'LIVE', status: 'IN_PROGRESS', _startedAt: it._startedAt || new Date().toISOString() })
-    return roomView(it)
+    const { room, r } = expRoomById(id)
+    const s = expRoomState(r, Date.now())
+    if (s.status === 'ENDED') throw new ApiError(409, 'ROOM_ENDED', '이미 끝난 면접입니다.')
+    if (r.interview_date !== todayYmd()) throw new ApiError(409, 'INTERVIEW_NOT_TODAY', '면접일에만 면접을 시작할 수 있습니다.')
+    if (s.status !== 'LIVE') Object.assign(room, { startedAt: Date.now(), startedBy: me().name })
+    return roomView(r)
   }],
+  // 면접 종료: 끝낸 때부터 AI 리포트를 만들기 시작한다(자동 작업)
   ['POST', '/rooms/:id/end', ([id]) => {
-    const it = byRoom(id)
-    const c = cand(it.candidateId)
-    if (liveLocked(c.track)) {
-      // 실시간 기능이 잠긴 면접: 대화 기록이 없으므로 보고서를 만들지 않는다
-      Object.assign(it, { roomStatus: 'ENDED', status: 'EVALUATING', _endedAt: new Date().toISOString(), reportStatus: null, reportBasis: null })
-      return roomView(it)
-    }
-    Object.assign(it, { roomStatus: 'ENDED', status: 'EVALUATING', _endedAt: new Date().toISOString(), reportStatus: 'RUNNING', reportBasis: null })
-    // 초안(LIVE) → 잠시 뒤 보정본(REFINED). 실제 서버의 흐름을 짧게 흉내 낸다.
-    startJob('REPORT', it.id, 4000, () => {
-      db.reports.set(it.id, [{ ...D.reportFor(c, it, 'LIVE'), generatedAt: new Date().toISOString() }])
-      Object.assign(it, { reportStatus: 'SUCCEEDED', reportBasis: 'LIVE' })
-      // 보정본은 주차별 목업에서 그 주차부터 나온다(lib/features.js)
-      if (has('refinedReport')) setTimeout(() => {
-        db.reports.get(it.id).push({ ...D.reportFor(c, it, 'REFINED'), generatedAt: new Date().toISOString() })
-        it.reportBasis = 'REFINED'
-      }, 12000)
-    })
-    return roomView(it)
+    const { room, r } = expRoomById(id)
+    const s = expRoomState(r, Date.now())
+    if (s.status === 'CREATED') throw new ApiError(409, 'ROOM_NOT_STARTED', '시작하지 않은 면접은 종료할 수 없습니다.')
+    if (s.status === 'LIVE') Object.assign(room, { startedAt: s.startedAt, endedAt: Date.now(), endedBy: me().name })
+    return roomView(r)
   }],
-  ['POST', '/rooms/:id/ticket', ([id]) => {
-    if (liveLocked(cand(byRoom(id).candidateId).track)) throw new ApiError(409, 'LIVE_DISABLED', '실시간 기능을 쓰지 않는 면접입니다.')
-    return { ticket: 'mock-ticket', agentWsUrl: `mock://rooms/${id}`, expiresIn: 300 }
+  // 실시간 연결의 입장권. 면접 AI를 쓰지 않는 면접은 연결하지 않는다
+  ['POST', '/rooms/:id/ticket', ([id], { body }) => {
+    const { room, r } = expRoomById(id)
+    // 마이크를 맡은 단말의 면접위원 = 메인 면접위원. 받아 적은 대화로 저절로 붙는 물었음 표시는 이 사람의 질문 목록에만 붙는다(2026-11-27 사용자 결정)
+    // 진행 중인 방에 다른 사람이 이미 마이크를 맡았으면 바꾸지 않는다(실제 Agent 는 두 번째 마이크 단말을 4409 로 닫는다. 목업은 소켓이 AUDIO_ALREADY_CONNECTED 를 알린다)
+    const a = expAgentOf(r)
+    if (!a || !a.enabled || !a.liveEnabled) throw new ApiError(409, 'LIVE_DISABLED', '실시간 기능을 쓰지 않는 면접입니다.')
+    if (expRoomState(r, Date.now()).status === 'ENDED') throw new ApiError(409, 'ROOM_ENDED', '이미 끝난 면접입니다.')
+    if (body?.audio && (!room.audioBy || room.audioBy === me().employeeNo || expRoomState(r, Date.now()).status !== 'LIVE')) room.audioBy = me().employeeNo
+    // 목업: 이 단말이 마이크를 보내려 하는지 가짜 소켓에 알린다(실제 Agent 는 입장권으로 안다)
+    return { ticket: 'mock-ticket', agentWsUrl: `mock://rooms/${room.id}?audio=${body?.audio ? 1 : 0}`, expiresIn: 300 }
   }],
-  ['GET', '/rooms/:id/utterances', ([id], { params }) => ({
-    items: utterancesOf(byRoom(id)).filter((u) => u.seq > Number(params?.afterSeq || 0)),
-  })],
-  ['GET', '/rooms/:id/follow-ups', ([id]) => ({ items: db.followUps.get(Number(id)) || [] })],
+  ['GET', '/rooms/:id/utterances', ([id], { params }) => ({ items: expRoomById(id).room.utterances.filter((u) => u.seq > Number(params?.afterSeq || 0)) })],
+  // 추천은 모두가 같이 본다. used(채택했는가)는 면접위원마다 다르다
+  ['GET', '/rooms/:id/follow-ups', ([id]) => ({ items: expRoomById(id).room.followUps.map(({ usedBy, ...f }) => ({ ...f, used: (usedBy || []).includes(me().employeeNo) })) })],
+  // 추천된 꼬리 질문을 채택한다(누른 면접위원의 목록에만): 미리 만든 예상 꼬리 질문이면 그 질문을 보이게 하고, 답변에서 만든 것이면 질문 목록에 새로 올린다
   ['POST', '/follow-ups/:id/use', ([id]) => {
-    for (const [roomId, list] of db.followUps) {
-      const f = list.find((x) => String(x.id) === String(id))
-      if (!f) continue
-      const it = byRoom(roomId)
-      const qs = questionsOf(it)
-      const made = f.used && qs.find((x) => x.id === f.questionId) // 이미 채택했으면 그 질문을 돌려준다
-      if (made) return made
-      f.used = true
-      const q = { id: nextId(), interviewId: it.id, source: 'FOLLOW_UP', category: '꼬리질문', text: f.text, intent: f.rationale, orderNo: qs.length + 1, asked: false, askedAtSeq: null, hidden: false, parentQuestionId: null }
-      qs.push(q)
-      f.questionId = q.id
-      return q
+    for (const room of db.expRooms.values()) {
+      const fu = room.followUps.find((x) => String(x.id) === String(id))
+      if (!fu) continue
+      const r = myExpInterview(room.interviewId)
+      const no = me().employeeNo
+      fu.usedBy = [...new Set([...(fu.usedBy || []), no])]
+      if (fu.questionId) {
+        perPerson(room.revealed, no, () => new Set()).add(fu.questionId)
+        return expRoomQuestions(r).find((q) => q.id === fu.questionId)
+      }
+      const q = (room.adopted.get(no) || []).find((x) => x.text === fu.text) || addExpQuestion(r, fu.text)
+      return expRoomQuestions(r).find((x) => x.id === q.id)
     }
-    throw new ApiError(404, 'FOLLOW_UP_NOT_FOUND', '꼬리질문을 찾을 수 없습니다.')
+    throw new ApiError(404, 'FOLLOW_UP_NOT_FOUND', '꼬리 질문을 찾을 수 없습니다.')
+  }],
+  ['GET', '/interviews/:id/questions', ([id]) => ({ items: expRoomQuestions(myExpInterview(id)) })],
+  ['POST', '/interviews/:id/questions', ([id], { body }) => {
+    const text = txt(body?.text)
+    if (!text) throw new ApiError(400, 'VALIDATION', '질문을 적어 주세요.')
+    return addExpQuestion(myExpInterview(id), text)
+  }],
+  // 물었음 표시(내 것만). 질문 id 의 앞부분이 면접 id 다
+  ['PATCH', '/questions/:id', ([id], { body }) => {
+    const r = myExpInterview(String(id).split('.')[0])
+    const q = expRoomQuestions(r).find((x) => x.id === id)
+    if (!q) throw new ApiError(404, 'QUESTION_NOT_FOUND', '질문을 찾을 수 없습니다.')
+    if (typeof body?.asked === 'boolean') markExpAsked(expRoomOf(r), me().employeeNo, id, body.asked)
+    return expRoomQuestions(r).find((x) => x.id === id)
+  }],
+  // 면접 방의 내 메모(명세에 없는 제안. 개발팀 원본은 내 평가에 함께 저장했는데 평가 기능을 뺐다). 나만 본다
+  ['GET', '/interviews/:id/my-memo', ([id]) => db.expMemo.get(myPersonaKey(myExpInterview(id))) || { memo: '', savedAt: null }],
+  ['PUT', '/interviews/:id/my-memo', ([id], { body }) => {
+    const key = myPersonaKey(myExpInterview(id))
+    db.expMemo.set(key, { memo: String(body?.memo ?? '').slice(0, 4000), savedAt: new Date().toISOString() })
+    return db.expMemo.get(key)
   }],
 
-  ['GET', '/interviews/:id/criteria', () => ({ items: D.criteria })],
-  ['GET', '/interviews/:id/my-evaluation', ([id]) => db.evaluations.get(Number(id)) || { memo: '', scores: [], grade: null, submitted: false, updatedAt: null }],
-  ['PUT', '/interviews/:id/my-evaluation', ([id], { body }) => {
-    const v = { ...body, updatedAt: new Date().toISOString() }
-    db.evaluations.set(Number(id), v)
-    const it = intv(id)
-    if (body.submitted && it.status === 'EVALUATING') it.status = 'DONE'
-    return v
-  }],
-  ['GET', '/interviews/:id/ai-evaluation', ([id]) => {
-    if (has('feedback1118') && me().role !== 'ADMIN') throw new ApiError(403, 'FORBIDDEN', 'AI 참고 평가는 채용 담당자만 볼 수 있습니다.')
-    const it = intv(id)
-    const track = cand(it.candidateId).track
-    return it.roomStatus === 'ENDED' && !liveLocked(track) ? D.aiEvaluationFor(track) : { status: null, scores: [] }
-  }],
-  ['GET', '/interviews/:id/report', ([id]) => {
-    const it = intv(id)
-    if (liveLocked(cand(it.candidateId).track)) return { status: null, content: null }
-    if (it.reportStatus === 'RUNNING') return { status: 'RUNNING', content: null }
-    if (it.reportStatus !== 'SUCCEEDED') return { status: null, content: null }
-    if (!db.reports.has(it.id)) db.reports.set(it.id, [D.reportFor(cand(it.candidateId), it, 'LIVE'), ...(it.reportBasis === 'REFINED' && has('refinedReport') ? [D.reportFor(cand(it.candidateId), it, 'REFINED')] : [])])
-    const list = db.reports.get(it.id)
-    return list[list.length - 1]
-  }],
-  ['GET', '/interviews/:id/report/versions', ([id]) => ({
-    items: [...(db.reports.get(Number(id)) || [])].reverse(),
-  })],
-  ['POST', '/interviews/:id/report/regenerate', ([id]) => {
-    const it = intv(id)
-    it.reportStatus = 'RUNNING'
-    const job = startJob('REPORT', it.id, 3000, () => { it.reportStatus = 'SUCCEEDED' })
-    return { jobId: job.id }
-  }],
-  ['GET', '/interviews/:id/jobs', ([id]) => ({ items: [...db.jobs.values()].filter((j) => j.interviewId === Number(id)) })],
-  ['GET', '/ai-jobs/:id', ([id]) => db.jobs.get(Number(id))],
+  ['GET', '/system/status', () => D.systemStatus()],
 
-  // ---- 면접 페르소나(API 명세 2.12), 시스템 상태(2.13) ----
+  // ---- 페르소나(API 명세 2.12). 개발팀 원본에서 뺀 것: 추천(recommended), 면접에서 고르기(PUT /interviews/:id/persona) ----
   ['GET', '/personas', () => ({ items: db.personas })],
   ['POST', '/admin/personas', (_, { body }) => {
+    adminOnly()
     const name = (body.name || '').trim()
     if (!name) throw new ApiError(400, 'PERSONA_NAME_REQUIRED', '페르소나 이름을 적어 주세요.')
     if (db.personas.some((x) => x.name === name)) throw new ApiError(409, 'PERSONA_NAME_TAKEN', '같은 이름의 페르소나가 이미 있습니다.')
-    const p = { id: nextId(), ...personaFields(body), name, recommended: false, enabled: true, custom: true }
+    const p = { id: nextId(), ...personaFields(body), name, enabled: true, custom: true }
     db.personas.push(p)
     return p
   }],
   ['DELETE', '/admin/personas/:id', ([id]) => {
+    adminOnly()
     const p = db.personas.find((x) => x.id === Number(id))
     if (!p) throw new ApiError(404, 'PERSONA_NOT_FOUND', '페르소나를 찾을 수 없습니다.')
     if (!p.custom) throw new ApiError(409, 'PERSONA_BUILT_IN', '기본 페르소나는 지울 수 없습니다. 사용을 꺼 주세요.')
@@ -439,6 +1987,7 @@ const routes = [
     return null
   }],
   ['PATCH', '/admin/personas/:id', ([id], { body }) => {
+    adminOnly()
     const p = db.personas.find((x) => x.id === Number(id))
     if (!p) throw new ApiError(404, 'PERSONA_NOT_FOUND', '페르소나를 찾을 수 없습니다.')
     if (body.name !== undefined) {
@@ -449,42 +1998,54 @@ const routes = [
     }
     if (body.enabled === false && p.enabled && personasOn().length === 1) throw new ApiError(409, 'PERSONA_LAST_ONE', '페르소나는 하나 이상 사용해야 합니다.')
     if (body.enabled !== undefined) p.enabled = !!body.enabled
-    if (body.recommended !== undefined) p.recommended = !!body.recommended
-    if (p.recommended) p.enabled = true // 추천하려면 쓰는 상태여야 한다
-    if (body.enabled === false) p.recommended = false
     return p
   }],
-  ['PUT', '/interviews/:id/persona', ([id], { body }) => {
-    const it = intv(id)
-    if (it.roomStatus === 'LIVE' || it.roomStatus === 'ENDED') throw new ApiError(409, 'PERSONA_LOCKED', '면접이 시작된 뒤에는 페르소나를 바꿀 수 없습니다.')
-    const p = db.personas.find((x) => x.id === body.personaId && x.enabled)
-    if (!p) throw new ApiError(400, 'PERSONA_NOT_AVAILABLE', '쓸 수 없는 페르소나입니다.')
-    const before = personaOf(it)?.id
-    it.personaId = p.id
-    // 적용되는 페르소나가 바뀌었고 사전 리포트가 이미 있으면 질문만 다시 만든다(API 명세 2.5). 끝나면 질문 표현이 새 페르소나로 바뀐다
-    if (before !== p.id && it.briefingStatus === 'SUCCEEDED') {
-      it._briefed = true
-      it.briefingStatus = 'RUNNING'
-      it._generating = 'QUESTIONS'
-      startJob('BRIEFING', it.id, 1800, () => {
-        it.briefingStatus = 'SUCCEEDED'
-        it._generating = null
-        applyPersona(it, questionsOf(it))
-      })
-    } else applyPersona(it, questionsOf(it))
-    return interviewView(it)
+
+  // ---- 시스템 관리 > 사용자와 권한(명세에 없는 제안) ----
+  ['GET', '/admin/users', () => {
+    adminOnly()
+    syncGrants()
+    // 관리자 먼저, 면접위원은 이름 순
+    const order = (u) => (u.role === 'ADMIN' ? 0 : 1)
+    return { items: [...db.users].sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name, 'ko')).map(userView) }
   }],
-  ['GET', '/system/status', () => D.systemStatus()],
-  // 질문 피드백(API 명세 2.6): 사람마다 면접 한 건에 하나
-  ['GET', '/interviews/:id/question-feedback', ([id]) => db.questionFeedback.get(`${id}:${me().id}`) || { interviewId: Number(id), overall: null, votes: [], updatedAt: null }],
-  ['PUT', '/interviews/:id/question-feedback', ([id], { body }) => {
-    const v = { interviewId: Number(id), overall: body.overall ?? null, votes: body.votes || [], updatedAt: new Date().toISOString() }
-    db.questionFeedback.set(`${id}:${me().id}`, v)
-    return v
+  ['GET', '/admin/users/lookup', (_, { params }) => {
+    adminOnly()
+    const no = String(params?.employeeNo || '').trim().toUpperCase()
+    if (db.users.some((u) => u.employeeNo === no)) throw new ApiError(409, 'USER_EXISTS', '이미 등록된 사용자입니다.')
+    const p = D.hrDirectory.find((x) => x.employeeNo === no)
+    if (!p) throw new ApiError(404, 'HR_NOT_FOUND', '인사 정보에서 찾을 수 없는 사번입니다.')
+    return p
   }],
-  // 화면 시안: 관리 > AI 모델(API 명세에 아직 없다. 명세 2.14)
-  ['GET', '/admin/models', () => ({ models: D.aiModels, tasks: db.aiModels.tasks, history: db.aiModels.history })],
+  ['POST', '/admin/users', (_, { body }) => {
+    adminOnly()
+    const no = String(body.employeeNo || '').trim().toUpperCase()
+    if (db.users.some((u) => u.employeeNo === no)) throw new ApiError(409, 'USER_EXISTS', '이미 등록된 사용자입니다.')
+    const p = D.hrDirectory.find((x) => x.employeeNo === no)
+    if (!p) throw new ApiError(404, 'HR_NOT_FOUND', '인사 정보에서 찾을 수 없는 사번입니다.')
+    if (body.role !== 'ADMIN') throw new ApiError(400, 'ROLE_INVALID', '면접위원은 면접 일정이 들어오면 저절로 추가됩니다. 여기서는 관리자만 추가합니다.')
+    const u = { id: nextId(), ...p, role: body.role, jobCodes: [], roleAt: new Date().toISOString(), roleBy: me().name }
+    db.users.push(u)
+    return userView(u)
+  }],
+  ['PATCH', '/admin/users/:id', ([id], { body }) => {
+    adminOnly()
+    const u = db.users.find((x) => x.id === Number(id))
+    if (!u) throw new ApiError(404, 'USER_NOT_FOUND', '사용자를 찾을 수 없습니다.')
+    if (!['ADMIN', 'INTERVIEWER'].includes(body.role)) throw new ApiError(400, 'ROLE_INVALID', '역할을 골라 주세요.')
+    if (u.id === me().id) throw new ApiError(409, 'SELF_ROLE', '내 역할은 스스로 바꿀 수 없습니다. 다른 관리자에게 요청해 주세요.')
+    if (u.role === 'ADMIN' && body.role !== 'ADMIN' && db.users.filter((x) => x.role === 'ADMIN').length === 1) throw new ApiError(409, 'LAST_ADMIN', '관리자가 한 명은 있어야 합니다.')
+    Object.assign(u, { role: body.role, roleAt: new Date().toISOString(), roleBy: me().name })
+    return userView(u)
+  }],
+
+  // ---- 시스템 관리 > AI 모델(화면 시안. 명세에 아직 없다) ----
+  ['GET', '/admin/models', () => {
+    adminOnly()
+    return { models: D.aiModels, tasks: db.aiModels.tasks, history: db.aiModels.history }
+  }],
   ['PUT', '/admin/models/tasks/:key', ([key], { body }) => {
+    adminOnly()
     const task = db.aiModels.tasks.find((t) => t.key === key)
     const to = D.aiModels.find((m) => m.id === body.modelId)
     if (!task) throw new ApiError(404, 'MODEL_TASK_NOT_FOUND', '작업을 찾을 수 없습니다.')
@@ -496,51 +2057,75 @@ const routes = [
     return task
   }],
 
-  ['GET', '/dashboard/summary', (_, { params }) => {
-    const admin = me().role === 'ADMIN'
-    const rows = db.interviews
-      .filter((i) => !params?.recruitmentId || cand(i.candidateId).recruitmentId === Number(params.recruitmentId))
-      .filter((i) => admin || i.interviewerIds.includes(me().id))
-      .map(interviewView)
-    const today = new Date().toDateString()
-    const todayInterviews = rows.filter((i) => i.scheduledAt && new Date(i.scheduledAt).toDateString() === today)
-    const liveRooms = rows.filter((i) => i.status === 'IN_PROGRESS')
-    const pendingEvaluations = rows.filter((i) => i.status === 'EVALUATING')
-    const pendingReports = rows.filter((i) => i.reportStatus === 'RUNNING')
-    return {
-      date: new Date().toISOString().slice(0, 10),
-      todayCount: todayInterviews.length, liveRoomCount: liveRooms.length,
-      pendingEvaluationCount: pendingEvaluations.length, pendingReportCount: pendingReports.length,
-      todayInterviews, liveRooms, pendingEvaluations, pendingReports,
-    }
+  // ---- 시스템 관리 > 질문 은행. 질문마다 에이전트를 하나 가진다(agentId 는 제안 값) ----
+  ['GET', '/question-bank', (_, { params }) => {
+    const q = String(params?.q || '').trim()
+    return { items: db.bank.filter((x) => (!params?.agentId || x.agentId === Number(params.agentId)) && (!q || x.text.includes(q))) }
   }],
-  ...adminRoutes({ db, cand, interviewView }),
-  ['GET', '/question-bank', (_, { params }) => ({
-    items: db.bank.filter((q) => (!params?.jobCode || q.jobCode === params.jobCode) && (!params?.category || q.category === params.category) && (!params?.q || q.text.includes(params.q))
-      && (has('experienced') || !q._exp)), // 경력용 질문은 경력 채용이 보이는 주차부터
-  })],
   ['POST', '/question-bank', (_, { body }) => {
-    const q = { id: nextId(), ...body }
-    db.bank.unshift(q)
-    return q
-  }],
-  ['POST', '/question-bank/from-question/:id', ([id], { body }) => {
-    const src = [...db.questions.values()].flat().find((x) => x.id === Number(id))
-    if (!src) throw new ApiError(404, 'QUESTION_NOT_FOUND', '질문을 찾을 수 없습니다.')
-    const it = intv(src.interviewId)
-    const jobCode = cand(it.candidateId).jobCode
-    const text = (body?.text || src.text).trim()
-    const same = db.bank.find((q) => q.jobCode === jobCode && q.text === text)
-    if (same) return same
-    const q = { id: nextId(), jobCode, interviewType: it.type, category: body?.category || src.category || null, text }
-    db.bank.unshift(q)
-    return q
+    adminOnly()
+    const a = db.agents.find((x) => x.id === Number(body.agentId))
+    if (!a) throw new ApiError(400, 'BANK_AGENT', '에이전트를 골라 주세요.')
+    if (!a.enabled || !a.liveEnabled) throw new ApiError(400, 'BANK_AGENT_OFF', '면접 AI를 쓰는 에이전트만 고를 수 있습니다.')
+    const text = (body.text || '').trim()
+    if (!text) throw new ApiError(400, 'BANK_TEXT', '질문을 적어 주세요.')
+    // interviewType 은 개발팀 명세의 값이다. 에이전트의 면접 종류를 그대로 넣는다
+    const item = { id: nextId(), jobCode: (body.jobCode || '').trim(), category: (body.category || '').trim(), agentId: a.id, interviewType: a.interviewType, text }
+    db.bank.unshift(item)
+    return item
   }],
   ['DELETE', '/question-bank/:id', ([id]) => {
-    db.bank = db.bank.filter((q) => q.id !== Number(id))
+    adminOnly()
+    db.bank = db.bank.filter((x) => x.id !== Number(id))
     return null
   }],
 ]
+
+// 모의 실시간 연결(mocks/socket.js)이 방의 데이터를 읽고 쓰는 문. 개발팀 원본의 mockStore 와 같은 구실이다
+export const mockStore = {
+  /** 그 방의 대본을 만드는 데 쓰는 것: 질문(준비된 질문과 그 예상 꼬리 질문), 지원자의 견본 값, 추천 설정 */
+  context(roomId) {
+    const { room, r } = expRoomById(roomId)
+    const view = myExpInterviewView(r)
+    const works = exOf('exp_work_career', r.applicant_id)
+    const main = works.find((w) => w.is_main_career === 'Y') || works[works.length - 1] || null
+    const research = exOf('exp_research_career', r.applicant_id)[0] || null
+    return {
+      // 대본은 메인 면접위원(마이크를 맡은 사람)의 질문으로 만든다
+      room, questions: expRoomQuestions(r, room.audioBy || me().employeeNo), pick: view.followUp.pick, max: view.followUp.max,
+      applicant: { name: view.applicant.name, place: main ? main.company_name : research ? research.research_org : '', work: !!main, ...EX.expSampleField(r.applicant_id) },
+    }
+  },
+  lastSeq: (roomId) => lastUtteranceSeq(expRoomById(roomId).room),
+  /** 다른 면접위원이 이 방의 마이크를 맡고 있는가(그러면 이 단말은 듣기 전용이다) */
+  audioTaken(roomId) {
+    const { room } = expRoomById(roomId)
+    return !!room.audioBy && room.audioBy !== me().employeeNo
+  },
+  /** 마이크를 맡은 단말이 있는가 */
+  audioOn: (roomId) => !!expRoomById(roomId).room.audioBy,
+  /** 마이크를 맡은 단말의 연결이 끊겼다(방을 나갔다): 다른 면접위원이 이어 받을 수 있게 비운다 */
+  releaseAudio(roomId) {
+    const { room } = expRoomById(roomId)
+    if (room.audioBy === me().employeeNo) room.audioBy = ''
+  },
+  saveUtterance(roomId, u) {
+    const list = expRoomById(roomId).room.utterances
+    const i = list.findIndex((x) => x.seq === u.seq)
+    if (i >= 0) list[i] = { ...list[i], ...u }
+    else list.push(u)
+  },
+  /** items: [{ id(화면이 쓰는 id), text, rationale, origin('PREPARED' 미리 만든 질문 | 'ANSWER' 답변에서 만듦), questionId(미리 만든 예상 꼬리 질문의 id) }] */
+  saveFollowUps(roomId, basedOnSeq, items) {
+    const list = expRoomById(roomId).room.followUps
+    items.forEach((x) => list.push({ id: nextId(), clientId: x.id, basedOnSeq, text: x.text, rationale: x.rationale, origin: x.origin, questionId: x.questionId || null, usedBy: [], createdAt: new Date().toISOString() }))
+  },
+  /** 받아 적은 대화에서 찾은 질문: 메인 면접위원(마이크를 맡은 사람)의 목록에만 표시한다 */
+  markAsked(roomId, questionId, atSeq) {
+    const { room } = expRoomById(roomId)
+    markExpAsked(room, room.audioBy || me().employeeNo, questionId, true, atSeq)
+  },
+}
 
 const compiled = routes.map(([method, pattern, handler]) => ({
   method,

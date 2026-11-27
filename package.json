@@ -1,5 +1,5 @@
 {
-  "name": "interview-frontend",
+  "name": "dsinterview-mockup",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -8,11 +8,9 @@
     "dev": "vite --mode mock",
     "dev:api": "vite",
     "build": "vite build",
-    "build:demo": "node scripts/build-mockups.mjs",
-    "preview": "vite preview",
+    "build:mockup": "vite build --mode demo",
     "lint": "eslint --ext .js,.vue src",
-    "test": "vitest run",
-    "check": "npm run lint && npm run test && npm run build"
+    "check": "npm run lint && npm run build:mockup"
   },
   "dependencies": {
     "lucide-vue-next": "0.453.0",
@@ -23,14 +21,11 @@
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "4.6.2",
-    "@vue/test-utils": "2.4.6",
     "autoprefixer": "10.4.20",
     "eslint": "8.57.1",
     "eslint-plugin-vue": "9.29.1",
-    "jsdom": "22.1.0",
     "postcss": "8.4.47",
     "tailwindcss": "3.4.14",
-    "vite": "4.5.5",
-    "vitest": "0.34.6"
+    "vite": "4.5.5"
   }
 }
