@@ -3,7 +3,7 @@
 // 파일은 올릴 때와 같이 둘이다: 지원자 일정 파일, 면접위원 파일. 화면에서 고친 내용이 들어 있다.
 // 목업은 서버에서 줄을 받아 화면에서 엑셀 파일로 만든다(lib/xlsx-lite.js). 실제로는 서버가 만든 파일을 받는다.
 import { computed, ref } from 'vue'
-import { Download } from 'lucide-vue-next'
+import { Download, TriangleAlert } from 'lucide-vue-next'
 import Modal from '@/components/Modal.vue'
 import { newGradApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
@@ -78,7 +78,8 @@ async function run() {
             <span v-if="!f.upload" class="text-[0.86rem]">올린 적이 없어 받을 내용이 없습니다</span>
           </label>
         </div>
-        <p class="mt-1.5 text-[0.82rem] leading-snug text-faint">올리는 양식과 같은 열로 받습니다. 화면에서 고친 내용이 들어 있습니다. 고쳐서 다시 올릴 수 있습니다.</p>
+        <p class="mt-1.5 text-[0.82rem] leading-snug text-faint">올리는 양식과 같은 열로 받습니다. 화면에서 고친 내용이 들어 있습니다.<template v-if="scope === 'ALL'"> 고쳐서 다시 올릴 수 있습니다.</template></p>
+        <p v-if="scope === 'DAY'" class="mt-1.5 flex items-start gap-2 rounded-md bg-warn-soft px-3 py-2 text-[0.86rem] font-medium leading-snug text-warn" role="alert"><TriangleAlert :size="15" class="mt-0.5 shrink-0" />하루치 파일은 보는 용도입니다. 다시 올리면 일정 전체가 그 파일로 바뀌어 다른 날의 일정이 모두 없어집니다. 고쳐서 다시 올리려면 ‘전체’로 받으세요.</p>
       </div>
     </div>
     <template #footer>

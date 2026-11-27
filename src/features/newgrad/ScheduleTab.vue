@@ -48,7 +48,7 @@ const view = computed(() => (VIEWS.some((v) => v.key === route.query.view) ? Str
 const setView = (v) => router.replace({ query: { ...route.query, view: v === 'list' ? undefined : v } })
 
 const KEYWORDS = { APPLICANT: ['지원자'], INTERVIEWER: ['면접위원', '평가위원', '면접관', '위원'] }
-const kinds = computed(() => (files.value?.items || []).map((t) => ({ key: t.kind, name: t.name, keywords: KEYWORDS[t.kind] || [t.name] })))
+const kinds = computed(() => (files.value?.items || []).map((t) => ({ key: t.kind, name: t.name, keywords: KEYWORDS[t.kind] || [t.name], existing: t.upload })))
 
 // 같은 날 두 조 이상에 든 면접위원: 면접일 → (사번 → 그 사람이 든 조들)
 const memberGroups = computed(() => {

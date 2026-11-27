@@ -25,7 +25,11 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
   const fail = (e) => ui.fail(e)
   async function refresh() {
     await loadList()
-    if (openId.value) detail.value = await api.detail(openId.value)
+    const id = openId.value
+    if (!id) return
+    const d = await api.detail(id)
+    // 기다리는 동안 다른 지원자로 넘겼으면 늦게 온 답으로 덮지 않는다
+    if (openId.value === id) detail.value = d
   }
 
   // 만드는 중 · 추출 중이 끝나면 한 번씩 알린다
@@ -62,7 +66,9 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
   })
   /** 팝업의 "질문 다시 만들기": 보고 있는 면접 종류(정상이어도) */
   const regenerateOne = (interviewType) => run(async () => {
-    detail.value = await api.regenerate(openId.value, interviewType)
+    const id = openId.value
+    const d = await api.regenerate(id, interviewType)
+    if (openId.value === id) detail.value = d
   })
   /** 제목 줄의 "질문 n명 다시 만들기"(확인이 필요한 지원자 모두) */
   const regenerateCheck = () => run(async () => {
@@ -72,7 +78,9 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
 
   /** 팝업의 "다시 추출": 그 파일 하나(정상이어도) */
   const reextractOne = (seq) => run(async () => {
-    detail.value = await api.reextract(openId.value, seq)
+    const id = openId.value
+    const d = await api.reextract(id, seq)
+    if (openId.value === id) detail.value = d
   }, 'extract')
   /** 제목 줄의 "첨부파일 n명 다시 추출" */
   const reextractCheck = () => run(async () => {
@@ -83,11 +91,15 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
   // ---- 지원자 팝업 ----
   const openIndex = computed(() => list.value.items.findIndex((a) => idOf(a) === openId.value))
   async function open(a) {
-    openId.value = idOf(a)
+    const id = idOf(a)
+    openId.value = id
     detail.value = null
     try {
-      detail.value = await api.detail(openId.value)
+      const d = await api.detail(id)
+      if (openId.value === id) detail.value = d
     } catch (e) {
+      // 늦게 실패한 앞 요청이 지금 보고 있는 팝업을 닫지 않게 한다
+      if (openId.value !== id) return
       fail(e)
       openId.value = ''
     }

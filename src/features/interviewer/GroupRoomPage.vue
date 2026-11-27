@@ -39,6 +39,7 @@ const ui = useUi()
 const group = ref(null)
 const detail = ref(null) // 고른 지원자의 { applicant, brief, interviews }
 const loadingDetail = ref(false)
+const detailError = ref(false) // 고른 지원자의 사전 리포트와 질문을 읽지 못했다
 const personas = ref([]) // 사용 중인 페르소나(질문 다시 만들기 팝업에서 고른다)
 const regenOpen = ref(false)
 const regenBusy = ref(false)
@@ -59,15 +60,24 @@ const index = computed(() => applicants.value.findIndex((a) => a.applicantNo ===
 const current = computed(() => applicants.value[index.value] || null)
 const pick = (no) => no !== currentNo.value && router.replace({ name: 'group-room', params: { code: props.code }, query: { applicant: no } })
 
+// 지원자를 빠르게 넘기면 응답이 뒤바뀌어 올 수 있다. 마지막에 부른 요청의 답만 쓰고, 넘길 때 앞 지원자의 내용을 먼저 비운다
+let detailSeq = 0
 async function loadDetail() {
-  if (!currentNo.value) return
+  const no = currentNo.value
+  if (!no) return
+  const seq = ++detailSeq
+  detail.value = null
+  detailError.value = false
   loadingDetail.value = true
   try {
-    detail.value = await myApi.newGradGroupApplicant(props.code, currentNo.value)
+    const d = await myApi.newGradGroupApplicant(props.code, no)
+    if (seq === detailSeq) detail.value = d
   } catch (e) {
+    if (seq !== detailSeq) return
+    detailError.value = true
     ui.fail(e)
   } finally {
-    loadingDetail.value = false
+    if (seq === detailSeq) loadingDetail.value = false
   }
 }
 async function init() {
@@ -134,8 +144,14 @@ function clearAsked() {
 }
 async function regenerate(payload) {
   regenBusy.value = true
+  const no = currentNo.value
   try {
-    detail.value = await myApi.regenerateNewGradQuestions(props.code, currentNo.value, { interviewType: interviewType.value, ...payload })
+    const d = await myApi.regenerateNewGradQuestions(props.code, no, { interviewType: interviewType.value, ...payload })
+    regenOpen.value = false
+    // 기다리는 동안 다른 지원자로 넘어갔으면 지금 화면을 덮지 않는다(그 지원자로 돌아가면 다시 만든 질문이 보인다)
+    if (no !== currentNo.value) return
+    detailSeq += 1
+    detail.value = d
     clearAsked()
     remainOnly.value = false
     regenOpen.value = false
@@ -149,8 +165,12 @@ async function regenerate(payload) {
 async function resetQuestions() {
   if (regenBusy.value) return
   regenBusy.value = true
+  const no = currentNo.value
   try {
-    detail.value = await myApi.resetNewGradQuestions(props.code, currentNo.value, interviewType.value)
+    const d = await myApi.resetNewGradQuestions(props.code, no, interviewType.value)
+    if (no !== currentNo.value) return
+    detailSeq += 1
+    detail.value = d
     clearAsked()
     remainOnly.value = false
     ui.toast('처음 질문으로 돌아갔습니다.', 'ok')
@@ -275,6 +295,10 @@ async function finish() {
           </div>
           <!-- 창의 사전 리포트 탭: 본문 왼쪽의 사전 리포트와 같은 부품 · 같은 내용 -->
           <BriefCard v-if="float && floatTab === 'brief'" :name="current.name" :badge="detail?.applicant.applicantNo === currentNo ? labelOf(APPLICANT_TYPE, detail.applicant.applicantType) : ''" :sub="`${current.applicantNo} · ${current.jobCategory} · ${current.applyDivision}`" :side="`순번 ${current.order}`" :brief="detail?.brief || null" :loading="loadingDetail" :ready="!!detail" />
+          <p v-if="float && floatTab === 'brief' && detailError" class="flex flex-wrap items-center gap-2 rounded-md bg-bad-soft px-3 py-2 text-[0.88rem] font-medium text-bad" role="alert">
+            {{ current.name }} 지원자의 사전 리포트를 불러오지 못했습니다.
+            <button type="button" class="btn btn-sm" @click="loadDetail"><RefreshCw :size="14" />다시 읽기</button>
+          </p>
           <section v-show="!float || floatTab === 'questions'" class="card min-w-0">
             <div class="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
               <h2 class="h-sec flex items-center gap-2 px-1"><ListChecks :size="17" class="text-brand" />질문과 예상 꼬리 질문</h2>
@@ -285,7 +309,12 @@ async function finish() {
               <button v-if="!float && !closed" type="button" class="btn btn-sm" :disabled="!canRegen || regenBusy" title="페르소나와 이유를 골라 이 지원자의 질문을 다시 만듭니다" @click="regenOpen = true"><RefreshCw :size="15" />질문 다시 만들기</button>
             </div>
 
-            <div v-if="loadingDetail || !detail" class="space-y-2 p-4"><div v-for="n in 4" :key="n" class="h-16 animate-pulse rounded-md bg-sunken" /></div>
+            <div v-if="detailError" class="flex flex-col items-center gap-2 px-4 py-10 text-center" role="alert">
+              <p class="font-semibold">{{ current.name }} 지원자의 질문을 불러오지 못했습니다</p>
+              <p class="text-[0.9rem] text-sub">네트워크를 확인한 뒤 다시 읽어 주세요. 다른 지원자의 내용은 보이지 않게 비워 두었습니다.</p>
+              <button type="button" class="btn btn-sm mt-1" @click="loadDetail"><RefreshCw :size="14" />다시 읽기</button>
+            </div>
+            <div v-else-if="loadingDetail || !detail" class="space-y-2 p-4"><div v-for="n in 4" :key="n" class="h-16 animate-pulse rounded-md bg-sunken" /></div>
             <template v-else>
               <RegenBand v-if="regen" :regen="regen" :can-reset="!closed" :busy="regenBusy" @reset="resetQuestions" />
               <p v-if="interview?.agent" class="border-b border-line px-4 py-2 text-[0.82rem] text-faint">{{ agentLabel(interview.agent) }} 에이전트의 질문 유형으로 {{ regen ? '다시 만든 질문입니다. 같은 조의 다른 면접위원에게는 처음 질문이 보입니다' : '미리 만든 질문입니다' }}<template v-if="!regen && interview.defaultPersona"> · 에이전트의 기본 페르소나 ‘{{ interview.defaultPersona.name }}’의 말투입니다</template></p>

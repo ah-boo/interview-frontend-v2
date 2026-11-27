@@ -3,15 +3,16 @@
 // 신입의 지원자 파일 8개와 면접 일정 파일 2개가 같이 쓴다. 개발팀 interview-frontend 의 UploadDialog.vue 를 본보기로 썼다.
 //  - 파일 이름으로 어느 정보인지 알아맞히고(kinds 의 keywords), 틀리면 사용자가 고친다.
 //  - 한 정보에 파일은 하나다. 요청 한 번에 파일 하나씩, kinds 의 순서대로 올린다. 한 파일이 실패해도 나머지는 계속 올린다.
+//  - 이미 올린 정보의 파일을 다시 올리면 그 정보 전체가 바뀐다. 무엇이 바뀌는지 보여 주고 확인을 받은 뒤에만 올린다(kinds 의 existing).
 //  - 실제 서비스에서는 서버가 엑셀의 첫 행(열 이름)을 읽어 어느 정보인지 확인한다. 목업은 파일 내용을 읽지 않는다.
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { CircleCheckBig, FileSpreadsheet, FlaskConical, LoaderCircle, TriangleAlert, UploadCloud, X } from 'lucide-vue-next'
 import Modal from '@/components/Modal.vue'
 import { isMock } from '@/api/index.js'
 
 const props = defineProps({
   title: { type: String, required: true },
-  kinds: { type: Array, required: true }, // [{ key, name, keywords[] }]
+  kinds: { type: Array, required: true }, // [{ key, name, keywords[], existing?: { fileName, rows, edits } }]. existing 은 이미 올린 파일(없으면 처음 올리는 것)
   hint: { type: String, default: '' }, // 끌어다 놓는 자리 아래의 한 줄
   notes: { type: Array, default: () => [] }, // 안내 글
   upload: { type: Function, required: true }, // (kindKey, file) => Promise<{ rows }>
@@ -43,7 +44,11 @@ const putSamples = () => pick(props.kinds.map((k) => new File(['mock'], `2026_�
 const unknown = computed(() => picked.value.filter((x) => !x.kind).length)
 const doubled = computed(() => props.kinds.filter((k) => picked.value.filter((x) => x.kind === k.key).length > 1).map((k) => k.name))
 const missing = computed(() => props.kinds.filter((k) => !picked.value.some((x) => x.kind === k.key)).map((k) => k.name))
-const ready = computed(() => picked.value.length > 0 && !unknown.value && !doubled.value.length)
+// 이미 올린 정보를 다시 올리는 파일: 그 정보 전체가 새 파일로 바뀐다
+const replacing = computed(() => props.kinds.filter((k) => k.existing && picked.value.some((x) => x.kind === k.key)))
+const agreed = ref(false)
+watch(() => replacing.value.map((k) => k.key).join(), () => (agreed.value = false))
+const ready = computed(() => picked.value.length > 0 && !unknown.value && !doubled.value.length && (!replacing.value.length || agreed.value))
 const kindName = (key) => props.kinds.find((k) => k.key === key)?.name || ''
 
 async function run() {
@@ -81,6 +86,16 @@ const close = () => !busy.value && emit('close')
   <Modal :title="title" wide @close="close">
     <!-- 1. 파일 고르기 -->
     <div v-if="!jobs" class="space-y-3">
+      <!-- (맨 위에 둔다: 파일이 많으면 아래쪽은 스크롤해야 보인다) 다시 올리는 정보: 무엇이 바뀌는지 보여 주고 확인을 받는다 -->
+      <div v-if="replacing.length" class="space-y-2 rounded-md bg-warn-soft px-3 py-2.5 text-[0.9rem] text-warn" role="alert">
+        <p class="flex items-start gap-2 font-semibold"><TriangleAlert :size="16" class="mt-0.5 shrink-0" />이미 올린 정보 {{ replacing.length }}개가 새 파일의 내용으로 통째로 바뀝니다. 새 파일에 없는 줄은 없어집니다.</p>
+        <ul class="space-y-0.5 pl-6">
+          <li v-for="k in replacing" :key="k.key" class="tabular-nums">· <b>{{ k.name }}</b>: 지금 {{ k.existing.rows }}행({{ k.existing.fileName }})<template v-if="k.existing.edits"> · <b>화면에서 고친 {{ k.existing.edits }}번이 사라집니다</b></template></li>
+        </ul>
+        <label class="flex cursor-pointer items-center gap-2 pl-6 font-semibold text-ink">
+          <input v-model="agreed" type="checkbox" class="h-4 w-4 accent-[rgb(var(--brand))]" />새 파일이 전체 내용을 담고 있는 것을 확인했습니다
+        </label>
+      </div>
       <label
         class="flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed px-6 text-center transition"
         :class="[dragging ? 'border-brand bg-sunken' : 'border-line hover:bg-sunken', picked.length ? 'py-5' : 'py-9']"
