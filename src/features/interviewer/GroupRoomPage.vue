@@ -198,6 +198,14 @@ const float = shallowRef(null) // 떠 있는 질문 창 { win, root, alwaysOnTop
 // 창을 띄울 때도, 다른 지원자로 넘어갈 때도(위의 watch) 사전 리포트부터 보인다
 const floatTab = ref('brief')
 const FLOAT_TABS = [{ key: 'brief', label: '사전 리포트', icon: FileText }, { key: 'questions', label: '질문', icon: ListChecks }]
+// 창의 "다음"은 한 걸음씩 간다: 사전 리포트 → 그 지원자의 질문 → 다음 지원자의 사전 리포트(2026-11-28 사용자 지시
+// "면접 진행을 누르면 사전 리포트, 다음을 누르면 질문, 한 번 더 눌러야 다음 지원자"). "이전"은 그 반대로 한 걸음 돌아간다.
+function floatShow(tab) {
+  floatTab.value = tab
+  float.value?.win.scrollTo?.(0, 0)
+}
+const floatNext = () => (floatTab.value === 'brief' ? floatShow('questions') : next())
+const floatPrev = () => (floatTab.value === 'questions' ? floatShow('brief') : prev())
 async function openFloat() {
   const f = await openFloatWindow({ title: `${props.code} 조 면접 질문` })
   if (!f) {
@@ -294,8 +302,8 @@ async function finish() {
               <span class="badge shrink-0" :class="float.alwaysOnTop ? 'tone-brand' : ''">{{ float.alwaysOnTop ? '항상 위' : '일반 창' }}</span>
             </div>
             <div class="flex gap-2">
-              <button type="button" class="btn btn-sm flex-1 justify-center" :disabled="index === 0" @click="prev"><ArrowLeft :size="15" />이전 지원자</button>
-              <button type="button" class="btn btn-primary btn-sm flex-1 justify-center" :disabled="applicants.length < 2" :title="last ? '첫 번째 지원자로 돌아갑니다' : ''" @click="next">다음 지원자<ArrowRight :size="15" /></button>
+              <button type="button" class="btn btn-sm flex-1 justify-center" :disabled="floatTab === 'brief' && index === 0" @click="floatPrev"><ArrowLeft :size="15" />{{ floatTab === 'brief' ? '이전 지원자' : '사전 리포트' }}</button>
+              <button type="button" class="btn btn-primary btn-sm flex-1 justify-center" :disabled="floatTab === 'questions' && applicants.length < 2" :title="floatTab === 'questions' && last ? '첫 번째 지원자로 돌아갑니다' : ''" @click="floatNext">{{ floatTab === 'brief' ? '다음 · 질문' : '다음 지원자' }}<ArrowRight :size="15" /></button>
             </div>
             <!-- 창 안의 탭: 사전 리포트 / 질문 -->
             <div class="flex border-b border-line" role="tablist" aria-label="창에서 볼 것">
