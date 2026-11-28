@@ -31,8 +31,13 @@ const today = todayYmd()
 const q = ref('')
 const date = ref(today) // 처음에는 오늘. 오늘 면접이 없으면 아래 load 가 전체로 돌린다
 
+// 글자를 칠 때마다 읽으므로, 늦게 온 앞 요청의 답은 버린다(실제 서버는 답이 온 순서가 보낸 순서와 다를 수 있다)
+let listSeq = 0
 async function load() {
-  data.value = await experiencedApi.schedule({ q: q.value.trim(), date: date.value })
+  const my = ++listSeq
+  const r = await experiencedApi.schedule({ q: q.value.trim(), date: date.value })
+  if (my !== listSeq) return
+  data.value = r
   // 거른 뒤에 고른 날이 없어졌으면 전체로 돌아간다
   if (date.value && !data.value.days.some((d) => d.date === date.value)) date.value = ''
 }

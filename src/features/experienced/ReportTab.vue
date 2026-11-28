@@ -33,8 +33,12 @@ const opened = ref(null) // 상세 팝업에 띄운 면접 id
 
 const STATE_TABS = [{ value: '', label: '전체' }, ...['CHECK', 'RUNNING', 'DONE'].map((value) => ({ value, label: labelOf(REPORT_STATE, value) }))]
 
+// 글자를 칠 때마다 읽으므로, 늦게 온 앞 요청의 답은 버린다(실제 서버는 답이 온 순서가 보낸 순서와 다를 수 있다)
+let listSeq = 0
 async function load() {
-  list.value = await experiencedApi.reports({ q: q.value.trim(), state: state.value, page: page.value, size: SIZE })
+  const my = ++listSeq
+  const r = await experiencedApi.reports({ q: q.value.trim(), state: state.value, page: page.value, size: SIZE })
+  if (my === listSeq) list.value = r
 }
 onMounted(() => load().catch((e) => ui.fail(e)))
 watch([q, state], () => {

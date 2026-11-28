@@ -12,7 +12,7 @@ import QuestionBankTab from './QuestionBankTab.vue'
 
 const route = useRoute()
 const TAB = { users: UsersTab, models: ModelsTab, system: SystemStatusTab, bank: QuestionBankTab }
-const tab = computed(() => (TAB[route.query.tab] ? String(route.query.tab) : 'users'))
+const tab = computed(() => (Object.hasOwn(TAB, route.query.tab) ? String(route.query.tab) : 'users'))
 </script>
 
 <template>

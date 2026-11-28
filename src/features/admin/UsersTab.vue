@@ -66,7 +66,7 @@ const inTab = (u) => {
 }
 const items = computed(() => {
   const k = q.value.trim().toLowerCase()
-  return users.value.filter((u) => inTab(u) && (!k || [u.name, u.employeeNo, u.department].some((x) => x.toLowerCase().includes(k))))
+  return users.value.filter((u) => inTab(u) && (!k || [u.name, u.employeeNo, u.department].some((x) => (x || '').toLowerCase().includes(k))))
 })
 const paged = computed(() => items.value.slice(page.value * SIZE, (page.value + 1) * SIZE))
 const date = ymd

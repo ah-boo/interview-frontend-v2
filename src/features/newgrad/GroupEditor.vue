@@ -17,8 +17,8 @@ const props = defineProps({
   group: { type: Object, required: true },
   dupCodes: { type: Function, required: true }, // (면접위원) → 같은 날 그 사람이 들어 있는 다른 조들
   unassigned: { type: Array, default: () => [] }, // 조가 없는 지원자
+  afterSave: { type: Function, required: true }, // (알림 글) → 부모가 조를 다시 읽는다. 다 읽을 때까지 기다린다
 })
-const emit = defineEmits(['saved'])
 const ui = useUi()
 const busy = ref(false)
 
@@ -26,13 +26,16 @@ const code = computed(() => props.group.groupCode)
 const memberNos = computed(() => props.group.interviewers.map((m) => m.employeeNo))
 const applicantNos = computed(() => props.group.applicants.map((a) => a.applicantNo))
 
-/** 조를 통째로 저장한다. 끝나면 부모가 다시 읽고 알림을 띄운다 */
+/**
+ * 조를 통째로 저장한다. 끝나면 부모가 다시 읽고 알림을 띄운다.
+ * 부모가 다시 읽기를 마칠 때까지 단추를 잠근다: 그 전에 또 누르면 옛 조를 통째로 보내 방금 고친 것이 되돌아간다.
+ */
 async function save(members, applicants, message) {
   if (busy.value) return
   busy.value = true
   try {
     await newGradApi.saveScheduleGroup(code.value, { interviewers: members.map((employeeNo) => ({ employeeNo })), applicants })
-    emit('saved', message)
+    await props.afterSave(message)
   } catch (e) {
     ui.fail(e)
   } finally {

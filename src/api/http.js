@@ -50,20 +50,25 @@ function query(params) {
 }
 
 let refreshing = null
+/**
+ * 토큰을 새로 받는다. 'ok' = 받음, 'denied' = 갱신 토큰이 만료됨(다시 로그인해야 한다), 'failed' = 통신이 끊겼거나 서버가 잠깐 답하지 못함.
+ * 'failed'일 때는 로그아웃하지 않는다: 면접 도중 통신이 잠깐 끊겼다고 로그인 화면으로 보내지 않는다.
+ */
 async function refresh() {
   const t = tokens.get()
-  if (!t?.refreshToken) return false
+  if (!t?.refreshToken) return 'denied'
   refreshing ||= fetch(`${BASE}/auth/refresh`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ refreshToken: t.refreshToken }),
   })
     .then(async (r) => {
-      if (!r.ok) return false
+      if (r.status === 401 || r.status === 403) return 'denied'
+      if (!r.ok) return 'failed'
       tokens.set({ ...t, ...(await r.json()) })
-      return true
+      return 'ok'
     })
-    .catch(() => false)
+    .catch(() => 'failed')
     .finally(() => {
       refreshing = null
     })
@@ -97,10 +102,13 @@ async function request(method, path, { params, body, form, retry = true } = {}) 
     throw new ApiError(0, 'NETWORK', '서버에 연결할 수 없습니다. 네트워크를 확인해 주세요.')
   }
 
-  if (res.status === 401 && retry && path !== '/auth/refresh' && (await refresh())) {
-    return request(method, path, { params, body, form, retry: false })
+  // 로그인 요청 자체(/auth/…)의 401 은 "사번이 틀렸다" 같은 답이다. 토큰 갱신도 로그아웃도 하지 않고 그 오류를 그대로 돌려준다
+  if (res.status === 401 && !path.startsWith('/auth/')) {
+    const renewed = retry ? await refresh() : 'denied'
+    if (renewed === 'ok') return request(method, path, { params, body, form, retry: false })
+    if (renewed === 'failed') throw new ApiError(0, 'NETWORK', '서버에 연결할 수 없습니다. 네트워크를 확인해 주세요.')
+    onUnauthorized()
   }
-  if (res.status === 401) onUnauthorized()
   if (res.status === 204) return null
 
   const text = await res.text()

@@ -48,8 +48,12 @@ const { summary, attachmentSummary, onlyCheck, busy, openId, detail, openIndex, 
   },
 })
 // "확인 필요만"은 질문이나 첨부파일에 확인이 필요한 지원자를 함께 거른다
+// 글자를 칠 때마다 읽으므로, 늦게 온 앞 요청의 답은 버린다(실제 서버는 답이 온 순서가 보낸 순서와 다를 수 있다)
+let listSeq = 0
 async function loadList() {
-  list.value = await experiencedApi.applicants({ q: q.value.trim(), applicantType: type.value, needsCheck: onlyCheck.value ? 'Y' : '', page: page.value, size: SIZE })
+  const my = ++listSeq
+  const r = await experiencedApi.applicants({ q: q.value.trim(), applicantType: type.value, needsCheck: onlyCheck.value ? 'Y' : '', page: page.value, size: SIZE })
+  if (my === listSeq) list.value = r
 }
 const checkCount = computed(() => list.value.checkCount || 0)
 async function reload() {

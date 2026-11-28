@@ -50,8 +50,12 @@ const { summary, onlyCheck, busy, openId, detail, openIndex, open, close, prev, 
   list, loadList, idOf: (a) => a.applicantNo,
   api: { detail: newGradApi.applicant, regenerate: newGradApi.regenerateQuestions, regenerateCheck: newGradApi.regenerateCheckQuestions },
 })
+// 글자를 칠 때마다 읽으므로, 늦게 온 앞 요청의 답은 버린다(실제 서버는 답이 온 순서가 보낸 순서와 다를 수 있다)
+let listSeq = 0
 async function loadList() {
-  list.value = await newGradApi.applicants({ q: q.value.trim(), applicantType: type.value, questionState: onlyCheck.value ? 'CHECK' : '', page: page.value, size: SIZE })
+  const my = ++listSeq
+  const r = await newGradApi.applicants({ q: q.value.trim(), applicantType: type.value, questionState: onlyCheck.value ? 'CHECK' : '', page: page.value, size: SIZE })
+  if (my === listSeq) list.value = r
 }
 async function reload() {
   try {

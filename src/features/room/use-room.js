@@ -166,7 +166,12 @@ export function useRoom(interviewId) {
     } catch {
       q = null
     }
-    q ||= await interviewApi.addQuestion(interviewId, { text: item.text, category: '꼬리 질문' })
+    try {
+      q ||= await interviewApi.addQuestion(interviewId, { text: item.text, category: '꼬리 질문' })
+    } catch (e) {
+      item.used = false // 올리지 못했으면 다시 누를 수 있게 되돌린다
+      throw e
+    }
     // 미리 만든 예상 꼬리 질문은 숨긴 채로 목록에 이미 있다. 그때는 보이게 바꾸고, 새 질문이면 목록에 더한다
     const i = state.questions.findIndex((x) => x.id === q.id)
     if (i >= 0) state.questions[i] = { ...state.questions[i], ...q }

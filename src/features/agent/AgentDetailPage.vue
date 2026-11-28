@@ -19,7 +19,7 @@ const agent = ref(null)
 const TAB = { prep: AgentPrepTab, 'follow-up': AgentFollowUpTab, report: AgentReportTab }
 // 면접 AI 사용 여부가 N이면 꼬리 질문 추천 · 리포트 작성 탭을 숨긴다(2026-11-27 사용자 결정). 그 탭의 주소로 오면 질문 준비를 보여 주고 주소도 바꾼다
 const tab = computed(() => {
-  const t = TAB[route.query.tab] ? String(route.query.tab) : 'prep'
+  const t = Object.hasOwn(TAB, route.query.tab) ? String(route.query.tab) : 'prep'
   return agent.value && !agent.value.liveEnabled ? 'prep' : t
 })
 watch([agent, () => route.query.tab], () => {

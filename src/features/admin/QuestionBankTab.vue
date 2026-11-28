@@ -31,9 +31,14 @@ const nameOf = (id) => agentLabel(agents.value.find((a) => a.id === id)) || '에
 const tabs = computed(() => [{ value: '', label: '전체' }, ...agents.value.filter((a) => usedAgentIds.value.includes(a.id)).map((a) => ({ value: String(a.id), label: agentLabel(a) }))])
 const filtered = computed(() => !!q.value.trim() || !!agentTab.value)
 
+// 글자를 칠 때마다 읽으므로, 늦게 온 앞 요청의 답은 버린다(실제 서버는 답이 온 순서가 보낸 순서와 다를 수 있다)
+let listSeq = 0
 async function load() {
+  const my = ++listSeq
   try {
-    rows.value = (await miscApi.questionBank({ q: q.value.trim(), agentId: agentTab.value })).items
+    const items = (await miscApi.questionBank({ q: q.value.trim(), agentId: agentTab.value })).items
+    if (my !== listSeq) return
+    rows.value = items
     // 거르지 않은 목록을 읽었을 때만 탭을 다시 만든다
     if (!filtered.value) usedAgentIds.value = [...new Set(rows.value.map((r) => r.agentId))]
   } catch (e) {

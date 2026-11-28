@@ -11,7 +11,7 @@ import ReportTab from './ReportTab.vue'
 
 const route = useRoute()
 const TAB = { applicants: ApplicantsTab, schedule: ScheduleTab, report: ReportTab }
-const tab = computed(() => (TAB[route.query.tab] ? String(route.query.tab) : 'applicants'))
+const tab = computed(() => (Object.hasOwn(TAB, route.query.tab) ? String(route.query.tab) : 'applicants'))
 </script>
 
 <template>
