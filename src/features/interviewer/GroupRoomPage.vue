@@ -13,7 +13,7 @@
 //     Knox 화면을 보면서도 질문이 가려지지 않는다. 시작 · 종료는 저장하지 않는다(신입은 상태를 관리하지 않는다). 창 안에서도 지원자를 넘길 수 있다.
 //     창에는 탭이 둘이다: 질문 / 사전 리포트(2026-11-27 사용자 결정 "팝업 안에서도 사전 리포트를 함께", "탭 방식").
 //     창에서 다른 지원자로 넘어가면 사전 리포트 탭이 먼저 나온다(2026-11-27 사용자 결정 "먼저 리포트를 확인하고 질문을 확인할 수 있도록").
-//   - 면접일이 지난 조(group.locked. 면접일 다음 날부터)는 볼 수만 있다: "면접 진행"과 "질문 다시 만들기" · "처음 질문으로"가 없다(2026-11-27 사용자 결정 "면접일이 지나면 막아야").
+//   - 면접일이 지난 조(group.locked. 면접일 다음 날부터)는 볼 수만 있다(지금은 임시로 "면접 진행"만 열어 두었다. 아래 PAST_OPEN): "면접 진행"과 "질문 다시 만들기" · "처음 질문으로"가 없다(2026-11-27 사용자 결정 "면접일이 지나면 막아야").
 // 가져오지 않은 것: 내 메모, 진행 시간, 면접일 전에 시작하지 못하게 막는 것.
 // API는 명세에 없는 제안이다(api/index.js 의 myApi.newGradGroup · newGradGroupApplicant · regenerateNewGradQuestions · resetNewGradQuestions).
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
@@ -136,6 +136,11 @@ const touched = (no) => Object.keys(asked).some((k) => k.startsWith(`${no}:`) &&
 const regen = computed(() => interview.value?.regen || null)
 // 면접일이 지난 조: 볼 수만 있다
 const closed = computed(() => !!group.value?.locked)
+// [임시] 지난 조에서도 "면접 진행"(질문 창)을 누를 수 있게 열어 둔다(2026-11-28 사용자 지시: "우선은 지금은 지난 것도 볼 수 있게. 결과적으로는 막는 것이 맞다").
+// 질문 창은 보기만 하는 것이라 저장되는 것이 없다. "질문 다시 만들기"와 "처음 질문으로"는 지난 조에서 그대로 막는다(서버도 막는다).
+// 되돌릴 때는 이 값을 false 로 바꾼다.
+const PAST_OPEN = true
+const floatClosed = computed(() => closed.value && !PAST_OPEN)
 const canRegen = computed(() => !!interview.value?.agent?.enabled && !loadingDetail.value && !closed.value)
 // 그 지원자 · 그 면접 종류의 물었음 표시를 지운다(질문이 바뀌었으므로). 바뀌기 전 질문의 키로 지운다(질문 id 의 모양에 기대지 않는다)
 const askedKeys = () => questions.value.map(key)
@@ -234,7 +239,8 @@ async function finish() {
           <p class="text-[0.9rem] text-sub">{{ dayLabel(group.date) }} · 면접위원 {{ group.interviewers.map((x) => x.name).join(', ') }}</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <span v-if="closed" class="flex items-center gap-1.5 text-[0.9rem] font-semibold text-faint"><Lock :size="15" />면접일이 지나 볼 수만 있습니다</span>
+          <span v-if="closed" class="flex items-center gap-1.5 text-[0.9rem] font-semibold text-faint"><Lock :size="15" />{{ floatClosed ? '면접일이 지나 볼 수만 있습니다' : '면접일이 지난 조입니다' }}</span>
+          <template v-if="floatClosed" />
           <button v-else-if="float" type="button" class="btn" title="질문 창을 닫고 질문을 이 화면에서 봅니다" @click="closeFloat"><PictureInPicture2 :size="16" />질문 창 닫기</button>
           <button v-else type="button" class="btn btn-primary" :disabled="!applicants.length" title="누르면 질문과 꼬리 질문이 다른 화면 위에 늘 떠 있는 작은 창으로 뜹니다" @click="openFloat"><Play :size="16" />면접 진행</button>
           <!-- 조 면접 마치기: 늘 보인다(2026-11-27 사용자 지시). 질문 창을 닫고 목록으로 돌아간다 -->
