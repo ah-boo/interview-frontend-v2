@@ -21,12 +21,15 @@ import GroupEditor from './GroupEditor.vue'
 import ScheduleCards from './ScheduleCards.vue'
 import ScheduleBoard from './ScheduleBoard.vue'
 import ScheduleExportDialog from './ScheduleExportDialog.vue'
+import LegacyRoomPlan from './legacy/LegacyRoomPlan.vue'
+import LegacyCalendar from './legacy/LegacyCalendar.vue'
+import { createLegacyStore } from './legacy/legacy-store.js'
 import EmptyState from '@/components/EmptyState.vue'
 import SearchBox from '@/components/SearchBox.vue'
 import StatStrip from '@/components/StatStrip.vue'
 import { newGradApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
-import { md, mdhm } from '@/lib/format.js'
+import { md, mdhm, todayYmd } from '@/lib/format.js'
 
 const ui = useUi()
 const route = useRoute()
@@ -45,6 +48,11 @@ const assigning = ref(false) // 조가 없는 지원자를 조에 넣는 중
 // 보기: 목록 / 카드 / 현황판
 const VIEWS = [{ key: 'list', label: '목록', icon: List }, { key: 'cards', label: '카드', icon: LayoutGrid }, { key: 'board', label: '현황판', icon: Table2 }]
 const view = computed(() => (VIEWS.some((v) => v.key === route.query.view) ? String(route.query.view) : 'list'))
+// 견주어 볼 화면(머리의 "현재 · 이전" 단추. NewGradHead.vue): '' = 지금 화면, rooms = 이전에 만든 방 배치, calendar = 이전에 만든 일정 달력
+const LEGACY = { rooms: LegacyRoomPlan, calendar: LegacyCalendar }
+const plan = computed(() => (Object.hasOwn(LEGACY, route.query.plan) ? String(route.query.plan) : ''))
+// 이전 화면은 지금의 일정을 이전 모양으로 바꾼 것을 본다. 일정을 다시 읽으면 새로 만든다(이전 화면에서 고친 것은 버린다)
+const legacyStore = computed(() => createLegacyStore(data.value, todayYmd()))
 const setView = (v) => router.replace({ query: { ...route.query, view: v === 'list' ? undefined : v } })
 
 const KEYWORDS = { APPLICANT: ['지원자'], INTERVIEWER: ['면접위원', '평가위원', '면접관', '위원'] }
@@ -211,9 +219,18 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
       </template>
     </NewGradHead>
 
-    <StatStrip v-if="stats.length" :items="stats" />
+    <template v-if="plan">
+      <p class="flex gap-2 rounded-md bg-sunken px-4 py-2.5 text-[0.86rem] leading-snug text-sub">
+        <TriangleAlert :size="15" class="mt-0.5 shrink-0 text-warn" />
+        <span>이전에 만든 화면입니다(비교용). 지금 올라와 있는 일정을 이전 화면의 모양으로 바꿔 보여 줍니다. 조 하나를 임원 방과 직무 방으로 나눴고, 호실과 면접 시각은 지금 데이터에 없어 임의로 붙였습니다. 여기서 고친 것은 저장되지 않습니다.</span>
+      </p>
+      <div v-if="!loaded" class="h-64 animate-pulse rounded-lg bg-sunken" />
+      <component :is="LEGACY[plan]" v-else :store="legacyStore" />
+    </template>
 
-    <section class="card min-w-0">
+    <StatStrip v-if="!plan && stats.length" :items="stats" />
+
+    <section v-if="!plan" class="card min-w-0">
       <!-- 올린 파일 한 줄 + 보기 바꾸기 -->
       <div v-if="files" class="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-b border-line px-4 py-2.5 text-[0.86rem]">
         <span v-for="t in files.items" :key="t.kind" class="whitespace-nowrap" :title="t.upload ? `${t.upload.fileName} · ${t.upload.uploadedBy}` : ''">
