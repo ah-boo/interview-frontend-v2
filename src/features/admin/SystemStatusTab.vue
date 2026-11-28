@@ -6,18 +6,22 @@
 //          "보고서" → "리포트", "면접관" → "면접위원".
 // API 명세 2.13(api/index.js 의 systemApi).
 import { computed, onMounted, ref } from 'vue'
-import { BarChart3, HeartPulse, ListOrdered } from 'lucide-vue-next'
+import { BarChart3, HeartPulse, ListOrdered, TriangleAlert } from 'lucide-vue-next'
 import AdminHead from './AdminHead.vue'
 import CardHead from '@/components/CardHead.vue'
 import SystemStatusPanel from '@/components/SystemStatusPanel.vue'
-import { systemApi } from '@/api/index.js'
+import { modelApi, systemApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
 import { usePolling } from '@/lib/poll.js'
 
 const ui = useUi()
 const status = ref(null)
+// 연결은 "정상"이어도 붙어 있는 것이 가짜 모델일 수 있다(개발용). AI 모델 탭이 읽는 값(GET /admin/models)으로 알린다.
+// 이 값을 읽지 못해도 상태 화면은 그대로 보여 준다
+const fakeModels = ref(false)
 async function load() {
   status.value = await systemApi.status()
+  fakeModels.value = await modelApi.get().then((m) => (m.items || []).some((x) => x.fake), () => false)
 }
 onMounted(() => load().catch((e) => ui.fail(e)))
 usePolling(load, { interval: 10000 })
@@ -41,6 +45,10 @@ const md = (iso) => {
       <div class="min-w-0 space-y-4">
         <section class="card">
           <CardHead :icon="HeartPulse" title="지금 상태" />
+          <p v-if="fakeModels" class="mx-4 mt-4 flex gap-2 rounded-md bg-warn-soft px-3 py-2 text-[0.86rem] leading-snug text-warn" role="status">
+            <TriangleAlert :size="15" class="mt-0.5 shrink-0" />
+            <span>지금 붙어 있는 AI 모델은 가짜 모델입니다(개발용). 아래의 "정상"은 연결이 된다는 뜻이고, 질문 · 받아쓰기 · 리포트의 내용은 실제 모델의 결과가 아닙니다. 어떤 모델인지는 AI 모델 탭에서 볼 수 있습니다.</span>
+          </p>
           <div class="p-4"><SystemStatusPanel :status="status" :columns="3" /></div>
         </section>
 
