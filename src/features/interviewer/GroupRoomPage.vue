@@ -11,7 +11,7 @@
 //   - 신입 일정 파일에 면접 종류를 가르는 칸이 없어, 그 지원자의 유형에 등록된 면접 종류의 질문을 탭으로 모두 보여 준다(2026-11-27: 면접 종류는 유형마다 수와 이름이 다르다)(정해지면 하나만 보여 준다).
 //   - "면접 진행"(2026-11-27 사용자 지시로 "면접 시작"에서 바꿈. 신입은 진행 상태를 관리하지 않아 "시작"이 맞지 않는다)을 누르면 질문과 꼬리 질문이 다른 화면 위에 늘 떠 있는 작은 창으로 뜬다(2026-11-27 사용자 결정. 기존 목업의 "질문 창"과 같은 방식. lib/floatWindow.js).
 //     Knox 화면을 보면서도 질문이 가려지지 않는다. 시작 · 종료는 저장하지 않는다(신입은 상태를 관리하지 않는다). 창 안에서도 지원자를 넘길 수 있다.
-//     창에는 탭이 둘이다: 질문 / 사전 리포트(2026-11-27 사용자 결정 "팝업 안에서도 사전 리포트를 함께", "탭 방식").
+//     창에는 탭이 둘이다: 사전 리포트 / 질문(순서는 2026-11-28 사용자 지시.2026-11-27 사용자 결정 "팝업 안에서도 사전 리포트를 함께", "탭 방식").
 //     창에서 다른 지원자로 넘어가면 사전 리포트 탭이 먼저 나온다(2026-11-27 사용자 결정 "먼저 리포트를 확인하고 질문을 확인할 수 있도록").
 //   - 면접일이 지난 조(group.locked. 면접일 다음 날부터)는 볼 수만 있다(지금은 임시로 "면접 진행"만 열어 두었다. 아래 PAST_OPEN): "면접 진행"과 "질문 다시 만들기" · "처음 질문으로"가 없다(2026-11-27 사용자 결정 "면접일이 지나면 막아야").
 // 가져오지 않은 것: 내 메모, 진행 시간, 면접일 전에 시작하지 못하게 막는 것.
@@ -194,16 +194,17 @@ const next = () => applicants.value.length > 1 && pick(applicants.value[(index.v
 const last = computed(() => index.value === applicants.value.length - 1)
 // ---- 면접 진행 · 종료와 질문 창(항상 위 창) ----
 const float = shallowRef(null) // 떠 있는 질문 창 { win, root, alwaysOnTop }. 없으면 질문을 본문에 그린다
-// 창 안의 탭: 질문 / 사전 리포트. 창을 띄우면 질문부터, 다른 지원자로 넘어가면 사전 리포트부터 보인다(위의 watch)
-const floatTab = ref('questions')
-const FLOAT_TABS = [{ key: 'questions', label: '질문', icon: ListChecks }, { key: 'brief', label: '사전 리포트', icon: FileText }]
+// 창 안의 탭: 사전 리포트 / 질문(2026-11-28 사용자 지시 "흐름상 사전 리포트가 먼저 있고 질문이 있는 것이 맞다").
+// 창을 띄울 때도, 다른 지원자로 넘어갈 때도(위의 watch) 사전 리포트부터 보인다
+const floatTab = ref('brief')
+const FLOAT_TABS = [{ key: 'brief', label: '사전 리포트', icon: FileText }, { key: 'questions', label: '질문', icon: ListChecks }]
 async function openFloat() {
   const f = await openFloatWindow({ title: `${props.code} 조 면접 질문` })
   if (!f) {
     ui.toast('질문 창을 띄우지 못했습니다. 주소창에서 팝업 차단을 풀고 ‘면접 진행’을 다시 눌러 주세요.', 'bad')
     return
   }
-  floatTab.value = 'questions'
+  floatTab.value = 'brief'
   remainOnly.value = false // 창에는 "남은 것만" 단추가 없다. 켜 둔 채로 띄우면 풀 길이 없으므로 풀고 띄운다
   float.value = f
   // 사용자가 창을 직접 닫으면 질문을 본문으로 되돌린다
@@ -296,7 +297,7 @@ async function finish() {
               <button type="button" class="btn btn-sm flex-1 justify-center" :disabled="index === 0" @click="prev"><ArrowLeft :size="15" />이전 지원자</button>
               <button type="button" class="btn btn-primary btn-sm flex-1 justify-center" :disabled="applicants.length < 2" :title="last ? '첫 번째 지원자로 돌아갑니다' : ''" @click="next">다음 지원자<ArrowRight :size="15" /></button>
             </div>
-            <!-- 창 안의 탭: 질문 / 사전 리포트 -->
+            <!-- 창 안의 탭: 사전 리포트 / 질문 -->
             <div class="flex border-b border-line" role="tablist" aria-label="창에서 볼 것">
               <button v-for="x in FLOAT_TABS" :key="x.key" type="button" role="tab" class="tab flex-1 justify-center" :class="{ 'tab-on': floatTab === x.key }" :aria-selected="floatTab === x.key" @click="floatTab = x.key"><component :is="x.icon" :size="15" />{{ x.label }}</button>
             </div>
