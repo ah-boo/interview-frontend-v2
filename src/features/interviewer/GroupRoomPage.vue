@@ -137,14 +137,15 @@ const regen = computed(() => interview.value?.regen || null)
 // 면접일이 지난 조: 볼 수만 있다
 const closed = computed(() => !!group.value?.locked)
 const canRegen = computed(() => !!interview.value?.agent?.enabled && !loadingDetail.value && !closed.value)
-// 그 지원자 · 그 면접 종류의 물었음 표시를 지운다(질문이 바뀌었으므로)
-function clearAsked() {
-  const head = `${currentNo.value}:${interview.value.agent.id}-`
-  Object.keys(asked).forEach((k) => k.startsWith(head) && delete asked[k])
+// 그 지원자 · 그 면접 종류의 물었음 표시를 지운다(질문이 바뀌었으므로). 바뀌기 전 질문의 키로 지운다(질문 id 의 모양에 기대지 않는다)
+const askedKeys = () => questions.value.map(key)
+function clearAsked(keys) {
+  Object.keys(asked).forEach((k) => keys.some((q) => k === q || k.startsWith(`${q}#`)) && delete asked[k])
 }
 async function regenerate(payload) {
   regenBusy.value = true
   const no = currentNo.value
+  const oldKeys = askedKeys()
   try {
     const d = await myApi.regenerateNewGradQuestions(props.code, no, { interviewType: interviewType.value, ...payload })
     regenOpen.value = false
@@ -152,7 +153,7 @@ async function regenerate(payload) {
     if (no !== currentNo.value) return
     detailSeq += 1
     detail.value = d
-    clearAsked()
+    clearAsked(oldKeys)
     remainOnly.value = false
     regenOpen.value = false
     ui.toast(`${current.value.name} 지원자의 ${kindName(interviewType.value, interview.value?.interviewTypeName)} 질문 ${questions.value.length}개를 다시 만들었습니다.`, 'ok')
@@ -166,12 +167,13 @@ async function resetQuestions() {
   if (regenBusy.value) return
   regenBusy.value = true
   const no = currentNo.value
+  const oldKeys = askedKeys()
   try {
     const d = await myApi.resetNewGradQuestions(props.code, no, interviewType.value)
     if (no !== currentNo.value) return
     detailSeq += 1
     detail.value = d
-    clearAsked()
+    clearAsked(oldKeys)
     remainOnly.value = false
     ui.toast('처음 질문으로 돌아갔습니다.', 'ok')
   } catch (e) {

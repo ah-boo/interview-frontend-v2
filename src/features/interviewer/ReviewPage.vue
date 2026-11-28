@@ -74,7 +74,7 @@ usePolling(load, { interval: 3000, when: () => done.value && (!settled(it.value.
               <template v-else-if="m.status === 'RUNNING'"><RefreshCw :size="17" class="animate-spin text-brand" />메일을 보내는 중입니다</template>
               <template v-else-if="m.status === 'RETRY'"><TriangleAlert :size="17" class="text-warn" />메일을 보내지 못해 다시 시도합니다</template>
               <template v-else-if="m.status === 'FAILED'"><TriangleAlert :size="17" class="text-bad" />메일을 보내지 못했습니다</template>
-              <template v-else-if="m.status === 'SKIPPED'"><Clock :size="17" class="text-faint" />리포트를 만들지 않는 면접이라 메일을 보내지 않습니다</template>
+              <template v-else-if="m.status === 'SKIPPED'"><Clock :size="17" class="text-faint" />{{ m.skipReason === 'MAIL_OFF' ? '메일 발송 기능이 아직 연결되지 않아 메일을 보내지 않았습니다' : '리포트를 만들지 않는 면접이라 메일을 보내지 않습니다' }}</template>
               <template v-else><Clock :size="17" class="text-faint" />리포트가 만들어지면 메일을 보냅니다</template>
             </p>
             <p class="text-[0.86rem] leading-relaxed text-sub">면접이 끝나면 시스템이 AI 리포트를 만들고, 만들어지면 그 면접의 면접위원에게 메일로 보냅니다.</p>
