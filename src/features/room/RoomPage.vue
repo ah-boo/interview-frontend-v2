@@ -20,6 +20,7 @@ import Modal from '@/components/Modal.vue'
 import TranscriptPane from './TranscriptPane.vue'
 import QuestionTreePane from './QuestionTreePane.vue'
 import BriefCard from '@/components/BriefCard.vue'
+import FloatModePick from '@/components/FloatModePick.vue'
 import { useRoom } from './use-room.js'
 import { statusNotice } from './room-state.js'
 import { useMicrophone } from './use-microphone.js'
@@ -27,7 +28,7 @@ import { interviewApi, myApi, roomApi } from '@/api/index.js'
 import { isMock } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
 import { usePolling } from '@/lib/poll.js'
-import { openFloatWindow } from '@/lib/floatWindow.js'
+import { floatMode, openFloatWindow } from '@/lib/floatWindow.js'
 import { APPLICANT_TYPE, SPEAKER, kindName, labelOf, toneOf } from '@/lib/labels.js'
 import { clock, isToday, md } from '@/lib/format.js'
 
@@ -341,6 +342,7 @@ async function closeFloat() {
 
       <div class="flex shrink-0 items-center gap-2 whitespace-nowrap">
         <template v-if="live">
+          <FloatModePick :disabled="!!float" />
           <button type="button" class="btn btn-sm" :aria-pressed="!!float" @click="float ? closeFloat() : openFloat()"><PictureInPicture2 :size="15" />{{ float ? '질문 창 되돌리기' : '질문 창 띄우기' }}</button>
           <template v-if="locked">
             <span class="badge tone-neutral gap-1" title="이 면접은 녹음과 실시간 꼬리 질문 추천을 쓰지 않습니다"><Lock :size="12" />실시간 기록 잠김</span>
@@ -418,7 +420,7 @@ async function closeFloat() {
           <div class="flex w-full max-w-lg flex-col items-center gap-2 rounded-lg border border-dashed border-line px-6 py-10">
             <PictureInPicture2 :size="24" class="text-faint" />
             <p class="font-semibold">질문과 꼬리 질문이 {{ float.alwaysOnTop ? '항상 위 창' : '별도 창' }}에 떠 있습니다</p>
-            <p class="text-[0.9rem] leading-snug text-sub">{{ float.alwaysOnTop ? '다른 화면을 봐도 가려지지 않습니다.' : '이 브라우저는 항상 위 창을 지원하지 않아 일반 창으로 띄웠습니다(크롬, 엣지 권장).' }} 그 창에서 사전 리포트도 탭으로 볼 수 있습니다. 창을 닫으면 질문이 여기로 돌아옵니다.</p>
+            <p class="text-[0.9rem] leading-snug text-sub">{{ float.alwaysOnTop ? '다른 화면을 봐도 가려지지 않습니다.' : float.plain ? '세로를 꽉 채운 일반 창입니다(시안). 다른 화면을 누르면 그 뒤로 가려집니다.' : '이 브라우저는 항상 위 창을 지원하지 않아 일반 창으로 띄웠습니다(크롬, 엣지 권장).' }} 그 창에서 사전 리포트도 탭으로 볼 수 있습니다. 창을 닫으면 질문이 여기로 돌아옵니다.</p>
             <button type="button" class="btn mt-1" @click="closeFloat">이 화면으로 되돌리기</button>
           </div>
         </div>
@@ -518,9 +520,12 @@ async function closeFloat() {
               <p v-if="!audioOwner" class="text-[0.84rem] text-faint">다른 면접위원의 노트북이 마이크를 맡습니다. 이 화면에서는 대화와 꼬리 질문 추천을 함께 보고, 내 질문의 물었음은 눌러서 표시합니다(말로 물어 저절로 표시되는 것은 마이크를 맡은 면접위원의 목록뿐입니다).</p>
             </template>
             <p class="rounded-md bg-sunken px-3 py-2 text-[0.84rem] leading-snug text-sub">
-              <template v-if="canPip">시작하면 질문과 꼬리 질문이 항상 위 창으로 뜹니다. 다른 화면을 봐도 가려지지 않습니다.</template>
+              <template v-if="floatMode === 'plain'">시작하면 질문과 꼬리 질문이 화면 오른쪽에 세로를 꽉 채운 일반 창으로 뜹니다(시안). 다른 화면을 누르면 그 뒤로 가려집니다.</template>
+              <template v-else-if="canPip">시작하면 질문과 꼬리 질문이 항상 위 창으로 뜹니다. 다른 화면을 봐도 가려지지 않습니다.</template>
               <template v-else>시작하면 질문과 꼬리 질문이 별도 창으로 뜹니다. 이 브라우저는 항상 위 창을 지원하지 않습니다(크롬, 엣지 권장).</template>
             </p>
+            <!-- [시안] 시작하기 전에 질문 창을 어떤 창으로 띄울지 고른다(목업에서만 보인다) -->
+            <FloatModePick class="mx-auto" />
             <button type="button" class="btn btn-primary btn-lg mx-auto" :disabled="!today || starting" @click="start"><Play :size="18" fill="currentColor" />면접 시작</button>
             <p v-if="!today" class="text-[0.84rem] text-faint">면접일인 {{ md(it.scheduledAt) }}에만 시작할 수 있습니다. 그 전에는 사전 리포트와 질문만 볼 수 있습니다.</p>
           </div>

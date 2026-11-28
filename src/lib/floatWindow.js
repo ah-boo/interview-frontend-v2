@@ -3,6 +3,9 @@
 // 기존 목업(interview-mockup-2026-w53.html)의 "질문 창" 방식과 같다. 화면은 돌려받은 root 안에 <Teleport :to="root"> 로 그린다.
 // 반드시 사용자가 단추를 누른 그 자리에서 불러야 한다(브라우저가 스스로 뜨는 창을 막는다).
 
+import { ref } from 'vue'
+import { isMock } from '@/api/http.js'
+
 /** 지금 화면의 스타일(색 토큰, 공용 클래스, Tailwind 클래스)을 새 창에 옮긴다 */
 function copyStyles(doc) {
   Array.from(document.styleSheets).forEach((sheet) => {
@@ -42,7 +45,14 @@ export const maxFloatHeight = () => {
 export async function openFloatWindow({ width = 440, height = maxFloatHeight(), title = '' } = {}) {
   let win = null
   let alwaysOnTop = false
-  if ('documentPictureInPicture' in window) {
+  // [시안] 일반 창을 골랐으면 항상 위 창을 쓰지 않고 화면 오른쪽에 세로를 꽉 채워 띄운다
+  const plain = floatMode.value === 'plain'
+  if (plain) {
+    win = openTallPopup(width)
+    if (!win) return null
+    win.document.head.innerHTML = ''
+    win.document.body.innerHTML = ''
+  } else if ('documentPictureInPicture' in window) {
     try {
       win = await window.documentPictureInPicture.requestWindow({ width, height })
       alwaysOnTop = true
@@ -67,5 +77,46 @@ export async function openFloatWindow({ width = 440, height = maxFloatHeight(), 
   const root = doc.createElement('div')
   root.className = 'space-y-3 p-3'
   doc.body.appendChild(root)
-  return { win, root, alwaysOnTop }
+  return { win, root, alwaysOnTop, plain }
+}
+
+// ---- [시안] 질문 창을 일반 창으로 띄우기(2026-11-29 사용자 지시 "일반 창으로 바꾸는 시안도 목업에 우선") ----
+// 항상 위 창은 브라우저가 세로를 화면의 80%쯤으로 막는다. 일반 창은 세로를 꽉 채울 수 있지만 다른 화면을 누르면 그 뒤로 가려진다.
+// 둘을 견주어 보려고 가짜 데이터로 도는 화면(목업)에서만 고르게 한다(components/FloatModePick.vue). 고른 값은 이 브라우저에 남긴다.
+const MODE_KEY = 'dsinterview.floatMode'
+function savedMode() {
+  try {
+    return isMock && window.localStorage.getItem(MODE_KEY) === 'plain' ? 'plain' : 'top'
+  } catch {
+    return 'top'
+  }
+}
+/** 'top'(항상 위 창. 기본) | 'plain'(세로를 꽉 채우는 일반 창) */
+export const floatMode = ref(savedMode())
+export function setFloatMode(mode) {
+  floatMode.value = mode === 'plain' ? 'plain' : 'top'
+  try {
+    window.localStorage.setItem(MODE_KEY, floatMode.value)
+  } catch {
+    // 저장하지 못해도 이번에 고른 것은 쓴다
+  }
+}
+
+/** 화면 오른쪽 끝에 세로를 꽉 채운 일반 창을 띄운다(작업 표시줄을 뺀 높이) */
+function openTallPopup(width) {
+  const s = window.screen || {}
+  const availWidth = s.availWidth || 1366
+  const availHeight = s.availHeight || 728
+  const left = (s.availLeft || 0) + availWidth - width
+  const top = s.availTop || 0
+  const win = window.open('', 'dsinterview-float-plain', `popup=yes,width=${width},height=${availHeight},left=${left},top=${top}`)
+  if (!win) return null
+  try {
+    // height 는 창 안쪽 높이라 제목 줄만큼 넘칠 수 있다. 바깥 크기를 화면에 맞춘다(같은 이름의 창이 남아 있었을 때도 다시 맞춘다)
+    win.resizeTo(win.outerWidth || width, availHeight)
+    win.moveTo(left - Math.max(0, (win.outerWidth || width) - width), top)
+  } catch {
+    // 크기를 바꾸지 못하는 브라우저는 처음 준 크기로 둔다
+  }
+  return win
 }

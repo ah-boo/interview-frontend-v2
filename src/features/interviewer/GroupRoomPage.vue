@@ -24,6 +24,7 @@ import RegenerateDialog from './RegenerateDialog.vue'
 import RegenBand from './RegenBand.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import FilterTabs from '@/components/FilterTabs.vue'
+import FloatModePick from '@/components/FloatModePick.vue'
 import TrackBadge from '@/components/TrackBadge.vue'
 import { myApi, personaApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
@@ -249,6 +250,7 @@ async function finish() {
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <span v-if="closed" class="flex items-center gap-1.5 text-[0.9rem] font-semibold text-faint"><Lock :size="15" />{{ floatClosed ? '면접일이 지나 볼 수만 있습니다' : '면접일이 지난 조입니다' }}</span>
+          <FloatModePick v-if="!floatClosed" :disabled="!!float" />
           <template v-if="floatClosed" />
           <button v-else-if="float" type="button" class="btn" title="질문 창을 닫고 질문을 이 화면에서 봅니다" @click="closeFloat"><PictureInPicture2 :size="16" />질문 창 닫기</button>
           <button v-else type="button" class="btn btn-primary" :disabled="!applicants.length" title="누르면 질문과 꼬리 질문이 다른 화면 위에 늘 떠 있는 작은 창으로 뜹니다" @click="openFloat"><Play :size="16" />면접 진행</button>
@@ -285,7 +287,7 @@ async function finish() {
           <div v-if="float" class="flex min-h-[240px] flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line px-6 py-10 text-center">
             <PictureInPicture2 :size="24" class="text-faint" />
             <p class="font-semibold">질문과 꼬리 질문이 {{ float.alwaysOnTop ? '항상 위 창' : '별도 창' }}에 떠 있습니다</p>
-            <p class="max-w-md text-[0.9rem] leading-snug text-sub">{{ float.alwaysOnTop ? '다른 화면을 봐도 가려지지 않습니다.' : '이 브라우저는 항상 위 창을 지원하지 않아 일반 창으로 띄웠습니다(크롬, 엣지 권장).' }} 그 창에서 지원자를 넘기고 사전 리포트도 탭으로 볼 수 있습니다. 창을 닫으면 질문이 여기로 돌아옵니다.</p>
+            <p class="max-w-md text-[0.9rem] leading-snug text-sub">{{ float.alwaysOnTop ? '다른 화면을 봐도 가려지지 않습니다.' : float.plain ? '세로를 꽉 채운 일반 창입니다(시안). 다른 화면을 누르면 그 뒤로 가려집니다.' : '이 브라우저는 항상 위 창을 지원하지 않아 일반 창으로 띄웠습니다(크롬, 엣지 권장).' }} 그 창에서 지원자를 넘기고 사전 리포트도 탭으로 볼 수 있습니다. 창을 닫으면 질문이 여기로 돌아옵니다.</p>
             <button type="button" class="btn mt-1" @click="closeFloat">이 화면으로 되돌리기</button>
           </div>
 
