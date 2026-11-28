@@ -41,14 +41,16 @@ usePolling(load, { interval: 60000 })
 
 const ended = (it) => it.status === 'DONE'
 const todays = computed(() => items.value.filter((it) => isToday(it.scheduledAt)))
-const upcoming = computed(() => items.value.filter((it) => !isToday(it.scheduledAt) && !ended(it)))
-// 지난 면접: 오늘이 아닌 날에 끝난 면접. 최근 것이 위
-const past = computed(() => items.value.filter((it) => !isToday(it.scheduledAt) && ended(it)).reverse())
+// 날짜가 지났는데 시작하지 않은 면접(2026-11-28): "다음 면접"과 "다가오는 면접"에 넣지 않고 "지난 면접"에 "시작하지 않음"으로 보여 준다
+const missed = (it) => it.status === 'SCHEDULED' && !isToday(it.scheduledAt) && new Date(it.scheduledAt) < new Date()
+const upcoming = computed(() => items.value.filter((it) => !isToday(it.scheduledAt) && !ended(it) && !missed(it)))
+// 지난 면접: 오늘이 아닌 날에 끝났거나, 날짜가 지나도록 시작하지 않은 면접. 최근 것이 위
+const past = computed(() => items.value.filter((it) => !isToday(it.scheduledAt) && (ended(it) || missed(it))).reverse())
 // 다음 면접: 진행 중인 면접, 없으면 오늘 가장 이른 예정 면접, 그것도 없으면 가장 가까운 앞날의 면접
-const next = computed(() => items.value.find((it) => it.status === 'IN_PROGRESS') || items.value.find((it) => it.status === 'SCHEDULED') || null)
+const next = computed(() => items.value.find((it) => it.status === 'IN_PROGRESS') || items.value.find((it) => it.status === 'SCHEDULED' && !missed(it)) || null)
 const stats = computed(() => [
   { label: '오늘 면접', value: todays.value.length, tone: '' },
-  { label: '남은 면접', value: items.value.filter((it) => !ended(it)).length, tone: '' },
+  { label: '남은 면접', value: items.value.filter((it) => !ended(it) && !missed(it)).length, tone: '' },
   { label: '끝난 면접', value: items.value.filter(ended).length, tone: 'text-ok' },
 ])
 const minutes = (it) => Math.round((new Date(it.endedAt) - new Date(it.scheduledAt)) / 60000)
@@ -167,14 +169,15 @@ const go = (it) => router.push({ name: ended(it) ? 'review' : it.status === 'IN_
                     <span class="block truncate font-semibold">{{ it.applicant.name }}</span>
                     <span class="block truncate text-[0.82rem] tabular-nums text-faint">{{ kindName(it.interviewType, it.interviewTypeName) }} · {{ mdhm(it.scheduledAt) }}</span>
                   </span>
-                  <StatusBadge v-if="it.report" :map="REPORT_JOB" :value="it.report.status" :title="`AI 리포트 ${labelOf(REPORT_JOB, it.report.status)}`" />
+                  <span v-if="missed(it)" class="badge tone-neutral" title="면접일이 지났지만 면접 방을 열지 않았습니다">시작하지 않음</span>
+                  <StatusBadge v-else-if="it.report" :map="REPORT_JOB" :value="it.report.status" :title="`AI 리포트 ${labelOf(REPORT_JOB, it.report.status)}`" />
                 </button>
               </li>
             </ul>
             <button v-if="past.length > 4" type="button" class="btn btn-ghost btn-sm mt-1 w-full justify-center" @click="pastOpen = !pastOpen">
               {{ pastOpen ? '접기' : `${past.length}건 모두 보기` }}
             </button>
-            <p class="px-2 pt-3 text-[0.8rem] leading-snug text-faint">배지는 그 면접의 AI 리포트가 만들어졌는지를 보여 줍니다. 만들어지면 메일로도 받습니다.</p>
+            <p class="px-2 pt-3 text-[0.8rem] leading-snug text-faint">배지는 그 면접의 AI 리포트가 만들어졌는지를 보여 줍니다. 만들어지면 메일로도 받습니다. ‘시작하지 않음’은 면접일이 지났지만 면접 방을 열지 않은 면접입니다.</p>
           </section>
         </div>
       </div>
