@@ -205,6 +205,13 @@ export const aiModelTasks = [
   { key: 'REPORT', group: 'QUALITY', kind: 'LLM', label: 'AI 리포트', description: '면접이 끝나면 대화 내용으로 리포트를 만든다', modelId: 'ds-assistant', usualSeconds: 80 },
   { key: 'STT', group: 'STT', kind: 'STT', label: '음성 인식', description: '면접 중의 말과 면접 뒤 전체 음성을 글로 옮긴다', modelId: 'stt-whisper', usualSeconds: 2 },
 ]
+// 시스템 관리 > AI 모델(보기 전용)에 보이는 역할별 모델. 이름은 위 aiModels 의 견본과 같다
+export const aiModelRoles = [
+  { role: 'llm.fast', kind: 'LLM', model: 'Gemma 4', impl: 'openai_compatible', fake: false, status: 'OK' },
+  { role: 'llm.quality', kind: 'LLM', model: 'DS Assistant', impl: 'openai_compatible', fake: false, status: 'DEGRADED' },
+  { role: 'stt.live', kind: 'STT', model: 'Whisper large-v3', impl: 'whisper_http', fake: false, status: 'OK' },
+  { role: 'stt.post', kind: 'STT', model: 'Whisper large-v3', impl: 'whisper_http', fake: false, status: 'OK' },
+]
 
 // ---- 질문 은행 ----
 // 개발팀 원본의 견본 여덟 개다. 질문마다 에이전트를 하나 가진다(agentId. 명세에 없는 제안 값).

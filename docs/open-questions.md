@@ -27,7 +27,7 @@
 
 | 무엇이 | 어느 파일에 | 실제로 만들려면 필요한 것 |
 | --- | --- | --- |
-| AI 모델: `GET /admin/models` → `models[]`(`id`, `kind`, `name`, `note`, `status`), `tasks[]`(`key`, `group`, `kind`, `label`, `description`, `modelId`, `usualSeconds`), `history[]`. `PUT /admin/models/tasks/{key}` `{ modelId }` | `api/index.js`의 `modelApi`, `mocks/server.js`, `mocks/data.js`의 `aiModels`·`aiModelTasks`, `features/admin/ModelPage.vue`. `features.js`의 `modelSwitch`(`MOCKUP_ONLY`) | API 명세에 경로 추가. 지금 모델은 Agent의 설정 파일(`config/providers.yaml`)로 정하고 다시 띄워야 바뀐다. 화면에서 바꾸려면 백엔드가 Agent에 전하는 통로와 Agent가 실행 중에 모델을 바꾸는 기능이 필요하다 |
+| (2026-11-28 바뀜: 보기 전용으로 만들었다. `GET /admin/models` → `{ checkedAt, agentStatus, items[] }`, 백엔드 API 명세 13장. 화면에서 바꾸는 기능은 넣지 않았다. 아래는 앞의 시안이다) AI 모델: `GET /admin/models` → `models[]`(`id`, `kind`, `name`, `note`, `status`), `tasks[]`(`key`, `group`, `kind`, `label`, `description`, `modelId`, `usualSeconds`), `history[]`. `PUT /admin/models/tasks/{key}` `{ modelId }` | `api/index.js`의 `modelApi`, `mocks/server.js`, `mocks/data.js`의 `aiModels`·`aiModelTasks`, `features/admin/ModelPage.vue`. `features.js`의 `modelSwitch`(`MOCKUP_ONLY`) | API 명세에 경로 추가. 지금 모델은 Agent의 설정 파일(`config/providers.yaml`)로 정하고 다시 띄워야 바뀐다. 화면에서 바꾸려면 백엔드가 Agent에 전하는 통로와 Agent가 실행 중에 모델을 바꾸는 기능이 필요하다 |
 | 매칭 파일 올리기(신입), 채용 시스템에서 불러오기(경력) | `features/admin/SetupPage.vue`의 `noAutoMatch`(지금은 `candidateApi.autoAssign`을 대신 부른다), `features/admin/AdminTabs.vue`(탭 이름 "등록"), `features/candidates/CandidatesPage.vue`(경력 탭에서 업로드 버튼 대신 관리 > 등록으로 보내는 링크). 셋 다 `mockData`일 때만 | 매칭 파일의 형식(면접위원·면접자·일정·장소)과 올리는 API. 채용 시스템의 읽기 전용 테이블과 그것을 읽어 오는 API. 그때까지 실제 백엔드에 붙는 빌드에는 임시 자동 매칭(API 명세 2.4)이 남아 있다 |
 
 ## API 명세에는 있지만 Agent가 아직 주지 않는 것

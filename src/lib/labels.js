@@ -153,10 +153,12 @@ export const MODEL_KIND = {
   LLM: { label: 'LLM' },
   STT: { label: '음성 인식' },
 }
-export const MODEL_TASK_GROUP = {
-  REALTIME: { label: '면접 중(빠른 응답이 필요한 작업)' },
-  QUALITY: { label: '면접 전 · 후(품질이 중요한 작업)' },
-  STT: { label: '음성 인식' },
+// 모델을 쓰는 역할(서버의 role. Agent 설정의 역할 이름과 같다)
+export const MODEL_ROLE = {
+  'llm.fast': { label: '면접 중의 빠른 작업', desc: '문장 다듬기 · 화자 구분 · 꼬리 질문 추천' },
+  'llm.quality': { label: '면접 전 · 후의 작업', desc: '사전 리포트와 질문 · AI 리포트' },
+  'stt.live': { label: '면접 중 받아 적기', desc: '면접 중의 말을 글로 옮긴다' },
+  'stt.post': { label: '면접 뒤 다시 받아 적기', desc: '면접이 끝나면 전체 음성을 다시 글로 옮긴다' },
 }
 // AI 리포트를 만들지 않는 까닭(서버의 skipReason). short 는 목록에 쓰는 짧은 글
 export const REPORT_SKIP = {

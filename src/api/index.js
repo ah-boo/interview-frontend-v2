@@ -134,10 +134,9 @@ export const adminApi = {
   setRole: (id, role) => http.patch(`/admin/users/${id}`, { role }),
 }
 
-// 시스템 관리 > AI 모델(화면 시안. 명세에 아직 없다). ADMIN 전용
+// 시스템 관리 > AI 모델(보기 전용. API 명세 13장, 제안). ADMIN 전용
 export const modelApi = {
-  get: () => http.get('/admin/models'), // { models, tasks, history }
-  assign: (taskKey, modelId) => http.put(`/admin/models/tasks/${taskKey}`, { modelId }),
+  get: () => http.get('/admin/models'), // { checkedAt, agentStatus, items[{ role, kind, model, impl, fake, status }] }
 }
 
 // 시스템 관리 > 질문 은행. agentId 는 명세에 없는 제안 값

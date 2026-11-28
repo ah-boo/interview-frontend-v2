@@ -2039,22 +2039,10 @@ const routes = [
     return userView(u)
   }],
 
-  // ---- 시스템 관리 > AI 모델(화면 시안. 명세에 아직 없다) ----
+  // ---- 시스템 관리 > AI 모델(보기 전용. API 명세 13장, 제안) ----
   ['GET', '/admin/models', () => {
     adminOnly()
-    return { models: D.aiModels, tasks: db.aiModels.tasks, history: db.aiModels.history }
-  }],
-  ['PUT', '/admin/models/tasks/:key', ([key], { body }) => {
-    adminOnly()
-    const task = db.aiModels.tasks.find((t) => t.key === key)
-    const to = D.aiModels.find((m) => m.id === body.modelId)
-    if (!task) throw new ApiError(404, 'MODEL_TASK_NOT_FOUND', '작업을 찾을 수 없습니다.')
-    if (!to || to.kind !== task.kind) throw new ApiError(400, 'MODEL_NOT_AVAILABLE', '이 작업에 쓸 수 없는 모델입니다.')
-    if (to.status === 'DOWN') throw new ApiError(409, 'MODEL_DOWN', '멈춰 있는 모델로는 바꿀 수 없습니다.')
-    const from = D.aiModels.find((m) => m.id === task.modelId)
-    task.modelId = to.id
-    db.aiModels.history = [{ taskKey: key, taskLabel: task.label, fromName: from.name, toName: to.name, changedAt: new Date().toISOString(), changedBy: me().name }, ...db.aiModels.history].slice(0, 5)
-    return task
+    return { checkedAt: new Date().toISOString(), agentStatus: 'OK', items: D.aiModelRoles }
   }],
 
   // ---- 시스템 관리 > 질문 은행. 질문마다 에이전트를 하나 가진다(agentId 는 제안 값) ----
