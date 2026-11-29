@@ -17,7 +17,7 @@ API 명세 원본은 세 레포 공통 문서의 `03-api-contract.md`다. 이 �
 4. **원본을 고치고, 같은 날 세 레포의 복사본(`docs/contract/api-contract.md`)을 같은 내용으로 덮어쓴다.** 표와 JSON 예시를 둘 다 고친다. API 명세 네 개(원본과 세 레포의 복사본)는 **문서만 담은 PR**로 먼저 올린다(제목에 `[API 변경]`, 세 명 모두 확인, 네 파일이 같은지 비교).
 5. **이 레포의 코드는 그 뒤에 따로 올린다**:
    - REST: `src/api/index.js`, `src/mocks/server.js`, 쓰는 화면
-   - WebSocket 이벤트: `src/features/room/room-state.js`(+ `room-state.test.js`), `src/mocks/socket.js`
+   - WebSocket 이벤트: `src/features/room/room-state.js`, `src/mocks/socket.js`
    - 열거형: `src/lib/labels.js`
 6. **API 명세를 바꾸는 PR은 제목 앞에 `[API 변경]`을 붙이고**, 설명에 고친 API 명세의 diff를 그대로 붙인다.
 

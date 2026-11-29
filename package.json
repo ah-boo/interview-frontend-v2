@@ -10,7 +10,8 @@
     "build": "vite build",
     "build:mockup": "vite build --mode demo",
     "lint": "eslint --ext .js,.vue src",
-    "check": "npm run lint && npm run build:mockup"
+    "check:docs": "node scripts/check-docs.mjs",
+    "check": "npm run lint && npm run check:docs && npm run build:mockup"
   },
   "dependencies": {
     "lucide-vue-next": "0.453.0",
