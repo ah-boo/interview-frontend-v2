@@ -1,9 +1,9 @@
 <script setup>
 // "설정 가져오기" 카드: 다른 면접 종류의 설정을 복사하거나 기본값을 불러온다. 둘 다 화면의 값만 바꾸고, 저장은 그 탭의 "저장"이 한다.
 // 꼬리 질문 추천 · 리포트 작성 탭이 쓴다. 고를 수 있는 것: 같은 구분이고 면접 AI 사용 여부가 Y인 면접 종류(자기 자신은 뺀다. 면접 AI가 N이면 이 두 탭이 숨겨진다. 2026-11-27)
+// [디자인 시안 2026-11-29] 카드 테두리를 빼고 탭의 다른 구역처럼 제목 아래 가는 선으로 나눴다. 동작과 데이터는 그대로다.
 import { onMounted, ref } from 'vue'
-import { Copy, RotateCcw } from 'lucide-vue-next'
-import CardHead from '@/components/CardHead.vue'
+import { RotateCcw } from 'lucide-vue-next'
 import { agentApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
 import { agentLabel } from '@/lib/labels.js'
@@ -28,9 +28,9 @@ const run = () => {
 </script>
 
 <template>
-  <section class="card">
-    <CardHead :icon="Copy" title="설정 가져오기" />
-    <div class="space-y-3 p-4">
+  <section>
+    <h2 class="h-sec border-b border-line pb-2.5">설정 가져오기</h2>
+    <div class="space-y-3 pt-3">
       <div>
         <label class="label mb-1 block" for="copy-from">다른 에이전트에서 복사</label>
         <div class="flex gap-2">

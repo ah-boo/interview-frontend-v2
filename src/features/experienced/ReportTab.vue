@@ -5,8 +5,9 @@
 // 가져온 곳: 기존 목업(interview-mockup-2026-w53.html)의 채용 시즌 상세 > 면접 평가 탭의 구성(숫자 줄, 왼쪽 목록, 오른쪽 설명 카드, 줄을 누르면 팝업).
 // 바꾼 것: 종합 등급 · 평가 완료/대기를 빼고 AI 리포트 · 메일 발송 · 상태로 바꿈. 한 줄이 지원자 한 명이 아니라 끝난 면접 한 건이다.
 // API는 명세에 없는 제안이다(api/index.js 의 experiencedApi.reports).
+// [디자인 시안 2026-11-29] 위쪽에는 확인이 필요한 건수만 크게(빨간 왼쪽 세로선) 두고 나머지 숫자는 작은 한 줄로 낮췄다(리포트 · 메일은 "끝난 것 / 만들 것"으로). 목록은 AI 리포트 → 메일 발송을 화살표로 이어 진행을 보이고, 확인이 필요한 줄에 왼쪽 세로선을 그었다. 동작과 데이터는 그대로다.
 import { computed, onMounted, ref, watch } from 'vue'
-import { ChevronRight, CircleCheckBig, CircleOff, FileText, RefreshCw, TriangleAlert, Workflow } from 'lucide-vue-next'
+import { ArrowRight, ChevronRight, CircleCheckBig, CircleOff, FileText, RefreshCw, TriangleAlert, Workflow } from 'lucide-vue-next'
 import ExperiencedHead from './ExperiencedHead.vue'
 import ReportDialog from './ReportDialog.vue'
 import CardHead from '@/components/CardHead.vue'
@@ -14,7 +15,6 @@ import EmptyState from '@/components/EmptyState.vue'
 import FilterTabs from '@/components/FilterTabs.vue'
 import Pager from '@/components/Pager.vue'
 import SearchBox from '@/components/SearchBox.vue'
-import StatStrip from '@/components/StatStrip.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { experiencedApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
@@ -53,12 +53,12 @@ const c = computed(() => list.value?.counts || { ended: 0, reportDone: 0, mailDo
 // 리포트를 만드는 면접의 수(만들지 않는 면접은 뺀다)
 const target = computed(() => c.value.ended - c.value.skipped)
 const filtered = computed(() => !!q.value.trim() || !!state.value)
+// 위쪽의 작은 숫자 줄. 리포트와 메일은 "끝난 것 / 만들 것"으로 적어 진행이 보이게 한다. 확인 필요는 그 왼쪽에 따로 크게 보여 준다
 const stats = computed(() => [
-  { label: '끝난 면접', value: c.value.ended, unit: '건' },
-  { label: 'AI 리포트', value: c.value.reportDone, unit: '건', tone: target.value && c.value.reportDone === target.value ? 'text-ok' : '' },
-  { label: '메일 발송 완료', value: c.value.mailDone, unit: '건', tone: target.value && c.value.mailDone === target.value ? 'text-ok' : '' },
-  { label: '진행 중', value: c.value.running, unit: '건' },
-  { label: '확인 필요', value: c.value.check, unit: '건', tone: c.value.check ? 'text-bad' : '' },
+  { label: '끝난 면접', value: `${c.value.ended}건` },
+  { label: 'AI 리포트', value: `${c.value.reportDone} / ${target.value}건`, tone: target.value && c.value.reportDone === target.value ? 'text-ok' : '' },
+  { label: '메일 발송 완료', value: `${c.value.mailDone} / ${target.value}건`, tone: target.value && c.value.mailDone === target.value ? 'text-ok' : '' },
+  ...(c.value.running ? [{ label: '진행 중', value: `${c.value.running}건`, tone: 'text-brand' }] : []),
 ])
 // 리포트 배지 옆의 작은 글: 몇 번째 시도인지, 언제 다시 하는지
 const reportNote = (r) => {
@@ -74,7 +74,23 @@ const reportNote = (r) => {
   <div class="space-y-4">
     <ExperiencedHead tab="report" />
 
-    <StatStrip v-if="list?.applicantCount" :items="stats" />
+    <!-- 손볼 것(확인 필요)만 크게. 나머지 숫자는 오른쪽의 작은 한 줄 -->
+    <div v-if="list?.applicantCount" class="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+      <div v-if="c.check" class="flex items-end gap-3 border-l-2 border-bad pl-3.5">
+        <div>
+          <p class="text-[0.78rem] font-semibold text-faint">확인 필요</p>
+          <p class="text-[1.6rem] font-bold leading-tight tabular-nums tracking-[-0.02em] text-bad">{{ c.check }}건</p>
+        </div>
+        <p class="max-w-[30em] pb-0.5 text-[0.86rem] leading-snug text-sub">리포트를 만들거나 메일을 보내는 데 세 번 모두 실패한 면접입니다. 아래 ‘상태’에서 ‘{{ labelOf(REPORT_STATE, 'CHECK') }}’를 고르면 그 면접만 보입니다.</p>
+      </div>
+      <p v-else-if="c.ended" class="flex items-center gap-2 border-l-2 border-ok pl-3.5 text-[0.95rem]"><CircleCheckBig :size="17" class="shrink-0 text-ok" />확인이 필요한 면접이 없습니다</p>
+      <dl class="ml-auto flex flex-wrap gap-y-1">
+        <div v-for="s in stats" :key="s.label" class="flex items-baseline gap-1.5 border-l border-line px-4 first:border-0 first:pl-0 last:pr-0">
+          <dt class="text-[0.86rem] text-sub">{{ s.label }}</dt>
+          <dd class="text-[1.05rem] font-bold tabular-nums" :class="s.tone || ''">{{ s.value }}</dd>
+        </div>
+      </dl>
+    </div>
 
     <div class="grid items-start gap-4 min-[1400px]:grid-cols-[minmax(0,1fr)_380px]">
       <section class="card min-w-0">
@@ -88,17 +104,17 @@ const reportNote = (r) => {
           <table class="w-full">
             <thead>
               <tr class="border-b border-line">
-                <th class="th w-[150px] whitespace-nowrap">지원자</th>
+                <th class="th w-[150px] whitespace-nowrap border-l-2 border-transparent">지원자</th>
                 <th class="th w-[190px] whitespace-nowrap">면접</th>
                 <th class="th w-[230px] whitespace-nowrap">AI 리포트</th>
-                <th class="th whitespace-nowrap">메일 발송</th>
+                <th class="th whitespace-nowrap"><span class="flex items-center gap-2"><ArrowRight :size="14" aria-hidden="true" />메일 발송</span></th>
                 <th class="th w-[110px] whitespace-nowrap">상태</th>
                 <th class="th w-8" />
               </tr>
             </thead>
             <tbody>
               <tr v-for="x in list.items" :key="x.interviewId" class="row-line cursor-pointer" tabindex="0" title="눌러서 리포트와 메일 발송 보기" @click="opened = x.interviewId" @keydown.enter="opened = x.interviewId">
-                <td class="td">
+                <td class="td border-l-2" :class="x.state === 'CHECK' ? 'border-bad' : 'border-transparent'">
                   <span class="block whitespace-nowrap font-semibold">{{ x.applicant.name }}</span>
                   <span class="block whitespace-nowrap text-[0.84rem] tabular-nums text-faint">{{ x.applicant.applicantId }}</span>
                 </td>
@@ -110,14 +126,18 @@ const reportNote = (r) => {
                   <StatusBadge :map="REPORT_JOB" :value="x.report.status" />
                   <span v-if="reportNote(x.report)" class="ml-1.5 text-[0.82rem] tabular-nums" :class="x.report.status === 'FAILED' ? 'text-bad' : 'text-faint'">{{ reportNote(x.report) }}</span>
                 </td>
+                <!-- 리포트 → 메일: 화살표는 리포트가 만들어져 메일 단계로 넘어갔을 때만 진하게 -->
                 <td class="td whitespace-nowrap text-[0.9rem] tabular-nums">
-                  <span v-if="x.state === 'SKIPPED'" class="text-faint">{{ labelOf(MAIL_JOB, 'SKIPPED') }}</span>
-                  <span v-else-if="x.report.status !== 'SUCCEEDED' && !x.mail.sent" class="text-faint">리포트를 기다리는 중</span>
-                  <template v-else>
-                    <span :class="x.mail.sent === x.mail.total ? '' : 'text-sub'">{{ x.mail.sent }} / {{ x.mail.total }}명 발송</span>
-                    <span v-if="x.mail.failed" class="ml-1.5 font-semibold text-bad">실패 {{ x.mail.failed }}</span>
-                    <span v-if="x.mail.retrying" class="ml-1.5 text-warn">다시 시도 {{ x.mail.retrying }}</span>
-                  </template>
+                  <span class="flex items-center gap-2">
+                    <ArrowRight :size="14" class="shrink-0" :class="x.report.status === 'SUCCEEDED' ? 'text-sub' : 'text-line'" aria-hidden="true" />
+                    <span v-if="x.state === 'SKIPPED'" class="text-faint">{{ labelOf(MAIL_JOB, 'SKIPPED') }}</span>
+                    <span v-else-if="x.report.status !== 'SUCCEEDED' && !x.mail.sent" class="text-faint">리포트를 기다리는 중</span>
+                    <span v-else>
+                      <span :class="x.mail.sent === x.mail.total ? '' : 'text-sub'">{{ x.mail.sent }} / {{ x.mail.total }}명 발송</span>
+                      <span v-if="x.mail.failed" class="ml-1.5 font-semibold text-bad">실패 {{ x.mail.failed }}</span>
+                      <span v-if="x.mail.retrying" class="ml-1.5 text-warn">다시 시도 {{ x.mail.retrying }}</span>
+                    </span>
+                  </span>
                 </td>
                 <td class="td whitespace-nowrap"><StatusBadge :map="REPORT_STATE" :value="x.state" /></td>
                 <td class="td text-faint"><ChevronRight :size="17" /></td>

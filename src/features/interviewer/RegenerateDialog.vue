@@ -3,8 +3,9 @@
 // 다시 만든 질문은 그 면접위원의 화면에만 적용된다. 같은 조(경력은 같은 면접)의 다른 면접위원에게는 처음 질문이 그대로 보인다.
 // 이유는 꼭 넣지 않아도 된다(입력 부담을 줄인다). 고른 이유와 적은 글은 AI가 질문을 다시 만들 때 참고한다.
 // 페르소나 카드의 모양은 예전 경력 사전 리포트의 "내 페르소나"(2026-11-27 뺌) 카드와 같다.
+// [디자인 시안 2026-11-29] 고른 페르소나 카드를 규칙의 표시(border-brand bg-brand-soft/40)로, 켜고 끄는 이유 단추를 규칙의 표시(border-ink bg-sunken)로 맞추고 켠 단추에 체크를 붙였다. 동작과 데이터는 그대로다.
 import { computed, ref } from 'vue'
-import { Info, RefreshCw } from 'lucide-vue-next'
+import { Check, Info, RefreshCw } from 'lucide-vue-next'
 import Modal from '@/components/Modal.vue'
 import { REGEN_REASON } from '@/lib/labels.js'
 
@@ -36,7 +37,7 @@ const submit = () => !props.busy && emit('submit', { personaId: picked.value, re
       <div>
         <p class="label mb-1">페르소나</p>
         <div class="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="페르소나">
-          <button v-for="o in options" :key="o.id ?? 'none'" type="button" role="radio" :aria-checked="o.id === picked" :disabled="busy" class="rounded-md border p-3 text-left transition-colors disabled:cursor-not-allowed" :class="o.id === picked ? 'border-brand bg-brand-soft' : 'border-line hover:bg-sunken'" @click="picked = o.id">
+          <button v-for="o in options" :key="o.id ?? 'none'" type="button" role="radio" :aria-checked="o.id === picked" :disabled="busy" class="rounded-md border p-3 text-left transition-colors disabled:cursor-not-allowed" :class="o.id === picked ? 'border-brand bg-brand-soft/40' : 'border-line hover:bg-sunken'" @click="picked = o.id">
             <span class="flex items-center justify-between gap-2"><span class="badge" :class="`tone-${o.tone}`">{{ o.name }}</span><span v-if="o.id === picked" class="text-[0.78rem] font-semibold text-brand">선택됨</span></span>
             <span class="mt-1.5 block text-[0.84rem] leading-snug text-sub">{{ o.description }}</span>
           </button>
@@ -47,7 +48,7 @@ const submit = () => !props.busy && emit('submit', { personaId: picked.value, re
       <div>
         <p class="label mb-1">다시 만드는 이유 <span class="font-medium">(선택)</span></p>
         <div class="flex flex-wrap gap-1.5" aria-label="다시 만드는 이유">
-          <button v-for="x in REASONS" :key="x.key" type="button" :aria-pressed="reasons.includes(x.key)" :disabled="busy" class="h-8 rounded-full border px-3 text-[0.88rem] transition-colors" :class="reasons.includes(x.key) ? 'border-brand bg-brand-soft font-semibold text-brand-ink' : 'border-line hover:bg-sunken'" @click="toggle(x.key)">{{ x.label }}</button>
+          <button v-for="x in REASONS" :key="x.key" type="button" :aria-pressed="reasons.includes(x.key)" :disabled="busy" class="flex h-8 items-center gap-1 rounded-md border px-3 text-[0.88rem] font-medium transition-colors" :class="reasons.includes(x.key) ? 'border-ink bg-sunken text-ink' : 'border-line text-sub hover:bg-sunken'" @click="toggle(x.key)"><Check v-if="reasons.includes(x.key)" :size="14" class="shrink-0" />{{ x.label }}</button>
         </div>
         <label class="label mb-1 mt-3 block" for="regen-note">직접 쓰기 <span class="font-medium">(선택)</span></label>
         <textarea id="regen-note" v-model="note" rows="2" class="input" maxlength="200" :disabled="busy" placeholder="예: 프로젝트에서 본인이 맡은 역할을 더 구체적으로 묻고 싶습니다." />

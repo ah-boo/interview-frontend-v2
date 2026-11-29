@@ -1,10 +1,10 @@
 <script setup>
 // 질문 유형 추가 · 수정 팝업. 기존 목업의 팝업을 같은 모양으로 옮겼다(면접자 → 지원자).
 // editId 가 없으면 추가(우선순위 맨 아래), 있으면 수정 · 지우기.
+// [디자인 시안 2026-11-29] 창 안의 카드 둘을 없애고 입력(왼쪽)과 요약(오른쪽, 세로선)으로 나눴다. 요약은 긴 입력을 내려도 위에 붙어 있다. 조건 방식 단추는 채운 단추 대신 켜진 표시(테두리 + 눌린 면)로 바꿨다. 동작과 데이터는 그대로다.
 import { computed, ref } from 'vue'
-import { CircleCheckBig, CircleOff, Info, ListChecks, Plus, Trash2, X } from 'lucide-vue-next'
+import { CircleCheckBig, CircleOff, Plus, Trash2, X } from 'lucide-vue-next'
 import Modal from '@/components/Modal.vue'
-import CardHead from '@/components/CardHead.vue'
 import ToggleSwitch from '@/components/ToggleSwitch.vue'
 import { fieldName, sourceFields, sourceName, sourcesFor } from './applicant-sources.js'
 import { agentApi } from '@/api/index.js'
@@ -98,10 +98,11 @@ async function remove() {
 <template>
   <Modal :title="`${editId ? '질문 유형 수정' : '질문 유형 추가'} · ${agentLabel(agent)}`" max-width="1080px" @close="emit('close')">
     <p class="mb-3 text-[0.86rem] text-sub">조건을 만족하는 지원자에게 이 질문 유형으로 질문을 만듭니다.</p>
-    <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
-      <section class="card">
-        <CardHead :icon="ListChecks" title="질문 유형 정보" />
-        <div class="space-y-4 px-4 py-4">
+    <!-- 창 안에 카드를 또 두지 않는다: 왼쪽은 입력, 오른쪽은 세로선으로 나눈 요약 -->
+    <div class="grid items-start gap-x-6 gap-y-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <section class="min-w-0">
+        <h3 class="h-sec border-b border-line pb-2.5">질문 유형 정보</h3>
+        <div class="space-y-4 pt-3">
           <div>
             <label class="label mb-1 block" for="qt-name">질문 유형 이름</label>
             <input id="qt-name" v-model="form.name" class="input" autocomplete="off" :placeholder="EX.name" />
@@ -122,7 +123,7 @@ async function remove() {
             <p class="label">대상 조건</p>
             <p class="text-[0.82rem] leading-snug text-faint">어떤 지원자 정보가 어떤 조건을 넘으면 이 질문 유형으로 질문을 만들지 정합니다.</p>
             <div class="flex flex-wrap items-center gap-2">
-              <button v-for="m in MODES" :key="m.value" type="button" class="btn btn-sm" :class="{ 'btn-primary': form.conditionMode === m.value }" :aria-pressed="form.conditionMode === m.value" @click="form.conditionMode = m.value">{{ m.label }}</button>
+              <button v-for="m in MODES" :key="m.value" type="button" class="btn btn-sm" :class="form.conditionMode === m.value ? 'border-ink bg-sunken' : 'text-sub'" :aria-pressed="form.conditionMode === m.value" @click="form.conditionMode = m.value">{{ m.label }}</button>
             </div>
             <p class="text-[0.82rem] leading-snug text-sub">{{ form.conditionMode === 'OR' ? '대상 조건 가운데 하나라도 만족하면 질문을 만듭니다.' : '모든 대상 조건을 만족하는 지원자에게만 질문을 만듭니다.' }}</p>
             <div class="space-y-2">
@@ -191,14 +192,14 @@ async function remove() {
         </div>
       </section>
 
-      <section class="card">
-        <CardHead :icon="Info" title="질문을 만드는 조건" />
-        <div class="space-y-3 p-4">
-          <div class="flex items-center gap-2 text-[0.95rem]">
+      <section class="lg:sticky lg:top-0 lg:border-l lg:border-line lg:pl-6">
+        <h3 class="h-sec border-b border-line pb-2.5">질문을 만드는 조건</h3>
+        <div class="space-y-3 pt-3">
+          <div class="flex items-center gap-2 text-[0.95rem] font-semibold">
             <CircleCheckBig v-if="form.enabled" :size="17" class="text-ok" /><CircleOff v-else :size="17" class="text-faint" />{{ form.enabled ? '사용 중' : '사용 안 함' }}
           </div>
           <p class="text-[0.86rem] leading-relaxed text-sub">다음 조건을 {{ form.conditionMode === 'OR' ? '하나 이상' : '모두' }} 만족하는 지원자에게 이 질문 유형으로 질문을 만듭니다.</p>
-          <div class="space-y-1 rounded-md bg-sunken p-3 text-[0.88rem]">
+          <div class="space-y-1 border-l-2 border-brand pl-3.5 text-[0.88rem]">
             <p v-for="(c, i) in form.conditions" :key="i" class="leading-relaxed">
               <span class="font-semibold">{{ c.source ? sourceName(c.source) : '지원자 정보 미정' }}</span>{{ c.fields.length ? ` · ${c.fields.map((x) => fieldName(c.source, x)).join(', ')}` : '' }}{{ c.condition.trim() ? ` · ${c.condition}` : '' }}
             </p>

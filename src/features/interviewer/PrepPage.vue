@@ -7,6 +7,7 @@
 //     다시 만들지 않았으면 에이전트의 기본 페르소나 말투로 보인다. 면접이 시작되면 다시 만들 수 없다.
 //   - 리포트 다시 만들기가 없다. 지원서 팝업(이름을 누르면 지원서)이 없다. 사전 리포트의 "이력"에 지원자 정보를 줄여 보여 준다.
 // API는 명세에 없는 제안이다(api/index.js 의 myApi.experiencedInterview · regenerateExperiencedQuestions · resetExperiencedQuestions).
+// [디자인 시안 2026-11-29] 사전 리포트와 준비된 질문을 카드 두 장 대신 세로선 하나로 나눈 두 칸으로 그렸다(위쪽 선은 단계 탭의 밑줄). 동작과 데이터는 그대로다.
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { FileText, Info, ListChecks, Lock, Mic, RefreshCw } from 'lucide-vue-next'
@@ -84,11 +85,12 @@ async function resetQuestions() {
         </template>
       </InterviewHead>
 
-      <div class="grid items-start gap-4 lg:grid-cols-[380px_minmax(0,1fr)]">
-        <BriefCard person="none" :name="it.applicant.name" :brief="it.brief" ready />
+      <!-- 두 칸을 카드로 감싸지 않고 세로선 하나로 나눈다. 단계 탭의 밑줄이 위쪽 선이 된다 -->
+      <div class="!mt-0 grid border-b border-line lg:grid-cols-[380px_minmax(0,1fr)]">
+        <BriefCard flat person="none" class="border-b border-line lg:border-b-0 lg:border-r" :name="it.applicant.name" :brief="it.brief" ready />
 
         <!-- 준비된 질문 -->
-        <section class="card min-w-0">
+        <section class="min-w-0">
           <CardHead :icon="ListChecks" title="준비된 질문">
             <span class="flex items-center gap-3">
               <span class="text-[0.86rem] tabular-nums text-faint">{{ it.questions.length }}개</span>

@@ -98,7 +98,8 @@ export const experiencedApi = {
 // 신입: 지원자 파일 8개(테이블마다 하나)와 면접 일정 파일 2개(지원자 · 면접위원). API 명세에 아직 없는 제안이다(docs/dev-reference-v2.md 18절).
 export const newGradApi = {
   applicantFiles: () => http.get('/new-grad/applicant-files'),
-  uploadApplicantFile: (table, file) => http.upload('/new-grad/applicant-files', fileForm({ table }, file)),
+  // applicantType(선택. OPEN · INTERN · SCHOLARSHIP): 주면 그 유형의 줄만 바뀐다. 없으면 그 칸을 보내지 않고, 그 정보의 줄 전체가 바뀐다. 답에 applicantType · keptOtherRows(다른 유형이라 그대로 둔 앞 줄 수)
+  uploadApplicantFile: (table, file, applicantType) => http.upload('/new-grad/applicant-files', fileForm(applicantType ? { table, applicantType } : { table }, file)),
   applicants: (params) => http.get('/new-grad/applicants', params), // { q, applicantType, questionState(CHECK 면 확인이 필요한 지원자만), page, size } → 줄마다 questions[] · questionState, 응답에 questionSummary
   applicant: (applicantNo) => http.get(`/new-grad/applicants/${applicantNo}`), // 지원자 팝업: { applicant, brief, interviews[면접 종류마다 생성 결과와 질문], questionState }
   // 그 지원자의 질문을 다시 만든다. interviewType 을 주면 그 면접 종류(정상이어도), 안 주면 확인이 필요한 면접 종류 모두. 답은 applicant 와 같은 모양

@@ -1,6 +1,7 @@
 <script setup>
 // 에이전트(= 면접 종류) 상세의 머리(세 탭 공통): 뒤로(유형으로), 경로, 이름(유형 · 면접 종류)과 구분, 두 스위치(면접 AI 사용 여부 · 사용 여부), 탭 줄.
 // 기존 목업의 머리를 본보기로 썼다. 사용 여부는 팝업이 아니라 머리의 스위치로 바로 바꾼다.
+// [디자인 시안 2026-11-29] 두 스위치와 면접 종류 코드 사이를 세로선으로 나누고, 사용 여부 N 안내를 색 면 대신 왼쪽 세로선으로 바꿨다. 동작과 데이터는 그대로다.
 // 2026-11-27 사용자 결정(1대N): "← (유형)"으로 돌아가고 옆에 흐린 경로. 면접 종류의 이름을 고칠 수 있고(연필), 경력은 면접 종류 코드(채용 시스템 값)를 고칠 수 있다(쓰인 곳이 없을 때만).
 // 면접 종류 지우기: 이 면접 종류로 만든 질문 · 면접 일정 · 질문 은행의 질문이 있으면 지울 수 없고(대신 사용 여부 N), 유형의 마지막 면접 종류도 지울 수 없다.
 import { computed, nextTick, ref } from 'vue'
@@ -128,7 +129,8 @@ async function remove() {
           </template>
           <TrackBadge v-if="agent" :track="agent.track" />
         </div>
-        <div v-if="agent" class="mt-2 flex flex-wrap items-center gap-x-6 gap-y-2 text-[0.9rem]">
+        <!-- 지금 설정: 스위치마다 세로선으로 나눠, 어느 글이 어느 스위치의 것인지 헷갈리지 않게 한다 -->
+        <div v-if="agent" class="mt-2.5 flex flex-wrap items-center gap-y-2 text-[0.9rem] [&>div+div]:ml-5 [&>div+div]:border-l [&>div+div]:border-line [&>div+div]:pl-5">
           <div class="flex items-center gap-2">
             <ToggleSwitch :model-value="agent.liveEnabled" label="면접 AI 사용 여부" :disabled="!!busy" @update:model-value="set('liveEnabled', $event)" />
             <span class="font-semibold">면접 AI 사용 여부</span>
@@ -161,7 +163,7 @@ async function remove() {
       </div>
       <slot name="actions" />
     </div>
-    <div v-if="agent && !agent.enabled" class="flex items-start gap-2 rounded-md border border-warn bg-warn-soft p-3 text-[0.86rem] text-warn">
+    <div v-if="agent && !agent.enabled" class="flex max-w-[80ch] items-start gap-2 border-l-2 border-warn pl-3.5 text-[0.88rem] leading-snug text-warn" role="status">
       <TriangleAlert :size="16" class="mt-0.5 shrink-0" />
       <span v-if="agent.everUsed">사용 여부가 N인 면접 종류입니다. 새로 질문을 만들지 않고, 이미 만든 질문은 그대로 보입니다. 다시 켜면 이 유형의 지원자에게 질문을 만듭니다.</span>
       <span v-else>아직 쓰지 않는 면접 종류입니다(사용 여부 N). 설정을 확인한 뒤 사용 여부를 켜면 이 유형의 지원자에게 이 면접 종류의 질문을 만들기 시작합니다.</span>

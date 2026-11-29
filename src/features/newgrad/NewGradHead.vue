@@ -1,6 +1,7 @@
 <script setup>
 // 신입 화면의 머리(두 탭 공통): 제목과 설명, 탭 줄, 오른쪽에 그 탭의 주요 단추(#actions).
 // 서브 메뉴가 있는 화면의 모양(제목 아래 탭 줄, 아이콘 15)을 따른다.
+// [디자인 시안 2026-11-29] "견주어 볼 화면" 단추의 고른 표시를 그림자에서 가는 테두리로 바꿨다(그림자는 떠 있는 것에만). 동작과 데이터는 그대로다.
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { CalendarDays, Users } from 'lucide-vue-next'
@@ -38,7 +39,7 @@ const go = (key) => {
           <component :is="t.icon" :size="15" />{{ t.label }}
         </button>
         <span v-if="tab === 'schedule'" class="mb-1.5 ml-2 flex items-center gap-0.5 self-end rounded-md bg-sunken p-0.5" role="radiogroup" aria-label="견주어 볼 화면">
-          <button v-for="p in PLANS" :key="p.key" type="button" role="radio" :aria-checked="plan === p.key" class="flex h-6 items-center whitespace-nowrap rounded px-2 text-[0.78rem] font-semibold transition" :class="plan === p.key ? 'bg-surface text-ink shadow-card' : 'text-sub hover:text-ink'" @click="setPlan(p.key)">{{ p.label }}</button>
+          <button v-for="p in PLANS" :key="p.key" type="button" role="radio" :aria-checked="plan === p.key" class="flex h-6 items-center whitespace-nowrap rounded border px-2 text-[0.78rem] font-semibold transition-colors" :class="plan === p.key ? 'border-line bg-surface text-ink' : 'border-transparent text-sub hover:text-ink'" @click="setPlan(p.key)">{{ p.label }}</button>
         </span>
       </nav>
     </div>

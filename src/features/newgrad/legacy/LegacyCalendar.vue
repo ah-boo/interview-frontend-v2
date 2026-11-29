@@ -1,21 +1,19 @@
 <script setup>
 // [비교용] 이전에 만든 화면이다(개발팀 interview-frontend 의 features/admin/CalendarPage.vue). 2026-11-28 사용자 요청으로 신입 > 면접 일정에 "현재" 화면과 나란히 골라 볼 수 있게 넣었다.
-// 동작은 그대로 두고 데이터만 바꿨다(모양은 2026-11-28 사용자 요청으로 다듬었고, 2026-11-29 에 방 배치 화면과 함께 날짜 칸을 따로 떨어진 타일에서 선이 이어진 달력으로 바꿨다: 면접이 몰린 날이 색의 진하기로 한눈에 보이게, 위쪽 숫자는 세로선으로 나눈 한 줄로): 서버를 부르지 않고 legacy-store.js 가 지금의 일정을 이전 모양으로 바꿔 준다. 여기서 고친 것은 저장되지 않는다.
+// 동작은 그대로 두고 데이터만 바꿨다([디자인 시안 2026-11-29] 손볼 것(일정이 안 잡힌 면접, 면접위원이 없는 면접)만 크게 두고 나머지 숫자는 작은 한 줄로 낮췄다. 오른쪽의 그날 면접은 이름을 늘어놓지 않고 방(조) 단위로 한 줄씩 보여 주고, 방을 누르면 지원자가 순번대로 펼쳐진다(신입은 건수가 많고 면접 시각이 없다). 모양은 2026-11-28 사용자 요청으로 다듬었고, 2026-11-29 에 방 배치 화면과 함께 날짜 칸을 따로 떨어진 타일에서 선이 이어진 달력으로 바꿨다: 면접이 몰린 날이 색의 진하기로 한눈에 보이게, 위쪽 숫자는 세로선으로 나눈 한 줄로): 서버를 부르지 않고 legacy-store.js 가 지금의 일정을 이전 모양으로 바꿔 준다. 여기서 고친 것은 저장되지 않는다.
 // 관리 > 일정 달력(관리자 전용): 면접 일정을 월 달력으로 본다. 며칠에 면접이 몰려 있는지, 일정이 아직 안 잡힌 면접이 얼마나 남았는지를 한눈에.
 // 날짜를 누르면 오른쪽에 그날의 면접이 시간순으로 나온다. 위쪽 탭(신입/경력)에서 고른 채용의 면접만 보인다.
 // 면접 목록 API(GET /interviews)의 값만 쓴다. 면접실(장소)은 지금 데이터에 항목이 없어 보여 주지 못한다.
 import { computed, onMounted, ref, watch } from 'vue'
-import { AlertTriangle, Award, Briefcase, CalendarDays, ChevronLeft, ChevronRight } from 'lucide-vue-next'
+import { AlertTriangle, Award, Briefcase, CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-vue-next'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { useUi } from '@/stores/ui.js'
 import { INTERVIEW_STATUS, INTERVIEW_TYPE, labelOf } from '@/lib/labels.js'
-import { hm } from '@/lib/format.js'
 
 const props = defineProps({ store: { type: Object, required: true } }) // legacy-store.js 의 createLegacyStore
 const ui = useUi()
 // 이전 화면의 lib/features.js 값: 평가 기능은 뺐고(4차 미팅), 상태는 숨기지 않는다
 const noEvaluation = true
-const hideStatus = () => false
 
 const interviews = ref([])
 const loading = ref(true)
@@ -95,7 +93,25 @@ const unscheduled = computed(() => interviews.value.filter((it) => !it.scheduled
 // 고른 날의 면접 종류마다 건수(오른쪽 머리의 알약)
 const dayTypes = computed(() => Object.keys(TYPE_ICON).map((type) => ({ type, n: dayList.value.filter((it) => it.type === type).length })).filter((x) => x.n))
 
-// 위쪽 요약
+// 고른 날의 면접을 방(조) 단위로 묶는다(2026-11-29 사용자 지시 "시간이 아닌 순번으로", "건수가 많아 복잡해 보이지 않게 정갈하게").
+// 신입은 하루에 수십 건이라 이름을 한 줄씩 늘어놓지 않는다. 면접 종류를 탭으로 나누고 방을 한 줄씩 보여 주며, 방을 누르면 그 방의 지원자가 순번대로 펼쳐진다.
+const dayType = ref('PERSONALITY')
+const activeType = computed(() => (dayTypes.value.some((x) => x.type === dayType.value) ? dayType.value : dayTypes.value[0]?.type))
+const openCode = ref(null) // 펼친 방의 코드
+const dayRooms = computed(() => {
+  const rooms = new Map()
+  dayList.value.filter((it) => it.type === activeType.value).forEach((it) => {
+    const code = it.roomCode || '방 없음'
+    if (!rooms.has(code)) rooms.set(code, { code, short: code.split(' ').pop(), roomName: it.roomName, interviewers: it.interviewers, status: it.status, items: [] })
+    rooms.get(code).items.push(it)
+  })
+  return [...rooms.values()]
+    .map((r) => ({ ...r, items: r.items.sort((a, b) => (a.orderNo ?? 0) - (b.orderNo ?? 0)) }))
+    .sort((a, b) => a.code.localeCompare(b.code, 'ko', { numeric: true }))
+})
+const roomTotal = computed(() => new Set(dayList.value.map((it) => it.roomCode)).size)
+watch([selected, activeType], () => (openCode.value = null))
+// 위쪽 요약: 앞의 셋은 작은 숫자 줄, 뒤의 둘(tiles.slice(3))은 손볼 것이라 크게 그린다
 const tiles = computed(() => {
   const now = new Date()
   const weekStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay())
@@ -109,20 +125,26 @@ const tiles = computed(() => {
     { label: '오늘 면접', value: byDay.value.get(todayKey)?.length ?? 0, tone: '' },
     { label: '이번 주 면접', value: scheduled.filter((it) => new Date(it.scheduledAt) >= weekStart && new Date(it.scheduledAt) < weekEnd).length, tone: '' },
     { label: `${cursor.value.getMonth() + 1}월 면접`, value: inMonth.length, tone: '' },
-    { label: '일정이 안 잡힌 면접', value: unscheduled.value.length, tone: unscheduled.value.length ? 'text-warn' : '' },
-    { label: '면접위원이 없는 면접', value: interviews.value.filter((it) => !it.interviewers?.length && it.status !== 'CANCELED').length, tone: '' },
+    { label: '일정이 안 잡힌 면접', value: unscheduled.value.length, line: 'border-warn', text: 'text-warn' },
+    { label: '면접위원이 없는 면접', value: interviews.value.filter((it) => !it.interviewers?.length && it.status !== 'CANCELED').length, line: 'border-bad', text: 'text-bad' },
   ]
 })
 </script>
 
 <template>
   <div class="space-y-4">
-    <dl class="flex flex-wrap gap-y-2">
-      <div v-for="t in tiles" :key="t.label" class="flex items-baseline gap-2 border-l border-line px-5 first:border-0 first:pl-0">
-        <dt class="text-[0.86rem] font-medium text-sub">{{ t.label }}</dt>
-        <dd class="text-[1.25rem] font-bold leading-none tabular-nums tracking-tight" :class="t.tone">{{ loading ? '–' : t.value }}<span class="ml-0.5 text-[0.8rem] font-medium text-faint">건</span></dd>
+    <div class="flex flex-wrap items-end gap-x-8 gap-y-2">
+      <div v-for="t in loading ? [] : tiles.slice(3).filter((x) => x.value)" :key="t.label" class="border-l-2 pl-3.5" :class="!loading && t.value ? t.line : 'border-line'">
+        <p class="text-[0.86rem] font-semibold" :class="!loading && t.value ? t.text : 'text-sub'">{{ t.label }}</p>
+        <p class="text-[1.6rem] font-bold leading-tight tabular-nums tracking-[-0.02em]" :class="!loading && t.value ? '' : 'text-faint'">{{ loading ? '–' : t.value }}<span class="text-[1.05rem]">건</span></p>
       </div>
-    </dl>
+      <dl class="flex flex-wrap gap-y-1 pb-1">
+        <div v-for="t in loading ? tiles : tiles.filter((x, i) => i < 3 || !x.value)" :key="t.label" class="flex items-baseline gap-1.5 border-l border-line px-4 first:border-0 first:pl-0">
+          <dt class="text-[0.86rem] text-sub">{{ t.label }}</dt>
+          <dd class="text-[1.05rem] font-bold tabular-nums">{{ loading ? '–' : t.value }}건</dd>
+        </div>
+      </dl>
+    </div>
 
     <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
       <!-- 달력 -->
@@ -185,22 +207,47 @@ const tiles = computed(() => {
             <h2 class="flex items-baseline gap-2 text-[1.5rem] font-bold leading-none tracking-tight tabular-nums">{{ selectedLabel }}<span v-if="selected === todayKey" class="text-[0.86rem] font-bold tracking-normal text-brand">오늘</span></h2>
             <p class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.88rem] font-medium text-sub">
               <span class="tabular-nums">면접 {{ dayList.length }}건</span>
-              <span v-for="x in dayTypes" :key="x.type" class="flex items-center gap-1 tabular-nums"><component :is="TYPE_ICON[x.type]" :size="14" class="text-faint" />{{ labelOf(INTERVIEW_TYPE, x.type) }} {{ x.n }}건</span>
+              <span class="tabular-nums">방 {{ roomTotal }}개</span>
+              <StatusBadge v-if="dayList.length" :map="INTERVIEW_STATUS" :value="dayList[0].status" />
             </p>
           </header>
           <p v-if="loading" class="px-4 py-6 text-center text-[0.9rem] text-sub">일정을 읽는 중입니다…</p>
           <p v-else-if="!dayList.length" class="px-4 py-8 text-center text-[0.9rem] text-sub">이날은 면접이 없습니다. 달력에서 색이 있는 날을 눌러 보세요.</p>
-          <ul v-else class="max-h-[420px] overflow-y-auto px-4">
-            <li v-for="it in dayList" :key="it.id" class="row-line flex items-center gap-3 py-2">
-              <span class="w-11 shrink-0 text-[0.92rem] font-bold tabular-nums" :class="it.status === 'DONE' ? 'text-faint' : ''">{{ hm(it.scheduledAt) }}</span>
-              <span class="min-w-0 flex-1">
-                <span class="flex items-center gap-1.5 truncate font-semibold">{{ it.candidate.name }}<span class="flex items-center gap-1 text-[0.84rem] font-normal text-sub"><component :is="TYPE_ICON[it.type] || CalendarDays" :size="13" class="text-faint" />{{ labelOf(INTERVIEW_TYPE, it.type) }}</span></span>
-                <span v-if="it.interviewers.length" class="block truncate text-[0.8rem] text-faint" :title="it.interviewers.map((x) => x.name).join(', ')">면접위원 {{ it.interviewers[0].name }}<template v-if="it.interviewers.length > 1"> 외 {{ it.interviewers.length - 1 }}</template></span>
-                <span v-else class="flex items-center gap-1 text-[0.8rem] font-medium text-warn"><AlertTriangle :size="12" />면접위원 없음</span>
-              </span>
-              <StatusBadge v-if="!hideStatus(it.track) || it.status === 'IN_PROGRESS'" :map="INTERVIEW_STATUS" :value="it.status" />
-            </li>
-          </ul>
+          <template v-else>
+            <div class="flex border-b border-line px-2" role="tablist" aria-label="면접 종류">
+              <button v-for="x in dayTypes" :key="x.type" type="button" role="tab" class="tab" :class="{ 'tab-on': x.type === activeType }" :aria-selected="x.type === activeType" @click="dayType = x.type">
+                <component :is="TYPE_ICON[x.type]" :size="15" />{{ labelOf(INTERVIEW_TYPE, x.type) }}<span class="font-medium tabular-nums text-faint">{{ x.n }}</span>
+              </button>
+            </div>
+            <ul class="max-h-[404px] overflow-y-auto">
+              <li v-for="r in dayRooms" :key="r.code" class="border-b border-line last:border-0">
+                <button
+                  type="button"
+                  class="flex w-full items-center gap-3 border-l-2 py-2 pl-3.5 pr-3 text-left"
+                  :class="openCode === r.code ? 'border-l-brand bg-brand-soft/40' : r.interviewers.length ? 'border-l-transparent hover:bg-sunken/70' : 'border-l-bad hover:bg-sunken/70'"
+                  :aria-expanded="openCode === r.code"
+                  @click="openCode = openCode === r.code ? null : r.code"
+                >
+                  <span class="w-10 shrink-0 text-[1.08rem] font-bold tabular-nums tracking-tight" :class="openCode === r.code ? 'text-brand-ink' : ''">{{ r.short }}</span>
+                  <span class="min-w-0 flex-1">
+                    <span v-if="r.interviewers.length" class="block truncate text-[0.88rem] text-sub" :title="r.interviewers.map((x) => x.name).join(', ')">{{ r.interviewers.map((x) => x.name).join(', ') }}</span>
+                    <span v-else class="flex items-center gap-1 text-[0.88rem] font-medium text-bad"><AlertTriangle :size="13" />면접위원 없음</span>
+                  </span>
+                  <span class="shrink-0 text-[0.84rem] tabular-nums text-faint">{{ r.roomName }}</span>
+                  <span class="w-9 shrink-0 text-right text-[0.84rem] tabular-nums text-sub">{{ r.items.length }}명</span>
+                  <ChevronDown :size="16" class="shrink-0 text-faint transition-transform" :class="openCode === r.code ? 'rotate-180' : ''" />
+                </button>
+                <ol v-if="openCode === r.code" class="border-l-2 border-l-brand bg-brand-soft/20 py-1.5 pl-3.5 pr-3">
+                  <li v-for="it in r.items" :key="it.id" class="flex items-center gap-2.5 py-1 text-[0.9rem]">
+                    <span class="w-10 shrink-0 text-[0.86rem] font-bold tabular-nums text-faint">{{ it.orderNo ?? '–' }}</span>
+                    <span class="shrink-0 font-semibold">{{ it.candidate.name }}</span>
+                    <span class="min-w-0 truncate text-[0.82rem] text-faint">{{ it.candidate.jobTitle }}</span>
+                  </li>
+                </ol>
+              </li>
+            </ul>
+            <p class="border-t border-line px-4 py-2 text-[0.8rem] text-faint">방을 누르면 그 방의 지원자가 순번대로 나옵니다.</p>
+          </template>
         </section>
 
         <!-- 일정이 안 잡힌 면접 -->

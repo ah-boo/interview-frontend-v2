@@ -5,6 +5,8 @@
 //  - 한 정보에 파일은 하나다. 요청 한 번에 파일 하나씩, kinds 의 순서대로 올린다. 한 파일이 실패해도 나머지는 계속 올린다.
 //  - 이미 올린 정보의 파일을 다시 올리면 그 정보 전체가 바뀐다. 무엇이 바뀌는지 보여 주고 확인을 받은 뒤에만 올린다(kinds 의 existing).
 //  - 실제 서비스에서는 서버가 엑셀의 첫 행(열 이름)을 읽어 어느 정보인지 확인한다. 목업은 파일 내용을 읽지 않는다.
+//  - 올릴 범위(scopes. 지원자 파일만 쓴다): 전체 또는 유형 하나. 유형 하나를 고르면 그 유형의 줄만 바뀌고 다른 유형의 줄은 그대로다. 고른 범위는 함께 올리는 모든 파일에 적용한다.
+// [디자인 시안 2026-11-29] 다시 올릴 때의 경고와 실패 까닭을 색 면 대신 왼쪽 세로선으로 바꿨다. 동작과 데이터는 그대로다.
 import { computed, ref, watch } from 'vue'
 import { CircleCheckBig, FileSpreadsheet, FlaskConical, LoaderCircle, TriangleAlert, UploadCloud, X } from 'lucide-vue-next'
 import Modal from '@/components/Modal.vue'
@@ -15,7 +17,9 @@ const props = defineProps({
   kinds: { type: Array, required: true }, // [{ key, name, keywords[], existing?: { fileName, rows, edits } }]. existing 은 이미 올린 파일(없으면 처음 올리는 것)
   hint: { type: String, default: '' }, // 끌어다 놓는 자리 아래의 한 줄
   notes: { type: Array, default: () => [] }, // 안내 글
-  upload: { type: Function, required: true }, // (kindKey, file) => Promise<{ rows }>
+  scopes: { type: Array, default: () => [] }, // 올릴 범위 [{ value('' = 전체), label(단추 글), name(유형 이름. 전체는 '') }]. 비어 있으면 범위를 고르는 줄이 없다
+  initialScope: { type: String, default: '' }, // 창을 열 때 골라져 있는 범위
+  upload: { type: Function, required: true }, // (kindKey, file, scope) => Promise<{ rows, kept?, keptOtherRows? }>
 })
 const emit = defineEmits(['close', 'uploaded'])
 
@@ -24,6 +28,12 @@ const dragging = ref(false)
 const error = ref('')
 const busy = ref(false)
 const jobs = ref(null) // 올리기 시작하면 파일마다 한 줄: { kindName, fileName, state: WAITING | UPLOADING | DONE | FAILED, rows, error }
+
+// 올릴 범위: '' = 전체
+const scope = ref(props.scopes.some((s) => s.value === props.initialScope) ? props.initialScope : '')
+const scopeName = computed(() => props.scopes.find((s) => s.value === scope.value)?.name || '')
+const scopeLabel = computed(() => props.scopes.find((s) => s.value === scope.value)?.label || '')
+const otherNames = computed(() => props.scopes.filter((s) => s.value && s.value !== scope.value).map((s) => s.name).join(' · '))
 
 const squash = (s) => s.replace(/\s+/g, '').toLowerCase()
 const guess = (fileName) => props.kinds.find((k) => k.keywords.some((w) => squash(fileName).includes(squash(w))))?.key || ''
@@ -38,8 +48,18 @@ function pick(list) {
   const fresh = files.filter((f) => /\.xlsx?$/i.test(f.name) && !picked.value.some((x) => x.file.name === f.name && x.file.size === f.size))
   picked.value = [...picked.value, ...fresh.map((file) => ({ file, kind: guess(file.name) }))]
 }
-// 목업 전용: 정보마다 견본 파일 하나씩 넣는다
-const putSamples = () => pick(props.kinds.map((k) => new File(['mock'], `2026_신입_${k.name}.xlsx`)))
+// 목업 전용: 정보마다 견본 파일을 하나씩 넣는다. 고른 범위의 견본만 넣는다(공채만이면 공채 지원자만 든 견본. 2026-11-29 사용자 지시).
+// 파일 이름에 유형을 적어 어느 유형의 견본인지 보이게 한다(가짜 서버는 고른 범위의 견본 줄만 넣는다)
+const sampleFile = (k) => new File(['mock'], `2026_${scopeName.value || '신입'}_${k.name}.xlsx`)
+function putSamples() {
+  error.value = ''
+  const mine = picked.value.filter((x) => !x.sample) // 직접 넣은 파일은 그대로 둔다
+  picked.value = [...mine, ...props.kinds.filter((k) => !mine.some((x) => x.kind === k.key)).map((k) => ({ file: sampleFile(k), kind: k.key, sample: true }))]
+}
+// 범위를 바꾸면 넣어 둔 견본도 그 범위의 견본으로 바꾼다(인턴만을 골랐는데 공채 견본이 남지 않게)
+watch(scope, () => {
+  if (picked.value.some((x) => x.sample)) picked.value = picked.value.map((x) => (x.sample ? { ...x, file: sampleFile(props.kinds.find((k) => k.key === x.kind)) } : x))
+})
 
 const unknown = computed(() => picked.value.filter((x) => !x.kind).length)
 const doubled = computed(() => props.kinds.filter((k) => picked.value.filter((x) => x.kind === k.key).length > 1).map((k) => k.name))
@@ -47,7 +67,8 @@ const missing = computed(() => props.kinds.filter((k) => !picked.value.some((x) 
 // 이미 올린 정보를 다시 올리는 파일: 그 정보 전체가 새 파일로 바뀐다
 const replacing = computed(() => props.kinds.filter((k) => k.existing && picked.value.some((x) => x.kind === k.key)))
 const agreed = ref(false)
-watch(() => replacing.value.map((k) => k.key).join(), () => (agreed.value = false))
+// 바뀌는 것이 달라지면(정보나 범위) 확인을 다시 받는다
+watch(() => `${scope.value}|${replacing.value.map((k) => k.key).join()}`, () => (agreed.value = false))
 const ready = computed(() => picked.value.length > 0 && !unknown.value && !doubled.value.length && (!replacing.value.length || agreed.value))
 const kindName = (key) => props.kinds.find((k) => k.key === key)?.name || ''
 
@@ -61,9 +82,9 @@ async function run() {
   for (let i = 0; i < order.length; i += 1) {
     jobs.value[i].state = 'UPLOADING'
     try {
-      const res = await props.upload(order[i].kind, order[i].file)
+      const res = await props.upload(order[i].kind, order[i].file, scope.value)
       // kept: 면접일이 지나 앞의 내용을 그대로 둔 지원자 수(지원자 정보 파일을 다시 올릴 때. 2026-11-27 사용자 결정)
-      Object.assign(jobs.value[i], { state: 'DONE', rows: res.rows, kept: res.kept || 0 })
+      Object.assign(jobs.value[i], { state: 'DONE', rows: res.rows, kept: res.kept || 0, keptOther: res.keptOtherRows || 0 })
     } catch (e) {
       Object.assign(jobs.value[i], { state: 'FAILED', error: e.message })
     }
@@ -86,18 +107,29 @@ const close = () => !busy.value && emit('close')
   <Modal :title="title" wide @close="close">
     <!-- 1. 파일 고르기 -->
     <div v-if="!jobs" class="space-y-3">
+      <!-- 올릴 범위: 전체 또는 유형 하나. 다시 올릴 때 무엇이 지워지는지가 여기서 갈린다 -->
+      <div v-if="scopes.length" class="space-y-1.5">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[0.88rem]">
+          <span class="font-semibold text-sub">올릴 범위</span>
+          <span class="flex overflow-hidden rounded-md border border-line" role="radiogroup" aria-label="올릴 범위">
+            <button v-for="s in scopes" :key="s.value" type="button" role="radio" :aria-checked="scope === s.value" class="h-8 px-3 font-semibold transition-colors" :class="scope === s.value ? 'bg-brand-soft text-brand-ink' : 'text-sub hover:bg-sunken'" @click="scope = s.value">{{ s.label }}</button>
+          </span>
+        </div>
+        <p v-if="scopeName" class="text-[0.88rem] leading-snug text-sub"><b class="text-ink">{{ scopeName }} 지원자의 줄만 바꿉니다.</b> {{ otherNames }}의 줄은 그대로 둡니다. 파일에서 유형 칸이 빈 줄은 {{ scopeName }} 유형으로 넣고, 다른 유형이 적힌 줄이 있으면 올리지 않습니다.</p>
+        <p v-else class="text-[0.88rem] leading-snug text-sub"><b class="text-ink">파일마다 그 정보의 줄 전체를 바꿉니다.</b> 세 유형이 한 파일에 들어 있을 때 고릅니다. 유형마다 파일이 따로 있으면 유형을 골라 올리세요.</p>
+      </div>
       <!-- (맨 위에 둔다: 파일이 많으면 아래쪽은 스크롤해야 보인다) 다시 올리는 정보: 무엇이 바뀌는지 보여 주고 확인을 받는다 -->
-      <div v-if="replacing.length" class="space-y-2 rounded-md bg-warn-soft px-3 py-2.5 text-[0.9rem] text-warn" role="alert">
-        <p class="flex items-start gap-2 font-semibold"><TriangleAlert :size="16" class="mt-0.5 shrink-0" />이미 올린 정보 {{ replacing.length }}개가 새 파일의 내용으로 통째로 바뀝니다. 새 파일에 없는 줄은 없어집니다.</p>
-        <ul class="space-y-0.5 pl-6">
-          <li v-for="k in replacing" :key="k.key" class="tabular-nums">· <b>{{ k.name }}</b>: 지금 {{ k.existing.rows }}행({{ k.existing.fileName }})<template v-if="k.existing.edits"> · <b>화면에서 고친 {{ k.existing.edits }}번이 사라집니다</b></template></li>
+      <div v-if="replacing.length" class="space-y-2 border-l-2 border-warn pl-3.5 text-[0.9rem] text-warn" role="alert">
+        <p class="flex items-start gap-2 font-semibold"><TriangleAlert :size="16" class="mt-0.5 shrink-0" /><span v-if="scopeName">이미 올린 정보 {{ replacing.length }}개에서 {{ scopeName }} 지원자의 줄이 새 파일의 내용으로 바뀝니다. 새 파일에 없는 {{ scopeName }} 지원자의 줄은 없어집니다. {{ otherNames }}의 줄은 그대로입니다.</span><span v-else>이미 올린 정보 {{ replacing.length }}개가 새 파일의 내용으로 통째로 바뀝니다. 새 파일에 없는 줄은 없어집니다.</span></p>
+        <ul class="space-y-0.5 pl-6 text-sub">
+          <li v-for="k in replacing" :key="k.key" class="tabular-nums">· <b>{{ k.name }}</b>: 지금 <template v-if="scopeName">모든 유형을 합쳐 </template>{{ k.existing.rows }}행({{ k.existing.fileName }})<template v-if="k.existing.edits"> · <b>화면에서 고친 {{ k.existing.edits }}번이 사라집니다</b></template></li>
         </ul>
         <label class="flex cursor-pointer items-center gap-2 pl-6 font-semibold text-ink">
-          <input v-model="agreed" type="checkbox" class="h-4 w-4 accent-[rgb(var(--brand))]" />새 파일이 전체 내용을 담고 있는 것을 확인했습니다
+          <input v-model="agreed" type="checkbox" class="h-4 w-4 accent-[rgb(var(--brand))]" />{{ scopeName ? `새 파일이 ${scopeName} 지원자 모두를 담고 있는 것을 확인했습니다` : '새 파일이 전체 내용을 담고 있는 것을 확인했습니다' }}
         </label>
       </div>
       <label
-        class="flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed px-6 text-center transition"
+        class="flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed px-6 text-center transition-colors"
         :class="[dragging ? 'border-brand bg-sunken' : 'border-line hover:bg-sunken', picked.length ? 'py-5' : 'py-9']"
         @dragover.prevent="dragging = true"
         @dragleave="dragging = false"
@@ -138,6 +170,8 @@ const close = () => !busy.value && emit('close')
       <p v-else-if="!failed" class="flex items-center gap-2 font-semibold text-ok"><CircleCheckBig :size="18" />모든 파일을 올렸습니다.</p>
       <p v-else class="flex items-center gap-2 font-semibold"><TriangleAlert :size="17" class="text-bad" />올리지 못한 파일이 {{ failed }}개 있습니다. 고친 뒤 그 파일만 다시 올리세요.</p>
 
+      <p v-if="scopeName" class="text-[0.88rem] text-sub">올린 범위: <b class="text-ink">{{ scopeLabel }}</b> · {{ otherNames }}의 줄은 바꾸지 않습니다.</p>
+
       <ul class="space-y-2">
         <li v-for="(j, i) in jobs" :key="i" class="overflow-hidden rounded-md border border-line">
           <div class="flex items-center gap-2.5 px-3 py-2">
@@ -149,17 +183,18 @@ const close = () => !busy.value && emit('close')
             <span class="min-w-0 flex-1 truncate text-[0.88rem] text-sub" :title="j.fileName">{{ j.fileName }}</span>
             <span v-if="j.state === 'WAITING'" class="shrink-0 text-[0.82rem] text-faint">기다리는 중</span>
             <span v-else-if="j.state === 'UPLOADING'" class="shrink-0 text-[0.82rem] font-semibold text-brand">올리는 중…</span>
-            <span v-else-if="j.state === 'DONE'" class="shrink-0 text-[0.84rem] tabular-nums text-sub" :title="j.kept ? '면접일이 지난 지원자의 정보는 바꾸지 않습니다' : ''"><b class="text-ok">{{ j.rows }}</b>행 올림<template v-if="j.kept"> · 면접일이 지난 {{ j.kept }}명은 그대로 둠</template></span>
+            <span v-else-if="j.state === 'DONE'" class="shrink-0 text-[0.84rem] tabular-nums text-sub" :title="j.kept ? '면접일이 지난 지원자의 정보는 바꾸지 않습니다' : ''"><template v-if="j.keptOther"><b class="text-ok">{{ Math.max(0, j.rows - j.keptOther) }}</b>행 바꿈 · 전체 {{ j.rows }}행</template><template v-else><b class="text-ok">{{ j.rows }}</b>행 올림</template><template v-if="j.kept"> · 면접일이 지난 {{ j.kept }}명은 그대로 둠</template></span>
             <span v-else class="shrink-0 text-[0.84rem] font-semibold text-bad">올리지 못함</span>
           </div>
-          <p v-if="j.state === 'FAILED'" class="border-t border-line bg-bad-soft/40 px-3 py-2 text-[0.88rem] text-bad">{{ j.error }}</p>
+          <p v-if="j.state === 'DONE' && j.keptOther" class="border-t border-line px-3 py-1.5 text-[0.86rem] tabular-nums text-sub">다른 유형의 {{ j.keptOther }}줄은 그대로 두었습니다.</p>
+          <p v-if="j.state === 'FAILED'" class="border-l-2 border-t border-l-bad border-t-line px-3 py-2 text-[0.88rem] text-bad">{{ j.error }}</p>
         </li>
       </ul>
     </div>
 
     <template #footer>
       <template v-if="!jobs">
-        <button v-if="isMock" type="button" class="btn btn-ghost mr-auto" title="목업 전용: 정보마다 견본 파일을 하나씩 넣습니다" @click="putSamples"><FlaskConical :size="15" />견본 파일 넣기</button>
+        <button v-if="isMock" type="button" class="btn btn-ghost mr-auto" :title="scopeName ? `목업 전용: ${scopeName} 지원자만 든 견본 파일을 정보마다 하나씩 넣습니다` : '목업 전용: 세 유형이 모두 든 견본 파일을 정보마다 하나씩 넣습니다'" @click="putSamples"><FlaskConical :size="15" />{{ scopeName ? `${scopeName} 견본 파일 넣기` : '견본 파일 넣기' }}</button>
         <button type="button" class="btn" @click="close">취소</button>
         <button type="button" class="btn btn-primary" :disabled="!ready" @click="run">{{ picked.length ? `${picked.length}개 파일 올리기` : '올리기' }}</button>
       </template>

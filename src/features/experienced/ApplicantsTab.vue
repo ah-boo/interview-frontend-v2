@@ -6,6 +6,7 @@
 // 질문은 화면에서 만들지 않는다. 정해진 때에 도는 자동 작업이 한꺼번에 만들고, 이 화면은 결과만 본다. 신입 탭과 같은 부품을 쓴다.
 // 첨부파일(2026-11-27 사용자 요청): 채용 시스템은 원본(워드 · PPT · PDF · 이미지 등)을 넘겨주고 우리 시스템이 글자를 뽑는다. 순서는 가져오기 → 추출 → 사전 리포트 → 질문이다. 목록의 "첨부파일" 칸에서 제대로 뽑혔는지 보고,
 //   확인이 필요한 지원자를 한꺼번에 다시 추출한다. 파일마다 뽑힌 글을 읽고 다시 추출하는 것은 지원자 팝업의 "첨부파일"에서 한다. 신입에는 없다(엑셀로 올린다).
+// [디자인 시안 2026-11-29] 위쪽 숫자 줄을 둘로 나눴다: 확인이 필요한 수만 크게(빨간 왼쪽 세로선) 두고 그 옆에 그것을 고치는 단추를 붙였다. 나머지 숫자는 작은 한 줄로 낮췄다. 확인이 필요한 지원자의 줄에는 왼쪽 세로선을 그었다. 동작과 데이터는 그대로다.
 import { computed, onMounted, ref, watch } from 'vue'
 import { ChevronRight, CircleCheckBig, CircleOff, DatabaseZap, Lock, RefreshCw, ScanText, Users } from 'lucide-vue-next'
 import ExperiencedHead from './ExperiencedHead.vue'
@@ -14,7 +15,6 @@ import EmptyState from '@/components/EmptyState.vue'
 import SearchBox from '@/components/SearchBox.vue'
 import FilterTabs from '@/components/FilterTabs.vue'
 import Pager from '@/components/Pager.vue'
-import StatStrip from '@/components/StatStrip.vue'
 import QuestionResultBadges from '@/components/QuestionResultBadges.vue'
 import QuestionStatusCard from '@/components/QuestionStatusCard.vue'
 import ApplicantQuestionDialog from '@/components/ApplicantQuestionDialog.vue'
@@ -99,14 +99,15 @@ const educationOf = (a) => (a.finalEducation ? `${a.finalEducation.level}${a.fin
 // 지원자마다 가져온 정보: [이름, 줄 수]
 const infoOf = (a) => [['학력', a.counts.education], ['근무', a.counts.work], ['연구', a.counts.research], ['어학 · 자격', a.counts.certificate], ['활동', a.counts.activity], ['첨부', a.counts.attachment]]
 
+// 위쪽의 작은 숫자 줄: 손볼 것이 아닌 숫자. 확인이 필요한 수는 그 왼쪽에 따로 크게 보여 준다
 const stats = computed(() => [
   { label: '지원자', value: summary.value?.total ?? 0, unit: '명' },
   { label: '질문 정상', value: summary.value?.ok ?? 0, unit: '명' },
-  { label: '질문 확인 필요', value: summary.value?.check ?? 0, unit: '명', tone: summary.value?.check ? 'text-bad' : '' },
-  { label: '첨부파일 확인 필요', value: attachmentSummary.value?.check ?? 0, unit: '명', tone: attachmentSummary.value?.check ? 'text-bad' : '' },
   ...(summary.value?.running ? [{ label: '질문 만드는 중', value: summary.value.running, unit: '명', tone: 'text-brand' }] : []),
   ...(attachmentSummary.value?.running ? [{ label: '첨부파일 추출 중', value: attachmentSummary.value.running, unit: '명', tone: 'text-brand' }] : []),
 ])
+// 이 줄의 지원자에게 손볼 것이 있는가(질문이나 첨부파일). 줄의 왼쪽 세로선에 쓴다
+const needsCheck = (a) => a.questionState === 'CHECK' || !!a.attachments?.check
 // 확인이 필요한 면접 종류의 까닭(첫 번째 것)
 const reasonOf = (a) => a.questions.find((x) => x.check)?.reason || ''
 // 정보 가운데 줄이 있는 것의 수와 없는 것의 이름
@@ -121,17 +122,38 @@ const infoSummary = (a) => {
   <div class="space-y-4">
     <ExperiencedHead tab="applicants">
       <template #actions>
-        <div class="flex flex-wrap items-center justify-end gap-2">
-        <button v-if="summary?.check" type="button" class="btn" :disabled="busy" title="질문이 정상적으로 만들어지지 않은 지원자 모두의 질문을 다시 만듭니다" @click="regenerateCheck"><RefreshCw :size="16" />질문 {{ summary.check }}명 다시 만들기</button>
-        <button v-if="attachmentSummary?.check" type="button" class="btn" :disabled="busy" title="첨부파일의 글자가 제대로 추출되지 않은 지원자 모두의 첨부파일을 다시 추출합니다" @click="reextractCheck"><ScanText :size="16" />첨부파일 {{ attachmentSummary.check }}명 다시 추출</button>
         <button class="btn" :class="{ 'btn-primary': loaded && !total }" :disabled="!sync || syncing" @click="runSync">
           <RefreshCw :size="16" :class="{ 'animate-spin': syncing }" />{{ syncing ? '가져오는 중…' : '지원자 정보 가져오기' }}
         </button>
-        </div>
       </template>
     </ExperiencedHead>
 
-    <StatStrip v-if="total" :items="stats" />
+    <!-- 손볼 것(확인 필요)만 크게, 그것을 고치는 단추를 바로 옆에. 나머지 숫자는 오른쪽의 작은 한 줄 -->
+    <div v-if="total" class="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+      <div v-if="summary?.check || attachmentSummary?.check" class="flex flex-wrap items-end gap-x-10 gap-y-3 border-l-2 border-bad pl-3.5">
+        <div v-if="summary?.check" class="flex items-end gap-3">
+          <div>
+            <p class="text-[0.78rem] font-semibold text-faint">질문 확인 필요</p>
+            <p class="text-[1.6rem] font-bold leading-tight tabular-nums tracking-[-0.02em] text-bad">{{ summary.check }}명</p>
+          </div>
+          <button type="button" class="btn btn-sm" :disabled="busy" title="질문이 정상적으로 만들어지지 않은 지원자 모두의 질문을 다시 만듭니다" @click="regenerateCheck"><RefreshCw :size="15" />질문 {{ summary.check }}명 다시 만들기</button>
+        </div>
+        <div v-if="attachmentSummary?.check" class="flex items-end gap-3">
+          <div>
+            <p class="text-[0.78rem] font-semibold text-faint">첨부파일 확인 필요</p>
+            <p class="text-[1.6rem] font-bold leading-tight tabular-nums tracking-[-0.02em] text-bad">{{ attachmentSummary.check }}명</p>
+          </div>
+          <button type="button" class="btn btn-sm" :disabled="busy" title="첨부파일의 글자가 제대로 추출되지 않은 지원자 모두의 첨부파일을 다시 추출합니다" @click="reextractCheck"><ScanText :size="15" />첨부파일 {{ attachmentSummary.check }}명 다시 추출</button>
+        </div>
+      </div>
+      <p v-else-if="summary" class="flex items-center gap-2 border-l-2 border-ok pl-3.5 text-[0.95rem]"><CircleCheckBig :size="17" class="shrink-0 text-ok" />확인이 필요한 지원자가 없습니다</p>
+      <dl class="ml-auto flex flex-wrap gap-y-1">
+        <div v-for="s in stats" :key="s.label" class="flex items-baseline gap-1.5 border-l border-line px-4 first:border-0 first:pl-0 last:pr-0">
+          <dt class="text-[0.86rem] text-sub">{{ s.label }}</dt>
+          <dd class="text-[1.05rem] font-bold tabular-nums" :class="s.tone || ''">{{ s.value }}{{ s.unit }}</dd>
+        </div>
+      </dl>
+    </div>
 
     <!-- 목록의 열이 넓어 화면이 1400px보다 좁으면 오른쪽 카드를 목록 아래로 내린다(좁은 칸에서 표가 찌그러지지 않게) -->
     <div class="grid items-start gap-4 min-[1400px]:grid-cols-[minmax(0,1fr)_380px]">
@@ -139,7 +161,7 @@ const infoSummary = (a) => {
         <div class="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
           <SearchBox v-model="q" placeholder="이름 또는 지원자ID" style="width: 170px" />
           <FilterTabs v-model="type" :options="TYPE_TABS" label="유형" />
-          <button type="button" class="btn btn-sm" :aria-pressed="onlyCheck" :class="onlyCheck ? 'border-brand text-brand' : ''" :disabled="!checkCount && !onlyCheck" title="질문이나 첨부파일에 확인이 필요한 지원자만 봅니다" @click="onlyCheck = !onlyCheck">확인 필요만<span v-if="checkCount" class="tabular-nums">{{ checkCount }}</span></button>
+          <button type="button" class="btn btn-sm" :aria-pressed="onlyCheck" :class="onlyCheck ? 'border-ink bg-sunken' : ''" :disabled="!checkCount && !onlyCheck" title="질문이나 첨부파일에 확인이 필요한 지원자만 봅니다" @click="onlyCheck = !onlyCheck">확인 필요만<span v-if="checkCount" class="tabular-nums text-bad">{{ checkCount }}</span></button>
           <span class="ml-auto pr-1 text-[0.88rem] tabular-nums text-faint">{{ list.total }}명</span>
         </div>
 
@@ -147,7 +169,7 @@ const infoSummary = (a) => {
           <table class="w-full">
             <thead>
               <tr class="border-b border-line">
-                <th class="th w-[128px] whitespace-nowrap">지원자</th>
+                <th class="th w-[128px] whitespace-nowrap border-l-2 border-transparent">지원자</th>
                 <th class="th w-[140px] whitespace-nowrap">유형 · 지원부서</th>
                 <th class="th w-[136px] whitespace-nowrap">학력 · 대표 경력</th>
                 <th class="th w-[88px] whitespace-nowrap">가져온 정보</th>
@@ -158,7 +180,8 @@ const infoSummary = (a) => {
             </thead>
             <tbody>
               <tr v-for="a in list.items" :key="a.applicantId" class="row-line cursor-pointer" tabindex="0" :title="a.closed ? `${closedTip(a)}. 눌러서 사전 리포트와 면접 질문, 첨부파일 보기` : '눌러서 사전 리포트와 면접 질문, 첨부파일 보기'" @click="open(a)" @keydown.enter="open(a)">
-                <td class="td">
+                <!-- 손볼 것이 있는 지원자는 왼쪽 세로선으로 표시한다(무엇인지는 첨부파일 · 질문 칸의 배지가 말한다) -->
+                <td class="td border-l-2" :class="needsCheck(a) ? 'border-bad' : 'border-transparent'">
                   <span class="flex items-center gap-1 whitespace-nowrap font-semibold">{{ a.name }}<Lock v-if="a.closed" :size="12" class="shrink-0 text-faint" :aria-label="closedTip(a)" /></span>
                   <span class="block whitespace-nowrap text-[0.84rem] tabular-nums text-faint">{{ a.applicantId }}</span>
                 </td>

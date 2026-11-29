@@ -3,9 +3,9 @@
 // 보기만 한다. 고치는 것은 "목록" 보기에서 한다. 칸이나 "확인할 것"의 줄을 누르면 목록 보기에서 그 조가 열린다.
 // 위: 오늘과 확인할 것의 숫자 / 가운데: 표 / 아래: 확인할 것(지나지 않은 날만), 조가 없는 지원자.
 // 조가 없는 지원자의 수는 화면 맨 위 숫자 줄에 있어 여기 숫자 줄에는 두지 않는다.
+// [디자인 시안 2026-11-29] 둘째 숫자 줄을 작은 한 줄로 낮추고, 표의 칸은 색 면 대신 왼쪽 세로선과 까닭 글로 확인할 조를 알린다(준비된 조는 점 없이 조용히). 아래 두 목록은 카드 대신 제목 아래 가는 선으로 나누고, 되풀이되는 날짜는 첫 줄에만 적는다. 동작과 데이터는 그대로다.
 import { computed } from 'vue'
 import { Lock, TriangleAlert, UserX } from 'lucide-vue-next'
-import StatStrip from '@/components/StatStrip.vue'
 import { md, todayYmd } from '@/lib/format.js'
 
 const props = defineProps({
@@ -33,16 +33,25 @@ const stats = computed(() => [
   { label: '남은 면접일', value: props.days.filter((d) => d.date && d.date >= today).length, unit: '일' },
   { label: '확인할 것', value: todo.value.length, unit: '건', tone: todo.value.length ? 'text-bad' : '' },
 ])
-const BG = { ok: '', warn: 'bg-warn-soft', bad: 'bg-bad-soft' }
-const DOT = { ok: 'bg-ok', warn: 'bg-warn', bad: 'bg-bad' }
+// 칸의 왼쪽 세로선과 까닭 글의 색(색 이름을 글자로 조립하면 Tailwind가 클래스를 만들지 못한다)
+const LINE = { ok: 'border-l-transparent', warn: 'border-l-warn', bad: 'border-l-bad' }
+const TEXT = { ok: 'text-faint', warn: 'text-warn', bad: 'text-bad' }
 </script>
 
 <template>
   <div class="space-y-4 p-4">
-    <StatStrip :items="stats" />
+    <!-- 숫자는 한 줄로 낮춘다(화면 맨 위에 이미 숫자 줄이 있다) -->
+    <dl class="flex flex-wrap gap-y-1">
+      <div v-for="s in stats" :key="s.label" class="flex items-baseline gap-1.5 border-l border-line px-4 first:border-0 first:pl-0">
+        <dt class="text-[0.86rem] text-sub">{{ s.label }}</dt>
+        <dd class="text-[1.05rem] font-bold tabular-nums" :class="s.tone || ''">{{ s.value }}{{ s.unit }}</dd>
+      </div>
+    </dl>
 
+    <!-- 날이 많아 칸이 좁아지면(칸마다 150px 아래) 표 안에서만 옆으로 민다 -->
     <div class="overflow-x-auto rounded-lg border border-line">
-      <table class="w-full border-collapse text-[0.88rem]">
+      <table class="w-full table-fixed border-collapse text-[0.88rem]" :style="{ minWidth: `${52 + days.length * 150}px` }">
+        <colgroup><col class="w-[52px]" /><col v-for="d in days" :key="d.date" /></colgroup>
         <thead>
           <tr>
             <th class="th w-[52px] border-b border-line bg-sunken text-center">조</th>
@@ -62,16 +71,15 @@ const DOT = { ok: 'bg-ok', warn: 'bg-warn', bad: 'bg-bad' }
               <button
                 v-if="cell(d, n)"
                 type="button"
-                class="w-full rounded-md px-1.5 py-1 text-left transition-colors hover:bg-sunken"
-                :class="[BG[check(cell(d, n)).tone], d.groups[0]?.locked ? 'opacity-60' : '']"
-                :title="`${cell(d, n).groupCode} 조 · ${check(cell(d, n)).label} · 면접위원 ${cell(d, n).interviewers.map((m) => m.name).join(', ') || '없음'} · 눌러서 목록 보기에서 열기`"
+                class="block w-full border-l-2 px-1.5 py-1 text-left hover:bg-sunken"
+                :class="[LINE[check(cell(d, n)).tone], d.groups[0]?.locked ? 'opacity-60' : '']"
+                :title="`${cell(d, n).groupCode} 조 · ${check(cell(d, n)).label} · 지원자 ${cell(d, n).applicants.length}명 · 면접위원 ${cell(d, n).interviewers.map((m) => m.name).join(', ') || '없음'} · 눌러서 목록 보기에서 열기`"
                 @click="emit('open', d.date, cell(d, n).groupCode)"
               >
-                <span class="flex items-center gap-1.5">
-                  <span class="h-1.5 w-1.5 shrink-0 rounded-full" :class="DOT[check(cell(d, n)).tone]" />
-                  <span class="font-bold tabular-nums">{{ cell(d, n).groupCode }}</span>
-                </span>
-                <span class="block whitespace-nowrap text-[0.74rem] tabular-nums tracking-[-0.02em] text-faint">지원자 {{ cell(d, n).applicants.length }} · 면접위원 {{ cell(d, n).interviewers.length }}</span>
+                <span class="block font-bold tabular-nums">{{ cell(d, n).groupCode }}</span>
+                <!-- 준비된 조는 숫자만 조용히, 확인이 필요한 조는 그 까닭을 글로 -->
+                <span v-if="check(cell(d, n)).tone === 'ok'" class="block truncate text-[0.76rem] tabular-nums tracking-[-0.02em] text-faint">지원자 {{ cell(d, n).applicants.length }} · 면접위원 {{ cell(d, n).interviewers.length }}</span>
+                <span v-else class="block truncate text-[0.78rem] font-semibold tabular-nums tracking-[-0.02em]" :class="TEXT[check(cell(d, n)).tone]">{{ check(cell(d, n)).label }}</span>
               </button>
             </td>
           </tr>
@@ -79,43 +87,44 @@ const DOT = { ok: 'bg-ok', warn: 'bg-warn', bad: 'bg-bad' }
       </table>
     </div>
     <p class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.8rem] text-faint">
-      <span class="flex items-center gap-1.5"><span class="h-1.5 w-1.5 rounded-full bg-ok" />준비됨</span>
-      <span class="flex items-center gap-1.5"><span class="h-1.5 w-1.5 rounded-full bg-warn" />확인 필요(지원자 없음, 목록에 없는 지원자, 같은 날 두 조에 든 면접위원)</span>
-      <span class="flex items-center gap-1.5"><span class="h-1.5 w-1.5 rounded-full bg-bad" />면접위원 없음</span>
+      <span class="flex items-center gap-1.5"><span class="h-3 w-0.5 bg-warn" />확인 필요(지원자 없음, 목록에 없는 지원자, 같은 날 두 조에 든 면접위원)</span>
+      <span class="flex items-center gap-1.5"><span class="h-3 w-0.5 bg-bad" />면접위원 없음</span>
+      <span>세로선이 없는 칸은 준비된 조입니다.</span>
       <span class="flex items-center gap-1.5"><Lock :size="12" />면접일이 지난 날</span>
       <span>칸을 누르면 목록 보기에서 그 조가 열립니다. 이 보기에서는 고치지 않습니다.</span>
     </p>
 
     <div class="grid items-start gap-4 lg:grid-cols-2">
-      <section class="rounded-lg border border-line">
-        <h3 class="flex items-center gap-2 border-b border-line px-3 py-2.5 text-[0.93rem] font-bold"><TriangleAlert :size="16" class="text-warn" />확인할 것 <span class="font-semibold tabular-nums text-faint">{{ todo.length }}건</span></h3>
+      <section>
+        <h3 class="h-sec flex items-center gap-2 border-b border-line px-2 pb-2"><TriangleAlert :size="16" :class="todo.length ? 'text-warn' : 'text-faint'" />확인할 것 <span class="font-semibold tabular-nums text-faint">{{ todo.length }}건</span></h3>
         <ul v-if="todo.length">
-          <li v-for="x in todo" :key="x.code" class="row-line">
-            <button type="button" class="flex w-full items-center gap-3 px-3 py-2 text-left" @click="emit('open', x.date, x.code)">
-              <span class="w-[88px] shrink-0 tabular-nums text-sub">{{ x.date ? md(x.date) : '면접일 없음' }}</span>
+          <li v-for="(x, i) in todo" :key="x.code" class="row-line">
+            <button type="button" class="flex w-full items-center gap-3 px-2 py-2 text-left" :aria-label="`${x.date ? md(x.date) : '면접일 없음'} ${x.code} 조: ${x.text}. 목록 보기에서 열기`" @click="emit('open', x.date, x.code)">
+              <!-- 같은 날짜가 줄마다 되풀이되지 않게 그날의 첫 줄에만 적는다 -->
+              <span class="w-[88px] shrink-0 font-semibold tabular-nums" :class="i && todo[i - 1].date === x.date ? 'invisible' : ''">{{ x.date ? md(x.date) : '면접일 없음' }}</span>
               <span class="w-[48px] shrink-0 font-bold tabular-nums">{{ x.code }} 조</span>
               <span class="min-w-0 flex-1 text-[0.9rem]" :class="x.tone === 'bad' ? 'text-bad' : 'text-warn'">{{ x.text }}</span>
               <span class="shrink-0 text-[0.84rem] font-semibold text-brand">열기</span>
             </button>
           </li>
         </ul>
-        <p v-else class="px-3 py-4 text-[0.9rem] text-sub">앞으로 남은 면접일에 확인할 것이 없습니다.</p>
+        <p v-else class="px-2 py-4 text-[0.9rem] text-sub">앞으로 남은 면접일에 확인할 것이 없습니다.</p>
       </section>
 
-      <section class="rounded-lg border border-line">
-        <h3 class="flex items-center gap-2 border-b border-line px-3 py-2.5 text-[0.93rem] font-bold">
+      <section>
+        <h3 class="h-sec flex items-center gap-2 border-b border-line px-2 pb-2">
           <UserX :size="16" :class="unassigned.length ? 'text-warn' : 'text-faint'" />조가 없는 지원자 <span class="font-semibold tabular-nums text-faint">{{ unassigned.length }}명</span>
           <button v-if="unassigned.length" type="button" class="ml-auto text-[0.84rem] font-semibold text-brand hover:underline" @click="emit('unassigned')">모두 보기</button>
         </h3>
         <ul v-if="unassigned.length">
-          <li v-for="a in unassigned.slice(0, 6)" :key="a.applicantNo" class="row-line flex items-baseline gap-3 px-3 py-2">
+          <li v-for="a in unassigned.slice(0, 6)" :key="a.applicantNo" class="row-line flex items-baseline gap-3 px-2 py-2">
             <span class="shrink-0 font-semibold">{{ a.name }}</span>
             <span class="shrink-0 text-[0.84rem] tabular-nums text-faint">{{ a.applicantNo }}</span>
             <span class="min-w-0 flex-1 truncate text-[0.84rem] text-sub">{{ a.jobCategory }} · {{ a.applyDivision }}</span>
           </li>
-          <li v-if="unassigned.length > 6" class="px-3 py-2 text-[0.84rem] text-faint">그 밖의 {{ unassigned.length - 6 }}명</li>
+          <li v-if="unassigned.length > 6" class="px-2 py-2 text-[0.84rem] text-faint">그 밖의 {{ unassigned.length - 6 }}명</li>
         </ul>
-        <p v-else class="px-3 py-4 text-[0.9rem] text-sub">모든 지원자가 조에 들어 있습니다.</p>
+        <p v-else class="px-2 py-4 text-[0.9rem] text-sub">모든 지원자가 조에 들어 있습니다.</p>
       </section>
     </div>
   </div>

@@ -3,6 +3,7 @@
 // 정상으로 만들어진 질문만 받는다(지원자 × 면접 종류 단위). 한 줄에 질문 하나. 범위는 전체 또는 면접일 하루. 사전 리포트는 넣지 않는다.
 // 모양은 면접 일정의 "엑셀 내려받기" 팝업(ScheduleExportDialog.vue)과 같다. 고를 때마다 받을 양과 빠지는 양을 서버에서 다시 센다.
 // 목업은 서버에서 줄을 받아 화면에서 엑셀 파일로 만든다(lib/xlsx-lite.js). 실제로는 서버가 만든 파일을 받는다.
+// [디자인 시안 2026-11-29] 고른 범위의 표시를 옅게(bg-brand-soft/40) 맞췄다. 동작과 데이터는 그대로다.
 import { computed, onMounted, ref, watch } from 'vue'
 import { Download, Info, TriangleAlert } from 'lucide-vue-next'
 import Modal from '@/components/Modal.vue'
@@ -79,11 +80,11 @@ async function run() {
       <div>
         <p class="label mb-1">범위</p>
         <div class="space-y-1.5" role="radiogroup" aria-label="범위">
-          <label class="flex cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2.5" :class="scope === 'ALL' ? 'border-brand bg-brand-soft' : 'border-line'">
+          <label class="flex cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2.5" :class="scope === 'ALL' ? 'border-brand bg-brand-soft/40' : 'border-line'">
             <input v-model="scope" type="radio" value="ALL" class="h-4 w-4 accent-[rgb(var(--brand))]" />
             <span class="font-semibold">전체</span><span class="text-[0.88rem] text-sub">면접 일정이 없는 지원자도 들어갑니다</span>
           </label>
-          <label class="flex flex-wrap items-center gap-2.5 rounded-md border px-3 py-2.5" :class="[scope === 'DAY' ? 'border-brand bg-brand-soft' : 'border-line', days.length ? 'cursor-pointer' : 'text-faint']">
+          <label class="flex flex-wrap items-center gap-2.5 rounded-md border px-3 py-2.5" :class="[scope === 'DAY' ? 'border-brand bg-brand-soft/40' : 'border-line', days.length ? 'cursor-pointer' : 'text-faint']">
             <input v-model="scope" type="radio" value="DAY" class="h-4 w-4 accent-[rgb(var(--brand))]" :disabled="!days.length" />
             <span class="font-semibold">면접일 하루</span>
             <select v-if="days.length" v-model="day" class="input h-8 w-[190px] text-[0.9rem]" aria-label="면접일" @change="scope = 'DAY'">

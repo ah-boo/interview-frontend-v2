@@ -5,7 +5,7 @@ import vue from '@vitejs/plugin-vue'
 // 목업 빌드(npm run build:mockup): 스크립트·스타일·글꼴을 HTML 한 파일에 넣어 저장소 맨 위에 둔다.
 // 서버 없이 파일을 더블클릭해 열 수 있어야 하므로 바깥 파일을 하나도 참조하지 않는다.
 // 개발팀 interview-frontend 의 vite.config.js 와 같은 방식이다(주차별 목업 부분만 뺐다).
-const MOCKUP_FILE = 'dsinterview-mockup-v2.html'
+const MOCKUP_FILE = 'dsinterview-mockup-design.html'
 
 function singleFile(fileName) {
   return {
@@ -40,7 +40,8 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [vue(), demo && singleFile(MOCKUP_FILE)],
     resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
-    server: { port: 5173 },
+    // 이 작업 폴더의 node_modules 는 interview-frontend-v2 의 것을 이어 쓴다. 개발 서버가 그 폴더의 글꼴 파일을 내줄 수 있게 한다
+    server: { port: 5173, fs: { allow: ['..'] } },
     ...(demo && {
       base: './',
       publicDir: false,

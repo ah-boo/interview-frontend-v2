@@ -11,6 +11,7 @@
 //   - 현황판(ScheduleBoard.vue): 면접일 × 조 번호의 표로 전체를. 보기만 한다.
 // 조가 없는 지원자(지원자 목록에는 있는데 어느 조에도 없다)는 날짜 띠 끝의 "조 없음"에서 따로 보고, 거기서 조에 넣을 수 있다.
 // 전체 또는 하루를 올리는 양식과 같은 엑셀로 내려받을 수 있다(ScheduleExportDialog.vue).
+// [디자인 시안 2026-11-29] 위쪽 숫자에서 확인이 필요한 두 가지(확인 필요한 조, 조가 없는 지원자)만 크게 두고 나머지는 작은 한 줄로 낮췄다. 조 목록의 확인 필요한 조에는 까닭을 글로 적고, 고른 조는 왼쪽 세로선으로 표시한다. 날짜 띠에 오늘을 적었다. 동작과 데이터는 그대로다.
 // 끌어다 놓아 고치기, 조의 날짜 바꾸기, 조 만들기 · 지우기, "다음 문제로"는 넣지 않았다.
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -19,6 +20,7 @@ import NewGradHead from './NewGradHead.vue'
 import ExcelUploadDialog from './ExcelUploadDialog.vue'
 import GroupEditor from './GroupEditor.vue'
 import ScheduleCards from './ScheduleCards.vue'
+import ScheduleCardsFolded from './ScheduleCardsFolded.vue'
 import ScheduleBoard from './ScheduleBoard.vue'
 import ScheduleExportDialog from './ScheduleExportDialog.vue'
 import LegacyRoomPlan from './legacy/LegacyRoomPlan.vue'
@@ -26,7 +28,6 @@ import LegacyCalendar from './legacy/LegacyCalendar.vue'
 import { createLegacyStore } from './legacy/legacy-store.js'
 import EmptyState from '@/components/EmptyState.vue'
 import SearchBox from '@/components/SearchBox.vue'
-import StatStrip from '@/components/StatStrip.vue'
 import { newGradApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
 import { md, mdhm, todayYmd } from '@/lib/format.js'
@@ -53,6 +54,14 @@ const LEGACY = { rooms: LegacyRoomPlan, calendar: LegacyCalendar }
 const plan = computed(() => (Object.hasOwn(LEGACY, route.query.plan) ? String(route.query.plan) : ''))
 // 이전 화면은 지금의 일정을 이전 모양으로 바꾼 것을 본다. 일정을 다시 읽으면 새로 만든다(이전 화면에서 고친 것은 버린다)
 const legacyStore = computed(() => createLegacyStore(data.value, todayYmd()))
+// [시안] 카드 보기의 두 안: 1안은 조마다 지원자 명단을 펼쳐 둔다, 2안은 명단을 접어 조가 한 화면에 다 들어오게 한다.
+// 의견을 받으려고 둘 다 두었다(2026-11-29 사용자 지시). 주소의 card 값으로 고르므로 주소를 그대로 보내면 같은 안이 열린다. 정해지면 하나만 남긴다
+const CARD_PLANS = [
+  { key: '1', label: '1안', hint: '조마다 지원자 명단을 펼쳐 둡니다' },
+  { key: '2', label: '2안', hint: '명단을 접어 하루의 조가 한 화면에 들어옵니다. 조를 누르면 명단이 펼쳐집니다' },
+]
+const cardPlan = computed(() => (route.query.card === '2' ? '2' : '1'))
+const setCardPlan = (k) => router.replace({ query: { ...route.query, card: k === '1' ? undefined : k } })
 const setView = (v) => router.replace({ query: { ...route.query, view: v === 'list' ? undefined : v } })
 
 const KEYWORDS = { APPLICANT: ['지원자'], INTERVIEWER: ['면접위원', '평가위원', '면접관', '위원'] }
@@ -83,8 +92,6 @@ function checkOf(g) {
   return { label: '준비됨', tone: 'ok' }
 }
 const isOk = (g) => checkOf(g).tone === 'ok'
-// 점의 색(색 이름을 글자로 조립하면 Tailwind가 클래스를 만들지 못한다)
-const DOT = { ok: 'bg-ok', warn: 'bg-warn', bad: 'bg-bad' }
 
 async function reload() {
   try {
@@ -113,9 +120,19 @@ const stats = computed(() => {
     { label: '조', value: s.groups, unit: '개' },
     { label: '지원자', value: s.applicants, unit: '명' },
     { label: '면접위원', value: s.interviewers, unit: '명' },
-    { label: '확인 필요', value: problems.value, unit: '개 조', tone: problems.value ? 'text-bad' : '' },
-    { label: '조가 없는 지원자', value: unassigned.value.length, unit: '명', tone: unassigned.value.length ? 'text-warn' : '' },
   ]
+})
+// 숫자 줄에서 크게 보이는 것: 확인이 필요한 두 가지. 0이면 흐리게 보인다
+const alerts = computed(() => [
+  { label: '확인 필요', value: problems.value, unit: '개 조', line: 'border-bad', text: 'text-bad' },
+  { label: '조가 없는 지원자', value: unassigned.value.length, unit: '명', line: 'border-warn', text: 'text-warn' },
+])
+const today = todayYmd()
+// 조의 보통 인원(가장 흔한 지원자 수). 이것과 다른 조에만 인원을 적는다(거의 모든 조가 같아 숫자가 정보가 되지 못한다)
+const usual = computed(() => {
+  const count = new Map()
+  days.value.forEach((d) => d.groups.forEach((g) => count.set(g.applicants.length, (count.get(g.applicants.length) || 0) + 1)))
+  return [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0
 })
 
 // 날짜 띠: 면접일마다 하나. 평가위원조의 글자(A, B …)와 그날 확인할 조의 수를 함께 보여 준다
@@ -220,7 +237,7 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
     </NewGradHead>
 
     <template v-if="plan">
-      <p class="flex gap-2 rounded-md bg-sunken px-4 py-2.5 text-[0.86rem] leading-snug text-sub">
+      <p class="flex gap-2 border-l-2 border-warn pl-3.5 text-[0.86rem] leading-snug text-sub">
         <TriangleAlert :size="15" class="mt-0.5 shrink-0 text-warn" />
         <span>이전에 만든 화면입니다(비교용). 지금 올라와 있는 일정을 이전 화면의 모양으로 바꿔 보여 줍니다. 조 하나를 임원 방과 직무 방으로 나눴고, 호실과 면접 시각은 지금 데이터에 없어 임의로 붙였습니다. 여기서 고친 것은 저장되지 않습니다.</span>
       </p>
@@ -228,7 +245,19 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
       <component :is="LEGACY[plan]" v-else :store="legacyStore" />
     </template>
 
-    <StatStrip v-if="!plan && stats.length" :items="stats" />
+    <!-- 숫자 줄: 먼저 알아야 하는 것은 "확인할 곳이 있는가"다. 확인할 것이 있을 때만 그것을 크게 그리고, 0 이면 작은 한 줄에 적는다 -->
+    <div v-if="!plan && stats.length" class="flex flex-wrap items-end gap-x-8 gap-y-2">
+      <div v-for="x in alerts.filter((a) => a.value)" :key="x.label" class="border-l-2 pl-3.5" :class="x.value ? x.line : 'border-line'">
+        <p class="text-[0.86rem] font-semibold" :class="x.value ? x.text : 'text-sub'">{{ x.label }}</p>
+        <p class="text-[1.6rem] font-bold leading-tight tabular-nums tracking-[-0.02em]" :class="x.value ? '' : 'text-faint'">{{ x.value }}<span class="text-[1.05rem]">{{ x.unit }}</span></p>
+      </div>
+      <dl class="flex flex-wrap gap-y-1 pb-1">
+        <div v-for="s in [...stats, ...alerts.filter((a) => !a.value)]" :key="s.label" class="flex items-baseline gap-1.5 border-l border-line px-4 first:border-0 first:pl-0">
+          <dt class="text-[0.86rem] text-sub">{{ s.label }}</dt>
+          <dd class="text-[1.05rem] font-bold tabular-nums">{{ s.value }}{{ s.unit }}</dd>
+        </div>
+      </dl>
+    </div>
 
     <section v-if="!plan" class="card min-w-0">
       <!-- 올린 파일 한 줄 + 보기 바꾸기 -->
@@ -243,7 +272,7 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
         <span v-if="data.summary?.unknownApplicants" class="flex items-center gap-1.5 text-warn"><TriangleAlert :size="15" />지원자 목록에 없는 접수번호 {{ data.summary.unknownApplicants }}명</span>
         <span v-if="edited" class="whitespace-nowrap text-sub" title="일정 파일을 올린 뒤 이 화면에서 고친 횟수입니다"><span class="font-semibold">화면에서 고침</span> <span class="tabular-nums">{{ edited.edits }}번 · {{ mdhm(edited.editedAt) }} · {{ edited.editedBy }}</span></span>
         <span v-if="days.length" class="ml-auto flex items-center gap-0.5 rounded-md bg-sunken p-1" role="radiogroup" aria-label="보기">
-          <button v-for="v in VIEWS" :key="v.key" type="button" role="radio" :aria-checked="view === v.key" class="flex h-7 items-center gap-1.5 rounded px-2.5 text-[0.86rem] font-semibold transition" :class="view === v.key ? 'bg-surface text-ink shadow-card' : 'text-sub hover:text-ink'" @click="setView(v.key)"><component :is="v.icon" :size="14" />{{ v.label }}</button>
+          <button v-for="v in VIEWS" :key="v.key" type="button" role="radio" :aria-checked="view === v.key" class="flex h-7 items-center gap-1.5 rounded border px-2.5 text-[0.86rem] font-semibold transition-colors" :class="view === v.key ? 'border-line bg-surface text-ink' : 'border-transparent text-sub hover:text-ink'" @click="setView(v.key)"><component :is="v.icon" :size="14" />{{ v.label }}</button>
         </span>
       </div>
 
@@ -253,13 +282,13 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
 
         <template v-else>
           <!-- 날짜 띠. 끝에 "조 없음"(조가 없는 지원자가 있을 때) -->
-          <div class="flex flex-wrap items-center gap-1.5 border-b border-line px-3 py-2.5" role="tablist" aria-label="면접일">
+          <div class="flex items-center gap-1.5 overflow-x-auto border-b border-line px-3 py-2.5" role="tablist" aria-label="면접일">
             <button
               v-for="d in days"
               :key="d.date || 'none'"
               type="button"
-              class="btn btn-sm gap-1.5"
-              :class="!noGroup && d.date === date ? 'border-brand text-brand' : ''"
+              class="btn btn-sm shrink-0 gap-1.5"
+              :class="!noGroup && d.date === date ? 'border-brand bg-brand-soft/40 text-brand' : ''"
               role="tab"
               :aria-selected="!noGroup && d.date === date"
               :title="d.groups[0]?.locked ? '면접일이 지나 고칠 수 없습니다' : ''"
@@ -267,11 +296,11 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
             >
               <Lock v-if="d.groups[0]?.locked" :size="13" class="text-faint" aria-label="지난 면접일" />
               <span class="tabular-nums">{{ d.date ? md(d.date) : '면접일 없음' }}</span>
+              <span v-if="d.date === today" class="text-[0.8rem] font-bold">오늘</span>
               <span class="font-normal">· {{ d.letters }}조</span>
               <span v-if="d.problems" class="badge tone-warn">확인 {{ d.problems }}</span>
-              <span v-else class="h-1.5 w-1.5 rounded-full bg-ok" title="모두 준비됨" />
             </button>
-            <button v-if="unassigned.length" type="button" class="btn btn-sm gap-1.5" :class="noGroup ? 'border-brand text-brand' : ''" role="tab" :aria-selected="noGroup" title="지원자 목록에는 있는데 어느 조에도 들어 있지 않은 지원자" @click="noGroup = true">
+            <button v-if="unassigned.length" type="button" class="btn btn-sm shrink-0 gap-1.5" :class="noGroup ? 'border-brand bg-brand-soft/40 text-brand' : ''" role="tab" :aria-selected="noGroup" title="지원자 목록에는 있는데 어느 조에도 들어 있지 않은 지원자" @click="noGroup = true">
               <UserX :size="14" class="text-warn" />조 없음<span class="badge tone-warn tabular-nums">{{ unassigned.length }}명</span>
             </button>
           </div>
@@ -311,7 +340,17 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
           </div>
 
           <!-- 카드: 고른 날의 조를 카드로(보기만) -->
-          <ScheduleCards v-else-if="view === 'cards'" :groups="day?.groups || []" :check="checkOf" :dup-codes="dupCodes" @open="(c) => openGroup(date, c)" />
+          <template v-else-if="view === 'cards'">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line px-4 py-2 text-[0.86rem]">
+              <span class="font-semibold text-faint">카드 시안</span>
+              <span class="flex overflow-hidden rounded-md border border-line" role="radiogroup" aria-label="카드 시안">
+                <button v-for="p in CARD_PLANS" :key="p.key" type="button" role="radio" :aria-checked="cardPlan === p.key" class="h-8 px-3 font-semibold transition-colors" :class="cardPlan === p.key ? 'bg-brand-soft text-brand-ink' : 'text-sub hover:bg-sunken'" :title="p.hint" @click="setCardPlan(p.key)">{{ p.label }}</button>
+              </span>
+              <span class="text-sub">{{ CARD_PLANS.find((p) => p.key === cardPlan).hint }}</span>
+            </div>
+            <ScheduleCards v-if="cardPlan === '1'" :groups="day?.groups || []" :check="checkOf" :dup-codes="dupCodes" @open="(c) => openGroup(date, c)" />
+            <ScheduleCardsFolded v-else :usual="usual" :groups="day?.groups || []" :check="checkOf" :dup-codes="dupCodes" @open="(c) => openGroup(date, c)" />
+          </template>
 
           <!-- 목록: 왼쪽 조 목록 → 오른쪽 고른 조. 여기서 바로 고친다 -->
           <div v-else class="grid lg:grid-cols-[290px_minmax(0,1fr)]">
@@ -324,14 +363,17 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
                     <li v-for="g in s.groups" :key="g.groupCode">
                       <button
                         type="button"
-                        class="flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-sunken/70"
-                        :class="g.groupCode === code ? 'bg-sunken' : ''"
+                        class="flex w-full items-center gap-2.5 border-l-2 py-2 pl-2.5 pr-3 text-left"
+                        :class="g.groupCode === code ? 'border-l-brand bg-brand-soft/40' : 'border-l-transparent hover:bg-sunken/70'"
                         :aria-current="g.groupCode === code ? 'true' : undefined"
+                        :title="`${g.groupCode} 조 · ${checkOf(g).label} · 지원자 ${g.applicants.length}명 · 면접위원 ${g.interviewers.length}명`"
                         @click="code = g.groupCode"
                       >
-                        <span class="h-1.5 w-1.5 shrink-0 rounded-full" :class="DOT[checkOf(g).tone]" />
                         <span class="w-10 shrink-0 font-bold tabular-nums">{{ g.groupCode }}</span>
-                        <span class="min-w-0 flex-1 truncate text-[0.84rem] tabular-nums text-faint">지원자 {{ g.applicants.length }} · 면접위원 {{ g.interviewers.length }}</span>
+                        <!-- 준비된 조는 면접위원 이름만 조용히(인원은 보통과 다를 때만), 확인이 필요한 조는 그 까닭을 글로 -->
+                        <span v-if="isOk(g)" class="min-w-0 flex-1 truncate text-[0.86rem] text-sub">{{ g.interviewers.map((m) => m.name).join(', ') }}</span>
+                        <span v-else class="min-w-0 flex-1 truncate text-[0.86rem] font-semibold tabular-nums" :class="checkOf(g).tone === 'bad' ? 'text-bad' : 'text-warn'">{{ checkOf(g).label }}</span>
+                        <span v-if="g.applicants.length !== usual" class="shrink-0 text-[0.82rem] font-semibold tabular-nums text-sub">{{ g.applicants.length }}명</span>
                       </button>
                     </li>
                   </ul>
@@ -359,7 +401,6 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
                   <p class="mb-1 flex items-center gap-2 text-[0.86rem] font-semibold text-sub"><UserCheck :size="15" />면접위원 {{ group.interviewers.length }}명</p>
                   <ul v-if="group.interviewers.length">
                     <li v-for="m in group.interviewers" :key="m.employeeNo" class="row-line flex items-center gap-3 py-2">
-                      <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sunken text-[0.86rem] font-bold text-sub">{{ m.name.slice(0, 1) }}</span>
                       <span class="min-w-0 flex-1">
                         <span class="flex flex-wrap items-baseline gap-2"><span class="font-semibold">{{ m.name }}</span><span class="text-[0.84rem] tabular-nums text-faint">{{ m.employeeNo }}</span></span>
                         <span class="block truncate text-[0.84rem] text-sub">{{ m.department }}<template v-if="m.knoxId"> · Knox {{ m.knoxId }}</template></span>

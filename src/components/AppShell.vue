@@ -52,7 +52,7 @@ async function logout() {
           v-for="item in nav"
           :key="item.label"
           :to="item.to"
-          class="flex w-[64px] flex-col items-center gap-1 rounded-md py-2 text-[0.74rem] font-semibold transition"
+          class="flex w-[64px] flex-col items-center gap-1 rounded-md py-2 text-[0.76rem] font-semibold transition-colors"
           :class="active(item) ? 'bg-surface text-brand shadow-[0_0_0_1px_rgb(var(--line))]' : 'text-sub hover:bg-sunken hover:text-ink'"
           :aria-current="active(item) ? 'page' : undefined"
         >

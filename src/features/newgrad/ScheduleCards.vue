@@ -2,6 +2,7 @@
 // 신입 > 면접 일정의 "카드" 보기: 고른 면접일의 조를 카드로 늘어놓아 하루 전체를 한 화면에서 본다(2026-11-27 사용자 결정).
 // 보기만 한다. 고치는 것은 "목록" 보기에서 한다. 카드의 "목록에서 열기"를 누르면 목록 보기에서 그 조가 열린다.
 // 카드마다: 조 이름, 확인 배지, 면접위원 이름들(같은 날 다른 조에도 든 사람은 주황), 지원자(순번 · 이름 · 직군).
+// [디자인 시안 2026-11-29] 면접위원 이름을 배지 묶음에서 쉼표로 이은 글로 바꿨다(같은 날 다른 조에도 든 사람만 주황 글자). 동작과 데이터는 그대로다.
 import { ArrowRight, Lock, TriangleAlert, UserCheck, Users } from 'lucide-vue-next'
 
 defineProps({
@@ -25,8 +26,8 @@ const BORDER = { ok: 'border-line', warn: 'border-warn/50', bad: 'border-bad/50'
       <div class="flex-1 space-y-2.5 px-3 py-2.5">
         <div>
           <p class="mb-1 flex items-center gap-1.5 text-[0.8rem] font-semibold text-faint"><UserCheck :size="14" />면접위원 {{ g.interviewers.length }}명</p>
-          <p v-if="g.interviewers.length" class="flex flex-wrap gap-1.5">
-            <span v-for="m in g.interviewers" :key="m.employeeNo" class="badge" :class="dupCodes(g, m).length ? 'tone-warn' : ''" :title="`${m.employeeNo} · ${m.department}${dupCodes(g, m).length ? ` · 같은 날 ${dupCodes(g, m).join(', ')} 조에도 있음` : ''}`">{{ m.name }}</span>
+          <p v-if="g.interviewers.length" class="text-[0.9rem] leading-snug">
+            <template v-for="(m, i) in g.interviewers" :key="m.employeeNo"><span v-if="i" class="text-faint">, </span><span class="whitespace-nowrap" :class="dupCodes(g, m).length ? 'font-semibold text-warn' : ''" :title="`${m.employeeNo} · ${m.department}${dupCodes(g, m).length ? ` · 같은 날 ${dupCodes(g, m).join(', ')} 조에도 있음` : ''}`">{{ m.name }}</span></template>
           </p>
           <p v-else class="text-[0.88rem] text-bad">면접위원이 없습니다</p>
           <p v-if="g.interviewers.some((m) => dupCodes(g, m).length)" class="mt-1 flex items-center gap-1 text-[0.8rem] text-warn"><TriangleAlert :size="13" />같은 날 다른 조에도 든 면접위원이 있습니다</p>
