@@ -47,7 +47,7 @@ const submit = () => !props.busy && emit('submit', { personaId: picked.value, re
       <div>
         <p class="label mb-1">다시 만드는 이유 <span class="font-medium">(선택)</span></p>
         <div class="flex flex-wrap gap-1.5" aria-label="다시 만드는 이유">
-          <button v-for="x in REASONS" :key="x.key" type="button" :aria-pressed="reasons.includes(x.key)" :disabled="busy" class="h-8 rounded-full border px-3 text-[0.88rem] transition-colors" :class="reasons.includes(x.key) ? 'border-brand bg-brand-soft font-semibold text-brand-ink' : 'border-line hover:bg-sunken'" @click="toggle(x.key)">{{ x.label }}</button>
+          <button v-for="x in REASONS" :key="x.key" type="button" :aria-pressed="reasons.includes(x.key)" :disabled="busy" class="h-8 rounded-md border px-3 text-[0.88rem] transition-colors" :class="reasons.includes(x.key) ? 'border-brand bg-brand-soft font-semibold text-brand-ink' : 'border-line hover:bg-sunken'" @click="toggle(x.key)">{{ x.label }}</button>
         </div>
         <label class="label mb-1 mt-3 block" for="regen-note">직접 쓰기 <span class="font-medium">(선택)</span></label>
         <textarea id="regen-note" v-model="note" rows="2" class="input" maxlength="200" :disabled="busy" placeholder="예: 프로젝트에서 본인이 맡은 역할을 더 구체적으로 묻고 싶습니다." />

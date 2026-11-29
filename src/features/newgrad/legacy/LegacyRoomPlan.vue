@@ -373,7 +373,7 @@ function openUnassigned() {
             <p v-if="!room.candidates.length" class="py-6 text-center text-[0.9rem] text-sub">이 방에 지원자가 없습니다.</p>
             <ol v-else>
               <li v-for="(c, i) in room.candidates" :key="c.interviewId" class="group/row row-line flex items-center gap-2.5 py-1.5 pr-1 transition-colors hover:bg-sunken/60">
-                <span class="w-6 shrink-0 text-right text-[1.02rem] font-bold tabular-nums text-faint group-hover/row:text-brand">{{ c.orderNo }}</span>
+                <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sunken text-[0.86rem] font-bold tabular-nums text-sub">{{ c.orderNo }}</span>
                 <span class="min-w-0 flex-1">
                   <span class="block truncate font-semibold">{{ c.candidate.name }}</span>
                   <span class="block truncate text-[0.8rem] text-faint">{{ c.candidate.jobTitle }} · {{ c.candidate.applicantNo }}</span>

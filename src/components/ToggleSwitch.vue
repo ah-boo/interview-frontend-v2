@@ -16,6 +16,6 @@ const emit = defineEmits(['update:modelValue'])
     :disabled="disabled"
     @click="emit('update:modelValue', !modelValue)"
   >
-    <span class="absolute top-0.5 h-4 w-4 rounded-full bg-surface shadow-card transition-all" :class="modelValue ? 'left-[18px]' : 'left-0.5'" />
+    <span class="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-surface shadow-card transition-transform" :class="modelValue ? 'translate-x-4' : ''" />
   </button>
 </template>

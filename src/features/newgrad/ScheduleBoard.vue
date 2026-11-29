@@ -71,7 +71,7 @@ const DOT = { ok: 'bg-ok', warn: 'bg-warn', bad: 'bg-bad' }
                   <span class="h-1.5 w-1.5 shrink-0 rounded-full" :class="DOT[check(cell(d, n)).tone]" />
                   <span class="font-bold tabular-nums">{{ cell(d, n).groupCode }}</span>
                 </span>
-                <span class="block whitespace-nowrap text-[0.74rem] tabular-nums tracking-[-0.02em] text-faint">지원자 {{ cell(d, n).applicants.length }} · 면접위원 {{ cell(d, n).interviewers.length }}</span>
+                <span class="block whitespace-nowrap text-[0.76rem] tabular-nums tracking-[-0.02em] text-faint">지원자 {{ cell(d, n).applicants.length }} · 면접위원 {{ cell(d, n).interviewers.length }}</span>
               </button>
             </td>
           </tr>

@@ -364,7 +364,7 @@ async function closeFloat() {
             >
               <MicOff v-if="mic.muted.value || !mic.active.value" :size="15" /><Mic v-else :size="15" />
               <span class="flex h-3.5 w-14 items-end gap-[2px]" aria-hidden="true">
-                <span v-for="n in 10" :key="n" class="w-1 rounded-sm transition-all" :class="mic.level.value * 10 >= n ? 'bg-ok' : 'bg-line'" :style="{ height: `${30 + n * 7}%` }" />
+                <span v-for="n in 10" :key="n" class="w-1 rounded-sm transition-[height,background-color]" :class="mic.level.value * 10 >= n ? 'bg-ok' : 'bg-line'" :style="{ height: `${30 + n * 7}%` }" />
               </span>
             </button>
             <span v-else class="badge tone-neutral" :title="audioFree ? '마이크를 맡은 단말이 없습니다' : '다른 면접위원의 노트북이 마이크를 맡고 있습니다'">듣기 전용</span>
@@ -497,7 +497,7 @@ async function closeFloat() {
           <AudioLines :size="15" class="shrink-0 text-faint" />
           <template v-if="lastHeard">
             <span v-if="lastHeard.partial" class="flex shrink-0 gap-0.5"><span v-for="n in 3" :key="n" class="h-1.5 w-1.5 animate-dot rounded-full bg-brand" :style="{ animationDelay: `${n * 0.18}s` }" /></span>
-            <span v-else class="badge h-[20px] shrink-0 px-2 text-[0.74rem]" :class="`tone-${toneOf(SPEAKER, lastHeard.speaker || 'UNKNOWN')}`">{{ labelOf(SPEAKER, lastHeard.speaker, labelOf(SPEAKER, 'UNKNOWN')) }}</span>
+            <span v-else class="badge h-[20px] shrink-0 px-2 text-[0.76rem]" :class="`tone-${toneOf(SPEAKER, lastHeard.speaker || 'UNKNOWN')}`">{{ labelOf(SPEAKER, lastHeard.speaker, labelOf(SPEAKER, 'UNKNOWN')) }}</span>
             <span class="min-w-0 flex-1 truncate text-[0.9rem]" :class="lastHeard.partial ? 'text-faint' : 'text-sub'">{{ lastHeard.text }}</span>
           </template>
           <span v-else class="min-w-0 flex-1 truncate text-[0.88rem] text-faint">말을 시작하면 여기에 방금 들은 말이 한 줄로 나옵니다</span>

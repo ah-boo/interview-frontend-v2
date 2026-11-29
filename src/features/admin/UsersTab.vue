@@ -173,7 +173,7 @@ async function create() {
               <span class="flex items-center gap-3">
                 <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-sunken text-[0.9rem] font-bold text-sub">{{ initials(u.name) }}</span>
                 <span class="min-w-0">
-                  <span class="block whitespace-nowrap font-semibold">{{ u.name }}<span v-if="u.me" class="ml-1.5 rounded border border-line px-1 text-[0.74rem] font-semibold text-faint">나</span></span>
+                  <span class="block whitespace-nowrap font-semibold">{{ u.name }}<span v-if="u.me" class="ml-1.5 rounded border border-line px-1 text-[0.76rem] font-semibold text-faint">나</span></span>
                   <span class="block whitespace-nowrap text-[0.84rem] tabular-nums text-faint">{{ u.employeeNo }}<template v-if="sourceText(u.grant)"> · {{ sourceText(u.grant) }}</template></span>
                 </span>
               </span>
