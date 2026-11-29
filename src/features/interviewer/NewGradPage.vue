@@ -9,10 +9,12 @@
 //   - 일정은 관리자가 올린 두 파일(지원자 일정, 면접위원)에서 온다. 면접위원 파일의 사번이 로그인한 사람과 같은 조만 나온다.
 // "조 면접 입장"과 지원자 줄을 누르면 조 면접 화면(GroupRoomPage.vue)으로 간다. 면접 진행(질문 창 띄우기)은 그 화면에서 한다.
 // API는 명세에 없는 제안이다(api/index.js 의 myApi.newGradGroups).
+// 2026-11-29 사용자 지시: 목록을 읽지 못했으면 "맡은 신입 면접이 없습니다" 대신 읽지 못했다는 것과 "다시 읽기"를 보여 준다.
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowRight, CalendarClock, DoorOpen, Users } from 'lucide-vue-next'
 import EmptyState from '@/components/EmptyState.vue'
+import LoadFailed from '@/components/LoadFailed.vue'
 import { myApi } from '@/api/index.js'
 import { useAuth } from '@/stores/auth.js'
 import { useUi } from '@/stores/ui.js'
@@ -23,6 +25,7 @@ const ui = useUi()
 const router = useRouter()
 const groups = ref([])
 const loading = ref(true)
+const failed = ref(false) // 목록을 읽지 못했다
 const picked = ref(null) // 보고 있는 조의 평가위원조 코드
 
 const today = todayYmd()
@@ -30,18 +33,22 @@ const dayLabel = (d) => (d ? md(`${d}T00:00:00`) : '날짜 없음')
 const isPast = (g) => !!g.date && g.date < today
 const isToday = (g) => g.date === today
 
-onMounted(async () => {
+async function load() {
+  loading.value = true
+  failed.value = false
   try {
     groups.value = (await myApi.newGradGroups()).items
     // 처음에는 오늘이나 가장 가까운 앞날의 조를 고른다. 모두 지났으면 마지막 조
     const next = groups.value.find((g) => !isPast(g)) || groups.value[groups.value.length - 1]
     picked.value = next?.groupCode || null
   } catch (e) {
+    failed.value = true
     ui.fail(e)
   } finally {
     loading.value = false
   }
-})
+}
+onMounted(load)
 
 const g = computed(() => groups.value.find((x) => x.groupCode === picked.value) || null)
 const stats = computed(() => [
@@ -77,6 +84,9 @@ const open = (applicantNo) => router.push({ name: 'group-room', params: { code: 
     </header>
 
     <div v-if="loading" class="space-y-2"><div v-for="n in 4" :key="n" class="h-14 animate-pulse rounded-md bg-sunken" /></div>
+    <section v-else-if="failed" class="card">
+      <LoadFailed title="맡은 신입 면접을 불러오지 못했습니다" @retry="load" />
+    </section>
     <section v-else-if="!groups.length" class="card">
       <EmptyState title="맡은 신입 면접이 없습니다" hint="관리자가 신입 면접 일정 파일을 올리면, 내가 평가위원으로 들어 있는 조가 여기에 보입니다.">
         <template #icon><CalendarClock :size="22" /></template>

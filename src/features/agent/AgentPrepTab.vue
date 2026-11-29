@@ -6,17 +6,22 @@
 //   오른쪽 열 맨 위의 카드에서 정하고 "저장"으로 세 값을 함께 저장한다. 저장한 뒤에 만드는 질문부터 쓰인다.
 //   기본 페르소나: 면접위원이 자기 화면에서 따로 고르지 않으면 이 페르소나의 말투로 보인다(면접위원이 고르면 그 사람 화면에서만 바뀐다).
 //   면접 중 실시간 꼬리 질문의 개수는 꼬리 질문 추천 탭에서 정한다(여기는 미리 붙이는 예상 꼬리 질문이다).
+// 2026-11-29 사용자 지시: 저장하지 않은 값(질문 생성 설정, 공통 금지 질문)이 있을 때 탭을 바꾸거나 나가려 하면 먼저 묻는다(lib/unsaved.js).
+//   질문 유형을 고친 뒤 다시 읽을 때도 고치던 두 값은 그대로 둔다. 읽지 못했으면 뼈대 대신 "다시 읽기"를 보여 준다.
 import { computed, ref, watch } from 'vue'
 import { ChevronDown, ChevronRight, ChevronUp, ListChecks, Plus, TriangleAlert } from 'lucide-vue-next'
 import AgentHead from './AgentHead.vue'
 import QuestionTypeDialog from './QuestionTypeDialog.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import LoadFailed from '@/components/LoadFailed.vue'
+import UnsavedDialog from '@/components/UnsavedDialog.vue'
 import NumberStepper from '@/components/NumberStepper.vue'
 import { sourceName } from './applicant-sources.js'
 import { agentApi, personaApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
 import { CONDITION_MODE, agentLabel, labelOf } from '@/lib/labels.js'
 import { ymd } from '@/lib/format.js'
+import { useUnsavedGuard } from '@/lib/unsaved.js'
 
 const props = defineProps({ agent: { type: Object, default: null } })
 const emit = defineEmits(['changed'])
@@ -34,20 +39,29 @@ const fill = () => {
 const ban = ref('')
 const busy = ref(false)
 const dialog = ref(null) // { id: 질문 유형 id 또는 null(추가) }
+const failed = ref(false) // 질문 유형과 설정을 읽지 못했다
 
-async function load() {
+// keep: 고치던 값(질문 생성 설정, 공통 금지 질문)을 버리지 않고 목록만 다시 읽는다(질문 유형을 고친 뒤, 순서 바꾸기에 실패한 뒤)
+async function load({ keep = false } = {}) {
   if (!props.agent) return
+  failed.value = false
+  const draft = keep && data.value ? { form: { ...form.value }, ban: ban.value } : null
   try {
     const [d, p] = await Promise.all([agentApi.questionTypes(props.agent.id), personaApi.list()])
     data.value = d
     personas.value = p.items.filter((x) => x.enabled)
     ban.value = data.value.ban || ''
     fill()
+    if (draft) {
+      form.value = draft.form
+      ban.value = draft.ban
+    }
   } catch (e) {
+    failed.value = true
     ui.fail(e)
   }
 }
-watch(() => props.agent?.id, load, { immediate: true })
+watch(() => props.agent?.id, () => load(), { immediate: true })
 
 const items = computed(() => data.value?.items || [])
 const enabledCount = computed(() => items.value.filter((x) => x.enabled).length)
@@ -61,6 +75,13 @@ const settingLine = computed(() => {
   const s = setting.value
   if (!s) return ''
   return `지원자 한 명에게 질문 최대 ${s.maxQuestions}개, ${s.maxFollowUps ? `질문마다 예상 꼬리 질문 최대 ${s.maxFollowUps}개` : '예상 꼬리 질문은 만들지 않음'}`
+})
+// 저장하지 않은 값이 있으면 탭 바꾸기 · 나가기 전에 묻는다. "버리기"를 누르면 두 값을 저장된 값으로 되돌린 뒤 그 일을 한다
+const guard = useUnsavedGuard(computed(() => settingDirty.value || banDirty.value), {
+  reset: () => {
+    fill()
+    ban.value = data.value?.ban || ''
+  },
 })
 async function saveSetting() {
   settingBusy.value = true
@@ -89,7 +110,7 @@ async function move(i, dir) {
     emit('changed')
   } catch (e) {
     ui.fail(e)
-    load()
+    load({ keep: true })
   }
 }
 
@@ -109,20 +130,21 @@ async function saveBan() {
 
 function saved() {
   dialog.value = null
-  load()
+  load({ keep: true })
   emit('changed')
 }
 </script>
 
 <template>
   <div class="space-y-4">
-    <AgentHead :agent="agent" tab="prep" @changed="emit('changed')">
+    <AgentHead :agent="agent" tab="prep" :unsaved="guard" @changed="emit('changed')">
       <template #actions>
         <button class="btn btn-primary" :disabled="!data" @click="dialog = { id: null }"><Plus :size="16" />질문 유형 추가</button>
       </template>
     </AgentHead>
 
-    <div v-if="!data" class="space-y-2"><div v-for="n in 3" :key="n" class="h-14 animate-pulse rounded-md bg-sunken" /></div>
+    <section v-if="failed && !data" class="card"><LoadFailed title="질문 유형과 설정을 불러오지 못했습니다" @retry="load()" /></section>
+    <div v-else-if="!data" class="space-y-2"><div v-for="n in 3" :key="n" class="h-14 animate-pulse rounded-md bg-sunken" /></div>
     <template v-else>
       <div class="grid items-start gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <section class="min-w-0">
@@ -232,5 +254,6 @@ function saved() {
     </template>
 
     <QuestionTypeDialog v-if="dialog" :key="String(dialog.id)" :agent="agent" :items="items" :edit-id="dialog.id" @close="dialog = null" @saved="saved" />
+    <UnsavedDialog :guard="guard" message="저장하지 않은 질문 생성 설정이나 공통 금지 질문이 있습니다. 버리면 고치던 내용이 사라집니다." />
   </div>
 </template>

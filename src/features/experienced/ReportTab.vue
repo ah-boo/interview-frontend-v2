@@ -5,6 +5,7 @@
 // 가져온 곳: 기존 목업(interview-mockup-2026-w53.html)의 채용 시즌 상세 > 면접 평가 탭의 구성(숫자 줄, 왼쪽 목록, 오른쪽 설명 카드, 줄을 누르면 팝업).
 // 바꾼 것: 종합 등급 · 평가 완료/대기를 빼고 AI 리포트 · 메일 발송 · 상태로 바꿈. 한 줄이 지원자 한 명이 아니라 끝난 면접 한 건이다.
 // API는 명세에 없는 제안이다(api/index.js 의 experiencedApi.reports).
+// 2026-11-29 사용자 지시: 읽지 못했으면 빈 카드 대신 읽지 못했다는 것과 "다시 읽기"를 보여 준다.
 // [디자인 시안 2026-11-29] 위쪽에는 확인이 필요한 건수만 크게(빨간 왼쪽 세로선) 두고 나머지 숫자는 작은 한 줄로 낮췄다(리포트 · 메일은 "끝난 것 / 만들 것"으로). 목록은 AI 리포트 → 메일 발송을 화살표로 이어 진행을 보이고, 확인이 필요한 줄에 왼쪽 세로선을 그었다. 동작과 데이터는 그대로다.
 import { computed, onMounted, ref, watch } from 'vue'
 import { ArrowRight, ChevronRight, CircleCheckBig, CircleOff, FileText, RefreshCw, TriangleAlert, Workflow } from 'lucide-vue-next'
@@ -12,6 +13,7 @@ import ExperiencedHead from './ExperiencedHead.vue'
 import ReportDialog from './ReportDialog.vue'
 import CardHead from '@/components/CardHead.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import LoadFailed from '@/components/LoadFailed.vue'
 import FilterTabs from '@/components/FilterTabs.vue'
 import Pager from '@/components/Pager.vue'
 import SearchBox from '@/components/SearchBox.vue'
@@ -30,6 +32,7 @@ const state = ref('')
 const page = ref(0)
 const SIZE = 50
 const opened = ref(null) // 상세 팝업에 띄운 면접 id
+const failed = ref(false) // 목록을 읽지 못했다
 
 const STATE_TABS = [{ value: '', label: '전체' }, ...['CHECK', 'RUNNING', 'DONE'].map((value) => ({ value, label: labelOf(REPORT_STATE, value) }))]
 
@@ -39,13 +42,19 @@ async function load() {
   const my = ++listSeq
   const r = await experiencedApi.reports({ q: q.value.trim(), state: state.value, page: page.value, size: SIZE })
   if (my === listSeq) list.value = r
+  failed.value = false
 }
-onMounted(() => load().catch((e) => ui.fail(e)))
+const read = () =>
+  load().catch((e) => {
+    failed.value = true
+    ui.fail(e)
+  })
+onMounted(read)
 watch([q, state], () => {
   page.value = 0
-  load().catch((e) => ui.fail(e))
+  read()
 })
-watch(page, () => load().catch((e) => ui.fail(e)))
+watch(page, read)
 // 처리 중인 작업이 있으면 5초마다 다시 읽는다(실패 → 다시 시도 → 완료가 저절로 바뀐다)
 usePolling(load, { interval: 5000, when: () => (list.value?.counts.running || 0) > 0 })
 
@@ -97,10 +106,12 @@ const reportNote = (r) => {
         <div class="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
           <SearchBox v-model="q" placeholder="이름 또는 지원자ID" />
           <FilterTabs v-model="state" :options="STATE_TABS" label="상태" />
-          <span class="ml-auto pr-1 text-[0.88rem] tabular-nums text-faint">{{ list?.total ?? 0 }}건</span>
+          <span v-if="!failed" class="ml-auto pr-1 text-[0.88rem] tabular-nums text-faint">{{ list?.total ?? 0 }}건</span>
         </div>
 
-        <template v-if="list?.items.length">
+        <!-- 읽지 못했으면 빈 카드나 "없습니다"가 아니라 읽지 못했다고 적는다 -->
+        <LoadFailed v-if="failed" title="면접 평가 목록을 불러오지 못했습니다" @retry="read" />
+        <template v-else-if="list?.items.length">
           <table class="w-full">
             <thead>
               <tr class="border-b border-line">

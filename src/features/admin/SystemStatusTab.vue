@@ -6,12 +6,15 @@
 //          "보고서" → "리포트", "면접관" → "면접위원".
 // [디자인 시안 2026-11-29] 맨 위에 "지금 문제가 있는가"를 두었다: 멈춤 · 지연 · 평소보다 긴 기다림이 있으면 크게(왼쪽 세로선, 무엇이 왜인지 한 줄씩), 정상이면 조용한 한 줄. 카드는 선과 여백으로 나눈 구역으로 바꾸고 대기열을 1366px 에서도 옆에 두었다. 동작과 데이터는 그대로다.
 // API 명세 2.13(api/index.js 의 systemApi).
+// 2026-11-29 사용자 지시: (1) 상태를 읽지 못했으면 뼈대가 끝없이 도는 대신 읽지 못했다는 것과 "다시 읽기"를 보여 준다.
+//   (2) 분석 작업 대기열의 대기 수는 0이 아니면 주황색이다(시안이 뺀 색을 되돌렸다. 2026-11-27 결정).
 // [2026-11-29 사용자 지시] "저녁 자동 생성" 칸: 신입의 질문을 밤에 만드는 일이 켜져 있는지, 지난(또는 이번) 시간대에 몇 건을 만들었고 몇 건이 남았는지.
 //   예약해 둔 "모두 다시 만들기"도 여기에 같이 보인다. 이 칸은 1분마다 다시 읽는다(남은 수를 세는 일이 가볍지 않다).
 import { computed, onMounted, ref } from 'vue'
 import { TriangleAlert } from 'lucide-vue-next'
 import AdminHead from './AdminHead.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import LoadFailed from '@/components/LoadFailed.vue'
 import SystemStatusPanel from '@/components/SystemStatusPanel.vue'
 import { modelApi, newGradApi, systemApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
@@ -24,11 +27,18 @@ const status = ref(null)
 // 연결은 "정상"이어도 붙어 있는 것이 가짜 모델일 수 있다(개발용). AI 모델 탭이 읽는 값(GET /admin/models)으로 알린다.
 // 이 값을 읽지 못해도 상태 화면은 그대로 보여 준다
 const fakeModels = ref(false)
+const failed = ref(false) // 상태를 읽지 못했다(10초마다 다시 읽다가 읽히면 풀린다)
 async function load() {
   status.value = await systemApi.status()
+  failed.value = false
   fakeModels.value = await modelApi.get().then((m) => (m.items || []).some((x) => x.fake), () => false)
 }
-onMounted(() => load().catch((e) => ui.fail(e)))
+const read = () =>
+  load().catch((e) => {
+    failed.value = true
+    ui.fail(e)
+  })
+onMounted(read)
 usePolling(load, { interval: 10000 })
 
 // ---- 저녁 자동 생성: 이 칸을 읽지 못해도 나머지 화면은 그대로 보여 준다 ----
@@ -86,7 +96,8 @@ const md = (iso) => {
   <div class="space-y-5">
     <AdminHead tab="system" />
 
-    <div v-if="!status" class="space-y-2"><div v-for="n in 4" :key="n" class="h-16 animate-pulse rounded-md bg-sunken" /></div>
+    <section v-if="failed && !status" class="card"><LoadFailed title="시스템 상태를 불러오지 못했습니다" hint="10초마다 다시 읽습니다. 바로 읽으려면 다시 읽기를 눌러 주세요." @retry="read" /></section>
+    <div v-else-if="!status" class="space-y-2"><div v-for="n in 4" :key="n" class="h-16 animate-pulse rounded-md bg-sunken" /></div>
     <template v-else>
       <!-- 지금 문제가 있는가: 문제가 있을 때만 크게, 정상이면 조용한 한 줄 -->
       <section v-if="troubled.length || slowWaits.length" class="border-y border-line py-4" role="status">
@@ -151,7 +162,7 @@ const md = (iso) => {
           <tbody>
             <tr v-for="q in status.queue" :key="q.key" class="border-b border-line">
               <td class="td pl-0">{{ q.label }}</td>
-              <td class="td text-right font-semibold tabular-nums" :class="q.waiting ? '' : 'text-faint'">{{ q.waiting }}</td>
+              <td class="td text-right font-semibold tabular-nums" :class="q.waiting ? 'text-warn' : 'text-faint'">{{ q.waiting }}</td>
               <td class="td pr-0 text-right tabular-nums" :class="q.running ? '' : 'text-faint'">{{ q.running }}</td>
             </tr>
           </tbody>

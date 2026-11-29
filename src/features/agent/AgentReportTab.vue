@@ -6,14 +6,18 @@
 //    리포트 항목은 AI 리포트를 나눠 정리하는 기준으로만 쓴다.
 //  - 면접 AI 사용 여부가 N이면 이 탭이 숨겨진다(AI 리포트를 만들지 않는다. 2026-11-27).
 //  - 면접자 · 면접관 → 지원자 · 면접위원
+// 2026-11-29 사용자 지시: 저장하지 않은 값이 있을 때 탭을 바꾸거나 나가거나 설정을 가져오려 하면 먼저 묻는다(lib/unsaved.js). 읽지 못했으면 뼈대 대신 "다시 읽기"를 보여 준다.
 import { computed, ref, watch } from 'vue'
 import { Plus, Trash2 } from 'lucide-vue-next'
 import AgentHead from './AgentHead.vue'
 import CopySettingsCard from './CopySettingsCard.vue'
+import LoadFailed from '@/components/LoadFailed.vue'
+import UnsavedDialog from '@/components/UnsavedDialog.vue'
 import { agentApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
 import { agentLabel } from '@/lib/labels.js'
 import { ymd } from '@/lib/format.js'
+import { useUnsavedGuard } from '@/lib/unsaved.js'
 
 const props = defineProps({ agent: { type: Object, default: null } })
 const emit = defineEmits(['changed'])
@@ -22,6 +26,7 @@ const ui = useUi()
 const form = ref(null) // { items[{ name, description }], include{ good, bad, quote, unknown }, prompt, updatedAt, updatedBy }
 const saved = ref('')
 const busy = ref(false)
+const failed = ref(false) // 리포트 기준을 읽지 못했다
 
 const INCLUDE = [
   { key: 'good', label: '잘 드러난 부분', help: '리포트 항목에서 잘 드러난 점을 씁니다.' },
@@ -32,10 +37,12 @@ const INCLUDE = [
 
 async function load() {
   if (!props.agent) return
+  failed.value = false
   try {
     form.value = await agentApi.report(props.agent.id)
     saved.value = JSON.stringify(form.value)
   } catch (e) {
+    failed.value = true
     ui.fail(e)
   }
 }
@@ -50,6 +57,8 @@ const first = computed(() => form.value?.items[0] || { name: '', description: ''
 const stamp = computed(() => (form.value?.updatedAt ? `${ymd(form.value.updatedAt)} · ${form.value.updatedBy}` : ''))
 
 const reset = () => (form.value = JSON.parse(saved.value))
+// 저장하지 않은 값이 있으면 탭 바꾸기 · 나가기 · 가져오기 전에 묻는다. "버리기"를 누르면 저장된 값으로 되돌린 뒤 그 일을 한다
+const guard = useUnsavedGuard(dirty, { reset })
 async function save() {
   if (!ok.value || busy.value) return
   busy.value = true
@@ -86,7 +95,7 @@ async function copyFrom(other) {
 
 <template>
   <div class="space-y-4">
-    <AgentHead :agent="agent" tab="report" @changed="emit('changed')">
+    <AgentHead :agent="agent" tab="report" :unsaved="guard" @changed="emit('changed')">
       <template #actions>
         <div class="flex items-center gap-2">
           <button class="btn" type="button" :disabled="!dirty || busy" @click="reset">되돌리기</button>
@@ -95,7 +104,8 @@ async function copyFrom(other) {
       </template>
     </AgentHead>
 
-    <div v-if="!form" class="space-y-2"><div v-for="n in 3" :key="n" class="h-14 animate-pulse rounded-md bg-sunken" /></div>
+    <section v-if="failed && !form" class="card"><LoadFailed title="리포트 기준을 불러오지 못했습니다" @retry="load" /></section>
+    <div v-else-if="!form" class="space-y-2"><div v-for="n in 3" :key="n" class="h-14 animate-pulse rounded-md bg-sunken" /></div>
     <template v-else>
       <p class="text-[0.86rem] text-sub">리포트 항목은 AI 리포트를 나눠 정리하는 기준입니다. 리포트에는 점수를 넣지 않고, 리포트 항목마다 잘 드러난 부분과 미흡했던 부분을 정리합니다.</p>
       <div class="grid items-start gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,1fr)_360px]">
@@ -156,9 +166,10 @@ async function copyFrom(other) {
               <p class="text-[0.78rem] leading-snug text-faint">지금 설정으로 만들어질 리포트의 모습을 첫 번째 리포트 항목으로 보여 줍니다. 점수와 등급은 쓰지 않습니다.</p>
             </div>
           </section>
-          <CopySettingsCard :agent-id="agent.id" :track="agent.track" :stamp="stamp" @copy="copyFrom" @default="loadDefault" />
+          <CopySettingsCard :agent-id="agent.id" :track="agent.track" :stamp="stamp" @copy="(a) => guard.ask(() => copyFrom(a))" @default="guard.ask(loadDefault)" />
         </div>
       </div>
     </template>
+    <UnsavedDialog :guard="guard" message="저장하지 않은 리포트 기준이 있습니다. 버리면 고치던 내용이 사라집니다." />
   </div>
 </template>

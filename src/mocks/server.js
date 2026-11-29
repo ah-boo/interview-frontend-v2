@@ -1681,7 +1681,7 @@ const routes = [
   }],
   ['GET', '/new-grad/questions/regenerate-plan', () => {
     adminOnly()
-    return db.ngRegenPlan || { startAt: null, requestedAt: null, requestedBy: null }
+    return db.ngRegenPlan ? { ...db.ngRegenPlan, started: new Date(db.ngRegenPlan.startAt) <= new Date() } : { startAt: null, requestedAt: null, requestedBy: null, started: null }
   }],
   ['DELETE', '/new-grad/questions/regenerate-plan', () => {
     adminOnly()

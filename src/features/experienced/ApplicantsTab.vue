@@ -6,12 +6,17 @@
 // 질문은 화면에서 만들지 않는다. 정해진 때에 도는 자동 작업이 한꺼번에 만들고, 이 화면은 결과만 본다. 신입 탭과 같은 부품을 쓴다.
 // 첨부파일(2026-11-27 사용자 요청): 채용 시스템은 원본(워드 · PPT · PDF · 이미지 등)을 넘겨주고 우리 시스템이 글자를 뽑는다. 순서는 가져오기 → 추출 → 사전 리포트 → 질문이다. 목록의 "첨부파일" 칸에서 제대로 뽑혔는지 보고,
 //   확인이 필요한 지원자를 한꺼번에 다시 추출한다. 파일마다 뽑힌 글을 읽고 다시 추출하는 것은 지원자 팝업의 "첨부파일"에서 한다. 신입에는 없다(엑셀로 올린다).
+// 2026-11-29 사용자 지시: (1) 읽지 못했으면 "가져온 지원자가 없습니다" 대신 읽지 못했다는 것과 "다시 읽기"를 보여 주고, 그동안 "지원자 정보 가져오기"를 잠근다(읽지 못한 채로 가져오기가 돌던 것을 막는다).
+//   (2) 여러 명의 질문을 한꺼번에 다시 만들기 · 첨부파일을 한꺼번에 다시 추출하기 전에 한 번 묻는다(되돌릴 수 없다). 묻는 것은 이 탭이 한다(lib/question-check.js 는 그대로다).
+//   (3) "마지막으로 가져온 때"를 위쪽 숫자 줄에도 적는다(1366 화면에서는 오른쪽 카드가 목록 아래에 있다).
 // [디자인 시안 2026-11-29] 위쪽 숫자 줄을 둘로 나눴다: 확인이 필요한 수만 크게(빨간 왼쪽 세로선) 두고 그 옆에 그것을 고치는 단추를 붙였다. 나머지 숫자는 작은 한 줄로 낮췄다. 확인이 필요한 지원자의 줄에는 왼쪽 세로선을 그었다. 동작과 데이터는 그대로다.
 import { computed, onMounted, ref, watch } from 'vue'
 import { ChevronRight, CircleCheckBig, CircleOff, DatabaseZap, Lock, RefreshCw, ScanText, Users } from 'lucide-vue-next'
 import ExperiencedHead from './ExperiencedHead.vue'
 import CardHead from '@/components/CardHead.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import LoadFailed from '@/components/LoadFailed.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import SearchBox from '@/components/SearchBox.vue'
 import FilterTabs from '@/components/FilterTabs.vue'
 import Pager from '@/components/Pager.vue'
@@ -31,6 +36,7 @@ const ui = useUi()
 const sync = ref(null) // { items[{ table, name, rows }], lastSync, applicantCount }
 const list = ref({ items: [], total: 0 })
 const loaded = ref(false)
+const failed = ref(false) // 가져온 정보나 지원자 목록을 읽지 못했다
 const syncing = ref(false)
 const q = ref('')
 const type = ref('')
@@ -60,31 +66,42 @@ async function reload() {
   try {
     sync.value = await experiencedApi.applicantSync()
     await loadList()
+    failed.value = false
   } catch (e) {
+    failed.value = true
     ui.fail(e)
   } finally {
     loaded.value = true
   }
 }
+// 거르기 · 쪽 넘기기로 목록만 다시 읽을 때
+const readList = () =>
+  loadList()
+    .then(() => (failed.value = false))
+    .catch((e) => {
+      failed.value = true
+      ui.fail(e)
+    })
 onMounted(reload)
 // 검색 · 유형 · "확인 필요만"을 바꾸면 첫 쪽부터 다시 읽는다. 지원부서로 거르는 고르기는 지웠다(2026-11-27 사용자 지시). 지원부서는 목록의 칸에서 본다
 watch([q, type, () => onlyCheck.value], () => {
   page.value = 0
-  loadList().catch((e) => ui.fail(e))
+  readList()
 })
-watch(page, () => loadList().catch((e) => ui.fail(e)))
+watch(page, readList)
 
 const total = computed(() => sync.value?.applicantCount || 0)
 // 면접일이 지난 지원자: 정보를 고칠 수 없다(이름 옆 자물쇠의 도움말)
 const closedTip = (a) => `면접일(${md(`${a.lastInterviewDate}T00:00:00`)})이 지나 고칠 수 없습니다`
 
 async function runSync() {
-  if (syncing.value) return
+  if (syncing.value || failed.value) return
   syncing.value = true
   try {
     sync.value = await experiencedApi.runApplicantSync()
     page.value = 0
     await loadList()
+    failed.value = false
     const s = sync.value.lastSync
     // 면접일이 지난 지원자의 정보는 바꾸지 않는다(2026-11-27 사용자 결정)
     ui.toast(`지원자 정보를 가져왔습니다. 지원자 ${s.applicants}명${s.added ? ` (새 지원자 ${s.added}명)` : ''}, 면접 일정 ${s.interviews}건.${s.kept ? ` 면접일이 지난 ${s.kept}명은 그대로 두었습니다.` : ''}`, 'ok')
@@ -105,7 +122,17 @@ const stats = computed(() => [
   { label: '질문 정상', value: summary.value?.ok ?? 0, unit: '명' },
   ...(summary.value?.running ? [{ label: '질문 만드는 중', value: summary.value.running, unit: '명', tone: 'text-brand' }] : []),
   ...(attachmentSummary.value?.running ? [{ label: '첨부파일 추출 중', value: attachmentSummary.value.running, unit: '명', tone: 'text-brand' }] : []),
+  ...(sync.value?.lastSync ? [{ label: '마지막으로 가져온 때', value: mdhm(sync.value.lastSync.at), unit: '' }] : []),
 ])
+// ---- 한꺼번에 하는 일은 먼저 묻는다: 'regen'(질문 다시 만들기) | 'reextract'(첨부파일 다시 추출) ----
+const bulk = ref('')
+function confirmBulk() {
+  const kind = bulk.value
+  bulk.value = ''
+  // 실패는 question-check 가 알림으로 띄운다
+  if (kind === 'regen') regenerateCheck().catch(() => {})
+  else reextractCheck()
+}
 // 이 줄의 지원자에게 손볼 것이 있는가(질문이나 첨부파일). 줄의 왼쪽 세로선에 쓴다
 const needsCheck = (a) => a.questionState === 'CHECK' || !!a.attachments?.check
 // 확인이 필요한 면접 종류의 까닭(첫 번째 것)
@@ -122,28 +149,28 @@ const infoSummary = (a) => {
   <div class="space-y-4">
     <ExperiencedHead tab="applicants">
       <template #actions>
-        <button class="btn" :class="{ 'btn-primary': loaded && !total }" :disabled="!sync || syncing" @click="runSync">
+        <button class="btn" :class="{ 'btn-primary': loaded && !failed && !total }" :disabled="!sync || syncing || failed" :title="failed ? '지금 내용을 읽지 못했습니다. 먼저 다시 읽어 주세요' : ''" @click="runSync">
           <RefreshCw :size="16" :class="{ 'animate-spin': syncing }" />{{ syncing ? '가져오는 중…' : '지원자 정보 가져오기' }}
         </button>
       </template>
     </ExperiencedHead>
 
     <!-- 손볼 것(확인 필요)만 크게, 그것을 고치는 단추를 바로 옆에. 나머지 숫자는 오른쪽의 작은 한 줄 -->
-    <div v-if="total" class="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+    <div v-if="total && !failed" class="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
       <div v-if="summary?.check || attachmentSummary?.check" class="flex flex-wrap items-end gap-x-10 gap-y-3 border-l-2 border-bad pl-3.5">
         <div v-if="summary?.check" class="flex items-end gap-3">
           <div>
             <p class="text-[0.78rem] font-semibold text-faint">질문 확인 필요</p>
             <p class="text-[1.6rem] font-bold leading-tight tabular-nums tracking-[-0.02em] text-bad">{{ summary.check }}명</p>
           </div>
-          <button type="button" class="btn btn-sm" :disabled="busy" title="질문이 정상적으로 만들어지지 않은 지원자 모두의 질문을 다시 만듭니다" @click="regenerateCheck"><RefreshCw :size="15" />질문 {{ summary.check }}명 다시 만들기</button>
+          <button type="button" class="btn btn-sm" :disabled="busy" title="질문이 정상적으로 만들어지지 않은 지원자 모두의 질문을 다시 만듭니다" @click="bulk = 'regen'"><RefreshCw :size="15" />질문 {{ summary.check }}명 다시 만들기</button>
         </div>
         <div v-if="attachmentSummary?.check" class="flex items-end gap-3">
           <div>
             <p class="text-[0.78rem] font-semibold text-faint">첨부파일 확인 필요</p>
             <p class="text-[1.6rem] font-bold leading-tight tabular-nums tracking-[-0.02em] text-bad">{{ attachmentSummary.check }}명</p>
           </div>
-          <button type="button" class="btn btn-sm" :disabled="busy" title="첨부파일의 글자가 제대로 추출되지 않은 지원자 모두의 첨부파일을 다시 추출합니다" @click="reextractCheck"><ScanText :size="15" />첨부파일 {{ attachmentSummary.check }}명 다시 추출</button>
+          <button type="button" class="btn btn-sm" :disabled="busy" title="첨부파일의 글자가 제대로 추출되지 않은 지원자 모두의 첨부파일을 다시 추출합니다" @click="bulk = 'reextract'"><ScanText :size="15" />첨부파일 {{ attachmentSummary.check }}명 다시 추출</button>
         </div>
       </div>
       <p v-else-if="summary" class="flex items-center gap-2 border-l-2 border-ok pl-3.5 text-[0.95rem]"><CircleCheckBig :size="17" class="shrink-0 text-ok" />확인이 필요한 지원자가 없습니다</p>
@@ -162,10 +189,12 @@ const infoSummary = (a) => {
           <SearchBox v-model="q" placeholder="이름 또는 지원자ID" style="width: 170px" />
           <FilterTabs v-model="type" :options="TYPE_TABS" label="유형" />
           <button type="button" class="btn btn-sm" :aria-pressed="onlyCheck" :class="onlyCheck ? 'border-ink bg-sunken' : ''" :disabled="!checkCount && !onlyCheck" title="질문이나 첨부파일에 확인이 필요한 지원자만 봅니다" @click="onlyCheck = !onlyCheck">확인 필요만<span v-if="checkCount" class="tabular-nums text-bad">{{ checkCount }}</span></button>
-          <span class="ml-auto pr-1 text-[0.88rem] tabular-nums text-faint">{{ list.total }}명</span>
+          <span v-if="!failed" class="ml-auto pr-1 text-[0.88rem] tabular-nums text-faint">{{ list.total }}명</span>
         </div>
 
-        <template v-if="list.items.length">
+        <!-- 읽지 못했으면 "없습니다"가 아니라 읽지 못했다고 적는다. 이 상태에서는 가져오기 단추도 잠근다 -->
+        <LoadFailed v-if="failed" title="지원자 목록을 불러오지 못했습니다" @retry="reload" />
+        <template v-else-if="list.items.length">
           <table class="w-full">
             <thead>
               <tr class="border-b border-line">
@@ -222,7 +251,7 @@ const infoSummary = (a) => {
             <button type="button" class="btn btn-primary" :disabled="syncing" @click="runSync"><RefreshCw :size="16" :class="{ 'animate-spin': syncing }" />{{ syncing ? '가져오는 중…' : '지원자 정보 가져오기' }}</button>
           </EmptyState>
         </template>
-        <p v-if="list.items.length" class="border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">‘지원자 기본’에 있는 지원자가 목록에 나옵니다. ‘가져온 정보’는 나머지 여섯 정보 가운데 그 지원자의 줄이 있는 정보의 수입니다(마우스를 올리면 줄 수가 보입니다). 대표 경력은 근무경력 가운데 대표경력으로 표시된 줄입니다. ‘첨부파일’은 글자를 추출한 첨부파일의 수이고, 잘못 추출된 파일이 있으면 ‘확인 n’으로 나옵니다. ‘질문’은 면접 종류마다 만들어진 질문의 수이고, 지원자를 누르면 사전 리포트와 질문, 첨부파일에서 추출된 글이 보입니다.</p>
+        <p v-if="!failed && list.items.length" class="border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">‘지원자 기본’에 있는 지원자가 목록에 나옵니다. ‘가져온 정보’는 나머지 여섯 정보 가운데 그 지원자의 줄이 있는 정보의 수입니다(마우스를 올리면 줄 수가 보입니다). 대표 경력은 근무경력 가운데 대표경력으로 표시된 줄입니다. ‘첨부파일’은 글자를 추출한 첨부파일의 수이고, 잘못 추출된 파일이 있으면 ‘확인 n’으로 나옵니다. ‘질문’은 면접 종류마다 만들어진 질문의 수이고, 지원자를 누르면 사전 리포트와 질문, 첨부파일에서 추출된 글이 보입니다.</p>
       </section>
 
       <div class="flex flex-col gap-4">
@@ -266,5 +295,14 @@ const infoSummary = (a) => {
       @reextract="reextractOne"
       @close="close"
     />
+
+    <ConfirmDialog v-if="bulk === 'regen'" :title="`질문 ${summary?.check || 0}명 다시 만들기`" confirm-label="다시 만들기" @confirm="confirmBulk" @cancel="bulk = ''">
+      <p>질문이 정상적으로 만들어지지 않은 지원자 <b class="tabular-nums text-ink">{{ summary?.check || 0 }}명</b>의 질문과 사전 리포트를 지금 다시 만듭니다.</p>
+      <p>지금 있는 질문은 새 질문으로 바뀌고 <b class="text-ink">되돌릴 수 없습니다.</b> 지원자가 많으면 다 만드는 데 시간이 걸립니다.</p>
+    </ConfirmDialog>
+    <ConfirmDialog v-if="bulk === 'reextract'" :title="`첨부파일 ${attachmentSummary?.check || 0}명 다시 추출`" confirm-label="다시 추출" @confirm="confirmBulk" @cancel="bulk = ''">
+      <p>첨부파일의 글자가 제대로 추출되지 않은 지원자 <b class="tabular-nums text-ink">{{ attachmentSummary?.check || 0 }}명</b>의 첨부파일을 지금 다시 추출합니다.</p>
+      <p>앞에 추출한 글은 새로 추출한 글로 바뀌고 <b class="text-ink">되돌릴 수 없습니다.</b></p>
+    </ConfirmDialog>
   </div>
 </template>

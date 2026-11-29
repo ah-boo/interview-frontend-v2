@@ -4,12 +4,15 @@
 // 2026-11-27 사용자 결정(1대N): 유형 하나에 면접 종류 여러 개, 면접 종류마다 질문 유형 · 꼬리 질문 · 리포트가 붙는다. 면접 종류 하나 = 에이전트 하나(구분 · 유형 · 면접 종류).
 // 면접 종류는 유형마다 관리자가 추가 · 삭제하고 이름을 고친다. 추가할 때 같은 구분의 다른 면접 종류에서 설정을 복사할 수 있다(AgentKindDialog.vue).
 // 지원자의 질문은 그 유형에 등록된, 사용 여부가 Y인 면접 종류마다 만든다(1개면 1개, 3개면 3개).
+// 2026-11-29 사용자 지시: 시안이 넣은 "면접 AI 사용 여부가 N이라 꼬리 질문 추천 · 리포트 작성이 없다" 줄을 지웠다(2026-11-27 결정: 그 줄은 두지 않는다. N이면 질문 준비 칸만 있다).
+//   목록을 읽지 못했으면 "에이전트가 없습니다" 대신 "다시 읽기"를 보여 준다.
 // 예전 화면(에이전트 14개를 한 표로: 검색 · 전체/신입/경력 · 표)은 이 화면으로 바꿨다. 구분과 유형은 주소의 ?track= · ?type= 에 남긴다(없거나 틀리면 신입과 첫 유형).
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Bot, Briefcase, ChevronRight, FileText, GraduationCap, ListChecks, MessagesSquare, Plus, TriangleAlert } from 'lucide-vue-next'
 import AgentKindDialog from './AgentKindDialog.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import LoadFailed from '@/components/LoadFailed.vue'
 import NameChips from '@/components/NameChips.vue'
 import YnBadge from '@/components/YnBadge.vue'
 import { agentApi } from '@/api/index.js'
@@ -21,6 +24,7 @@ const route = useRoute()
 const router = useRouter()
 const all = ref([])
 const loaded = ref(false)
+const failed = ref(false) // 목록을 읽지 못했다
 const adding = ref(false)
 
 const TRACKS = [
@@ -30,9 +34,11 @@ const TRACKS = [
 const track = computed(() => (route.query.track === 'EXPERIENCED' ? 'EXPERIENCED' : 'NEW_GRAD'))
 
 async function load() {
+  failed.value = false
   try {
     all.value = (await agentApi.list()).items
   } catch (e) {
+    failed.value = true
     ui.fail(e)
   } finally {
     loaded.value = true
@@ -125,9 +131,9 @@ function added(a) {
               <span class="flex items-center gap-1.5">사용 여부 <YnBadge :value="a.enabled" /></span>
             </span>
           </header>
-          <!-- 면접 AI가 N이면 꼬리 질문 추천 · 리포트 작성 탭이 없으므로 그 칸도 없다(2026-11-27). 그 자리에는 까닭을 적는다 -->
+          <!-- 면접 AI가 N이면 꼬리 질문 추천 · 리포트 작성 탭이 없으므로 그 칸도 없다(2026-11-27). 질문 준비 칸이 줄 전체를 쓴다 -->
           <div class="mt-3 grid gap-px overflow-hidden rounded-lg border border-line bg-line md:grid-cols-3">
-            <button type="button" class="bg-surface px-4 py-3 text-left hover:bg-sunken" @click="open(a)">
+            <button type="button" class="bg-surface px-4 py-3 text-left hover:bg-sunken" :class="a.liveEnabled ? '' : 'md:col-span-3'" @click="open(a)">
               <span class="flex items-center justify-between gap-2"><span class="label">면접 전</span><ChevronRight :size="16" class="shrink-0 text-faint" /></span>
               <span class="mt-0.5 flex items-center gap-1.5 font-semibold"><ListChecks :size="16" class="shrink-0 text-sub" />질문 준비</span>
               <span class="mt-2 block">
@@ -148,12 +154,12 @@ function added(a) {
                 <span class="mt-2 block text-[0.9rem] tabular-nums">리포트 항목 {{ a.reportItemCount }}개</span>
               </button>
             </template>
-            <p v-else class="bg-surface px-4 py-3 text-[0.86rem] leading-snug text-faint md:col-span-2">면접 AI 사용 여부가 N이라 꼬리 질문 추천 · 리포트 작성이 없고 질문 준비만 있습니다.</p>
           </div>
         </article>
         <p class="mt-3 max-w-[70ch] text-[0.8rem] leading-snug text-faint">면접 종류 이름을 누르면 설정 화면으로, 칸을 누르면 그 탭으로 바로 갑니다. 지원자의 질문은 그 유형에서 사용 여부가 Y인 면접 종류마다 만듭니다.</p>
       </section>
     </div>
+    <section v-else-if="failed" class="card"><LoadFailed title="에이전트 목록을 불러오지 못했습니다" @retry="load" /></section>
     <section v-else-if="loaded" class="card">
       <EmptyState title="에이전트가 없습니다" hint="유형과 면접 종류가 정해지면 여기에 보입니다.">
         <template #icon><Bot :size="22" /></template>

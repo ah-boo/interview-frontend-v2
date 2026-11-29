@@ -79,7 +79,7 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
   const regenerateCheck = (startAt) => run(async () => {
     const r = await api.regenerateCheck(typeof startAt === 'string' ? startAt : '')
     if (r.startAt) ui.toast(`확인이 필요한 지원자 ${r.applicants}명의 질문 ${r.sets}건을 ${mdhm(r.startAt)}부터 다시 만들도록 예약했습니다.`, 'ok')
-    else ui.toast(`확인이 필요한 지원자 ${r.applicants}명의 질문 ${r.sets}건과 사전 리포트를 다시 만들기 시작했습니다.`)
+    else ui.toast(`확인이 필요한 지원자 ${r.applicants}명의 질문 ${r.sets}건과 사전 리포트를 차례로 다시 만들기 시작했습니다.`)
   }, typeof startAt === 'string' && startAt ? 'none' : 'question', true)
 
   /** 팝업의 "다시 추출": 그 파일 하나(정상이어도) */

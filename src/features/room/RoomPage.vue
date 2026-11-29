@@ -3,6 +3,8 @@
 // 가운데에 질문과 꼬리 질문 나무, 왼쪽에 사전 리포트와 메모, 대화는 접어 두고 필요할 때 펼친다.
 // 왼쪽 위는 예전 "지원자 요약"(요약 · 확인할 점 · 이력 탭) 대신 면접 전 화면과 같은 사전 리포트(BriefCard)다(2026-11-27 사용자 요청). 메모는 그대로.
 // [디자인 시안 2026-11-29] 위쪽 줄의 "연결됨"을 흐린 글자로 낮추고(끊겼을 때만 주황), 마이크 단추에 이름(aria-label)을 붙였다. 동작과 데이터는 그대로다.
+// 2026-11-29 사용자 지시: (1) 질문 창의 머리에서 말하는 사람을 손으로 바꾸면 배지에 밀려 지원자 이름이 거의 안 보였다. 이름 칸에 최소 폭을 주고 "…의 말로 기록 중"은 아래 줄로 내렸다.
+//   (2) 마이크가 꺼졌을 때 위쪽 줄에 색만 있고 글자가 없었다. 꺼져 있으면 "마이크 꺼짐"이라고 적는다(받아 적기가 멈춘 것을 놓치지 않게).
 // 그 면접의 에이전트가 면접 AI를 쓰지 않으면(면접 AI 사용 여부 N) 마이크와 Agent 연결 없이 "질문 화면"으로만 쓴다(locked).
 //
 // 가져온 곳: 개발팀 interview-frontend 의 features/room/RoomPage.vue(11/18 회의를 반영한 배치)와 기존 목업(interview-mockup-2026-w53.html)의 면접 방.
@@ -365,7 +367,9 @@ async function closeFloat() {
               @click="mic.active.value ? mic.toggleMute() : mic.start()"
             >
               <MicOff v-if="mic.muted.value || !mic.active.value" :size="15" /><Mic v-else :size="15" />
-              <span class="flex h-3.5 w-14 items-end gap-[2px]" aria-hidden="true">
+              <!-- 꺼져 있으면 소리 막대 대신 글자로 적는다(색만으로 알리지 않는다) -->
+              <span v-if="mic.muted.value || !mic.active.value" class="font-semibold">마이크 꺼짐</span>
+              <span v-else class="flex h-3.5 w-14 items-end gap-[2px]" aria-hidden="true">
                 <span v-for="n in 10" :key="n" class="w-1 rounded-sm transition-[height,background-color]" :class="mic.level.value * 10 >= n ? 'bg-ok' : 'bg-line'" :style="{ height: `${30 + n * 7}%` }" />
               </span>
             </button>
@@ -432,8 +436,9 @@ async function closeFloat() {
           <div :class="float ? 'flex h-[calc(100vh-24px)] flex-col gap-2' : 'flex min-h-0 flex-1 flex-col'">
             <!-- 창의 머리(창에만 나온다) -->
             <template v-if="float">
-              <div class="flex shrink-0 items-center gap-2.5">
-                <span class="min-w-0 flex-1 leading-tight">
+              <!-- 이름 칸은 줄어들지 않게 최소 폭을 준다. 창이 좁으면 배지가 아래 줄로 내려간다 -->
+              <div class="flex shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+                <span class="min-w-[160px] flex-1 leading-tight">
                   <b class="block truncate text-[1.02rem]">{{ it.applicant.name }} <span class="font-medium text-sub">· {{ it.applicant.applyDeptName }}</span></b>
                   <span class="block truncate text-[0.8rem] text-faint">{{ sub }}</span>
                 </span>
@@ -451,10 +456,14 @@ async function closeFloat() {
                     <MicOff v-if="mic.muted.value || !mic.active.value" :size="12" /><Mic v-else :size="12" />{{ mic.muted.value || !mic.active.value ? '마이크 꺼짐' : '마이크 켜짐' }}
                   </button>
                   <span v-else class="badge tone-neutral shrink-0">듣기 전용</span>
-                  <span v-if="role !== 'AUTO'" class="badge tone-warn shrink-0" title="말하는 사람을 자동으로 돌리려면 Alt+1">{{ labelOf(SPEAKER, role) }}의 말로 기록 중</span>
                 </template>
                 <span class="badge shrink-0" :class="float.alwaysOnTop ? 'tone-brand' : ''">{{ float.alwaysOnTop ? '항상 위' : '일반 창' }}</span>
               </div>
+              <!-- 말하는 사람을 손으로 바꿨을 때: 이름을 밀어내지 않게 아래 줄에 따로 적는다 -->
+              <p v-if="live && !locked && role !== 'AUTO'" class="flex shrink-0 items-center gap-2 text-[0.8rem] text-sub">
+                <span class="badge tone-warn shrink-0">{{ labelOf(SPEAKER, role) }}의 말로 기록 중</span>
+                <span class="min-w-0 truncate">자동으로 돌리려면 Alt+1</span>
+              </p>
               <p v-if="notice" class="flex shrink-0 items-start gap-2 rounded-md bg-warn-soft px-3 py-1.5 text-[0.84rem] font-medium leading-snug text-warn" role="status"><TriangleAlert :size="15" class="mt-0.5 shrink-0" />{{ notice }}</p>
               <p v-if="live && !locked && audioFree" class="flex shrink-0 flex-wrap items-center gap-2 rounded-md bg-warn-soft px-3 py-1.5 text-[0.84rem] font-medium leading-snug text-warn" role="status">
                 <MicOff :size="15" class="shrink-0" />마이크를 맡은 면접위원이 없습니다.

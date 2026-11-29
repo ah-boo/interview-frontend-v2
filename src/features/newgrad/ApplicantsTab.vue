@@ -4,6 +4,9 @@
 // 목록에서 지원자마다 면접 질문이 제대로 만들어졌는지 보고, 필요한 지원자만 다시 만든다. 지원자를 누르면 사전 리포트와 만들어진 질문이 팝업으로 뜬다(2026-11-27 사용자 요청).
 // 질문은 화면에서 만들지 않는다. 정해진 때에 도는 자동 작업이 한꺼번에 만들고(4차 미팅: 신입은 야간 일괄 생성), 이 화면은 결과만 본다.
 // [디자인 시안 2026-11-29] 위쪽 숫자에서 "질문 확인 필요"만 크게(왼쪽 세로선) 두고 나머지는 작은 한 줄로 낮췄다. 확인이 필요한 줄은 왼쪽 세로선과 까닭 글로 표시하고, 정보가 모두 있는 줄은 한 줄로 조용히 적는다. 동작과 데이터는 그대로다.
+// 2026-11-29 사용자 지시: (1) 목록을 읽지 못했으면 "등록된 지원자가 없습니다" 대신 읽지 못했다는 것과 "다시 읽기"를 보여 주고, 그동안 "지원자 파일 올리기"를 잠근다.
+//   (2) 1366 화면에서는 오른쪽 카드가 목록 아래로 내려가 파일 경고(아직 올리지 않은 파일, 기본사항 없음, 기본사항에 없는 접수번호)가 첫 화면에 없었다. 그 경고를 목록 위에도 적는다.
+//   (3) 파일 올리기 창에 유형별 지원자 수를 넘긴다(범위 "전체"로 다시 올리기 전에 묻는 데 쓴다. type-counts.js).
 // 질문 확인 부분은 기존 목업의 "질문 생성" 탭(생성 결과, 확인 필요, 줄의 다시 만들기, 확인 필요 n명 다시 만들기)과 "면접자 팝업"의 질문 탭을 본보기로 썼다. 경력 탭과 같은 부품을 쓴다.
 import { computed, onMounted, ref, watch } from 'vue'
 import { ChevronRight, CircleCheckBig, CircleOff, Download, Lock, RefreshCw, TriangleAlert, Upload, Users } from 'lucide-vue-next'
@@ -12,6 +15,7 @@ import ExcelUploadDialog from './ExcelUploadDialog.vue'
 import QuestionExportDialog from './QuestionExportDialog.vue'
 import CardHead from '@/components/CardHead.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import LoadFailed from '@/components/LoadFailed.vue'
 import SearchBox from '@/components/SearchBox.vue'
 import FilterTabs from '@/components/FilterTabs.vue'
 import Pager from '@/components/Pager.vue'
@@ -19,6 +23,7 @@ import QuestionResultBadges from '@/components/QuestionResultBadges.vue'
 import QuestionStatusCard from '@/components/QuestionStatusCard.vue'
 import ApplicantQuestionDialog from '@/components/ApplicantQuestionDialog.vue'
 import RegenerateAllDialog from './RegenerateAllDialog.vue'
+import { applicantTypeCounts } from './type-counts.js'
 import { newGradApi } from '@/api/index.js'
 import { useQuestionCheck } from '@/lib/question-check.js'
 import { useUi } from '@/stores/ui.js'
@@ -29,11 +34,19 @@ const ui = useUi()
 const files = ref(null) // { items[{ table, name, upload }], applicantCount, orphanRows }
 const list = ref({ items: [], total: 0 })
 const loaded = ref(false)
+const failed = ref(false) // 파일 목록이나 지원자 목록을 읽지 못했다
 const q = ref('')
 const type = ref('')
 const page = ref(0)
 const SIZE = 50
 const dialog = ref(false)
+// 파일 올리기 창을 열 때 유형별 지원자 수를 센다(범위 "전체"로 다시 올리기 전에 묻는 데 쓴다)
+const typeCounts = ref([])
+function openUpload() {
+  typeCounts.value = []
+  dialog.value = true
+  applicantTypeCounts().then((x) => (typeCounts.value = x))
+}
 // "질문 n명 다시 만들기": 지금 바로 / 시각을 정해 고르는 창과, 예약해 둔 것(2026-11-29 사용자 지시)
 const regenOpen = ref(false)
 const plan = ref(null) // { startAt, requestedAt, requestedBy }. 예약이 없으면 startAt 이 null
@@ -46,7 +59,7 @@ async function cancelPlan() {
   try {
     await newGradApi.cancelRegeneratePlan()
     await loadPlan()
-    ui.toast('예약한 다시 만들기를 취소했습니다.', 'ok')
+    ui.toast('남은 다시 만들기를 취소했습니다. 이미 만들기 시작한 것은 그대로 끝납니다.', 'ok')
   } catch (e) {
     ui.fail(e)
   }
@@ -78,20 +91,30 @@ async function loadList() {
 async function reload() {
   try {
     await Promise.all([loadFiles(), loadList()])
+    failed.value = false
   } catch (e) {
+    failed.value = true
     ui.fail(e)
   } finally {
     loaded.value = true
   }
 }
+// 거르기 · 쪽 넘기기로 목록만 다시 읽을 때
+const readList = () =>
+  loadList()
+    .then(() => (failed.value = false))
+    .catch((e) => {
+      failed.value = true
+      ui.fail(e)
+    })
 onMounted(reload)
 onMounted(loadPlan)
 // 검색 · 유형 · "확인 필요만"을 바꾸면 첫 쪽부터 다시 읽는다
 watch([q, type, () => onlyCheck.value], () => {
   page.value = 0
-  loadList().catch((e) => ui.fail(e))
+  readList()
 })
-watch(page, () => loadList().catch((e) => ui.fail(e)))
+watch(page, readList)
 
 // 질문 엑셀 내려받기(2026-11-27 사용자 요청): 정상으로 만들어진 지원자 × 면접 종류가 하나라도 있어야 켜진다
 const exportOpen = ref(false)
@@ -101,6 +124,13 @@ const total = computed(() => files.value?.applicantCount || 0)
 // 면접일이 지난 지원자: 정보를 고칠 수 없다(이름 옆 자물쇠의 도움말. 2026-11-27 사용자 결정). 엑셀을 다시 올려도 그 지원자의 줄은 바뀌지 않는다
 const closedTip = (a) => `면접일(${md(`${a.lastInterviewDate}T00:00:00`)})이 지나 고칠 수 없습니다`
 const baseMissing = computed(() => uploadedCount.value > 0 && !files.value.items.find((t) => t.table === 'applicant')?.upload)
+// 목록 위에 적는 파일 경고(오른쪽 카드와 같은 내용. 1366 화면에서는 카드가 목록 아래에 있다)
+const missingFiles = computed(() => (uploadedCount.value ? (files.value?.items || []).filter((t) => !t.upload).map((t) => t.name) : []))
+const fileWarnings = computed(() => [
+  ...(baseMissing.value ? ['기본사항 파일이 없어 지원자가 목록에 나오지 않습니다. 기본사항을 올려 주세요.'] : []),
+  ...(missingFiles.value.length ? [`파일 ${missingFiles.value.length}개를 아직 올리지 않았습니다: ${missingFiles.value.join(', ')}`] : []),
+  ...(!baseMissing.value && files.value?.orphanRows ? [`기본사항에 없는 접수번호의 줄이 ${files.value.orphanRows}개 있습니다. 그 줄은 어느 지원자에게도 붙지 않습니다.`] : []),
+])
 
 // 올릴 범위: 전체(그 정보의 줄 전체가 바뀐다) 또는 유형 하나(그 유형의 줄만 바뀐다). 창을 열 때 보고 있던 유형 탭이 미리 골라진다
 const SCOPES = TYPE_TABS.map((t) => ({ value: t.value, name: t.value ? t.label : '', label: t.value ? `${t.label}만` : '전체' }))
@@ -138,15 +168,16 @@ const infoSummary = (a) => {
         <div class="flex flex-wrap items-center justify-end gap-2">
         <button v-if="summary?.check" type="button" class="btn" :disabled="busy" title="질문이 정상적으로 만들어지지 않은 지원자 모두의 질문을 다시 만듭니다. 지금 바로 만들지, 시각을 정할지 고릅니다" @click="regenOpen = true"><RefreshCw :size="16" />질문 {{ summary.check }}명 다시 만들기</button>
         <button v-if="total" type="button" class="btn" :disabled="!okSets" :title="okSets ? '정상적으로 만들어진 면접 질문을 엑셀 파일로 받습니다' : '정상적으로 만들어진 질문이 없습니다'" @click="exportOpen = true"><Download :size="16" />질문 엑셀 내려받기</button>
-        <button class="btn" :class="{ 'btn-primary': loaded && !total }" :disabled="!files" @click="dialog = true"><Upload :size="16" />지원자 파일 올리기</button>
+        <button class="btn" :class="{ 'btn-primary': loaded && !failed && !total }" :disabled="!files || failed" @click="openUpload"><Upload :size="16" />지원자 파일 올리기</button>
         </div>
       </template>
     </NewGradHead>
 
-    <!-- 예약해 둔 "모두 다시 만들기": 언제부터 도는지와 취소 -->
+    <!-- "모두 다시 만들기": 차례로 만드는 중이거나(지금 바로), 시각을 정해 예약해 둔 것. 남은 것을 취소할 수 있다 -->
     <p v-if="plan?.startAt" class="flex flex-wrap items-center gap-x-3 gap-y-1 border-l-2 border-brand pl-3.5 text-[0.9rem]" role="status">
-      <span><b class="font-semibold">{{ mdhm(plan.startAt) }}</b>부터 확인이 필요한 지원자의 질문을 다시 만들도록 예약되어 있습니다<template v-if="plan.requestedBy"> · {{ plan.requestedBy }}</template></span>
-      <button type="button" class="btn btn-sm" @click="cancelPlan">예약 취소</button>
+      <span v-if="plan.started">확인이 필요한 지원자의 질문을 <b class="font-semibold">차례로 다시 만드는 중</b>입니다. 면접일이 가까운 지원자부터 만듭니다<template v-if="plan.requestedBy"> · {{ plan.requestedBy }}</template></span>
+      <span v-else><b class="font-semibold">{{ mdhm(plan.startAt) }}</b>부터 확인이 필요한 지원자의 질문을 다시 만들도록 예약되어 있습니다<template v-if="plan.requestedBy"> · {{ plan.requestedBy }}</template></span>
+      <button type="button" class="btn btn-sm" @click="cancelPlan">{{ plan.started ? '남은 것 취소' : '예약 취소' }}</button>
     </p>
 
     <!-- 숫자 줄: 이 화면에서 먼저 알아야 하는 것은 "질문 확인 필요"다. 그것만 크게, 나머지는 작은 한 줄 -->
@@ -163,6 +194,11 @@ const infoSummary = (a) => {
       </dl>
     </div>
 
+    <!-- 파일 경고: 오른쪽 카드가 목록 아래로 내려가는 화면(1400px 미만)에서도 첫 화면에 보이게 목록 위에 적는다 -->
+    <ul v-if="!failed && fileWarnings.length" class="space-y-0.5 border-l-2 border-warn pl-3.5 text-[0.9rem] leading-snug text-warn" role="status">
+      <li v-for="w in fileWarnings" :key="w" class="flex items-start gap-2"><TriangleAlert :size="15" class="mt-0.5 shrink-0" />{{ w }}</li>
+    </ul>
+
     <!-- 목록의 열이 넓어 화면이 1400px보다 좁으면 오른쪽 카드를 목록 아래로 내린다(좁은 칸에서 표가 찌그러지지 않게) -->
     <div class="grid items-start gap-4 min-[1400px]:grid-cols-[minmax(0,1fr)_380px]">
       <section class="card min-w-0">
@@ -170,10 +206,12 @@ const infoSummary = (a) => {
           <SearchBox v-model="q" placeholder="지원자 이름 또는 접수번호" />
           <FilterTabs v-model="type" :options="TYPE_TABS" label="유형" />
           <button type="button" class="btn btn-sm" :aria-pressed="onlyCheck" :class="onlyCheck ? 'border-ink bg-sunken' : ''" :disabled="!summary?.check && !onlyCheck" title="질문이 정상적으로 만들어지지 않은 지원자만 봅니다" @click="onlyCheck = !onlyCheck">확인 필요만<span v-if="summary?.check" class="tabular-nums">{{ summary.check }}</span></button>
-          <span class="ml-auto pr-1 text-[0.88rem] tabular-nums text-faint">{{ list.total }}명</span>
+          <span v-if="!failed" class="ml-auto pr-1 text-[0.88rem] tabular-nums text-faint">{{ list.total }}명</span>
         </div>
 
-        <template v-if="list.items.length">
+        <!-- 읽지 못했으면 "없습니다"가 아니라 읽지 못했다고 적는다 -->
+        <LoadFailed v-if="failed" title="지원자 목록을 불러오지 못했습니다" @retry="reload" />
+        <template v-else-if="list.items.length">
           <table class="w-full">
             <thead>
               <tr class="border-b border-line">
@@ -232,10 +270,10 @@ const infoSummary = (a) => {
           </EmptyState>
           <EmptyState v-else title="등록된 지원자가 없습니다" :hint="baseMissing ? '기본사항 파일을 올려야 지원자가 목록에 나옵니다.' : '지원자 파일 올리기를 눌러 엑셀 파일 8개를 올려 주세요.'">
             <template #icon><Users :size="22" /></template>
-            <button type="button" class="btn btn-primary" @click="dialog = true"><Upload :size="16" />지원자 파일 올리기</button>
+            <button type="button" class="btn btn-primary" @click="openUpload"><Upload :size="16" />지원자 파일 올리기</button>
           </EmptyState>
         </template>
-        <p v-if="list.items.length" class="border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">기본사항 파일에 있는 지원자가 목록에 나옵니다. ‘올라온 정보’는 나머지 일곱 파일 가운데 그 지원자의 줄이 있는 파일의 수입니다(마우스를 올리면 줄 수가 보입니다). ‘질문’은 면접 종류마다 만들어진 질문의 수이고, 지원자를 누르면 사전 리포트와 질문이 보입니다.</p>
+        <p v-if="!failed && list.items.length" class="border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">기본사항 파일에 있는 지원자가 목록에 나옵니다. ‘올라온 정보’는 나머지 일곱 파일 가운데 그 지원자의 줄이 있는 파일의 수입니다(마우스를 올리면 줄 수가 보입니다). ‘질문’은 면접 종류마다 만들어진 질문의 수이고, 지원자를 누르면 사전 리포트와 질문이 보입니다.</p>
       </section>
 
       <div class="flex flex-col gap-4">
@@ -272,6 +310,7 @@ const infoSummary = (a) => {
       :notes="['모든 파일은 접수번호로 이어집니다. 기본사항에 있는 지원자가 목록에 나옵니다.', '여덟 개를 한 번에 올리지 않아도 됩니다. 빠진 정보는 나중에 그 파일만 올리면 됩니다.']"
       :scopes="SCOPES"
       :initial-scope="type"
+      :type-counts="typeCounts"
       :upload="upload"
       @uploaded="uploaded"
       @close="dialog = false"

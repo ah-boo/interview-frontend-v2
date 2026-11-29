@@ -1,16 +1,19 @@
 <script setup>
 // 질문 유형 추가 · 수정 팝업. 기존 목업의 팝업을 같은 모양으로 옮겼다(면접자 → 지원자).
 // editId 가 없으면 추가(우선순위 맨 아래), 있으면 수정 · 지우기.
+// 2026-11-29 사용자 지시: 고친 값이 있을 때 창을 닫으려 하면(취소, X, Esc, 바깥 누르기) 먼저 묻는다(lib/unsaved.js).
 // [디자인 시안 2026-11-29] 창 안의 카드 둘을 없애고 입력(왼쪽)과 요약(오른쪽, 세로선)으로 나눴다. 요약은 긴 입력을 내려도 위에 붙어 있다. 조건 방식 단추는 채운 단추 대신 켜진 표시(테두리 + 눌린 면)로 바꿨다. 동작과 데이터는 그대로다.
 import { computed, ref } from 'vue'
 import { CircleCheckBig, CircleOff, Plus, Trash2, X } from 'lucide-vue-next'
 import Modal from '@/components/Modal.vue'
+import UnsavedDialog from '@/components/UnsavedDialog.vue'
 import ToggleSwitch from '@/components/ToggleSwitch.vue'
 import { fieldName, sourceFields, sourceName, sourcesFor } from './applicant-sources.js'
 import { agentApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
 import { CONDITION_MODE, agentLabel, labelOf } from '@/lib/labels.js'
 import { ymd } from '@/lib/format.js'
+import { useUnsavedGuard } from '@/lib/unsaved.js'
 
 const props = defineProps({
   agent: { type: Object, required: true },
@@ -52,6 +55,11 @@ const form = ref(
     : { name: '', description: '', criteria: '', conditionMode: 'AND', conditions: [emptyCondition()], examples: '', fallback: '', ban: '', enabled: true },
 )
 
+// 창을 연 때의 값과 다르면 고친 것이다. 고친 값이 있으면 닫기 전에 묻는다(저장 · 지우기로 닫힐 때는 묻지 않는다)
+const initial = JSON.stringify(form.value)
+const guard = useUnsavedGuard(computed(() => JSON.stringify(form.value) !== initial))
+const close = () => !busy.value && guard.ask(() => emit('close'))
+
 const MODES = Object.keys(CONDITION_MODE).map((value) => ({ value, label: labelOf(CONDITION_MODE, value) }))
 const conditionOk = (c) => !!c.source && c.fields.length > 0 && !!c.condition.trim()
 const ok = computed(() => ['name', 'description', 'criteria'].every((k) => form.value[k].trim()) && form.value.conditions.length > 0 && form.value.conditions.every(conditionOk))
@@ -73,6 +81,7 @@ async function save() {
     if (props.editId) await agentApi.saveQuestionType(props.agent.id, props.editId, form.value)
     else await agentApi.addQuestionType(props.agent.id, form.value)
     ui.toast(props.editId ? '질문 유형을 저장했습니다.' : '질문 유형을 추가했습니다. 우선순위 맨 아래에 들어갔습니다.', 'ok')
+    guard.release()
     emit('saved')
   } catch (e) {
     ui.fail(e)
@@ -86,6 +95,7 @@ async function remove() {
     await agentApi.removeQuestionType(props.agent.id, props.editId)
     ui.toast(`‘${original.name}’ 질문 유형을 지웠습니다.`, 'ok')
     confirmDelete.value = false
+    guard.release()
     emit('saved')
   } catch (e) {
     ui.fail(e)
@@ -96,7 +106,7 @@ async function remove() {
 </script>
 
 <template>
-  <Modal :title="`${editId ? '질문 유형 수정' : '질문 유형 추가'} · ${agentLabel(agent)}`" max-width="1080px" @close="emit('close')">
+  <Modal :title="`${editId ? '질문 유형 수정' : '질문 유형 추가'} · ${agentLabel(agent)}`" max-width="1080px" @close="close">
     <p class="mb-3 text-[0.86rem] text-sub">조건을 만족하는 지원자에게 이 질문 유형으로 질문을 만듭니다.</p>
     <!-- 창 안에 카드를 또 두지 않는다: 왼쪽은 입력, 오른쪽은 세로선으로 나눈 요약 -->
     <div class="grid items-start gap-x-6 gap-y-5 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -213,7 +223,7 @@ async function remove() {
 
     <template #footer>
       <button v-if="editId" type="button" class="btn btn-ghost mr-auto text-bad" :disabled="busy" @click="confirmDelete = true"><Trash2 :size="15" />지우기</button>
-      <button type="button" class="btn" @click="emit('close')">취소</button>
+      <button type="button" class="btn" :disabled="busy" @click="close">취소</button>
       <button type="button" class="btn btn-primary" :disabled="!ok || busy" @click="save">{{ busy ? '저장하는 중…' : editId ? '저장' : '추가' }}</button>
     </template>
   </Modal>
@@ -226,4 +236,6 @@ async function remove() {
       <button type="button" class="btn btn-danger" :disabled="busy" @click="remove">지우기</button>
     </template>
   </Modal>
+
+  <UnsavedDialog :guard="guard" :message="`${editId ? '고치던' : '적던'} 질문 유형을 저장하지 않았습니다. 버리면 내용이 사라집니다.`" />
 </template>

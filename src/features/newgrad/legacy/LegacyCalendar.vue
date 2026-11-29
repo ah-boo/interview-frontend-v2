@@ -7,6 +7,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { AlertTriangle, Award, Briefcase, CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-vue-next'
 import StatusBadge from '@/components/StatusBadge.vue'
+import LoadFailed from '@/components/LoadFailed.vue'
 import { useUi } from '@/stores/ui.js'
 import { INTERVIEW_STATUS, INTERVIEW_TYPE, labelOf } from '@/lib/labels.js'
 
@@ -17,6 +18,9 @@ const noEvaluation = true
 
 const interviews = ref([])
 const loading = ref(true)
+const failed = ref(false) // 일정을 읽지 못했다(2026-11-29 사용자 지시: "읽는 중"이 끝없이 돌던 것을 막는다)
+// 숫자를 아직 보여 줄 수 없는 동안(읽는 중이거나 읽지 못했다)
+const blank = computed(() => loading.value || failed.value)
 
 // 날짜를 'YYYY-MM-DD'(이 PC의 시간대 기준)로
 const keyOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -26,8 +30,15 @@ const selected = ref(todayKey)
 
 async function load() {
   loading.value = true
-  interviews.value = await props.store.interviews()
-  loading.value = false
+  failed.value = false
+  try {
+    interviews.value = await props.store.interviews()
+  } catch (e) {
+    failed.value = true
+    throw e
+  } finally {
+    loading.value = false
+  }
 }
 const reload = () => load().catch((e) => ui.fail(e))
 onMounted(reload)
@@ -134,14 +145,14 @@ const tiles = computed(() => {
 <template>
   <div class="space-y-4">
     <div class="flex flex-wrap items-end gap-x-8 gap-y-2">
-      <div v-for="t in loading ? [] : tiles.slice(3).filter((x) => x.value)" :key="t.label" class="border-l-2 pl-3.5" :class="!loading && t.value ? t.line : 'border-line'">
-        <p class="text-[0.86rem] font-semibold" :class="!loading && t.value ? t.text : 'text-sub'">{{ t.label }}</p>
-        <p class="text-[1.6rem] font-bold leading-tight tabular-nums tracking-[-0.02em]" :class="!loading && t.value ? '' : 'text-faint'">{{ loading ? '–' : t.value }}<span class="text-[1.05rem]">건</span></p>
+      <div v-for="t in blank ? [] : tiles.slice(3).filter((x) => x.value)" :key="t.label" class="border-l-2 pl-3.5" :class="!blank && t.value ? t.line : 'border-line'">
+        <p class="text-[0.86rem] font-semibold" :class="!blank && t.value ? t.text : 'text-sub'">{{ t.label }}</p>
+        <p class="text-[1.6rem] font-bold leading-tight tabular-nums tracking-[-0.02em]" :class="!blank && t.value ? '' : 'text-faint'">{{ blank ? '–' : t.value }}<span class="text-[1.05rem]">건</span></p>
       </div>
       <dl class="flex flex-wrap gap-y-1 pb-1">
-        <div v-for="t in loading ? tiles : tiles.filter((x, i) => i < 3 || !x.value)" :key="t.label" class="flex items-baseline gap-1.5 border-l border-line px-4 first:border-0 first:pl-0">
+        <div v-for="t in blank ? tiles : tiles.filter((x, i) => i < 3 || !x.value)" :key="t.label" class="flex items-baseline gap-1.5 border-l border-line px-4 first:border-0 first:pl-0">
           <dt class="text-[0.86rem] text-sub">{{ t.label }}</dt>
-          <dd class="text-[1.05rem] font-bold tabular-nums">{{ loading ? '–' : t.value }}건</dd>
+          <dd class="text-[1.05rem] font-bold tabular-nums">{{ blank ? '–' : t.value }}건</dd>
         </div>
       </dl>
     </div>
@@ -212,6 +223,7 @@ const tiles = computed(() => {
             </p>
           </header>
           <p v-if="loading" class="px-4 py-6 text-center text-[0.9rem] text-sub">일정을 읽는 중입니다…</p>
+          <LoadFailed v-else-if="failed" title="일정을 불러오지 못했습니다" @retry="reload" />
           <p v-else-if="!dayList.length" class="px-4 py-8 text-center text-[0.9rem] text-sub">이날은 면접이 없습니다. 달력에서 색이 있는 날을 눌러 보세요.</p>
           <template v-else>
             <div class="flex border-b border-line px-2" role="tablist" aria-label="면접 종류">

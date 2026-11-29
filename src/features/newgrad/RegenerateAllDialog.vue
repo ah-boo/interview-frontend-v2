@@ -1,7 +1,7 @@
 <script setup>
 // 신입 > 지원자 · 질문: "질문 n명 다시 만들기"(확인이 필요한 지원자 모두)를 누르면 뜨는 창(2026-11-29 사용자 지시).
 // 지금 바로 만들지, 시각을 정해 그때부터 만들지 고른다. 모양은 질문 엑셀 내려받기 창(QuestionExportDialog.vue)의 범위 고르기와 같다.
-//  - 지금 바로: 확인이 필요한 것을 모두 한꺼번에 접수한다(전부터 있던 동작).
+//  - 지금 바로: 지금부터 면접일이 가까운 지원자부터 차례로 만든다(한꺼번에 접수하지 않는다. 사내 LLM 의 호출 제한 때문이다).
 //  - 시각을 정해: 그 시각부터 면접일이 가까운 지원자부터 차례로 만든다. 오늘 그 시각이 지났으면 내일이다. 예약은 하나만 둔다.
 // 저장은 부모가 한다(submit 이 약속을 돌려준다. 끝나면 창을 닫는다).
 import { computed, ref } from 'vue'
@@ -46,7 +46,7 @@ async function go() {
       <div class="space-y-1.5" role="radiogroup" aria-label="만드는 때">
         <label class="flex cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2.5" :class="mode === 'NOW' ? 'border-brand bg-brand-soft/40' : 'border-line'">
           <input v-model="mode" type="radio" value="NOW" class="h-4 w-4 accent-[rgb(var(--brand))]" :disabled="busy" />
-          <span class="font-semibold">지금 바로 만들기</span><span class="text-[0.88rem] text-sub">{{ count }}명을 한꺼번에 요청합니다</span>
+          <span class="font-semibold">지금 바로 만들기</span><span class="text-[0.88rem] text-sub">지금부터 면접일이 가까운 지원자부터 차례로 만듭니다</span>
         </label>
         <label class="flex cursor-pointer flex-wrap items-center gap-2.5 rounded-md border px-3 py-2.5" :class="mode === 'LATER' ? 'border-brand bg-brand-soft/40' : 'border-line'">
           <input v-model="mode" type="radio" value="LATER" class="h-4 w-4 accent-[rgb(var(--brand))]" :disabled="busy" />
@@ -57,7 +57,7 @@ async function go() {
           <span class="text-[0.88rem] text-sub">{{ dayWord }} {{ hour }}부터 면접일이 가까운 지원자부터 차례로 만듭니다</span>
         </label>
       </div>
-      <p class="text-[0.82rem] leading-snug text-faint">지원자가 많으면 다 만드는 데 시간이 오래 걸립니다. 만드는 동안에도 화면은 그대로 쓸 수 있습니다.</p>
+      <p class="text-[0.82rem] leading-snug text-faint">한 번에 한두 명씩 차례로 만들어서, 지원자가 많으면 다 만드는 데 시간이 오래 걸립니다. 만드는 동안에도 화면은 그대로 쓸 수 있고, 남은 것은 취소할 수 있습니다.</p>
     </div>
     <template #footer>
       <button type="button" class="btn" :disabled="busy" @click="emit('close')">취소</button>

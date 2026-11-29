@@ -8,16 +8,19 @@
 //   - 면접은 관리자가 채용 시스템에서 가져온 경력 면접 일정에서 온다(면접 종류, 장소, 면접위원). 대면 / 화상과 사전 리포트 상태는 그 값이 없어 뺐다.
 // 줄을 누르면 그 면접의 사전 리포트(PrepPage.vue)나 면접 후(ReviewPage.vue)로 간다. 진행 중인 면접은 면접 방(features/room)으로 간다.
 // API는 명세에 없는 제안이다(api/index.js 의 myApi.experiencedInterviews).
+// 2026-11-29 사용자 지시: (1) 목록을 읽지 못했으면 "맡은 경력 면접이 없습니다" 대신 읽지 못했다는 것과 "다시 읽기"를 보여 준다.
+//   (2) 다음 면접이 오늘이 아니면 큰 글자를 시각이 아니라 날짜로 적는다(시각만 크면 오늘 그 시각으로 읽힌다). 시각과 "n일 뒤"는 그 아래 줄에 적는다.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowRight, CalendarClock, Clock, FileText, MapPin, Mic, Users } from 'lucide-vue-next'
 import EmptyState from '@/components/EmptyState.vue'
+import LoadFailed from '@/components/LoadFailed.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { myApi } from '@/api/index.js'
 import { useAuth } from '@/stores/auth.js'
 import { useUi } from '@/stores/ui.js'
 import { usePolling } from '@/lib/poll.js'
-import { hm, isToday, md, mdhm } from '@/lib/format.js'
+import { hm, isToday, md, mdhm, todayYmd, ymd } from '@/lib/format.js'
 import { APPLICANT_TYPE, INTERVIEW_STATUS, kindName, REPORT_JOB, labelOf } from '@/lib/labels.js'
 
 const auth = useAuth()
@@ -25,17 +28,26 @@ const ui = useUi()
 const router = useRouter()
 const items = ref([])
 const loading = ref(true)
+const failed = ref(false) // 목록을 읽지 못했다
 const upcomingOpen = ref(false)
 const pastOpen = ref(false)
 
 async function load() {
   items.value = (await myApi.experiencedInterviews()).items
+  failed.value = false
 }
-onMounted(() =>
-  load()
-    .catch((e) => ui.fail(e))
-    .finally(() => (loading.value = false)),
-)
+// 처음 읽기와 "다시 읽기"
+function first() {
+  loading.value = true
+  failed.value = false
+  return load()
+    .catch((e) => {
+      failed.value = true
+      ui.fail(e)
+    })
+    .finally(() => (loading.value = false))
+}
+onMounted(first)
 // 면접의 상태(예정 → 진행 중 → 완료)는 시간으로 바뀐다. 1분마다 다시 읽는다
 usePolling(load, { interval: 60000 })
 
@@ -64,11 +76,15 @@ const now = ref(Date.now())
 const clock = setInterval(() => (now.value = Date.now()), 30000)
 onBeforeUnmount(() => clearInterval(clock))
 const nowIso = computed(() => new Date(now.value).toISOString())
-// 다음 면접까지: '진행 중 · 12분째', '다음 면접 · 32분 뒤', '다음 면접 · 2시간 10분 뒤', '다음 면접 · 12.03 (목)'
+// 오늘부터 며칠 뒤인가(날짜만 본다)
+const daysAway = (it) => Math.round((new Date(`${ymd(it.scheduledAt)}T00:00:00`) - new Date(`${todayYmd()}T00:00:00`)) / 86400000)
+// 큰 글자: 오늘(또는 진행 중)이면 시각, 다른 날이면 날짜
+const bigDay = (it) => !isToday(it.scheduledAt) && !live(it)
+// 다음 면접까지: '진행 중 · 12분째', '다음 면접 · 32분 뒤', '다음 면접 · 2시간 10분 뒤', '다음 면접 · 4일 뒤 · 14:00'
 function until(it) {
   const diff = Math.round((new Date(it.scheduledAt) - now.value) / 60000)
   if (live(it)) return diff < 0 ? `진행 중 · ${-diff}분째` : '진행 중'
-  if (!isToday(it.scheduledAt)) return `다음 면접 · ${md(it.scheduledAt)}`
+  if (!isToday(it.scheduledAt)) return `다음 면접 · ${daysAway(it) === 1 ? '내일' : `${daysAway(it)}일 뒤`} · ${hm(it.scheduledAt)}`
   if (diff <= 0) return '다음 면접 · 시작할 시각입니다'
   return `다음 면접 · ${diff < 60 ? `${diff}분` : `${Math.floor(diff / 60)}시간${diff % 60 ? ` ${diff % 60}분` : ''}`} 뒤`
 }
@@ -107,6 +123,9 @@ const go = (it) => router.push({ name: ended(it) ? 'review' : it.status === 'IN_
     </header>
 
     <div v-if="loading" class="space-y-2"><div v-for="n in 4" :key="n" class="h-14 animate-pulse rounded-md bg-sunken" /></div>
+    <section v-else-if="failed && !items.length" class="card">
+      <LoadFailed title="맡은 경력 면접을 불러오지 못했습니다" @retry="first" />
+    </section>
     <section v-else-if="!items.length" class="card">
       <EmptyState title="맡은 경력 면접이 없습니다" hint="관리자가 채용 시스템에서 지원자 정보와 면접 일정을 가져오면, 내가 면접위원인 면접이 여기에 보입니다.">
         <template #icon><CalendarClock :size="22" /></template>
@@ -114,11 +133,11 @@ const go = (it) => router.push({ name: ended(it) ? 'review' : it.status === 'IN_
     </section>
 
     <template v-else>
-      <!-- 다음 면접: 시각을 가장 크게, 그 아래에 얼마나 남았는지 -->
+      <!-- 다음 면접: 오늘이면 시각을, 다른 날이면 날짜를 가장 크게. 그 아래에 얼마나 남았는지 -->
       <section v-if="next" class="border-y border-line py-5">
         <div class="flex flex-wrap items-center gap-x-8 gap-y-4 border-l-2 pl-5" :class="live(next) ? 'border-live' : isToday(next.scheduledAt) ? 'border-brand' : 'border-line'">
           <div class="min-w-[170px]">
-            <p class="text-[3rem] font-bold leading-none tabular-nums tracking-[-0.04em]" :class="live(next) ? 'text-live' : ''">{{ hm(next.scheduledAt) }}</p>
+            <p class="font-bold leading-none tabular-nums tracking-[-0.04em]" :class="[live(next) ? 'text-live' : '', bigDay(next) ? 'text-[2.6rem]' : 'text-[3rem]']">{{ bigDay(next) ? md(next.scheduledAt) : hm(next.scheduledAt) }}</p>
             <p class="mt-2 text-[0.95rem] font-semibold" :class="live(next) ? 'text-live' : 'text-brand'">{{ until(next) }}</p>
           </div>
           <div class="min-w-0 flex-1">

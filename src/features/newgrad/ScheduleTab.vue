@@ -13,6 +13,8 @@
 // 전체 또는 하루를 올리는 양식과 같은 엑셀로 내려받을 수 있다(ScheduleExportDialog.vue).
 // [디자인 시안 2026-11-29] 위쪽 숫자에서 확인이 필요한 두 가지(확인 필요한 조, 조가 없는 지원자)만 크게 두고 나머지는 작은 한 줄로 낮췄다. 조 목록의 확인 필요한 조에는 까닭을 글로 적고, 고른 조는 왼쪽 세로선으로 표시한다. 날짜 띠에 오늘을 적었다. 동작과 데이터는 그대로다.
 // 끌어다 놓아 고치기, 조의 날짜 바꾸기, 조 만들기 · 지우기, "다음 문제로"는 넣지 않았다.
+// 2026-11-29 사용자 지시: 일정을 읽지 못했으면 "등록된 면접 일정이 없습니다" 대신 읽지 못했다는 것과 "다시 읽기"를 보여 준다.
+//   파일 올리기 창에 지원자 목록의 유형별 수를 넘긴다(범위 "전체"로 다시 올리기 전에 묻는 데 쓴다. 일정의 줄을 유형별로 세는 값은 없어 지원자 수를 쓴다).
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { CalendarDays, Download, LayoutGrid, List, Lock, Table2, TriangleAlert, Upload, UserCheck, UserX, Users } from 'lucide-vue-next'
@@ -26,7 +28,9 @@ import ScheduleExportDialog from './ScheduleExportDialog.vue'
 import LegacyRoomPlan from './legacy/LegacyRoomPlan.vue'
 import LegacyCalendar from './legacy/LegacyCalendar.vue'
 import { createLegacyStore } from './legacy/legacy-store.js'
+import { applicantTypeCounts } from './type-counts.js'
 import EmptyState from '@/components/EmptyState.vue'
+import LoadFailed from '@/components/LoadFailed.vue'
 import SearchBox from '@/components/SearchBox.vue'
 import { newGradApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
@@ -39,11 +43,19 @@ const router = useRouter()
 const files = ref(null) // { items[{ kind, name, upload }] }
 const data = ref({ items: [], unassigned: [], summary: null })
 const loaded = ref(false)
+const failed = ref(false) // 일정을 읽지 못했다
 const q = ref('')
 const date = ref(null) // 고른 면접일('' = 면접일 없음)
 const code = ref('') // 고른 평가위원조
 const noGroup = ref(false) // 날짜 띠에서 "조 없음"(조가 없는 지원자)을 골랐는가
 const dialog = ref(false)
+// 파일 올리기 창을 열 때 지원자 목록의 유형별 수를 센다(범위 "전체"로 다시 올리기 전에 묻는 데 쓴다)
+const typeCounts = ref([])
+function openUpload() {
+  typeCounts.value = []
+  dialog.value = true
+  applicantTypeCounts().then((x) => (typeCounts.value = x))
+}
 const exporting = ref(false) // 엑셀 내려받기 팝업
 const assigning = ref(false) // 조가 없는 지원자를 조에 넣는 중
 
@@ -99,7 +111,9 @@ async function reload() {
     const [f, s] = await Promise.all([newGradApi.scheduleFiles(), newGradApi.schedule()])
     files.value = f
     data.value = s
+    failed.value = false
   } catch (e) {
+    failed.value = true
     ui.fail(e)
   } finally {
     loaded.value = true
@@ -235,7 +249,7 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
       <template #actions>
         <div class="flex flex-wrap items-center justify-end gap-2">
           <button class="btn" :disabled="!days.length" title="전체 또는 하루의 면접 일정을 올리는 양식과 같은 엑셀로 받습니다" @click="exporting = true"><Download :size="16" />엑셀 내려받기</button>
-          <button class="btn" :class="{ 'btn-primary': loaded && !uploadedCount }" :disabled="!files" @click="dialog = true"><Upload :size="16" />일정 파일 올리기</button>
+          <button class="btn" :class="{ 'btn-primary': loaded && !failed && !uploadedCount }" :disabled="!files" @click="openUpload"><Upload :size="16" />일정 파일 올리기</button>
         </div>
       </template>
     </NewGradHead>
@@ -246,6 +260,7 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
         <span>이전에 만든 화면입니다(비교용). 지금 올라와 있는 일정을 이전 화면의 모양으로 바꿔 보여 줍니다. 조 하나를 임원 방과 직무 방으로 나눴고, 호실과 면접 시각은 지금 데이터에 없어 임의로 붙였습니다. 여기서 고친 것은 저장되지 않습니다.</span>
       </p>
       <div v-if="!loaded" class="h-64 animate-pulse rounded-lg bg-sunken" />
+      <section v-else-if="failed && !data.items.length" class="card"><LoadFailed title="면접 일정을 불러오지 못했습니다" @retry="reload" /></section>
       <component :is="LEGACY[plan]" v-else :store="legacyStore" />
     </template>
 
@@ -438,9 +453,11 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
         <p class="border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">두 파일에서 평가위원조가 같은 줄을 한 조로 묶었습니다. 평가위원조의 글자는 면접일마다 다릅니다(첫날 A, 다음 날 B …). ‘목록’ 보기에서 조를 고르면 면접위원과 지원자를 바로 고칠 수 있고, 누를 때마다 저장됩니다. 면접 당일의 조도 고칠 수 있고, 면접일이 지난 조는 고칠 수 없습니다. ‘카드’와 ‘현황판’은 보기만 합니다. 일정 파일을 다시 올리면 화면에서 고친 내용이 새 파일의 내용으로 바뀌니, 먼저 엑셀로 내려받아 두세요.</p>
       </template>
 
+      <!-- 읽지 못했으면 "없습니다"가 아니라 읽지 못했다고 적는다 -->
+      <LoadFailed v-else-if="failed" title="면접 일정을 불러오지 못했습니다" @retry="reload" />
       <EmptyState v-else-if="loaded" title="등록된 면접 일정이 없습니다" hint="일정 파일 올리기를 눌러 지원자 일정 파일과 면접위원 파일을 올려 주세요.">
         <template #icon><CalendarDays :size="22" /></template>
-        <button type="button" class="btn btn-primary" @click="dialog = true"><Upload :size="16" />일정 파일 올리기</button>
+        <button type="button" class="btn btn-primary" @click="openUpload"><Upload :size="16" />일정 파일 올리기</button>
       </EmptyState>
     </section>
 
@@ -452,6 +469,8 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
       :notes="['두 파일은 평가위원조로 이어집니다. 평가위원조가 같은 지원자와 면접위원이 한 조가 됩니다.', '지원자 일정 파일의 접수번호로 지원자 목록의 지원자를 찾습니다.', '전체로 다시 올리면 그 파일의 내용 전체가 새로 바뀝니다. 유형을 골라 올리면 그 유형의 줄만 바뀝니다. 화면에서 고친 내용도 새 파일의 내용으로 바뀝니다.', '유형을 골라 올릴 때는 그 유형의 지원자 파일(기본사항)을 먼저 올려 주세요. 면접위원 파일은 지원자 일정 파일 다음에 올립니다(한 번에 넣으면 이 순서로 올립니다).']"
       :scopes="SCOPES"
       scope-rule="일정 파일에는 유형 칸이 없어 지원자 목록에서 유형을 읽습니다. 지원자 일정은 그 유형 지원자의 줄, 면접위원은 그 유형 지원자가 든 조의 줄이 바뀝니다. 파일에 다른 유형의 지원자나 조가 있으면 올리지 않습니다."
+      :type-counts="typeCounts"
+      type-counts-from="applicants"
       :upload="upload"
       @uploaded="uploaded"
       @close="dialog = false"

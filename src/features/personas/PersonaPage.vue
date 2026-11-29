@@ -10,10 +10,12 @@
 //   - 팝업의 "질문 유형" · "꼬리질문 유형"은 우리 용어 "질문 유형"(에이전트의 질문 종류)과 겹쳐 "질문 방식" · "꼬리 질문 방식"으로 적는다. 값 이름(questionType, followUpType)은 명세 그대로다.
 //   - 단추 이름을 다른 화면과 맞췄다: "페르소나 더하기" → "페르소나 추가", 팝업 "더하기 / 고치기" → "추가 / 저장".
 // [디자인 시안 2026-11-29] 페르소나 이름을 줄에서 가장 또렷하게 하고 설명을 읽기 편한 줄 길이로 묶었다. 꺼 둔 줄은 글만 흐리게 하고 "사용 안 함"을 글자로 적었다(스위치와 단추는 또렷하게). "지키는 것"은 카드와 회색 면을 빼고 선으로 나눈 목록으로 바꿨다. 동작과 데이터는 그대로다.
+// 2026-11-29 사용자 지시: 목록을 읽지 못했으면 "페르소나가 없습니다" 대신 읽지 못했다는 것과 "다시 읽기"를 보여 준다.
 // API 명세 2.12(api/index.js 의 personaApi).
 import { computed, onMounted, ref } from 'vue'
 import { Drama, Info, Pencil, Plus, Trash2 } from 'lucide-vue-next'
 import EmptyState from '@/components/EmptyState.vue'
+import LoadFailed from '@/components/LoadFailed.vue'
 import ToggleSwitch from '@/components/ToggleSwitch.vue'
 import Modal from '@/components/Modal.vue'
 import { personaApi } from '@/api/index.js'
@@ -22,18 +24,24 @@ import { useUi } from '@/stores/ui.js'
 const ui = useUi()
 const personas = ref([])
 const loaded = ref(false)
+const failed = ref(false) // 목록을 읽지 못했다
 const busy = ref(null) // 바꾸는 중인 페르소나 id
 
 const enabled = computed(() => personas.value.filter((p) => p.enabled))
 
 async function load() {
   personas.value = (await personaApi.list()).items
+  failed.value = false
 }
-onMounted(() =>
+// 처음 읽기와 "다시 읽기"
+const first = () =>
   load()
-    .catch((e) => ui.fail(e))
-    .finally(() => (loaded.value = true)),
-)
+    .catch((e) => {
+      failed.value = true
+      ui.fail(e)
+    })
+    .finally(() => (loaded.value = true))
+onMounted(first)
 
 async function setEnabled(p, v) {
   busy.value = p.id
@@ -144,6 +152,7 @@ async function remove() {
             </tr>
           </tbody>
         </table>
+        <LoadFailed v-else-if="failed" title="페르소나 목록을 불러오지 못했습니다" @retry="first" />
         <EmptyState v-else-if="loaded" title="페르소나가 없습니다" hint="페르소나 추가를 눌러 만들어 주세요.">
           <template #icon><Drama :size="22" /></template>
         </EmptyState>

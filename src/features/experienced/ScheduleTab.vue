@@ -7,6 +7,8 @@
 //   - 줄을 눌러도 열리는 것이 없다(지원자 팝업은 지원자 · 질문 탭에 있다). 지원부서 고르기는 넣었다가 뺐다(2026-11-27 사용자 지시).
 //   - 들어오면 오늘 날짜 탭이 골라져 있다. 오늘 면접이 없으면 전체(2026-11-27 사용자 지시).
 // 면접 일정의 값(면접일, 시간, 장소, 면접위원)은 받은 경력 DB 구조에 없는 제안 값이다(api/index.js 의 experiencedApi.schedule).
+// 2026-11-29 사용자 지시: (1) 읽지 못했으면 빈 카드 대신 읽지 못했다는 것과 "다시 읽기"를 보여 준다.
+//   (2) 1366 화면에서는 오른쪽 카드가 목록 아래로 내려가 "일정이 없는 지원자" 명단과 "마지막으로 가져온 때"가 첫 화면에 없었다. 명단을 위쪽 경고 줄 아래에도 적고(1400px 미만에서만), 가져온 때는 숫자 줄에 적는다.
 // [디자인 시안 2026-11-29] 숫자 줄을 작은 한 줄로 낮추고, 손볼 것(일정이 없는 지원자, 면접 종류 확인)만 왼쪽 세로선으로 따로 적었다. 목록은 시작 시각을 굵게 하고 날짜 묶음의 머리를 선과 여백으로 바꿨으며, 오늘 묶음에는 지금 시각을 줄로 표시한다. 동작과 데이터는 그대로다.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -14,6 +16,7 @@ import { CalendarCheck, CalendarDays, CircleCheckBig, CircleOff, ShieldCheck, Tr
 import ExperiencedHead from './ExperiencedHead.vue'
 import CardHead from '@/components/CardHead.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import LoadFailed from '@/components/LoadFailed.vue'
 import FilterTabs from '@/components/FilterTabs.vue'
 import NameChips from '@/components/NameChips.vue'
 import SearchBox from '@/components/SearchBox.vue'
@@ -30,6 +33,10 @@ const data = ref(null) // { items, days[{ date, count }], total, byType, unsched
 const today = todayYmd()
 const q = ref('')
 const date = ref(today) // 처음에는 오늘. 오늘 면접이 없으면 아래 load 가 전체로 돌린다
+const failed = ref(false) // 일정을 읽지 못했다
+// 위쪽에 적는 "일정이 없는 지원자" 명단: 처음에는 8명까지
+const UNSCHEDULED_MAX = 8
+const unscheduledOpen = ref(false)
 
 // 글자를 칠 때마다 읽으므로, 늦게 온 앞 요청의 답은 버린다(실제 서버는 답이 온 순서가 보낸 순서와 다를 수 있다)
 let listSeq = 0
@@ -41,8 +48,15 @@ async function load() {
   // 거른 뒤에 고른 날이 없어졌으면 전체로 돌아간다
   if (date.value && !data.value.days.some((d) => d.date === date.value)) date.value = ''
 }
-onMounted(() => load().catch((e) => ui.fail(e)))
-watch([q, date], () => load().catch((e) => ui.fail(e)))
+const read = () =>
+  load()
+    .then(() => (failed.value = false))
+    .catch((e) => {
+      failed.value = true
+      ui.fail(e)
+    })
+onMounted(read)
+watch([q, date], read)
 
 const synced = computed(() => !!data.value?.lastSync)
 const filtered = computed(() => !!q.value.trim() || !!date.value)
@@ -66,6 +80,7 @@ const groups = computed(() => {
 const stats = computed(() => [
   { label: '면접 일정', value: data.value?.total ?? 0, unit: '건' },
   { label: '면접일', value: data.value?.dayCount ?? 0, unit: '일' },
+  ...(data.value?.lastSync ? [{ label: '마지막으로 가져온 때', value: mdhm(data.value.lastSync.at), unit: '' }] : []),
 ])
 // ---- 지금 시각 줄: 오늘 묶음에서 아직 시작 시각이 안 된 첫 면접 앞에 그린다. 첫 면접 전이거나 모두 지났으면 그리지 않는다 ----
 const now = ref(Date.now())
@@ -86,12 +101,19 @@ const lineOf = (x) => (x.kindMissing ? 'border-bad' : x.status === 'IN_PROGRESS'
     <ExperiencedHead tab="schedule" />
 
     <!-- 손볼 것만 왼쪽 세로선으로 적고, 숫자는 작은 한 줄. 이 화면에서 먼저 보이는 것은 아래의 시각 줄이다 -->
-    <div v-if="synced" class="flex flex-wrap items-center justify-between gap-x-8 gap-y-2">
-      <p v-if="data.unscheduled.length || data.kindMissing" class="flex flex-wrap items-baseline gap-x-5 gap-y-1 border-l-2 border-warn pl-3.5 text-[0.95rem]">
-        <span v-if="data.unscheduled.length">일정이 없는 지원자 <b class="text-[1.05rem] tabular-nums text-warn">{{ data.unscheduled.length }}명</b></span>
-        <span v-if="data.kindMissing">면접 종류 확인 필요 <b class="text-[1.05rem] tabular-nums text-bad">{{ data.kindMissing }}건</b></span>
-      </p>
-      <dl class="ml-auto flex">
+    <div v-if="synced" class="flex flex-wrap items-start justify-between gap-x-8 gap-y-2">
+      <div v-if="data.unscheduled.length || data.kindMissing" class="min-w-0 border-l-2 border-warn pl-3.5">
+        <p class="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[0.95rem]">
+          <span v-if="data.unscheduled.length">일정이 없는 지원자 <b class="text-[1.05rem] tabular-nums text-warn">{{ data.unscheduled.length }}명</b></span>
+          <span v-if="data.kindMissing">면접 종류 확인 필요 <b class="text-[1.05rem] tabular-nums text-bad">{{ data.kindMissing }}건</b></span>
+        </p>
+        <!-- 누구인지: 오른쪽 카드가 목록 아래로 내려가는 화면(1400px 미만)에서만 여기에 적는다. 넓은 화면에서는 오른쪽 카드에 있다 -->
+        <ul v-if="data.unscheduled.length" class="mt-1 flex flex-wrap items-baseline gap-x-4 gap-y-0.5 text-[0.88rem] min-[1400px]:hidden">
+          <li v-for="a in unscheduledOpen ? data.unscheduled : data.unscheduled.slice(0, UNSCHEDULED_MAX)" :key="a.applicantId" class="whitespace-nowrap"><b class="font-semibold">{{ a.name }}</b> <span class="text-[0.82rem] tabular-nums text-faint">{{ a.applicantId }}</span></li>
+          <li v-if="data.unscheduled.length > UNSCHEDULED_MAX"><button type="button" class="font-semibold text-brand hover:underline" :aria-expanded="unscheduledOpen" @click="unscheduledOpen = !unscheduledOpen">{{ unscheduledOpen ? '접기' : `${data.unscheduled.length}명 모두 보기` }}</button></li>
+        </ul>
+      </div>
+      <dl class="ml-auto flex flex-wrap gap-y-1">
         <div v-for="s in stats" :key="s.label" class="flex items-baseline gap-1.5 border-l border-line px-4 first:border-0 first:pl-0 last:pr-0">
           <dt class="text-[0.86rem] text-sub">{{ s.label }}</dt>
           <dd class="text-[1.05rem] font-bold tabular-nums">{{ s.value }}{{ s.unit }}</dd>
@@ -103,14 +125,16 @@ const lineOf = (x) => (x.kindMissing ? 'border-bad' : x.status === 'IN_PROGRESS'
       <section class="card min-w-0">
         <div class="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
           <SearchBox v-model="q" placeholder="이름 또는 지원자ID" />
-          <span class="ml-auto pr-1 text-[0.88rem] tabular-nums text-faint">{{ data?.items.length ?? 0 }}건</span>
+          <span v-if="!failed" class="ml-auto pr-1 text-[0.88rem] tabular-nums text-faint">{{ data?.items.length ?? 0 }}건</span>
         </div>
         <!-- 면접일 탭은 날이 많아 도구 줄 아래 한 줄을 따로 쓴다. 넘치면 옆으로 민다 -->
         <div v-if="synced && dayTabs.length > 1" class="overflow-x-auto border-b border-line px-1">
           <FilterTabs v-model="date" :options="dayTabs" label="면접일" />
         </div>
 
-        <template v-if="groups.length">
+        <!-- 읽지 못했으면 빈 카드나 "없습니다"가 아니라 읽지 못했다고 적는다 -->
+        <LoadFailed v-if="failed" title="면접 일정을 불러오지 못했습니다" @retry="read" />
+        <template v-else-if="groups.length">
           <table class="w-full">
             <thead>
               <tr class="border-b border-line">

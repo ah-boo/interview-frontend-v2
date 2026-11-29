@@ -6,10 +6,12 @@
 //  - 이미 올린 정보의 파일을 다시 올리면 그 정보 전체가 바뀐다. 무엇이 바뀌는지 보여 주고 확인을 받은 뒤에만 올린다(kinds 의 existing).
 //  - 실제 서비스에서는 서버가 엑셀의 첫 행(열 이름)을 읽어 어느 정보인지 확인한다. 목업은 파일 내용을 읽지 않는다.
 //  - 올릴 범위(scopes. 지원자 파일과 일정 파일이 쓴다): 전체 또는 유형 하나. 유형 하나를 고르면 그 유형의 줄만 바뀌고 다른 유형의 줄은 그대로다. 고른 범위는 함께 올리는 모든 파일에 적용한다.
+//  - 2026-11-29 사용자 지시: 여러 유형의 줄이 이미 있는데 범위 "전체"로 다시 올리면 모든 유형의 줄이 바뀐다. 올리기 전에 어느 유형 몇 명의 줄이 바뀌는지 적어 한 번 묻는다(typeCounts 를 받은 때에만).
 // [디자인 시안 2026-11-29] 다시 올릴 때의 경고와 실패 까닭을 색 면 대신 왼쪽 세로선으로 바꿨다. 동작과 데이터는 그대로다.
 import { computed, ref, watch } from 'vue'
 import { CircleCheckBig, FileSpreadsheet, FlaskConical, LoaderCircle, TriangleAlert, UploadCloud, X } from 'lucide-vue-next'
 import Modal from '@/components/Modal.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { isMock } from '@/api/index.js'
 
 const props = defineProps({
@@ -20,6 +22,8 @@ const props = defineProps({
   scopes: { type: Array, default: () => [] }, // 올릴 범위 [{ value('' = 전체), label(단추 글), name(유형 이름. 전체는 '') }]. 비어 있으면 범위를 고르는 줄이 없다
   initialScope: { type: String, default: '' }, // 창을 열 때 골라져 있는 범위
   scopeRule: { type: String, default: '' }, // 유형을 골랐을 때 덧붙이는 설명. 비어 있으면 지원자 파일의 설명(유형 칸)을 쓴다
+  typeCounts: { type: Array, default: () => [] }, // 지금 있는 지원자의 유형별 수 [{ name, count }]. 둘 이상의 유형에 지원자가 있으면 "전체"로 올리기 전에 묻는다. 비어 있으면 묻지 않는다
+  typeCountsFrom: { type: String, default: 'rows' }, // rows: 그 수가 곧 바뀌는 줄의 수다(지원자 파일). applicants: 지원자 목록의 수다(일정 파일. 일정의 줄을 유형별로 세는 값이 없다)
   upload: { type: Function, required: true }, // (kindKey, file, scope) => Promise<{ rows, kept?, keptOtherRows? }>
 })
 const emit = defineEmits(['close', 'uploaded'])
@@ -72,6 +76,21 @@ const agreed = ref(false)
 watch(() => `${scope.value}|${replacing.value.map((k) => k.key).join()}`, () => (agreed.value = false))
 const ready = computed(() => picked.value.length > 0 && !unknown.value && !doubled.value.length && (!replacing.value.length || agreed.value))
 const kindName = (key) => props.kinds.find((k) => k.key === key)?.name || ''
+
+// ---- "전체"로 올리기 전에 묻기: 여러 유형의 줄이 이미 있고, 이미 올린 정보를 범위 "전체"로 다시 올릴 때 ----
+const existingTypes = computed(() => props.typeCounts.filter((t) => t.count > 0))
+const existingText = computed(() => existingTypes.value.map((t) => `${t.name} ${t.count.toLocaleString()}명`).join(' · '))
+const wipeAsk = ref(false)
+const needsWipeAsk = computed(() => props.scopes.length > 0 && !scope.value && replacing.value.length > 0 && existingTypes.value.length > 1)
+function start() {
+  if (!ready.value || busy.value) return
+  if (needsWipeAsk.value) wipeAsk.value = true
+  else run()
+}
+function confirmWipe() {
+  wipeAsk.value = false
+  run()
+}
 
 async function run() {
   if (!ready.value || busy.value) return
@@ -197,7 +216,7 @@ const close = () => !busy.value && emit('close')
       <template v-if="!jobs">
         <button v-if="isMock" type="button" class="btn btn-ghost mr-auto" :title="scopeName ? `목업 전용: ${scopeName} 지원자만 든 견본 파일을 정보마다 하나씩 넣습니다` : '목업 전용: 세 유형이 모두 든 견본 파일을 정보마다 하나씩 넣습니다'" @click="putSamples"><FlaskConical :size="15" />{{ scopeName ? `${scopeName} 견본 파일 넣기` : '견본 파일 넣기' }}</button>
         <button type="button" class="btn" @click="close">취소</button>
-        <button type="button" class="btn btn-primary" :disabled="!ready" @click="run">{{ picked.length ? `${picked.length}개 파일 올리기` : '올리기' }}</button>
+        <button type="button" class="btn btn-primary" :disabled="!ready" @click="start">{{ picked.length ? `${picked.length}개 파일 올리기` : '올리기' }}</button>
       </template>
       <template v-else>
         <button type="button" class="btn" :disabled="busy" @click="again">다른 파일 올리기</button>
@@ -205,4 +224,11 @@ const close = () => !busy.value && emit('close')
       </template>
     </template>
   </Modal>
+
+  <!-- 범위 "전체"로 다시 올리기 전에 한 번 묻는다: 다른 유형의 줄까지 바뀐다 -->
+  <ConfirmDialog v-if="wipeAsk" title="전체로 올릴까요?" confirm-label="전체로 올리기" cancel-label="범위 고르기" danger @confirm="confirmWipe" @cancel="wipeAsk = false">
+    <p v-if="typeCountsFrom === 'applicants'">전체로 올리면 <b class="text-ink">모든 유형의 일정 줄</b>이 새 파일의 내용으로 바뀝니다. 지금 지원자 목록에는 <b class="tabular-nums text-ink">{{ existingText }}</b>이 있습니다. 한 유형만 바꾸려면 범위를 골라 주세요.</p>
+    <p v-else>전체로 올리면 <b class="tabular-nums text-ink">{{ existingText }}</b>의 줄이 모두 새 파일의 내용으로 바뀝니다. 한 유형만 바꾸려면 범위를 골라 주세요.</p>
+    <p class="tabular-nums">다시 올리는 정보: {{ replacing.map((k) => `${k.name} ${k.existing.rows.toLocaleString()}행`).join(' · ') }}</p>
+  </ConfirmDialog>
 </template>

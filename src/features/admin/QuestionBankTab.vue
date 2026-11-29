@@ -8,11 +8,13 @@
 //   - 줄 목록을 표로 바꿈(분야 · 분류 / 에이전트 / 질문). 지우기 단추를 늘 보이게 하고 지우면 알림을 띄움.
 //   - 면접 후 화면의 "은행에 담기"(POST /question-bank/from-question/:id)는 가져오지 않았다(4차 미팅: 좋은 질문 체크는 필수가 아니다. 면접 후 화면에는 리포트만 둔다).
 // [디자인 시안 2026-11-29] 표의 칸 순서를 질문 → 분야 · 분류 → 에이전트로 바꿔 질문 글이 같은 자리에서 시작하게 하고, 분야 · 분류를 한 줄로 붙여 줄 높이를 줄였다. 동작과 데이터는 그대로다.
+// 2026-11-29 사용자 지시: 목록을 읽지 못했으면 "등록된 질문이 없습니다" 대신 읽지 못했다는 것과 "다시 읽기"를 보여 준다.
 // agentId 는 명세에 없는 제안 값이다(api/index.js 의 miscApi).
 import { computed, onMounted, ref, watch } from 'vue'
 import { Library, Plus, Trash2 } from 'lucide-vue-next'
 import AdminHead from './AdminHead.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import LoadFailed from '@/components/LoadFailed.vue'
 import FilterTabs from '@/components/FilterTabs.vue'
 import Modal from '@/components/Modal.vue'
 import SearchBox from '@/components/SearchBox.vue'
@@ -25,6 +27,7 @@ const rows = ref([])
 const agents = ref([])
 const usedAgentIds = ref([]) // 질문이 있는 에이전트(탭으로 보여 준다)
 const loaded = ref(false)
+const failed = ref(false) // 질문 목록이나 에이전트 목록을 읽지 못했다
 const q = ref('')
 const agentTab = ref('') // 탭 값은 글자다('' = 전체)
 
@@ -40,22 +43,29 @@ async function load() {
     const items = (await miscApi.questionBank({ q: q.value.trim(), agentId: agentTab.value })).items
     if (my !== listSeq) return
     rows.value = items
+    failed.value = false
     // 거르지 않은 목록을 읽었을 때만 탭을 다시 만든다
     if (!filtered.value) usedAgentIds.value = [...new Set(rows.value.map((r) => r.agentId))]
   } catch (e) {
+    failed.value = true
     ui.fail(e)
   } finally {
     loaded.value = true
   }
 }
-onMounted(async () => {
+// 처음 읽기와 "다시 읽기": 에이전트 목록(이름과 탭에 쓴다)을 먼저 읽고 질문을 읽는다
+async function init() {
   try {
     agents.value = (await agentApi.list()).items
   } catch (e) {
+    failed.value = true
+    loaded.value = true
     ui.fail(e)
+    return
   }
-  load()
-})
+  await load()
+}
+onMounted(init)
 watch(agentTab, load)
 let timer = null
 watch(q, () => {
@@ -123,10 +133,11 @@ async function remove() {
       <div class="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
         <SearchBox v-model="q" placeholder="질문 검색" />
         <FilterTabs v-model="agentTab" :options="tabs" label="에이전트" />
-        <span class="ml-auto pr-1 text-[0.88rem] tabular-nums text-faint">{{ rows.length }}개</span>
+        <span v-if="!failed" class="ml-auto pr-1 text-[0.88rem] tabular-nums text-faint">{{ rows.length }}개</span>
       </div>
 
-      <table v-if="rows.length" class="w-full">
+      <LoadFailed v-if="failed" title="질문 은행을 불러오지 못했습니다" @retry="init" />
+      <table v-else-if="rows.length" class="w-full">
         <thead>
           <tr class="border-b border-line">
             <th class="th whitespace-nowrap pl-4">질문</th>
@@ -150,8 +161,8 @@ async function remove() {
           </tr>
         </tbody>
       </table>
-      <p v-if="rows.length" class="border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">면접 중에 면접위원이 여기 있는 질문을 말하면 알아봅니다. 에이전트의 질문 유형으로 만드는 질문과는 따로 관리합니다.</p>
-      <template v-else-if="loaded">
+      <p v-if="!failed && rows.length" class="border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">면접 중에 면접위원이 여기 있는 질문을 말하면 알아봅니다. 에이전트의 질문 유형으로 만드는 질문과는 따로 관리합니다.</p>
+      <template v-else-if="!failed && loaded">
         <EmptyState v-if="filtered" title="찾는 질문이 없습니다" hint="검색어나 에이전트를 바꿔 보세요.">
           <template #icon><Library :size="22" /></template>
         </EmptyState>

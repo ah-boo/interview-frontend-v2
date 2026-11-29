@@ -91,5 +91,5 @@ docs/                문서. docs/contract/api-contract.md가 API 명세 복사�
 ## 문서와 skill
 
 - `docs/architecture.md` 구조와 데이터 흐름 · `docs/realtime-room.md` 면접 방 · `docs/ui-guide.md` 디자인 규칙 · `docs/setup.md` 실행 · `docs/open-questions.md` 가정과 미확정
-- `.opencode/skills/`: `add-screen`, `add-api-call`, `change-api-contract`, `work-on-live-room`, `port-legacy-feature`
+- `.opencode/skills/`: `add-screen`, `add-api-call`, `change-api-contract`, `work-on-live-room`, `port-legacy-feature`, `dsinterview-ui`(이미 있는 화면을 다듬거나 검토할 때), `dsinterview-skills`(하려는 일에 맞는 skill 고르기)
 - 세 레포를 아우르는 문서는 반입 시 함께 들어오는 `docs/`(상위 폴더)에 있다.

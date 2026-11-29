@@ -7,10 +7,12 @@
 //  - 지원자: 빼기, 순번 올리기 · 내리기, 이름이나 접수번호로 찾아 넣기. 다른 조에 있던 지원자를 넣으면 그 조에서 빠진다(옮겨 오기).
 //    조가 없는 지원자는 찾지 않아도 "지원자 넣기" 아래에 바로 보인다.
 // 저장은 조 하나를 통째로 보낸다(newGradApi.saveScheduleGroup). 면접일이 지난 조에는 이 부품을 쓰지 않는다(ScheduleTab 이 보기만 그린다).
+// 2026-11-29 사용자 지시: "빼기"는 누르면 바로 저장되므로 잘못 누르면 그대로 빠진다. 면접위원 · 지원자를 빼기 전에 한 번 묻는다. 넣기와 순번 바꾸기는 묻지 않는다(바로 되돌릴 수 있다).
 // [디자인 시안 2026-11-29] 이름 옆 머리글자 동그라미를 빼고, 줄마다 되풀이되는 단추를 테두리 없는 단추로 낮췄다. 면접위원 · 지원자가 없는 조는 왼쪽 세로선으로 알린다. 동작과 데이터는 그대로다.
 import { computed, ref, watch } from 'vue'
 import { ArrowDown, ArrowUp, Plus, TriangleAlert, UserCheck, Users, X } from 'lucide-vue-next'
 import SearchBox from '@/components/SearchBox.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { newGradApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
 
@@ -46,6 +48,14 @@ async function save(members, applicants, message) {
   } finally {
     busy.value = false
   }
+}
+
+// ---- 빼기 전에 묻기 ----
+const removing = ref(null) // { kind: 'member' | 'applicant', item }
+async function confirmRemove() {
+  const { kind, item } = removing.value
+  removing.value = null
+  await (kind === 'member' ? removeMember(item) : removeApplicant(item))
 }
 
 // ---- 면접위원 ----
@@ -112,7 +122,7 @@ watch(code, () => {
             <span class="block truncate text-[0.84rem] text-sub">{{ m.department }}<template v-if="m.knoxId"> · Knox {{ m.knoxId }}</template></span>
             <span v-if="dupCodes(m).length" class="flex items-center gap-1 text-[0.82rem] text-warn"><TriangleAlert :size="13" />같은 날 {{ dupCodes(m).join(', ') }} 조에도 들어 있습니다</span>
           </span>
-          <button type="button" class="btn btn-ghost btn-sm shrink-0 text-sub" :disabled="busy" :title="`${m.name} 면접위원을 이 조에서 뺍니다`" @click="removeMember(m)"><X :size="14" />빼기</button>
+          <button type="button" class="btn btn-ghost btn-sm shrink-0 text-sub" :disabled="busy" :title="`${m.name} 면접위원을 이 조에서 뺍니다`" @click="removing = { kind: 'member', item: m }"><X :size="14" />빼기</button>
         </li>
       </ul>
       <p v-else class="my-2 border-l-2 border-bad pl-3 text-[0.9rem] font-medium text-bad">이 조에 면접위원이 없습니다. 아래에서 찾아 넣어 주세요.</p>
@@ -147,7 +157,7 @@ watch(code, () => {
           </span>
           <button type="button" class="btn btn-ghost btn-icon btn-sm shrink-0 text-sub" :disabled="busy || i === 0" :aria-label="`${a.name} 순번 올리기`" title="순번 올리기" @click="move(i, -1)"><ArrowUp :size="15" /></button>
           <button type="button" class="btn btn-ghost btn-icon btn-sm -ml-2 shrink-0 text-sub" :disabled="busy || i === group.applicants.length - 1" :aria-label="`${a.name} 순번 내리기`" title="순번 내리기" @click="move(i, 1)"><ArrowDown :size="15" /></button>
-          <button type="button" class="btn btn-ghost btn-sm shrink-0 text-sub" :disabled="busy" :title="`${a.name} 지원자를 이 조에서 뺍니다`" @click="removeApplicant(a)"><X :size="14" />빼기</button>
+          <button type="button" class="btn btn-ghost btn-sm shrink-0 text-sub" :disabled="busy" :title="`${a.name} 지원자를 이 조에서 뺍니다`" @click="removing = { kind: 'applicant', item: a }"><X :size="14" />빼기</button>
         </li>
       </ol>
       <p v-else class="my-2 border-l-2 border-warn pl-3 text-[0.9rem] font-medium text-warn">이 조에 지원자가 없습니다. 아래에서 찾아 넣어 주세요.</p>
@@ -185,5 +195,10 @@ watch(code, () => {
         <p class="mt-1 text-[0.82rem] leading-snug text-faint">넣으면 바로 저장되고 맨 아래 순번에 들어갑니다. 화살표로 순번을 바꿉니다. 뺀 지원자는 조가 없는 지원자가 됩니다.</p>
       </div>
     </div>
+
+    <ConfirmDialog v-if="removing" :title="removing.kind === 'member' ? '면접위원을 조에서 뺄까요?' : '지원자를 조에서 뺄까요?'" confirm-label="빼기" danger @confirm="confirmRemove" @cancel="removing = null">
+      <p v-if="removing.kind === 'member'"><b class="text-ink">{{ code }} 조</b>에서 <b class="text-ink">{{ removing.item.name }}</b> 면접위원을 뺍니다. 바로 저장되고, 이 면접위원에게는 이 조가 보이지 않게 됩니다.</p>
+      <p v-else><b class="text-ink">{{ code }} 조</b>에서 <b class="text-ink">{{ removing.item.name }}</b> 지원자를 뺍니다. 바로 저장되고, 조가 없는 지원자가 됩니다. 다시 넣으면 맨 아래 순번으로 들어갑니다.</p>
+    </ConfirmDialog>
   </div>
 </template>

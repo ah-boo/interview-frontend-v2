@@ -16,6 +16,7 @@
 //   - 면접일이 지난 조(group.locked. 면접일 다음 날부터)는 볼 수만 있다(지금은 임시로 "면접 진행"만 열어 두었다. 아래 PAST_OPEN): "면접 진행"과 "질문 다시 만들기" · "처음 질문으로"가 없다(2026-11-27 사용자 결정 "면접일이 지나면 막아야").
 // 가져오지 않은 것: 내 메모, 진행 시간, 면접일 전에 시작하지 못하게 막는 것.
 // API는 명세에 없는 제안이다(api/index.js 의 myApi.newGradGroup · newGradGroupApplicant · regenerateNewGradQuestions · resetNewGradQuestions).
+// 2026-11-29 사용자 지시: 시안이 뺀 사전 리포트의 지원자 이름 줄을 되돌렸다(2026-11-27 결정 "신입 조 면접은 이름이 있어야 한다". 위쪽은 지원자를 고르는 탭이다).
 // [디자인 시안 2026-11-29] 지금 보는 지원자의 이름을 화면에서 가장 크게 두었다(지원자는 밑줄 탭으로 고른다). 사전 리포트와 질문은 카드 대신 세로선으로 나눈 두 칸이고, 질문 글을 조금 키우고 꼬리 질문은 왼쪽 세로선으로 묶었다. 본문의 주 단추는 한 번에 하나만 파랗다. 질문 창은 이름 크기와 표시 모양만 다듬었다. 동작과 데이터는 그대로다.
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -287,8 +288,8 @@ async function finish() {
 
         <!-- 사전 리포트와 질문: 카드로 감싸지 않고 세로선 하나로 나눈 두 칸 -->
         <div class="grid border-y border-line lg:grid-cols-[380px_minmax(0,1fr)]">
-          <!-- 사전 리포트(공통 부품. 경력의 사전 리포트 화면과 같은 모양). 이름 · 유형 · 접수번호는 바로 위에 크게 있어 여기서는 되풀이하지 않는다 -->
-          <BriefCard flat person="none" class="border-b border-line lg:border-b-0 lg:border-r" :name="current.name" :brief="detail?.brief || null" :loading="loadingDetail" :ready="!!detail" />
+          <!-- 사전 리포트(공통 부품. 경력의 사전 리포트 화면과 같은 모양). 신입 조 면접은 리포트 안에 지원자 이름 줄이 있어야 한다(2026-11-27 사용자 결정) -->
+          <BriefCard flat class="border-b border-line lg:border-b-0 lg:border-r" :name="current.name" :badge="typeBadge" :sub="`${current.applicantNo} · ${current.jobCategory} · ${current.applyDivision}`" :side="`순번 ${current.order}`" :brief="detail?.brief || null" :loading="loadingDetail" :ready="!!detail" />
 
           <!-- 질문 창이 떠 있는 동안 본문의 질문 자리에 두는 안내 -->
           <div v-if="float" class="m-4 flex min-h-[240px] flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line px-6 py-10 text-center">
