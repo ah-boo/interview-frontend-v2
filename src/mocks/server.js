@@ -1668,11 +1668,39 @@ const routes = [
     const kind = String(form.get('kind') || '')
     const meta = NG.SCHEDULE_FILES.find((t) => t.key === kind)
     if (!meta) throw new ApiError(400, 'VALIDATION', '지원자 일정 파일인지 면접위원 파일인지 골라 주세요.')
-    const rows = kind === 'APPLICANT' ? NG.scheduleApplicantRows() : NG.scheduleInterviewerRows()
+    // applicantType(선택): 주면 그 유형의 줄만 바꾸고 다른 유형의 앞 줄은 그대로 둔다. 일정 파일에는 유형 칸이 없어 유형은 저장된 기본사항에서 읽는다
+    const applicantType = String(form.get('applicantType') || '')
+    if (applicantType && !NG_TYPES.includes(applicantType)) throw new ApiError(400, 'VALIDATION', '올릴 범위는 전체 · 공채 · 인턴 · 장학생 가운데 하나입니다.')
+    let fresh = kind === 'APPLICANT' ? NG.scheduleApplicantRows() : NG.scheduleInterviewerRows()
+    let others = []
+    if (applicantType) {
+      const old = db.newGradSchedule[kind]?.rows || []
+      const typeOf = new Map(ngRows('applicant').map((r) => [r.applicant_no, r.applicant_type || 'OPEN']))
+      // 목업은 파일을 읽지 않는다: 견본에서 그 유형인 지원자의 줄(면접위원은 그 지원자가 든 조의 줄)만 새 줄로 본다
+      const sampleNos = new Set(NG.sampleRows('applicant', applicantType).map((r) => r.applicant_no))
+      if (kind === 'APPLICANT') {
+        fresh = fresh.filter((r) => sampleNos.has(r.applicant_no))
+        const wrong = fresh.filter((r) => typeOf.has(r.applicant_no) && typeOf.get(r.applicant_no) !== applicantType)
+        if (wrong.length) throw new ApiError(400, 'APPLICANT_TYPE_MISMATCH', `고른 유형과 다른 유형의 지원자가 지원자 일정 파일에 있습니다: ${wrong.slice(0, 5).map((r) => r.applicant_no).join(', ')}. 유형을 '전체'로 두고 올리거나 파일을 확인해 주세요.`)
+        const coming = new Set(fresh.map((r) => r.applicant_no))
+        others = old.filter((r) => !coming.has(r.applicant_no) && typeOf.get(r.applicant_no) !== applicantType)
+      } else {
+        const sampleCodes = new Set(NG.scheduleApplicantRows().filter((r) => sampleNos.has(r.applicant_no)).map((r) => r.group_code))
+        fresh = fresh.filter((r) => sampleCodes.has(r.group_code))
+        // 조의 유형: 저장된 지원자 일정에서 그 조에 든 지원자의 유형
+        const mine = new Set((db.newGradSchedule.APPLICANT?.rows || []).filter((r) => typeOf.get(r.applicant_no) === applicantType).map((r) => r.group_code))
+        const coming = new Set(fresh.map((r) => r.group_code))
+        others = old.filter((r) => !coming.has(r.group_code) && !mine.has(r.group_code))
+      }
+    }
+    const rows = [...others, ...fresh]
     db.newGradSchedule[kind] = { fileName, rows, uploadedAt: new Date().toISOString(), uploadedBy: me().name }
-    // 파일을 다시 올리면 화면에서 고친 내용은 새 파일의 내용으로 바뀐다
-    if (kind === 'APPLICANT') db.ngGroupMeta = new Map()
-    return { kind, name: meta.name, ...uploadView(db.newGradSchedule[kind]) }
+    // 파일을 다시 올리면 화면에서 고친 내용은 새 파일의 내용으로 바뀐다(유형을 골랐으면 새 파일에 든 조만)
+    if (kind === 'APPLICANT') {
+      if (applicantType) new Set(fresh.map((r) => r.group_code)).forEach((code) => db.ngGroupMeta.delete(code))
+      else db.ngGroupMeta = new Map()
+    }
+    return { kind, name: meta.name, ...uploadView(db.newGradSchedule[kind]), applicantType: applicantType || null, keptOtherRows: others.length }
   }],
   // 경력: 지원자 정보는 채용 시스템에서 API로 가져온다(엑셀을 올리지 않는다)
   ['GET', '/experienced/applicant-sync', () => {

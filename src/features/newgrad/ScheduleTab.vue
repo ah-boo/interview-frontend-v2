@@ -31,6 +31,7 @@ import SearchBox from '@/components/SearchBox.vue'
 import { newGradApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
 import { md, mdhm, todayYmd } from '@/lib/format.js'
+import { APPLICANT_TYPE, labelOf } from '@/lib/labels.js'
 
 const ui = useUi()
 const route = useRoute()
@@ -217,7 +218,9 @@ async function assign(a, groupCode, el) {
   }
 }
 
-const upload = (kind, file) => newGradApi.uploadScheduleFile(kind, file)
+// 올릴 범위: 일정 파일도 유형(공채 · 인턴 · 장학생)마다 따로 올 수 있다(2026-11-29 사용자 지시). 유형을 고르면 그 유형의 줄만 바뀐다
+const SCOPES = [{ value: '', name: '', label: '전체' }, ...['OPEN', 'INTERN', 'SCHOLARSHIP'].map((k) => ({ value: k, name: labelOf(APPLICANT_TYPE, k), label: `${labelOf(APPLICANT_TYPE, k)}만` }))]
+const upload = (kind, file, applicantType) => newGradApi.uploadScheduleFile(kind, file, applicantType)
 function uploaded({ ok = 1, failed = 0 } = {}) {
   reload()
   if (failed) ui.toast(`일정 파일 ${ok}개를 올렸고 ${failed}개는 올리지 못했습니다. 팝업에서 다시 올릴 수 있습니다. 목록을 새로 읽었습니다.`)
@@ -445,7 +448,9 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
       title="일정 파일 올리기"
       :kinds="kinds"
       hint="파일 2개를 한 번에 고를 수 있습니다 · 지원자 일정 파일과 면접위원 파일 · 첫 행은 열 이름"
-      :notes="['두 파일은 평가위원조로 이어집니다. 평가위원조가 같은 지원자와 면접위원이 한 조가 됩니다.', '지원자 일정 파일의 접수번호로 지원자 목록의 지원자를 찾습니다.', '같은 파일을 다시 올리면 그 파일의 내용 전체가 새로 바뀝니다. 화면에서 고친 내용도 새 파일의 내용으로 바뀝니다.']"
+      :notes="['두 파일은 평가위원조로 이어집니다. 평가위원조가 같은 지원자와 면접위원이 한 조가 됩니다.', '지원자 일정 파일의 접수번호로 지원자 목록의 지원자를 찾습니다.', '전체로 다시 올리면 그 파일의 내용 전체가 새로 바뀝니다. 유형을 골라 올리면 그 유형의 줄만 바뀝니다. 화면에서 고친 내용도 새 파일의 내용으로 바뀝니다.', '유형을 골라 올릴 때는 그 유형의 지원자 파일(기본사항)을 먼저 올려 주세요. 면접위원 파일은 지원자 일정 파일 다음에 올립니다(한 번에 넣으면 이 순서로 올립니다).']"
+      :scopes="SCOPES"
+      scope-rule="일정 파일에는 유형 칸이 없어 지원자 목록에서 유형을 읽습니다. 지원자 일정은 그 유형 지원자의 줄, 면접위원은 그 유형 지원자가 든 조의 줄이 바뀝니다. 파일에 다른 유형의 지원자나 조가 있으면 올리지 않습니다."
       :upload="upload"
       @uploaded="uploaded"
       @close="dialog = false"

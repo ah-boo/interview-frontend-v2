@@ -5,7 +5,7 @@
 //  - 한 정보에 파일은 하나다. 요청 한 번에 파일 하나씩, kinds 의 순서대로 올린다. 한 파일이 실패해도 나머지는 계속 올린다.
 //  - 이미 올린 정보의 파일을 다시 올리면 그 정보 전체가 바뀐다. 무엇이 바뀌는지 보여 주고 확인을 받은 뒤에만 올린다(kinds 의 existing).
 //  - 실제 서비스에서는 서버가 엑셀의 첫 행(열 이름)을 읽어 어느 정보인지 확인한다. 목업은 파일 내용을 읽지 않는다.
-//  - 올릴 범위(scopes. 지원자 파일만 쓴다): 전체 또는 유형 하나. 유형 하나를 고르면 그 유형의 줄만 바뀌고 다른 유형의 줄은 그대로다. 고른 범위는 함께 올리는 모든 파일에 적용한다.
+//  - 올릴 범위(scopes. 지원자 파일과 일정 파일이 쓴다): 전체 또는 유형 하나. 유형 하나를 고르면 그 유형의 줄만 바뀌고 다른 유형의 줄은 그대로다. 고른 범위는 함께 올리는 모든 파일에 적용한다.
 // [디자인 시안 2026-11-29] 다시 올릴 때의 경고와 실패 까닭을 색 면 대신 왼쪽 세로선으로 바꿨다. 동작과 데이터는 그대로다.
 import { computed, ref, watch } from 'vue'
 import { CircleCheckBig, FileSpreadsheet, FlaskConical, LoaderCircle, TriangleAlert, UploadCloud, X } from 'lucide-vue-next'
@@ -19,6 +19,7 @@ const props = defineProps({
   notes: { type: Array, default: () => [] }, // 안내 글
   scopes: { type: Array, default: () => [] }, // 올릴 범위 [{ value('' = 전체), label(단추 글), name(유형 이름. 전체는 '') }]. 비어 있으면 범위를 고르는 줄이 없다
   initialScope: { type: String, default: '' }, // 창을 열 때 골라져 있는 범위
+  scopeRule: { type: String, default: '' }, // 유형을 골랐을 때 덧붙이는 설명. 비어 있으면 지원자 파일의 설명(유형 칸)을 쓴다
   upload: { type: Function, required: true }, // (kindKey, file, scope) => Promise<{ rows, kept?, keptOtherRows? }>
 })
 const emit = defineEmits(['close', 'uploaded'])
@@ -115,7 +116,7 @@ const close = () => !busy.value && emit('close')
             <button v-for="s in scopes" :key="s.value" type="button" role="radio" :aria-checked="scope === s.value" class="h-8 px-3 font-semibold transition-colors" :class="scope === s.value ? 'bg-brand-soft text-brand-ink' : 'text-sub hover:bg-sunken'" @click="scope = s.value">{{ s.label }}</button>
           </span>
         </div>
-        <p v-if="scopeName" class="text-[0.88rem] leading-snug text-sub"><b class="text-ink">{{ scopeName }} 지원자의 줄만 바꿉니다.</b> {{ otherNames }}의 줄은 그대로 둡니다. 파일에서 유형 칸이 빈 줄은 {{ scopeName }} 유형으로 넣고, 다른 유형이 적힌 줄이 있으면 올리지 않습니다.</p>
+        <p v-if="scopeName" class="text-[0.88rem] leading-snug text-sub"><b class="text-ink">{{ scopeName }} 지원자의 줄만 바꿉니다.</b> {{ otherNames }}의 줄은 그대로 둡니다. <template v-if="scopeRule">{{ scopeRule }}</template><template v-else>파일에서 유형 칸이 빈 줄은 {{ scopeName }} 유형으로 넣고, 다른 유형이 적힌 줄이 있으면 올리지 않습니다.</template></p>
         <p v-else class="text-[0.88rem] leading-snug text-sub"><b class="text-ink">파일마다 그 정보의 줄 전체를 바꿉니다.</b> 세 유형이 한 파일에 들어 있을 때 고릅니다. 유형마다 파일이 따로 있으면 유형을 골라 올리세요.</p>
       </div>
       <!-- (맨 위에 둔다: 파일이 많으면 아래쪽은 스크롤해야 보인다) 다시 올리는 정보: 무엇이 바뀌는지 보여 주고 확인을 받는다 -->
