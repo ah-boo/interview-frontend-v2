@@ -207,12 +207,13 @@ async function assign(a, groupCode, el) {
   if (!g || assigning.value) return
   assigning.value = true
   try {
-    await newGradApi.saveScheduleGroup(groupCode, { interviewers: g.interviewers.map((m) => ({ employeeNo: m.employeeNo })), applicants: [...g.applicants.map((x) => x.applicantNo), a.applicantNo] })
+    await newGradApi.saveScheduleGroup(groupCode, { version: data.value.version, interviewers: g.interviewers.map((m) => ({ employeeNo: m.employeeNo })), applicants: [...g.applicants.map((x) => x.applicantNo), a.applicantNo] })
     await reload()
     ui.toast(`${a.name} 지원자를 ${groupCode} 조에 넣었습니다(${g.applicants.length + 1}번).`, 'ok')
   } catch (e) {
     ui.fail(e)
     if (el) el.value = '' // 넣지 못했으면 고른 조를 되돌린다
+    if (e.code === 'SCHEDULE_CHANGED') await reload() // 다른 사람이 먼저 고쳤다: 지금 내용을 다시 읽는다
   } finally {
     assigning.value = false
   }
@@ -396,7 +397,7 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
               </div>
 
               <!-- 고칠 수 있는 조: 그 자리에서 바로 고친다 -->
-              <GroupEditor v-if="!group.locked" :group="group" :dup-codes="(m) => dupCodes(group, m)" :unassigned="unassigned" :after-save="saved" />
+              <GroupEditor v-if="!group.locked" :group="group" :dup-codes="(m) => dupCodes(group, m)" :unassigned="unassigned" :after-save="saved" :version="data.version" :refresh="reload" />
 
               <!-- 면접일이 지난 조: 보기만 -->
               <template v-else>

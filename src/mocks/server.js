@@ -59,6 +59,8 @@ const db = {
   extractJobs: new Map(),
   // 신입 평가위원조의 면접일: 조 → { date }. 화면에서 조를 고칠 때 적어 둔다(지원자를 모두 빼도 조의 날짜가 남게)
   ngGroupMeta: new Map(),
+  ngScheduleRev: 1, // 면접 일정의 버전: 조를 고치거나 일정 파일을 올릴 때마다 오른다
+  ngRegenPlan: null, // 시각을 정해 예약한 "확인 필요 모두 다시 만들기" { startAt, requestedAt, requestedBy }
 }
 let seq = 9000
 const nextId = () => ++seq
@@ -816,6 +818,8 @@ function saveNgGroup(code, body) {
   const g = groups.find((x) => x.groupCode === code)
   if (!g) throw new ApiError(404, 'GROUP_NOT_FOUND', '조를 찾을 수 없습니다.')
   if (g.locked) throw new ApiError(409, 'SCHEDULE_LOCKED', '면접일이 지난 조는 고칠 수 없습니다.')
+  // 화면이 읽은 버전이 지금과 다르면(그 사이에 다른 사람이 고쳤다) 받지 않는다
+  if (body.version && String(body.version) !== String(db.ngScheduleRev)) throw new ApiError(409, 'SCHEDULE_CHANGED', '다른 사람이 먼저 면접 일정을 고쳤습니다. 화면을 새로 읽었으니 내용을 확인한 뒤 다시 고쳐 주세요.')
   const members = Array.isArray(body.interviewers) ? body.interviewers : []
   const applicants = Array.isArray(body.applicants) ? body.applicants.map(String) : []
   if (new Set(members.map((m) => m.employeeNo)).size !== members.length) throw new ApiError(400, 'VALIDATION', '같은 면접위원이 두 번 들어 있습니다.')
@@ -1649,9 +1653,40 @@ const routes = [
     return applicantDetail('NEW_GRAD', no)
   }],
   // 확인이 필요한 지원자 모두의 질문을 다시 만든다
-  ['POST', '/new-grad/questions/regenerate-check', () => {
+  // body { startAt?: "HH:mm" }: 없으면 지금 모두 만들고, 있으면 그 시각으로 예약한다(오늘 그 시각이 지났으면 내일). 예약은 하나만 둔다
+  ['POST', '/new-grad/questions/regenerate-check', (_, { body }) => {
     adminOnly()
-    return regenerateCheckQuestions('NEW_GRAD', ngPeople())
+    const at = txt(body?.startAt)
+    if (!at) {
+      const r = regenerateCheckQuestions('NEW_GRAD', ngPeople())
+      db.ngRegenPlan = null
+      return { ...r, startAt: null }
+    }
+    if (!/^([01]?\d|2[0-3]):[0-5]\d$/.test(at)) throw new ApiError(400, 'VALIDATION', '시작 시각은 21:00 처럼 시:분으로 적어 주세요.')
+    // 목업은 예약만 적어 둔다(그 시각이 되어도 스스로 만들지 않는다). 다시 만들 것이 없으면 예약하지 않는다
+    let applicants = 0
+    let sets = 0
+    ngPeople().forEach((p) => {
+      const n = kindsFor('NEW_GRAD', p.applicantType).map((type) => questionSet('NEW_GRAD', p.id, p.applicantType, type)).filter((s) => needsCheck(s) && s.agent).length
+      if (n) applicants += 1
+      sets += n
+    })
+    if (!applicants) throw new ApiError(409, 'QUESTION_NOTHING', '다시 만들 질문이 없습니다.')
+    const now = new Date()
+    const start = new Date(now)
+    start.setHours(Number(at.split(':')[0]), Number(at.split(':')[1]), 0, 0)
+    if (start <= now) start.setDate(start.getDate() + 1)
+    db.ngRegenPlan = { startAt: start.toISOString(), requestedAt: now.toISOString(), requestedBy: me().name }
+    return { applicants, sets, startAt: db.ngRegenPlan.startAt }
+  }],
+  ['GET', '/new-grad/questions/regenerate-plan', () => {
+    adminOnly()
+    return db.ngRegenPlan || { startAt: null, requestedAt: null, requestedBy: null }
+  }],
+  ['DELETE', '/new-grad/questions/regenerate-plan', () => {
+    adminOnly()
+    db.ngRegenPlan = null
+    return null
   }],
   // 면접 질문 엑셀 내려받기(2026-11-27 사용자 요청). 정상(OK)으로 만들어진 질문만, 한 줄에 질문 하나. countOnly=Y 면 줄 없이 수만 준다(창을 열 때)
   ['GET', '/new-grad/questions/export', (_, { params }) => {
@@ -1700,6 +1735,7 @@ const routes = [
       if (applicantType) new Set(fresh.map((r) => r.group_code)).forEach((code) => db.ngGroupMeta.delete(code))
       else db.ngGroupMeta = new Map()
     }
+    db.ngScheduleRev += 1
     return { kind, name: meta.name, ...uploadView(db.newGradSchedule[kind]), applicantType: applicantType || null, keptOtherRows: others.length }
   }],
   // 경력: 지원자 정보는 채용 시스템에서 API로 가져온다(엑셀을 올리지 않는다)
@@ -1814,6 +1850,7 @@ const routes = [
     const items = scheduleGroups()
     return {
       items,
+      version: String(db.ngScheduleRev),
       // 조가 없는 지원자: 지원자 목록에는 있는데 어느 조에도 들어 있지 않다(2026-11-27 사용자 요청: 따로 보이게)
       unassigned: ngUnassigned(items).map((r) => ({ applicantNo: r.applicant_no, name: r.name, applyDivision: r.apply_division, jobCategory: r.job_category, majorField: r.major_field })),
       summary: {
@@ -1850,6 +1887,7 @@ const routes = [
   ['PUT', '/new-grad/schedule/groups/:code', ([code], { body }) => {
     adminOnly()
     saveNgGroup(code, body || {})
+    db.ngScheduleRev += 1
     return scheduleGroups().find((g) => g.groupCode === code)
   }],
   // 엑셀 내려받기: 올리는 양식과 같은 열로 준다. date 를 주면 그 면접일의 조만. 목업은 줄을 주고 화면이 엑셀 파일로 만든다

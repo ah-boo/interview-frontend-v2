@@ -19,6 +19,8 @@ const props = defineProps({
   dupCodes: { type: Function, required: true }, // (면접위원) → 같은 날 그 사람이 들어 있는 다른 조들
   unassigned: { type: Array, default: () => [] }, // 조가 없는 지원자
   afterSave: { type: Function, required: true }, // (알림 글) → 부모가 조를 다시 읽는다. 다 읽을 때까지 기다린다
+  version: { type: String, default: '' }, // 부모가 읽은 일정의 버전. 저장할 때 실어 보낸다(그 사이에 다른 사람이 고쳤으면 서버가 받지 않는다)
+  refresh: { type: Function, default: null }, // 다른 사람이 먼저 고쳐 저장이 거절됐을 때 부모가 일정을 다시 읽는다
 })
 const ui = useUi()
 const busy = ref(false)
@@ -35,10 +37,12 @@ async function save(members, applicants, message) {
   if (busy.value) return
   busy.value = true
   try {
-    await newGradApi.saveScheduleGroup(code.value, { interviewers: members.map((employeeNo) => ({ employeeNo })), applicants })
+    await newGradApi.saveScheduleGroup(code.value, { version: props.version, interviewers: members.map((employeeNo) => ({ employeeNo })), applicants })
     await props.afterSave(message)
   } catch (e) {
     ui.fail(e)
+    // 다른 사람이 먼저 고쳤다: 지금 내용을 다시 읽어 보여 준다(단추는 다 읽을 때까지 잠겨 있다)
+    if (e.code === 'SCHEDULE_CHANGED') await props.refresh?.()
   } finally {
     busy.value = false
   }

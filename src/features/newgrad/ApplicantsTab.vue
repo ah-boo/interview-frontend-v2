@@ -18,6 +18,7 @@ import Pager from '@/components/Pager.vue'
 import QuestionResultBadges from '@/components/QuestionResultBadges.vue'
 import QuestionStatusCard from '@/components/QuestionStatusCard.vue'
 import ApplicantQuestionDialog from '@/components/ApplicantQuestionDialog.vue'
+import RegenerateAllDialog from './RegenerateAllDialog.vue'
 import { newGradApi } from '@/api/index.js'
 import { useQuestionCheck } from '@/lib/question-check.js'
 import { useUi } from '@/stores/ui.js'
@@ -33,6 +34,23 @@ const type = ref('')
 const page = ref(0)
 const SIZE = 50
 const dialog = ref(false)
+// "질문 n명 다시 만들기": 지금 바로 / 시각을 정해 고르는 창과, 예약해 둔 것(2026-11-29 사용자 지시)
+const regenOpen = ref(false)
+const plan = ref(null) // { startAt, requestedAt, requestedBy }. 예약이 없으면 startAt 이 null
+const loadPlan = () => newGradApi.regeneratePlan().then((p) => (plan.value = p)).catch(() => {})
+async function regenerateAll(startAt) {
+  await regenerateCheck(startAt)
+  await loadPlan()
+}
+async function cancelPlan() {
+  try {
+    await newGradApi.cancelRegeneratePlan()
+    await loadPlan()
+    ui.toast('예약한 다시 만들기를 취소했습니다.', 'ok')
+  } catch (e) {
+    ui.fail(e)
+  }
+}
 
 // 파일 이름으로 어느 테이블인지 알아맞히는 낱말(목업용. 실제로는 서버가 첫 행의 열 이름으로 확인한다)
 const KEYWORDS = {
@@ -67,6 +85,7 @@ async function reload() {
   }
 }
 onMounted(reload)
+onMounted(loadPlan)
 // 검색 · 유형 · "확인 필요만"을 바꾸면 첫 쪽부터 다시 읽는다
 watch([q, type, () => onlyCheck.value], () => {
   page.value = 0
@@ -117,12 +136,18 @@ const infoSummary = (a) => {
     <NewGradHead tab="applicants">
       <template #actions>
         <div class="flex flex-wrap items-center justify-end gap-2">
-        <button v-if="summary?.check" type="button" class="btn" :disabled="busy" title="질문이 정상적으로 만들어지지 않은 지원자 모두의 질문을 다시 만듭니다" @click="regenerateCheck"><RefreshCw :size="16" />질문 {{ summary.check }}명 다시 만들기</button>
+        <button v-if="summary?.check" type="button" class="btn" :disabled="busy" title="질문이 정상적으로 만들어지지 않은 지원자 모두의 질문을 다시 만듭니다. 지금 바로 만들지, 시각을 정할지 고릅니다" @click="regenOpen = true"><RefreshCw :size="16" />질문 {{ summary.check }}명 다시 만들기</button>
         <button v-if="total" type="button" class="btn" :disabled="!okSets" :title="okSets ? '정상적으로 만들어진 면접 질문을 엑셀 파일로 받습니다' : '정상적으로 만들어진 질문이 없습니다'" @click="exportOpen = true"><Download :size="16" />질문 엑셀 내려받기</button>
         <button class="btn" :class="{ 'btn-primary': loaded && !total }" :disabled="!files" @click="dialog = true"><Upload :size="16" />지원자 파일 올리기</button>
         </div>
       </template>
     </NewGradHead>
+
+    <!-- 예약해 둔 "모두 다시 만들기": 언제부터 도는지와 취소 -->
+    <p v-if="plan?.startAt" class="flex flex-wrap items-center gap-x-3 gap-y-1 border-l-2 border-brand pl-3.5 text-[0.9rem]" role="status">
+      <span><b class="font-semibold">{{ mdhm(plan.startAt) }}</b>부터 확인이 필요한 지원자의 질문을 다시 만들도록 예약되어 있습니다<template v-if="plan.requestedBy"> · {{ plan.requestedBy }}</template></span>
+      <button type="button" class="btn btn-sm" @click="cancelPlan">예약 취소</button>
+    </p>
 
     <!-- 숫자 줄: 이 화면에서 먼저 알아야 하는 것은 "질문 확인 필요"다. 그것만 크게, 나머지는 작은 한 줄 -->
     <div v-if="total" class="flex flex-wrap items-end gap-x-8 gap-y-2">
@@ -253,6 +278,7 @@ const infoSummary = (a) => {
     />
 
     <QuestionExportDialog v-if="exportOpen" @close="exportOpen = false" />
+    <RegenerateAllDialog v-if="regenOpen" :count="summary?.check || 0" :submit="regenerateAll" @close="regenOpen = false" />
 
     <ApplicantQuestionDialog
       v-if="openId"

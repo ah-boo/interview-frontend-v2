@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
 import { useUi } from '@/stores/ui.js'
 import { usePolling } from '@/lib/poll.js'
+import { mdhm } from '@/lib/format.js'
 
 /**
  * 지원자 · 질문 탭의 "질문 확인"에 드는 움직임을 한데 모은 것. 신입 · 경력 탭이 같이 쓴다(서로의 파일을 가져오지 않으려고 lib 에 둔다).
@@ -46,7 +47,9 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
     was.extract = x
   }, { interval: 1500, when: () => was.question || was.extract || questionRunning() || extractRunning() })
 
-  async function run(fn, kind = 'question') {
+  // kind: 끝났을 때 "다 만들었습니다"를 알릴 것('question' | 'extract'). 접수만 하고 돌지 않는 일(예약)은 'none'.
+  // rethrow: 실패를 알린 뒤 부른 쪽에도 던진다(창을 닫지 않게)
+  async function run(fn, kind = 'question', rethrow = false) {
     if (busy.value) return
     busy.value = true
     try {
@@ -55,6 +58,7 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
       await refresh()
     } catch (e) {
       fail(e)
+      if (rethrow) throw e
     } finally {
       busy.value = false
     }
@@ -71,10 +75,12 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
     if (openId.value === id) detail.value = d
   })
   /** 제목 줄의 "질문 n명 다시 만들기"(확인이 필요한 지원자 모두) */
-  const regenerateCheck = () => run(async () => {
-    const r = await api.regenerateCheck()
-    ui.toast(`확인이 필요한 지원자 ${r.applicants}명의 질문 ${r.sets}건과 사전 리포트를 다시 만들기 시작했습니다.`)
-  })
+  // startAt("HH:mm". 신입만): 주면 지금 만들지 않고 그 시각으로 예약한다. 실패하면 던진다(창이 닫히지 않게)
+  const regenerateCheck = (startAt) => run(async () => {
+    const r = await api.regenerateCheck(typeof startAt === 'string' ? startAt : '')
+    if (r.startAt) ui.toast(`확인이 필요한 지원자 ${r.applicants}명의 질문 ${r.sets}건을 ${mdhm(r.startAt)}부터 다시 만들도록 예약했습니다.`, 'ok')
+    else ui.toast(`확인이 필요한 지원자 ${r.applicants}명의 질문 ${r.sets}건과 사전 리포트를 다시 만들기 시작했습니다.`)
+  }, typeof startAt === 'string' && startAt ? 'none' : 'question', true)
 
   /** 팝업의 "다시 추출": 그 파일 하나(정상이어도) */
   const reextractOne = (seq) => run(async () => {

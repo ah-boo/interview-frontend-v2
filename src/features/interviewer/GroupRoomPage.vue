@@ -1,7 +1,7 @@
 <script setup>
 // 면접위원 > 신입 > 조 면접: 한 조의 지원자를 순번대로 넘기며, 지원자의 사전 리포트와 미리 만든 질문을 보고 면접한다.
 // 가져온 곳: 기존 목업(interview-mockup-2026-w53.html)의 "질문 화면"(녹음을 쓰지 않는 면접의 면접 방) — 왼쪽 지원자 요약, 가운데 질문과 예상 꼬리 질문,
-//            질문을 누르면 "물었음", "남은 것만". 개발팀 원본의 면접 방(features/room)은 면접 한 건 · 녹음 기준이라 모양만 참고해 새로 썼다.
+//            질문을 누르면 "물었음"("남은 것만" 단추는 2026-11-29 사용자 지시로 뺐다). 개발팀 원본의 면접 방(features/room)은 면접 한 건 · 녹음 기준이라 모양만 참고해 새로 썼다.
 // 바꾼 것(4차 미팅):
 //   - 면접 한 건이 아니라 조 단위다. 위쪽에서 조의 지원자를 고르고 "다음 지원자"로 바로 넘어간다. 평가를 적는 곳이 없다.
 //   - 신입은 상태를 관리하지 않는다. "물었음" 표시는 이 화면을 열어 둔 동안만 남고 저장하지 않는다. 면접의 시작 · 종료를 기록하지 않는다("면접 진행"은 질문 창을 띄우는 단추다).
@@ -45,7 +45,6 @@ const personas = ref([]) // 사용 중인 페르소나(질문 다시 만들기 �
 const regenOpen = ref(false)
 const regenBusy = ref(false)
 const interviewType = ref('PERSONALITY')
-const remainOnly = ref(false)
 // 물었음 표시: 질문은 "접수번호:질문 id", 그 질문의 예상 꼬리 질문은 "접수번호:질문 id#번호" → true. 저장하지 않는다(화면을 열어 둔 동안만)
 const asked = reactive({})
 
@@ -102,7 +101,6 @@ onMounted(init)
 watch(() => props.code, init)
 watch(currentNo, (no, old) => {
   if (group.value && no && no !== old) {
-    remainOnly.value = false
     // 질문 창이 떠 있으면 다른 지원자로 넘어갈 때 사전 리포트부터 보여 준다(리포트를 먼저 보고 질문을 본다. 2026-11-27 사용자 결정)
     if (float.value) {
       floatTab.value = 'brief'
@@ -122,7 +120,6 @@ const interview = computed(() => detail.value?.interviews.find((x) => x.intervie
 const key = (q) => `${currentNo.value}:${q.id}`
 const questions = computed(() => interview.value?.questions || [])
 const askedCount = computed(() => questions.value.filter((q) => asked[key(q)]).length)
-const shown = computed(() => (remainOnly.value ? questions.value.filter((q) => !asked[key(q)]) : questions.value))
 // 예상 꼬리 질문의 표시. 질문을 먼저 눌러야(물었음) 고를 수 있다
 const fkey = (q, i) => `${key(q)}#${i}`
 const followCount = computed(() => questions.value.reduce((sum, q) => sum + q.followUps.filter((_, i) => asked[fkey(q, i)]).length, 0))
@@ -162,7 +159,6 @@ async function regenerate(payload) {
     detailSeq += 1
     detail.value = d
     clearAsked(oldKeys)
-    remainOnly.value = false
     regenOpen.value = false
     ui.toast(`${current.value.name} 지원자의 ${kindName(interviewType.value, interview.value?.interviewTypeName)} 질문 ${questions.value.length}개를 다시 만들었습니다.`, 'ok')
   } catch (e) {
@@ -182,7 +178,6 @@ async function resetQuestions() {
     detailSeq += 1
     detail.value = d
     clearAsked(oldKeys)
-    remainOnly.value = false
     ui.toast('처음 질문으로 돌아갔습니다.', 'ok')
   } catch (e) {
     ui.fail(e)
@@ -216,7 +211,6 @@ async function openFloat() {
     return
   }
   floatTab.value = 'brief'
-  remainOnly.value = false // 창에는 "남은 것만" 단추가 없다. 켜 둔 채로 띄우면 풀 길이 없으므로 풀고 띄운다
   float.value = f
   // 사용자가 창을 직접 닫으면 질문을 본문으로 되돌린다
   f.win.addEventListener('pagehide', () => {
@@ -336,8 +330,7 @@ async function finish() {
               <h2 class="h-sec flex items-center gap-2 px-1"><ListChecks :size="17" class="text-brand" />질문과 예상 꼬리 질문</h2>
               <FilterTabs v-model="interviewType" :options="TYPE_TABS" label="면접 종류" />
               <span class="ml-auto text-[0.88rem] tabular-nums text-faint">물은 것 {{ askedCount }} / {{ questions.length }}<template v-if="followCount"> · 꼬리 질문 {{ followCount }}</template></span>
-              <!-- "남은 것만"과 "질문 다시 만들기"는 본문에만 둔다. 질문 창에는 없다(2026-11-27 사용자 지시) -->
-              <button v-if="!float" type="button" class="btn btn-sm" :aria-pressed="remainOnly" :class="remainOnly ? 'border-brand text-brand' : ''" :disabled="!questions.length" @click="remainOnly = !remainOnly">남은 것만</button>
+              <!-- "질문 다시 만들기"는 본문에만 둔다. 질문 창에는 없다(2026-11-27 사용자 지시) -->
               <button v-if="!float && !closed" type="button" class="btn btn-sm" :disabled="!canRegen || regenBusy" title="페르소나와 이유를 골라 이 지원자의 질문을 다시 만듭니다" @click="regenOpen = true"><RefreshCw :size="15" />질문 다시 만들기</button>
             </div>
 
@@ -359,11 +352,8 @@ async function finish() {
               <EmptyState v-else-if="!questions.length" title="미리 만든 질문이 없습니다" :hint="interview.note || '에이전트에 사용 중인 질문 유형이 없어 질문을 만들지 못했습니다.'">
                 <template #icon><ListChecks :size="22" /></template>
               </EmptyState>
-              <EmptyState v-else-if="!shown.length" title="남은 질문이 없습니다" hint="준비한 질문을 모두 물었습니다.">
-                <template #icon><Check :size="22" /></template>
-              </EmptyState>
               <ol v-else>
-                <li v-for="q in shown" :key="q.id" class="row-line px-4 py-3">
+                <li v-for="q in questions" :key="q.id" class="row-line px-4 py-3">
                   <button type="button" class="flex w-full items-start gap-3 text-left" :aria-pressed="!!asked[key(q)]" @click="toggle(q)">
                     <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[0.86rem] font-bold tabular-nums" :class="asked[key(q)] ? 'bg-ok-soft text-ok' : 'bg-sunken text-sub'"><Check v-if="asked[key(q)]" :size="15" /><template v-else>{{ q.order }}</template></span>
                     <span class="min-w-0 flex-1" :class="asked[key(q)] ? 'opacity-60' : ''">
