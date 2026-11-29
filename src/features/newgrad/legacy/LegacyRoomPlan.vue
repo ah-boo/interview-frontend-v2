@@ -1,6 +1,6 @@
 <script setup>
 // [비교용] 이전에 만든 화면이다(개발팀 interview-frontend 의 features/rooms/RoomPlanPage.vue). 2026-11-28 사용자 요청으로 신입 > 면접 일정에 "현재" 화면과 나란히 골라 볼 수 있게 넣었다.
-// 동작은 그대로 두고 데이터만 바꿨다(모양은 2026-11-28 사용자 요청으로 다듬었다: 칸을 타일로, 면접위원을 머리글자 동그라미로, 오른쪽 상세의 머리와 순서 목록): 서버를 부르지 않고 legacy-store.js 가 지금의 일정을 이전 모양으로 바꿔 준다. 여기서 고친 것은 저장되지 않는다.
+// 동작은 그대로 두고 데이터만 바꿨다(모양은 2026-11-28 사용자 요청으로 다듬었고, 2026-11-29 에 칸을 따로 떨어진 타일에서 선이 이어진 시간표 모양으로 바꿨다: 방 코드를 가장 크게, 내 방은 왼쪽 세로선으로): 서버를 부르지 않고 legacy-store.js 가 지금의 일정을 이전 모양으로 바꿔 준다. 여기서 고친 것은 저장되지 않는다.
 // 방 배치(신입 공채, 11/25 회의 반영): 호실이 줄이고 날짜가 칸인 표. 현업이 쓰는 면접방 표와 같은 모양이다.
 // 칸을 누르면 오른쪽에 그 방의 면접위원과 지원자 순서가 열린다.
 // 면접위원은 자기 방이 표시되어 보이고, 지원자를 누르면 그 면접의 준비 화면(질문)으로 간다.
@@ -38,8 +38,7 @@ const dayLabel = (key) => md(`${key}T00:00:00`)
 const WEEK = ['일', '월', '화', '수', '목', '금', '토']
 const dayWeek = (key) => WEEK[new Date(`${key}T00:00:00`).getDay()]
 const dayNum = (key) => `${Number(key.slice(5, 7))}.${key.slice(8, 10)}`
-// 칸의 면접위원: 머리글자 동그라미를 셋까지 보이고 나머지는 "+N"
-const FACES = 3
+// 면접위원의 머리글자(오른쪽 상세의 사람 표시에 쓴다)
 const initial = (name) => (name || '?').trim().charAt(0)
 const isMine = (room) => room.interviewers.some((x) => x.id === auth.user?.employeeNo)
 
@@ -239,8 +238,8 @@ function openUnassigned() {
           <thead>
             <tr class="border-b border-line">
               <th class="px-3 py-2 text-left text-[0.76rem] font-semibold text-faint">호실</th>
-              <th v-for="d in dates" :key="d" class="px-2 py-2 text-center font-normal" :class="d === todayKey ? 'bg-brand-soft/60' : ''" :aria-label="dayLabel(d)">
-                <span class="block text-[0.72rem] font-semibold leading-tight" :class="d === todayKey ? 'text-brand' : 'text-faint'">{{ d === todayKey ? '오늘' : dayWeek(d) }}</span>
+              <th v-for="d in dates" :key="d" class="border-l border-line/60 px-2 py-2 text-center font-normal" :class="d === todayKey ? 'bg-brand-soft/60' : ''" :aria-label="dayLabel(d)">
+                <span class="block text-[0.76rem] font-semibold leading-tight" :class="d === todayKey ? 'text-brand' : 'text-faint'">{{ d === todayKey ? '오늘' : dayWeek(d) }}</span>
                 <span class="block text-[1.02rem] font-bold leading-tight tabular-nums tracking-tight" :class="d === todayKey ? 'text-brand-ink' : d < todayKey ? 'text-sub' : ''">{{ dayNum(d) }}<span v-if="d === todayKey" class="ml-0.5 text-[0.76rem] font-semibold">{{ dayWeek(d) }}</span></span>
               </th>
             </tr>
@@ -255,34 +254,31 @@ function openUnassigned() {
               <th class="px-3 text-left align-middle" scope="row">
                 <span class="flex items-center gap-1.5 whitespace-nowrap text-[0.9rem] font-semibold tabular-nums text-sub"><DoorOpen :size="14" class="shrink-0 text-faint" />{{ name }}</span>
               </th>
-              <td v-for="d in dates" :key="d" class="h-[74px] p-1" :class="d === todayKey ? 'bg-brand-soft/25' : ''">
+              <td v-for="d in dates" :key="d" class="h-[62px] border-l border-line/60 p-0" :class="d === todayKey ? 'bg-brand-soft/25' : d < todayKey ? 'bg-sunken/40' : ''">
                 <template v-for="r in [cell(d, g.key, name)]" :key="r?.id ?? 0">
                   <button
                     v-if="r"
-                    class="flex h-full w-full flex-col justify-between rounded-lg border px-2.5 py-2 text-left transition"
+                    class="relative flex h-full w-full flex-col justify-between border-l-2 px-2.5 py-2 text-left transition-colors focus-visible:z-10"
                     :class="[
-                      isSel(r) ? 'border-brand bg-brand-soft shadow-card ring-1 ring-brand' : isMine(r) ? 'border-brand/40 bg-brand-soft/60 hover:border-brand' : d < todayKey ? 'border-transparent bg-sunken/50 hover:border-line' : 'border-line bg-surface hover:border-brand/50 hover:shadow-card',
+                      isMine(r) ? 'border-brand' : 'border-transparent',
+                      isSel(r) ? 'z-[1] bg-brand-soft ring-2 ring-inset ring-brand' : isMine(r) ? 'bg-brand-soft/50 hover:bg-brand-soft' : 'hover:bg-sunken',
                     ]"
                     :aria-pressed="isSel(r)"
                     :aria-label="`${dayLabel(d)} ${name} ${r.roomCode}, 지원자 ${r.candidates.length}명`"
                     @click="openRoom(r)"
                   >
-                    <span class="flex w-full items-center gap-1.5">
-                      <span class="text-[1.08rem] font-bold leading-none tabular-nums tracking-tight" :class="isMine(r) || isSel(r) ? 'text-brand-ink' : d < todayKey ? 'text-sub' : ''">{{ r.code }}</span>
-                      <span v-if="isMine(r)" class="rounded-full bg-brand px-1.5 text-[0.66rem] font-bold leading-[1.1rem] text-white dark:text-[#0d0f16]">내 방</span>
-                      <span class="ml-auto flex items-center gap-0.5 text-[0.76rem] font-semibold tabular-nums" :class="r.candidates.length ? 'text-sub' : 'text-faint'" :title="`지원자 ${r.candidates.length}명`"><Users :size="12" />{{ r.candidates.length }}</span>
+                    <span class="flex w-full items-baseline gap-1.5">
+                      <span class="text-[1.2rem] font-bold leading-none tabular-nums tracking-tight" :class="isMine(r) || isSel(r) ? 'text-brand-ink' : d < todayKey ? 'text-faint' : ''">{{ r.code }}</span>
+                      <span v-if="isMine(r)" class="text-[0.76rem] font-bold leading-none text-brand">내 방</span>
+                      <span class="ml-auto text-[0.8rem] font-semibold leading-none tabular-nums" :class="r.candidates.length && d >= todayKey ? 'text-sub' : 'text-faint'">{{ r.candidates.length }}명</span>
                     </span>
-                    <span v-if="r.interviewers.length" class="flex w-full items-center" :title="r.interviewers.map((x) => x.name).join(', ')">
-                      <span v-for="(u, i) in r.interviewers.slice(0, FACES)" :key="u.id" class="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full text-[0.68rem] font-bold ring-2" :class="[i ? '-ml-1.5' : '', isSel(r) || isMine(r) ? 'bg-surface text-brand-ink ring-brand-soft' : d < todayKey ? 'bg-surface text-faint ring-sunken' : 'bg-sunken text-sub ring-surface']">{{ initial(u.name) }}</span>
-                      <span v-if="r.interviewers.length > FACES" class="ml-1 text-[0.72rem] font-semibold tabular-nums text-faint">+{{ r.interviewers.length - FACES }}</span>
-                      <span class="ml-1.5 min-w-0 truncate text-[0.74rem] text-faint">{{ r.interviewers[0].name }}<template v-if="r.interviewers.length > 1"> 외 {{ r.interviewers.length - 1 }}</template></span>
-                    </span>
-                    <span v-else class="flex items-center gap-1 text-[0.74rem] font-medium text-warn"><AlertTriangle :size="12" />면접위원 없음</span>
+                    <span v-if="r.interviewers.length" class="block w-full truncate text-[0.8rem] leading-tight" :class="d < todayKey ? 'text-faint' : 'text-sub'" :title="r.interviewers.map((x) => x.name).join(', ')">{{ r.interviewers[0].name }}<template v-if="r.interviewers.length > 1"> 외 {{ r.interviewers.length - 1 }}</template></span>
+                    <span v-else class="flex items-center gap-1 text-[0.8rem] font-medium leading-tight text-warn"><AlertTriangle :size="12" />면접위원 없음</span>
                   </button>
                   <button
                     v-else-if="auth.isAdmin"
-                    class="flex h-full w-full items-center justify-center rounded-lg border border-dashed text-faint transition hover:border-line hover:bg-sunken hover:text-sub"
-                    :class="isNewSel(d, g.key, name) ? 'border-brand bg-brand-soft text-brand' : 'border-transparent opacity-0 hover:opacity-100 focus-visible:opacity-100'"
+                    class="flex h-full w-full items-center justify-center text-faint transition-colors hover:bg-sunken hover:text-sub focus-visible:z-10"
+                    :class="isNewSel(d, g.key, name) ? 'bg-brand-soft text-brand ring-2 ring-inset ring-brand' : 'opacity-0 hover:opacity-100 focus-visible:opacity-100'"
                     :aria-label="`${dayLabel(d)} ${name}에 방 만들기`"
                     @click="openNew(d, g.key, name)"
                   ><Plus :size="15" /></button>
@@ -292,9 +288,9 @@ function openUnassigned() {
           </tbody>
         </table>
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line px-4 py-2 text-[0.8rem] text-faint">
-          <span class="flex items-center gap-1.5"><span class="h-3 w-3 rounded border border-brand bg-brand-soft ring-1 ring-brand" />고른 방</span>
-          <span v-if="myRooms.length" class="flex items-center gap-1.5"><span class="h-3 w-3 rounded border border-brand/40 bg-brand-soft/60" />내 방</span>
-          <span class="flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-sunken" />지난 날</span>
+          <span class="flex items-center gap-1.5"><span class="h-3 w-3 bg-brand-soft ring-2 ring-inset ring-brand" />고른 방</span>
+          <span v-if="myRooms.length" class="flex items-center gap-1.5"><span class="h-3 w-3 border-l-2 border-brand bg-brand-soft/50" />내 방</span>
+          <span class="flex items-center gap-1.5"><span class="h-3 w-3 bg-sunken" />지난 날</span>
           <span class="flex items-center gap-1"><Users :size="12" />지원자 수</span>
           <span class="ml-auto">칸을 누르면 오른쪽에 그 방이 열립니다.<template v-if="auth.isAdmin"> 빈 칸을 누르면 방을 만듭니다.</template></span>
         </div>
@@ -304,18 +300,18 @@ function openUnassigned() {
       <aside class="card overflow-hidden lg:sticky lg:top-0">
         <!-- 방 하나 -->
         <template v-if="room">
-          <header class="border-b border-line bg-brand-soft/40 px-4 py-3.5">
+          <header class="border-b border-line px-4 py-3.5">
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
-                <p class="mb-0.5 flex items-center gap-1.5 text-[0.78rem] font-semibold text-brand"><component :is="TYPES.find((t) => t.key === room.type)?.icon" :size="13" />{{ shortOf(room.type) }} 면접 방</p>
-                <h2 class="flex items-center gap-2 text-[1.6rem] font-bold leading-tight tracking-tight">
+                <h2 class="flex items-baseline gap-2 text-[1.9rem] font-bold leading-none tracking-tight tabular-nums">
                   {{ room.code }}
-                  <span v-if="isMine(room)" class="rounded-full bg-brand px-2 text-[0.72rem] font-bold leading-5 text-white dark:text-[#0d0f16]">내 방</span>
+                  <span v-if="isMine(room)" class="text-[0.86rem] font-bold tracking-normal text-brand">내 방</span>
                 </h2>
-                <p class="mt-1.5 flex flex-wrap items-center gap-1.5 text-[0.84rem] font-medium text-sub">
-                  <span class="flex h-6 items-center gap-1 rounded-full bg-surface px-2"><DoorOpen :size="13" class="text-faint" />{{ room.roomName }}</span>
-                  <span class="flex h-6 items-center gap-1 rounded-full bg-surface px-2 tabular-nums"><CalendarDays :size="13" class="text-faint" />{{ dayLabel(room.date) }}<b v-if="room.date === todayKey" class="font-semibold text-brand">오늘</b></span>
-                  <span class="flex h-6 items-center gap-1 rounded-full bg-surface px-2 tabular-nums"><Users :size="13" class="text-faint" />{{ room.candidates.length }}명</span>
+                <p class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.88rem] font-medium text-sub">
+                  <span class="flex items-center gap-1"><component :is="TYPES.find((t) => t.key === room.type)?.icon" :size="14" class="text-faint" />{{ shortOf(room.type) }} 면접</span>
+                  <span class="flex items-center gap-1"><DoorOpen :size="14" class="text-faint" />{{ room.roomName }}</span>
+                  <span class="flex items-center gap-1 tabular-nums"><CalendarDays :size="14" class="text-faint" />{{ dayLabel(room.date) }}<b v-if="room.date === todayKey" class="font-semibold text-brand">오늘</b></span>
+                  <span class="flex items-center gap-1 tabular-nums"><Users :size="14" class="text-faint" />지원자 {{ room.candidates.length }}명</span>
                 </p>
               </div>
               <div v-if="auth.isAdmin && !editing" class="flex shrink-0">
@@ -335,15 +331,15 @@ function openUnassigned() {
 
           <div class="border-b border-line px-4 py-3">
             <p class="label mb-1.5">면접위원 {{ room.interviewers.length }}명</p>
-            <p v-if="!room.interviewers.length" class="mb-2 flex items-center gap-1.5 rounded-md bg-warn-soft px-2.5 py-1.5 text-[0.86rem] font-medium text-warn"><AlertTriangle :size="15" />면접위원이 아직 없습니다.</p>
+            <p v-if="!room.interviewers.length" class="mb-2 flex items-center gap-1.5 border-l-2 border-warn pl-3 text-[0.88rem] font-medium text-warn"><AlertTriangle :size="15" />면접위원이 아직 없습니다. 아래에서 추가해 주세요.</p>
             <ul class="flex flex-wrap gap-1.5">
-              <li v-for="u in room.interviewers" :key="u.id" class="flex h-8 items-center gap-1.5 rounded-full bg-sunken pl-1 text-[0.9rem] font-semibold" :class="[auth.isAdmin ? 'pr-1' : 'pr-3', u.id === auth.user?.employeeNo ? 'text-brand-ink' : '']">
-                <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface text-[0.74rem] font-bold text-sub">{{ initial(u.name) }}</span>
+              <li v-for="u in room.interviewers" :key="u.id" class="flex h-8 items-center gap-1.5 rounded-md bg-sunken pl-1 text-[0.9rem] font-semibold" :class="[auth.isAdmin ? 'pr-1' : 'pr-3', u.id === auth.user?.employeeNo ? 'text-brand-ink' : '']">
+                <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface text-[0.76rem] font-bold text-sub">{{ initial(u.name) }}</span>
                 {{ u.name }}<span class="text-[0.76rem] font-normal text-faint">{{ u.department }}</span>
-                <button v-if="auth.isAdmin" class="flex h-6 w-6 items-center justify-center rounded-full text-faint hover:bg-surface hover:text-bad" :aria-label="`${u.name} 빼기`" :disabled="busy" @click="setInterviewers(room.interviewers.filter((x) => x.id !== u.id).map((x) => x.id))"><X :size="14" /></button>
+                <button v-if="auth.isAdmin" class="flex h-6 w-6 items-center justify-center rounded text-faint hover:bg-surface hover:text-bad" :aria-label="`${u.name} 빼기`" :disabled="busy" @click="setInterviewers(room.interviewers.filter((x) => x.id !== u.id).map((x) => x.id))"><X :size="14" /></button>
               </li>
               <li v-if="auth.isAdmin && candidatesToAdd.length">
-                <select class="input h-8 w-auto rounded-full text-[0.88rem] text-sub" aria-label="면접위원 추가" :disabled="busy" @change="addInterviewer">
+                <select class="input h-8 w-auto text-[0.88rem] text-sub" aria-label="면접위원 추가" :disabled="busy" @change="addInterviewer">
                   <option value="">+ 면접위원 추가</option>
                   <option v-for="u in candidatesToAdd" :key="u.id" :value="u.id">{{ u.name }} · {{ u.department }}</option>
                 </select>
@@ -375,11 +371,9 @@ function openUnassigned() {
             </div>
 
             <p v-if="!room.candidates.length" class="py-6 text-center text-[0.9rem] text-sub">이 방에 지원자가 없습니다.</p>
-            <ol v-else class="relative">
-              <!-- 순번을 잇는 세로줄 -->
-              <span class="absolute bottom-5 left-[13px] top-5 w-px bg-line" aria-hidden="true" />
-              <li v-for="(c, i) in room.candidates" :key="c.interviewId" class="group/row relative flex items-center gap-2.5 rounded-md py-1.5 pr-1 transition-colors hover:bg-sunken/60">
-                <span class="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-[0.84rem] font-bold tabular-nums text-sub group-hover/row:border-brand group-hover/row:text-brand">{{ c.orderNo }}</span>
+            <ol v-else>
+              <li v-for="(c, i) in room.candidates" :key="c.interviewId" class="group/row row-line flex items-center gap-2.5 py-1.5 pr-1 transition-colors hover:bg-sunken/60">
+                <span class="w-6 shrink-0 text-right text-[1.02rem] font-bold tabular-nums text-faint group-hover/row:text-brand">{{ c.orderNo }}</span>
                 <span class="min-w-0 flex-1">
                   <span class="block truncate font-semibold">{{ c.candidate.name }}</span>
                   <span class="block truncate text-[0.8rem] text-faint">{{ c.candidate.jobTitle }} · {{ c.candidate.applicantNo }}</span>
@@ -427,7 +421,7 @@ function openUnassigned() {
           <div class="px-4 py-3">
             <div class="mb-2 flex items-center gap-2">
               <div class="flex rounded-md border border-line p-0.5">
-                <button v-for="t in TYPES" :key="t.key" class="h-7 rounded px-2.5 text-[0.86rem] font-semibold" :class="unType === t.key ? 'bg-ink text-surface' : 'text-sub hover:bg-sunken'" @click="unType = t.key">
+                <button v-for="t in TYPES" :key="t.key" class="h-7 rounded px-2.5 text-[0.86rem] font-semibold" :class="unType === t.key ? 'bg-ink text-surface' : 'text-sub hover:bg-sunken'" :aria-pressed="unType === t.key" @click="unType = t.key">
                   {{ t.short }} {{ data.unassigned.filter((c) => c.type === t.key).length }}
                 </button>
               </div>
