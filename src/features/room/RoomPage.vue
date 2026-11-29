@@ -2,6 +2,7 @@
 // 면접위원 > 경력 > 면접 방(면접 중): 한 화면(스크롤 없음)에 사전 리포트 · 메모 · 질문과 꼬리 질문 · 대화. 1366×768 노트북을 기준으로 잡았다.
 // 가운데에 질문과 꼬리 질문 나무, 왼쪽에 사전 리포트와 메모, 대화는 접어 두고 필요할 때 펼친다.
 // 왼쪽 위는 예전 "지원자 요약"(요약 · 확인할 점 · 이력 탭) 대신 면접 전 화면과 같은 사전 리포트(BriefCard)다(2026-11-27 사용자 요청). 메모는 그대로.
+// [디자인 시안 2026-11-29] 위쪽 줄의 "연결됨"을 흐린 글자로 낮추고(끊겼을 때만 주황), 마이크 단추에 이름(aria-label)을 붙였다. 동작과 데이터는 그대로다.
 // 그 면접의 에이전트가 면접 AI를 쓰지 않으면(면접 AI 사용 여부 N) 마이크와 Agent 연결 없이 "질문 화면"으로만 쓴다(locked).
 //
 // 가져온 곳: 개발팀 interview-frontend 의 features/room/RoomPage.vue(11/18 회의를 반영한 배치)와 기존 목업(interview-mockup-2026-w53.html)의 면접 방.
@@ -351,7 +352,7 @@ async function closeFloat() {
             <button type="button" class="btn btn-sm" :aria-pressed="talkOpen" @click="talkOpen = !talkOpen">
               <PanelRightClose v-if="talkOpen" :size="15" /><PanelRightOpen v-else :size="15" />{{ talkOpen ? '대화 접기' : '대화 펼치기' }}
             </button>
-            <span class="flex items-center gap-1 text-[0.8rem] font-medium" :class="connection === 'open' ? 'text-ok' : 'text-warn'">
+            <span class="flex items-center gap-1 text-[0.8rem]" :class="connection === 'open' ? 'text-faint' : 'font-semibold text-warn'">
               <Wifi v-if="connection === 'open'" :size="15" /><WifiOff v-else :size="15" />{{ connection === 'open' ? '연결됨' : '연결 중' }}
             </span>
             <button
@@ -359,6 +360,7 @@ async function closeFloat() {
               type="button"
               class="btn btn-sm gap-2"
               :class="mic.muted.value || !mic.active.value ? 'tone-bad border-transparent' : ''"
+              :aria-label="mic.muted.value || !mic.active.value ? '마이크 꺼짐. 누르면 켭니다' : '마이크 켜짐. 누르면 끕니다'"
               :title="mic.muted.value ? '마이크 켜기 (M)' : '마이크 끄기 (M)'"
               @click="mic.active.value ? mic.toggleMute() : mic.start()"
             >

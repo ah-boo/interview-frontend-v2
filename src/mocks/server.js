@@ -182,6 +182,31 @@ function excelName(form) {
 // edits · editedAt · editedBy: 올린 뒤 화면(면접 일정 탭)에서 고친 횟수와 마지막으로 고친 때 · 사람
 const uploadView = (u) => (u ? { fileName: u.fileName, rows: u.rows.length, uploadedAt: u.uploadedAt, uploadedBy: u.uploadedBy, edits: u.edits || 0, editedAt: u.editedAt || null, editedBy: u.editedBy || '', kept: u.kept || 0 } : null)
 const ngRows = (table) => db.newGradTables[table]?.rows || []
+// 신입의 유형 셋. 기본사항 파일의 유형 칸은 한글이나 코드로 적을 수 있고 코드로 맞춰 저장한다
+const NG_TYPES = ['OPEN', 'INTERN', 'SCHOLARSHIP']
+const NG_TYPE_WORDS = { 공채: 'OPEN', 인턴: 'INTERN', '인턴 전환': 'INTERN', 장학생: 'SCHOLARSHIP' }
+/**
+ * 기본사항의 새 줄에서 유형 칸을 코드로 맞춘다. 빈칸은 고른 유형(applicantType)으로 채우고, 알 수 없는 값(APPLICANT_TYPE_INVALID)과
+ * 고른 유형과 다른 유형이 적힌 줄(APPLICANT_TYPE_MISMATCH)은 거절한다.
+ * 목업은 파일 내용을 읽지 않으므로 거절은 파일 이름으로 흉내 낸다: 이름에 "유형오류"가 있으면 둘째 줄의 유형을 알 수 없는 값으로,
+ * 유형을 골랐는데 이름에 다른 유형의 이름(공채 · 인턴 · 장학생)이 있으면 첫 줄의 유형을 그 유형으로 본다.
+ */
+function ngTypedRows(rows, applicantType, fileName) {
+  const out = rows.map((r) => ({ ...r }))
+  if (fileName.includes('유형오류') && out[1]) out[1].applicant_type = '수시'
+  const other = applicantType && NG_TYPES.find((t) => t !== applicantType && fileName.includes(labelOf(APPLICANT_TYPE, t)))
+  if (other && out[0]) out[0].applicant_type = labelOf(APPLICANT_TYPE, other)
+  out.forEach((r, i) => {
+    const raw = txt(r.applicant_type).replace(/\s+/g, ' ')
+    if (!raw) { r.applicant_type = applicantType || ''; return }
+    const code = NG_TYPES.includes(raw.toUpperCase()) ? raw.toUpperCase() : NG_TYPE_WORDS[raw]
+    // 줄 번호는 엑셀의 행 번호(첫 행은 열 이름)
+    if (!code) throw new ApiError(400, 'APPLICANT_TYPE_INVALID', `${i + 2}행의 유형 "${raw}"는 알 수 없는 값입니다. 공채 · 인턴 · 인턴 전환 · 장학생 가운데 하나로 적어 주세요.`)
+    if (applicantType && code !== applicantType) throw new ApiError(400, 'APPLICANT_TYPE_MISMATCH', `${i + 2}행의 유형이 "${raw}"입니다. 올릴 범위를 ‘${labelOf(APPLICANT_TYPE, applicantType)}만’으로 골랐으므로 다른 유형의 줄이 있으면 올리지 않습니다. 범위를 ‘전체’로 바꾸거나 파일을 고쳐 주세요.`)
+    r.applicant_type = code
+  })
+  return out
+}
 /** 기본사항에 없는 접수번호의 행 수(다른 일곱 테이블을 합쳐서) */
 function orphanRows() {
   const known = new Set(ngRows('applicant').map((r) => r.applicant_no))
@@ -1583,9 +1608,25 @@ const routes = [
     if (!meta) throw new ApiError(400, 'VALIDATION', '어느 정보의 파일인지 골라 주세요.')
     // 같은 정보를 다시 올리면 그 테이블이 새 파일의 내용으로 바뀐다. 다만 면접일이 지난 지원자의 줄은 앞의 것을 그대로 둔다(2026-11-27 사용자 결정)
     const closed = new Set(ngRows('applicant').map((r) => r.applicant_no).filter((no) => applicantClosed('NEW_GRAD', no).closed))
-    const kept = keepClosedRows(NG.sampleRows(table), db.newGradTables[table]?.rows, 'applicant_no', closed)
-    db.newGradTables[table] = { fileName, rows: kept.rows, uploadedAt: new Date().toISOString(), uploadedBy: me().name, kept: kept.kept }
-    return { table, name: meta.name, ...uploadView(db.newGradTables[table]) }
+    // applicantType(선택): 주면 그 유형의 줄만 바꾸고 다른 유형의 앞 줄은 그대로 둔다. 안 주면 앞과 같다(그 정보의 줄 전체가 바뀐다)
+    const applicantType = String(form.get('applicantType') || '')
+    if (applicantType && !NG_TYPES.includes(applicantType)) throw new ApiError(400, 'VALIDATION', '올릴 범위는 전체 · 공채 · 인턴 · 장학생 가운데 하나입니다.')
+    const old = db.newGradTables[table]?.rows || []
+    // 목업은 파일을 읽지 않는다: 유형을 고르면 견본에서 그 유형인 지원자의 줄만 새 줄로 본다
+    let fresh = NG.sampleRows(table, applicantType)
+    if (table === 'applicant') fresh = ngTypedRows(fresh, applicantType, fileName)
+    // 그대로 둘 앞 줄: 기본사항은 유형이 다른 줄, 나머지 정보는 지금 기본사항에서 고른 유형이 아닌 지원자의 줄(기본사항에 없는 접수번호의 줄도)
+    let others = []
+    if (applicantType) {
+      const mine = new Set((table === 'applicant' ? old : ngRows('applicant')).filter((r) => (r.applicant_type || 'OPEN') === applicantType).map((r) => r.applicant_no))
+      const coming = new Set(fresh.map((r) => r.applicant_no)) // 새 줄과 접수번호가 겹치는 앞 줄은 두 번 들어가지 않게 뺀다
+      others = old.filter((r) => !mine.has(r.applicant_no) && !coming.has(r.applicant_no))
+    }
+    const kept = keepClosedRows(fresh, applicantType ? old.filter((r) => !others.includes(r)) : old, 'applicant_no', closed)
+    // 유형을 골랐을 때는 접수번호 순으로 다시 놓는다(목록의 순서가 올릴 때마다 달라지지 않게)
+    const rows = applicantType ? [...others, ...kept.rows].sort((a, b) => a.applicant_no.localeCompare(b.applicant_no)) : kept.rows
+    db.newGradTables[table] = { fileName, rows, uploadedAt: new Date().toISOString(), uploadedBy: me().name, kept: kept.kept }
+    return { table, name: meta.name, ...uploadView(db.newGradTables[table]), applicantType: applicantType || null, keptOtherRows: others.length }
   }],
   ['GET', '/new-grad/applicants', (_, { params }) => {
     adminOnly()

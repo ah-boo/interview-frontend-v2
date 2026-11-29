@@ -4,15 +4,18 @@
 // 가져온 곳: 개발팀 interview-frontend 의 features/admin/SystemStatusPage.vue(기존 목업의 /admin/system 과 같은 화면).
 // 바꾼 것: 머리를 AdminHead 로, 카드 머리를 CardHead 로 바꿈. "AI 참고 평가" 줄을 뺌(4차 미팅: 평가 기능 제외. 견본 데이터에서 뺐다).
 //          "보고서" → "리포트", "면접관" → "면접위원".
+// [디자인 시안 2026-11-29] 맨 위에 "지금 문제가 있는가"를 두었다: 멈춤 · 지연 · 평소보다 긴 기다림이 있으면 크게(왼쪽 세로선, 무엇이 왜인지 한 줄씩), 정상이면 조용한 한 줄. 카드는 선과 여백으로 나눈 구역으로 바꾸고 대기열을 1366px 에서도 옆에 두었다. 동작과 데이터는 그대로다.
 // API 명세 2.13(api/index.js 의 systemApi).
 import { computed, onMounted, ref } from 'vue'
-import { BarChart3, HeartPulse, ListOrdered, TriangleAlert } from 'lucide-vue-next'
+import { TriangleAlert } from 'lucide-vue-next'
 import AdminHead from './AdminHead.vue'
-import CardHead from '@/components/CardHead.vue'
+import StatusBadge from '@/components/StatusBadge.vue'
 import SystemStatusPanel from '@/components/SystemStatusPanel.vue'
 import { modelApi, systemApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
 import { usePolling } from '@/lib/poll.js'
+import { SYSTEM_STATUS } from '@/lib/labels.js'
+import { hm } from '@/lib/format.js'
 
 const ui = useUi()
 const status = ref(null)
@@ -26,6 +29,21 @@ async function load() {
 onMounted(() => load().catch((e) => ui.fail(e)))
 usePolling(load, { interval: 10000 })
 
+// ---- 맨 위의 한 줄: 지금 문제가 있는가(이미 읽은 값으로 센다) ----
+const services = computed(() => status.value?.services || [])
+const down = computed(() => services.value.filter((s) => s.status === 'DOWN'))
+const slow = computed(() => services.value.filter((s) => s.status === 'DEGRADED'))
+// 멈춘 것이 위
+const troubled = computed(() => [...down.value, ...slow.value])
+// 평소의 1.5배를 넘게 기다리는 작업(SystemStatusPanel 이 색을 바꾸는 기준과 같다)
+const slowWaits = computed(() => (status.value?.waits || []).filter((w) => w.seconds > w.usual * 1.5))
+const headline = computed(() => {
+  if (down.value.length) return `멈춘 서비스 ${down.value.length}개${slow.value.length ? ` · 지연 ${slow.value.length}개` : ''}`
+  if (slow.value.length) return `지연되는 서비스 ${slow.value.length}개`
+  return '기다리는 시간이 평소보다 깁니다'
+})
+const secs = (s) => (s >= 60 ? `${Math.floor(s / 60)}분${s % 60 ? ` ${s % 60}초` : ''}` : `${s}초`)
+
 // 일별 면접 세션 막대: 가장 많은 날을 가득 찬 높이로 삼는다
 const days = computed(() => status.value?.dailySessions || [])
 const maxCount = computed(() => Math.max(1, ...days.value.map((d) => d.count)))
@@ -37,24 +55,55 @@ const md = (iso) => {
 </script>
 
 <template>
-  <div class="space-y-4">
+  <div class="space-y-5">
     <AdminHead tab="system" />
 
     <div v-if="!status" class="space-y-2"><div v-for="n in 4" :key="n" class="h-16 animate-pulse rounded-md bg-sunken" /></div>
-    <div v-else class="grid items-start gap-4 min-[1400px]:grid-cols-[minmax(0,1fr)_380px]">
-      <div class="min-w-0 space-y-4">
-        <section class="card">
-          <CardHead :icon="HeartPulse" title="지금 상태" />
-          <p v-if="fakeModels" class="mx-4 mt-4 flex gap-2 rounded-md bg-warn-soft px-3 py-2 text-[0.86rem] leading-snug text-warn" role="status">
-            <TriangleAlert :size="15" class="mt-0.5 shrink-0" />
-            <span>지금 붙어 있는 AI 모델은 가짜 모델입니다(개발용). 아래의 "정상"은 연결이 된다는 뜻이고, 질문 · 받아쓰기 · 리포트의 내용은 실제 모델의 결과가 아닙니다. 어떤 모델인지는 AI 모델 탭에서 볼 수 있습니다.</span>
-          </p>
-          <div class="p-4"><SystemStatusPanel :status="status" :columns="3" /></div>
+    <template v-else>
+      <!-- 지금 문제가 있는가: 문제가 있을 때만 크게, 정상이면 조용한 한 줄 -->
+      <section v-if="troubled.length || slowWaits.length" class="border-y border-line py-4" role="status">
+        <div class="border-l-2 pl-5" :class="down.length ? 'border-bad' : 'border-warn'">
+          <p class="text-[1.45rem] font-bold leading-tight tracking-[-0.02em]" :class="down.length ? 'text-bad' : 'text-warn'">{{ headline }}</p>
+          <ul class="mt-2 space-y-1.5">
+            <li v-for="s in troubled" :key="s.key" class="flex flex-wrap items-baseline gap-x-2 text-[0.93rem]">
+              <StatusBadge :map="SYSTEM_STATUS" :value="s.status" class="self-center" />
+              <b class="font-semibold">{{ s.name }}</b>
+              <span class="text-faint">{{ s.detail }}</span>
+              <span v-if="s.note" class="text-sub">{{ s.note }}</span>
+            </li>
+            <li v-for="w in slowWaits" :key="w.key" class="flex flex-wrap items-baseline gap-x-2 text-[0.93rem]">
+              <span class="badge tone-warn self-center">기다림</span>
+              <b class="font-semibold">{{ w.label }}</b>
+              <span class="tabular-nums text-warn">약 {{ secs(w.seconds) }}</span>
+              <span class="tabular-nums text-faint">평소 {{ secs(w.usual) }}</span>
+            </li>
+          </ul>
+          <p class="mt-2 text-[0.82rem] tabular-nums text-faint">{{ hm(status.checkedAt) }} 확인 · 10초마다 다시 읽습니다</p>
+        </div>
+      </section>
+      <p v-else class="flex flex-wrap items-center gap-x-2 text-[0.93rem] text-sub" role="status">
+        <span class="badge tone-ok">정상</span>
+        <span>서비스 {{ services.length }}개가 모두 정상이고, 기다리는 시간도 평소와 같습니다.</span>
+        <span class="text-[0.82rem] tabular-nums text-faint">{{ hm(status.checkedAt) }} 확인 · 10초마다 다시 읽습니다</span>
+      </p>
+      <p v-if="fakeModels" class="flex max-w-[90ch] gap-2 border-l-2 border-warn pl-3.5 text-[0.86rem] leading-snug text-warn" role="status">
+        <TriangleAlert :size="15" class="mt-0.5 shrink-0" />
+        <span>지금 붙어 있는 AI 모델은 가짜 모델입니다(개발용). 아래의 "정상"은 연결이 된다는 뜻이고, 질문 · 받아쓰기 · 리포트의 내용은 실제 모델의 결과가 아닙니다. 어떤 모델인지는 AI 모델 탭에서 볼 수 있습니다.</span>
+      </p>
+
+    <div class="grid items-start gap-x-8 gap-y-7 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div class="min-w-0 space-y-7">
+        <section>
+          <h2 class="h-sec border-b border-line pb-2.5">서비스별 상태</h2>
+          <div class="pt-3"><SystemStatusPanel :status="status" :columns="3" /></div>
         </section>
 
-        <section v-if="days.length" class="card">
-          <CardHead :icon="BarChart3" title="일별 면접 세션"><span class="text-[0.82rem] tabular-nums text-faint">최근 {{ days.length }}일 · 합계 {{ total }}건</span></CardHead>
-          <ol class="flex h-[190px] items-end gap-3 px-5 pb-3 pt-4" aria-label="일별 면접 세션 수">
+        <section v-if="days.length">
+          <header class="flex items-center justify-between gap-3 border-b border-line pb-2.5">
+            <h2 class="h-sec">일별 면접 세션</h2>
+            <span class="text-[0.82rem] tabular-nums text-faint">최근 {{ days.length }}일 · 합계 {{ total }}건</span>
+          </header>
+          <ol class="flex h-[190px] items-end gap-3 px-2 pb-2 pt-4" aria-label="일별 면접 세션 수">
             <li v-for="(d, i) in days" :key="d.date" class="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5" :title="`${md(d.date)} · ${d.count}건`">
               <span class="text-[0.84rem] font-semibold tabular-nums" :class="i === days.length - 1 ? 'text-brand' : 'text-sub'">{{ d.count }}</span>
               <span class="w-full max-w-[56px] rounded-t" :class="i === days.length - 1 ? 'bg-brand' : 'bg-line'" :style="{ height: `${Math.max(3, (d.count / maxCount) * 100)}px` }" />
@@ -64,22 +113,23 @@ const md = (iso) => {
         </section>
       </div>
 
-      <section class="card">
-        <CardHead :icon="ListOrdered" title="분석 작업 대기열" />
+      <section>
+        <h2 class="h-sec border-b border-line pb-2.5">분석 작업 대기열</h2>
         <table class="w-full">
           <thead>
-            <tr class="border-b border-line"><th class="th">작업</th><th class="th w-[70px] text-right">대기</th><th class="th w-[80px] text-right">실행 중</th></tr>
+            <tr class="border-b border-line"><th class="th pl-0">작업</th><th class="th w-[64px] text-right">대기</th><th class="th w-[72px] pr-0 text-right">실행 중</th></tr>
           </thead>
           <tbody>
-            <tr v-for="q in status.queue" :key="q.key" class="row-line">
-              <td class="td">{{ q.label }}</td>
-              <td class="td text-right font-semibold tabular-nums" :class="q.waiting ? 'text-warn' : 'text-faint'">{{ q.waiting }}</td>
-              <td class="td text-right tabular-nums" :class="q.running ? '' : 'text-faint'">{{ q.running }}</td>
+            <tr v-for="q in status.queue" :key="q.key" class="border-b border-line">
+              <td class="td pl-0">{{ q.label }}</td>
+              <td class="td text-right font-semibold tabular-nums" :class="q.waiting ? '' : 'text-faint'">{{ q.waiting }}</td>
+              <td class="td pr-0 text-right tabular-nums" :class="q.running ? '' : 'text-faint'">{{ q.running }}</td>
             </tr>
           </tbody>
         </table>
-        <p class="border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">대기가 쌓이면 ‘지금 요청하면 기다리는 시간’이 늘어납니다. 면접위원에게는 위쪽 줄의 상태 단추로 연결 상태와 기다리는 시간이 보입니다.</p>
+        <p class="pt-2.5 text-[0.8rem] leading-snug text-faint">대기가 쌓이면 ‘지금 요청하면 기다리는 시간’이 늘어납니다. 면접위원에게는 위쪽 줄의 상태 단추로 연결 상태와 기다리는 시간이 보입니다.</p>
       </section>
     </div>
+    </template>
   </div>
 </template>

@@ -2,6 +2,7 @@
 // 에이전트 관리 > 유형의 "면접 종류 추가" 팝업(2026-11-27 사용자 결정: 유형마다 면접 종류를 추가 · 삭제, 추가할 때 다른 면접 종류를 복사해서 쓴다, 이름은 원하는 대로).
 // 칸: 이름(필수, 같은 유형 안에서 겹치지 않게, 20자) · 면접 종류 코드(경력만, 필수: 채용 시스템이 면접 일정에 주는 면접 종류 코드) · 시작 방법(빈 설정 / 다른 면접 종류에서 복사) · 복사할 것 · 면접 AI 사용 여부.
 // 복사는 같은 구분 안에서만(신입과 경력은 참고하는 지원자 정보가 달라 대상 조건이 깨진다). 새 면접 종류는 사용 여부 N으로 만든다(설정을 마치고 켜면 질문을 만들기 시작한다).
+// [디자인 시안 2026-11-29] 고른 시작 방법의 바탕을 다른 화면의 "고른 것" 표시(테두리 + 옅은 면)와 맞추고, 맨 아래 안내를 색 면 대신 왼쪽 세로선으로 바꿨다. 동작과 데이터는 그대로다.
 import { computed, ref, watch } from 'vue'
 import { Info, Plus } from 'lucide-vue-next'
 import Modal from '@/components/Modal.vue'
@@ -93,7 +94,7 @@ const sourceLabel = (a) => `${labelOf(APPLICANT_TYPE, a.applicantType)} · ${kin
       <div>
         <p class="label mb-1">시작 방법</p>
         <div class="space-y-1.5" role="radiogroup" aria-label="시작 방법">
-          <label class="flex cursor-pointer items-start gap-2.5 rounded-md border px-3 py-2.5" :class="mode === 'COPY' ? 'border-brand bg-brand-soft' : 'border-line'">
+          <label class="flex cursor-pointer items-start gap-2.5 rounded-md border px-3 py-2.5" :class="mode === 'COPY' ? 'border-brand bg-brand-soft/40' : 'border-line'">
             <input v-model="mode" type="radio" value="COPY" class="mt-1 h-4 w-4 accent-[rgb(var(--brand))]" :disabled="busy || !sources.length" />
             <span class="min-w-0 flex-1 space-y-2">
               <span class="block"><b class="font-semibold">다른 면접 종류에서 복사</b> <span class="text-[0.86rem] text-sub">설정을 그대로 가져와 고쳐 씁니다</span></span>
@@ -109,7 +110,7 @@ const sourceLabel = (a) => `${labelOf(APPLICANT_TYPE, a.applicantType)} · ${kin
               <span v-if="mode === 'COPY' && !parts.length" class="block text-[0.82rem] text-bad">복사할 것을 하나 이상 골라 주세요.</span>
             </span>
           </label>
-          <label class="flex cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2.5" :class="mode === 'BLANK' ? 'border-brand bg-brand-soft' : 'border-line'">
+          <label class="flex cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2.5" :class="mode === 'BLANK' ? 'border-brand bg-brand-soft/40' : 'border-line'">
             <input v-model="mode" type="radio" value="BLANK" class="h-4 w-4 accent-[rgb(var(--brand))]" :disabled="busy" />
             <b class="font-semibold">빈 설정으로 시작</b><span class="text-[0.86rem] text-sub">질문 유형 없이, 꼬리 질문 · 리포트는 기본값으로 시작합니다</span>
           </label>
@@ -122,7 +123,7 @@ const sourceLabel = (a) => `${labelOf(APPLICANT_TYPE, a.applicantType)} · ${kin
         <span class="font-semibold">면접 AI 사용 여부</span>
         <span class="text-sub">{{ live ? '녹음 · 실시간 꼬리 질문 · AI 리포트' : '끔 · 미리 만든 질문과 예상 꼬리 질문으로 면접' }}</span>
       </div>
-      <p class="flex gap-1.5 rounded-md bg-sunken p-3 text-[0.84rem] leading-snug text-sub"><Info :size="15" class="mt-0.5 shrink-0 text-faint" /><span>처음에는 <b class="font-semibold text-ink">사용 여부 N</b>으로 만듭니다. 설정을 확인한 뒤 사용 여부를 켜면 그때부터 이 유형의 지원자에게 이 면접 종류의 질문을 만듭니다.</span></p>
+      <p class="flex gap-1.5 border-l-2 border-line pl-3.5 text-[0.84rem] leading-snug text-sub"><Info :size="15" class="mt-0.5 shrink-0 text-faint" /><span>처음에는 <b class="font-semibold text-ink">사용 여부 N</b>으로 만듭니다. 설정을 확인한 뒤 사용 여부를 켜면 그때부터 이 유형의 지원자에게 이 면접 종류의 질문을 만듭니다.</span></p>
     </div>
     <template #footer>
       <button type="button" class="btn" :disabled="busy" @click="emit('close')">취소</button>

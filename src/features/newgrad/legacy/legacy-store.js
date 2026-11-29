@@ -131,11 +131,11 @@ export function createLegacyStore(schedule, today) {
       if (from) renumber(from)
       return null
     },
-    /** 일정 달력이 쓰던 면접 목록(GET /interviews 의 한 줄과 같은 칸) */
+    /** 일정 달력이 쓰던 면접 목록(GET /interviews 의 한 줄과 같은 칸). orderNo(방 안의 순번) · roomCode · roomName 은 달력이 방 단위로 묶어 순번대로 보여 주려고 보탠 칸이다(2026-11-29) */
     async interviews() {
       return interviews.map((it) => {
         const p = it.place && places.find((x) => x.id === it.place.placeId)
-        return { id: it.id, type: it.type, track: 'NEW_GRAD', status: statusOf(it.date), scheduledAt: timeOf(it), mode: 'OFFLINE', candidate: candidate(it.applicant), interviewers: p ? p.interviewerIds.map(userRef) : [] }
+        return { id: it.id, type: it.type, track: 'NEW_GRAD', status: statusOf(it.date), scheduledAt: timeOf(it), mode: 'OFFLINE', candidate: candidate(it.applicant), interviewers: p ? p.interviewerIds.map(userRef) : [], orderNo: it.place?.orderNo ?? null, roomCode: p ? `${PREFIX[p.type]} ${p.code}` : '', roomName: p?.roomName || '' }
       })
     },
   }

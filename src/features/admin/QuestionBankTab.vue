@@ -7,6 +7,7 @@
 //   - 에이전트(구분 · 유형 · 면접 종류)에서 고른다. 사용 여부와 면접 AI 사용 여부가 모두 Y인 것만 고를 수 있다(면접 중 AI가 쓰는 질문이라서). 원본의 "면접 유형" 단추와 직무 탭은 에이전트가 대신한다.
 //   - 줄 목록을 표로 바꿈(분야 · 분류 / 에이전트 / 질문). 지우기 단추를 늘 보이게 하고 지우면 알림을 띄움.
 //   - 면접 후 화면의 "은행에 담기"(POST /question-bank/from-question/:id)는 가져오지 않았다(4차 미팅: 좋은 질문 체크는 필수가 아니다. 면접 후 화면에는 리포트만 둔다).
+// [디자인 시안 2026-11-29] 표의 칸 순서를 질문 → 분야 · 분류 → 에이전트로 바꿔 질문 글이 같은 자리에서 시작하게 하고, 분야 · 분류를 한 줄로 붙여 줄 높이를 줄였다. 동작과 데이터는 그대로다.
 // agentId 는 명세에 없는 제안 값이다(api/index.js 의 miscApi).
 import { computed, onMounted, ref, watch } from 'vue'
 import { Library, Plus, Trash2 } from 'lucide-vue-next'
@@ -128,22 +129,23 @@ async function remove() {
       <table v-if="rows.length" class="w-full">
         <thead>
           <tr class="border-b border-line">
-            <th class="th w-[130px] whitespace-nowrap">분야 · 분류</th>
+            <th class="th whitespace-nowrap pl-4">질문</th>
+            <th class="th w-[150px] whitespace-nowrap">분야 · 분류</th>
             <th class="th w-[240px] whitespace-nowrap">에이전트</th>
-            <th class="th whitespace-nowrap">질문</th>
             <th class="th w-12" />
           </tr>
         </thead>
         <tbody>
+          <!-- 질문이 맨 앞: 줄을 알아보는 것은 질문 글이다. 분야 · 분류는 한 줄로 붙여 줄 높이를 줄인다 -->
           <tr v-for="r in rows" :key="r.id" class="row-line">
-            <td class="td">
-              <span v-if="r.jobCode" class="block whitespace-nowrap font-semibold">{{ r.jobCode }}</span>
-              <span v-else class="block text-[0.86rem] text-faint">분야 없음</span>
-              <span v-if="r.category" class="block max-w-[120px] truncate text-[0.84rem] text-faint" :title="r.category">{{ r.category }}</span>
-              <span v-else class="block text-[0.84rem] text-faint">분류 없음</span>
+            <td class="td pl-4 font-medium leading-snug">{{ r.text }}</td>
+            <td class="td whitespace-nowrap text-[0.88rem]">
+              <span class="block max-w-[138px] truncate" :title="`${r.jobCode || '분야 없음'} · ${r.category || '분류 없음'}`">
+                <span v-if="r.jobCode" class="font-semibold">{{ r.jobCode }}</span><span v-else class="text-faint">분야 없음</span>
+                <span class="text-faint"> · {{ r.category || '분류 없음' }}</span>
+              </span>
             </td>
-            <td class="td whitespace-nowrap text-[0.9rem] text-sub">{{ nameOf(r.agentId) }}</td>
-            <td class="td font-medium">{{ r.text }}</td>
+            <td class="td whitespace-nowrap text-[0.88rem] text-sub">{{ nameOf(r.agentId) }}</td>
             <td class="td text-right"><button class="btn btn-ghost btn-icon btn-sm" :aria-label="`질문 지우기: ${r.text}`" title="지우기" @click="removing = r"><Trash2 :size="15" /></button></td>
           </tr>
         </tbody>

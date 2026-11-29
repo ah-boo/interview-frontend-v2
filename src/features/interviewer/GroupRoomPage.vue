@@ -16,6 +16,7 @@
 //   - 면접일이 지난 조(group.locked. 면접일 다음 날부터)는 볼 수만 있다(지금은 임시로 "면접 진행"만 열어 두었다. 아래 PAST_OPEN): "면접 진행"과 "질문 다시 만들기" · "처음 질문으로"가 없다(2026-11-27 사용자 결정 "면접일이 지나면 막아야").
 // 가져오지 않은 것: 내 메모, 진행 시간, 면접일 전에 시작하지 못하게 막는 것.
 // API는 명세에 없는 제안이다(api/index.js 의 myApi.newGradGroup · newGradGroupApplicant · regenerateNewGradQuestions · resetNewGradQuestions).
+// [디자인 시안 2026-11-29] 지금 보는 지원자의 이름을 화면에서 가장 크게 두었다(지원자는 밑줄 탭으로 고른다). 사전 리포트와 질문은 카드 대신 세로선으로 나눈 두 칸이고, 질문 글을 조금 키우고 꼬리 질문은 왼쪽 세로선으로 묶었다. 본문의 주 단추는 한 번에 하나만 파랗다. 질문 창은 이름 크기와 표시 모양만 다듬었다. 동작과 데이터는 그대로다.
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, ArrowRight, Check, CornerDownRight, FileText, Flag, Info, ListChecks, Lock, PictureInPicture2, Play, RefreshCw, Users } from 'lucide-vue-next'
@@ -25,7 +26,6 @@ import RegenBand from './RegenBand.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import FilterTabs from '@/components/FilterTabs.vue'
 import FloatModePick from '@/components/FloatModePick.vue'
-import TrackBadge from '@/components/TrackBadge.vue'
 import { myApi, personaApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
 import { md } from '@/lib/format.js'
@@ -59,6 +59,8 @@ const currentNo = computed(() => {
 })
 const index = computed(() => applicants.value.findIndex((a) => a.applicantNo === currentNo.value))
 const current = computed(() => applicants.value[index.value] || null)
+// 지금 지원자의 유형 이름(읽어 온 내용이 지금 지원자의 것일 때만)
+const typeBadge = computed(() => (detail.value?.applicant.applicantNo === currentNo.value ? labelOf(APPLICANT_TYPE, detail.value.applicant.applicantType) : ''))
 const pick = (no) => no !== currentNo.value && router.replace({ name: 'group-room', params: { code: props.code }, query: { applicant: no } })
 
 // 지원자를 빠르게 넘기면 응답이 뒤바뀌어 올 수 있다. 마지막에 부른 요청의 답만 쓰고, 넘길 때 앞 지원자의 내용을 먼저 비운다
@@ -244,9 +246,9 @@ async function finish() {
     <div v-if="!group" class="space-y-2"><div v-for="n in 4" :key="n" class="h-14 animate-pulse rounded-md bg-sunken" /></div>
     <template v-else>
       <div class="flex flex-wrap items-end justify-between gap-3">
-        <div class="min-w-0">
-          <h1 class="h-page flex flex-wrap items-center gap-2">{{ group.groupCode }} 조 면접 <TrackBadge track="NEW_GRAD" /></h1>
-          <p class="text-[0.9rem] text-sub">{{ dayLabel(group.date) }} · 면접위원 {{ group.interviewers.map((x) => x.name).join(', ') }}</p>
+        <div class="flex min-w-0 flex-wrap items-baseline gap-x-3">
+          <h1 class="h-page">{{ group.groupCode }} 조 면접</h1>
+          <p class="text-[0.9rem] tabular-nums text-sub">{{ dayLabel(group.date) }} · 면접위원 {{ group.interviewers.map((x) => x.name).join(', ') }}</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <span v-if="closed" class="flex items-center gap-1.5 text-[0.9rem] font-semibold text-faint"><Lock :size="15" />{{ floatClosed ? '면접일이 지나 볼 수만 있습니다' : '면접일이 지난 조입니다' }}</span>
@@ -266,25 +268,36 @@ async function finish() {
       </section>
 
       <template v-else>
-        <!-- 조의 지원자: 순번대로 고른다 -->
-        <section class="card flex flex-wrap items-center gap-2 px-3 py-2.5">
-          <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5" role="tablist" aria-label="조의 지원자">
-            <button v-for="a in applicants" :key="a.applicantNo" type="button" role="tab" :aria-selected="a.applicantNo === currentNo" class="flex h-9 items-center gap-2 rounded-md border px-2.5 text-[0.9rem] transition-colors" :class="a.applicantNo === currentNo ? 'border-brand bg-brand-soft font-semibold text-brand-ink' : 'border-line hover:bg-sunken'" @click="pick(a.applicantNo)">
-              <span class="flex h-5 w-5 items-center justify-center rounded-full text-[0.78rem] font-bold tabular-nums" :class="touched(a.applicantNo) ? 'bg-ok-soft text-ok' : 'bg-sunken text-sub'"><Check v-if="touched(a.applicantNo)" :size="12" /><template v-else>{{ a.order }}</template></span>
-              {{ a.name }}
-            </button>
-          </div>
-          <span class="text-[0.86rem] tabular-nums text-faint">{{ index + 1 }} / {{ applicants.length }}</span>
-          <button type="button" class="btn btn-sm" :disabled="index === 0" @click="prev"><ArrowLeft :size="15" />이전 지원자</button>
-          <button type="button" class="btn btn-primary btn-sm" :disabled="applicants.length < 2" :title="last ? '첫 번째 지원자로 돌아갑니다' : ''" @click="next">다음 지원자<ArrowRight :size="15" /></button>
-        </section>
+        <div>
+        <!-- 조의 지원자: 순번대로 고른다(밑줄 탭) -->
+        <div class="flex flex-wrap border-b border-line" role="tablist" aria-label="조의 지원자">
+          <button v-for="a in applicants" :key="a.applicantNo" type="button" role="tab" :aria-selected="a.applicantNo === currentNo" class="tab" :class="{ 'tab-on': a.applicantNo === currentNo }" @click="pick(a.applicantNo)">
+            <span class="flex h-5 w-5 items-center justify-center rounded-full text-[0.78rem] font-bold tabular-nums" :class="touched(a.applicantNo) ? 'bg-ok-soft text-ok' : a.applicantNo === currentNo ? 'bg-ink text-surface' : 'bg-sunken text-sub'"><Check v-if="touched(a.applicantNo)" :size="12" /><template v-else>{{ a.order }}</template></span>
+            {{ a.name }}<span v-if="touched(a.applicantNo)" class="sr-only">(물은 질문 있음)</span>
+          </button>
+        </div>
 
-        <div class="grid items-start gap-4 lg:grid-cols-[380px_minmax(0,1fr)]">
-          <!-- 사전 리포트(공통 부품. 경력의 사전 리포트 화면과 같은 모양) -->
-          <BriefCard :name="current.name" :badge="detail?.applicant.applicantNo === currentNo ? labelOf(APPLICANT_TYPE, detail.applicant.applicantType) : ''" :sub="`${current.applicantNo} · ${current.jobCategory} · ${current.applyDivision}`" :side="`순번 ${current.order}`" :brief="detail?.brief || null" :loading="loadingDetail" :ready="!!detail" />
+        <!-- 지금 지원자: 이 화면에서 가장 큰 글자 -->
+        <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-3.5">
+          <div class="min-w-0 border-l-2 border-brand pl-4">
+            <h2 class="flex flex-wrap items-center gap-2.5 text-[1.7rem] font-bold leading-tight tracking-tight">{{ current.name }}<span v-if="typeBadge" class="badge tone-neutral tracking-normal">{{ typeBadge }}</span></h2>
+            <p class="mt-0.5 text-[0.93rem] tabular-nums text-sub">순번 {{ current.order }} · {{ current.applicantNo }} · {{ current.jobCategory }} · {{ current.applyDivision }}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="mr-1 text-[0.86rem] tabular-nums text-faint">{{ index + 1 }} / {{ applicants.length }}</span>
+            <button type="button" class="btn" :disabled="index === 0" @click="prev"><ArrowLeft :size="16" />이전 지원자</button>
+            <!-- 주 단추는 한 번에 하나: 위의 "면접 진행"이 파랄 때는 이 단추를 보통 단추로 둔다 -->
+            <button type="button" class="btn" :class="float || floatClosed ? 'btn-primary' : ''" :disabled="applicants.length < 2" :title="last ? '첫 번째 지원자로 돌아갑니다' : ''" @click="next">다음 지원자<ArrowRight :size="16" /></button>
+          </div>
+        </div>
+
+        <!-- 사전 리포트와 질문: 카드로 감싸지 않고 세로선 하나로 나눈 두 칸 -->
+        <div class="grid border-y border-line lg:grid-cols-[380px_minmax(0,1fr)]">
+          <!-- 사전 리포트(공통 부품. 경력의 사전 리포트 화면과 같은 모양). 이름 · 유형 · 접수번호는 바로 위에 크게 있어 여기서는 되풀이하지 않는다 -->
+          <BriefCard flat person="none" class="border-b border-line lg:border-b-0 lg:border-r" :name="current.name" :brief="detail?.brief || null" :loading="loadingDetail" :ready="!!detail" />
 
           <!-- 질문 창이 떠 있는 동안 본문의 질문 자리에 두는 안내 -->
-          <div v-if="float" class="flex min-h-[240px] flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line px-6 py-10 text-center">
+          <div v-if="float" class="m-4 flex min-h-[240px] flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line px-6 py-10 text-center">
             <PictureInPicture2 :size="24" class="text-faint" />
             <p class="font-semibold">질문과 꼬리 질문이 {{ float.alwaysOnTop ? '항상 위 창' : '별도 창' }}에 떠 있습니다</p>
             <p class="max-w-md text-[0.9rem] leading-snug text-sub">{{ float.alwaysOnTop ? '다른 화면을 봐도 가려지지 않습니다.' : float.plain ? '세로를 꽉 채운 일반 창입니다(시안). 다른 화면을 누르면 그 뒤로 가려집니다.' : '이 브라우저는 항상 위 창을 지원하지 않아 일반 창으로 띄웠습니다(크롬, 엣지 권장).' }} 그 창에서 지원자를 넘기고 사전 리포트도 탭으로 볼 수 있습니다. 창을 닫으면 질문이 여기로 돌아옵니다.</p>
@@ -298,7 +311,7 @@ async function finish() {
             <div class="flex items-center gap-2.5">
               <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sunken text-[0.9rem] font-bold tabular-nums text-sub">{{ current.order }}</span>
               <span class="min-w-0 flex-1">
-                <b class="block truncate text-[1.02rem]">{{ current.name }}</b>
+                <b class="block truncate text-[1.2rem] leading-tight tracking-tight">{{ current.name }}</b>
                 <span class="block truncate text-[0.8rem] tabular-nums text-faint">{{ group.groupCode }} 조 · {{ index + 1 }} / {{ applicants.length }} · {{ current.jobCategory }}</span>
               </span>
               <span class="badge shrink-0" :class="float.alwaysOnTop ? 'tone-brand' : ''">{{ float.alwaysOnTop ? '항상 위' : '일반 창' }}</span>
@@ -313,12 +326,12 @@ async function finish() {
             </div>
           </div>
           <!-- 창의 사전 리포트 탭: 본문 왼쪽의 사전 리포트와 같은 부품 · 같은 내용 -->
-          <BriefCard v-if="float && floatTab === 'brief'" :name="current.name" :badge="detail?.applicant.applicantNo === currentNo ? labelOf(APPLICANT_TYPE, detail.applicant.applicantType) : ''" :sub="`${current.applicantNo} · ${current.jobCategory} · ${current.applyDivision}`" :side="`순번 ${current.order}`" :brief="detail?.brief || null" :loading="loadingDetail" :ready="!!detail" />
-          <p v-if="float && floatTab === 'brief' && detailError" class="flex flex-wrap items-center gap-2 rounded-md bg-bad-soft px-3 py-2 text-[0.88rem] font-medium text-bad" role="alert">
+          <BriefCard v-if="float && floatTab === 'brief'" :name="current.name" :badge="typeBadge" :sub="`${current.applicantNo} · ${current.jobCategory} · ${current.applyDivision}`" :side="`순번 ${current.order}`" :brief="detail?.brief || null" :loading="loadingDetail" :ready="!!detail" />
+          <p v-if="float && floatTab === 'brief' && detailError" class="flex flex-wrap items-center gap-2 border-l-2 border-bad py-1 pl-3 text-[0.88rem] font-medium text-bad" role="alert">
             {{ current.name }} 지원자의 사전 리포트를 불러오지 못했습니다.
             <button type="button" class="btn btn-sm" @click="loadDetail"><RefreshCw :size="14" />다시 읽기</button>
           </p>
-          <section v-show="!float || floatTab === 'questions'" class="card min-w-0">
+          <section v-show="!float || floatTab === 'questions'" class="min-w-0" :class="float ? 'card' : ''">
             <div class="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
               <h2 class="h-sec flex items-center gap-2 px-1"><ListChecks :size="17" class="text-brand" />질문과 예상 꼬리 질문</h2>
               <FilterTabs v-model="interviewType" :options="TYPE_TABS" label="면접 종류" />
@@ -354,7 +367,7 @@ async function finish() {
                   <button type="button" class="flex w-full items-start gap-3 text-left" :aria-pressed="!!asked[key(q)]" @click="toggle(q)">
                     <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[0.86rem] font-bold tabular-nums" :class="asked[key(q)] ? 'bg-ok-soft text-ok' : 'bg-sunken text-sub'"><Check v-if="asked[key(q)]" :size="15" /><template v-else>{{ q.order }}</template></span>
                     <span class="min-w-0 flex-1" :class="asked[key(q)] ? 'opacity-60' : ''">
-                      <span class="block text-[1rem] font-semibold leading-snug">{{ q.text }}</span>
+                      <span class="block text-[1.05rem] font-semibold leading-snug">{{ q.text }}</span>
                       <span class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.82rem] text-faint">
                         <span class="badge tone-neutral">{{ q.typeName }}</span>
                         <span>우선순위 {{ q.priority }}</span>
@@ -365,9 +378,9 @@ async function finish() {
                     <span class="mt-0.5 w-[62px] shrink-0 text-right text-[0.82rem] font-semibold" :class="asked[key(q)] ? 'text-ok' : 'text-faint'">{{ asked[key(q)] ? '물었음' : '' }}</span>
                   </button>
                   <!-- 예상 꼬리 질문: 질문을 누른 뒤에 고를 수 있다 -->
-                  <ul v-if="q.followUps.length" class="ml-10 mt-1.5 space-y-0.5" :aria-label="`${q.order}번 질문의 예상 꼬리 질문`">
+                  <ul v-if="q.followUps.length" class="ml-10 mt-2" :aria-label="`${q.order}번 질문의 예상 꼬리 질문`">
                     <li v-for="(fu, i) in q.followUps" :key="i">
-                      <button type="button" class="flex w-full items-start gap-1.5 rounded-md px-1.5 py-1 text-left text-[0.9rem] leading-snug transition-colors" :disabled="!asked[key(q)]" :aria-pressed="!!asked[fkey(q, i)]" :title="asked[key(q)] ? '' : '질문을 먼저 누르면 꼬리 질문을 고를 수 있습니다'" :class="!asked[key(q)] ? 'cursor-default text-sub' : asked[fkey(q, i)] ? 'bg-ok-soft text-ink' : 'text-ink hover:bg-sunken'" @click="toggleFollow(q, i)">
+                      <button type="button" class="flex w-full items-start gap-1.5 rounded-r-md border-l-2 px-2 py-1 text-left text-[0.93rem] leading-snug transition-colors" :disabled="!asked[key(q)]" :aria-pressed="!!asked[fkey(q, i)]" :title="asked[key(q)] ? '' : '질문을 먼저 누르면 꼬리 질문을 고를 수 있습니다'" :class="!asked[key(q)] ? 'cursor-default border-line text-sub' : asked[fkey(q, i)] ? 'border-ok bg-ok-soft/40 text-ink' : 'border-line text-ink hover:bg-sunken'" @click="toggleFollow(q, i)">
                         <component :is="asked[fkey(q, i)] ? Check : CornerDownRight" :size="15" class="mt-0.5 shrink-0" :class="asked[fkey(q, i)] ? 'text-ok' : 'text-faint'" />
                         <span class="min-w-0 flex-1"><span class="mr-1.5 text-[0.8rem] font-semibold text-faint">예상 꼬리 {{ i + 1 }}</span>{{ fu }}</span>
                         <span class="w-[62px] shrink-0 text-right text-[0.8rem] font-semibold text-ok">{{ asked[fkey(q, i)] ? '물었음' : '' }}</span>
@@ -383,6 +396,7 @@ async function finish() {
             </template>
           </section>
           </Teleport>
+        </div>
         </div>
       </template>
     </template>

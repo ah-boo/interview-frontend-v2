@@ -9,10 +9,10 @@
 //   - 평가 기능을 뺐으므로 "평가 항목"이라고 쓰지 않는다 → "리포트 항목".
 //   - 팝업의 "질문 유형" · "꼬리질문 유형"은 우리 용어 "질문 유형"(에이전트의 질문 종류)과 겹쳐 "질문 방식" · "꼬리 질문 방식"으로 적는다. 값 이름(questionType, followUpType)은 명세 그대로다.
 //   - 단추 이름을 다른 화면과 맞췄다: "페르소나 더하기" → "페르소나 추가", 팝업 "더하기 / 고치기" → "추가 / 저장".
+// [디자인 시안 2026-11-29] 페르소나 이름을 줄에서 가장 또렷하게 하고 설명을 읽기 편한 줄 길이로 묶었다. 꺼 둔 줄은 글만 흐리게 하고 "사용 안 함"을 글자로 적었다(스위치와 단추는 또렷하게). "지키는 것"은 카드와 회색 면을 빼고 선으로 나눈 목록으로 바꿨다. 동작과 데이터는 그대로다.
 // API 명세 2.12(api/index.js 의 personaApi).
 import { computed, onMounted, ref } from 'vue'
-import { Drama, Info, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-vue-next'
-import CardHead from '@/components/CardHead.vue'
+import { Drama, Info, Pencil, Plus, Trash2 } from 'lucide-vue-next'
 import EmptyState from '@/components/EmptyState.vue'
 import ToggleSwitch from '@/components/ToggleSwitch.vue'
 import Modal from '@/components/Modal.vue'
@@ -106,13 +106,16 @@ async function remove() {
       <button class="btn btn-primary" @click="openNew"><Plus :size="16" />페르소나 추가</button>
     </div>
 
-    <div class="grid items-start gap-4 min-[1400px]:grid-cols-[minmax(0,1fr)_380px]">
+    <div class="grid items-start gap-x-8 gap-y-7 min-[1400px]:grid-cols-[minmax(0,1fr)_360px]">
       <section class="card min-w-0">
-        <CardHead :icon="Drama" title="페르소나"><span class="text-[0.86rem] tabular-nums text-faint">사용 {{ enabled.length }} / {{ personas.length }}개</span></CardHead>
+        <header class="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+          <h2 class="h-sec">페르소나</h2>
+          <span class="text-[0.86rem] tabular-nums text-faint">사용 {{ enabled.length }} / {{ personas.length }}개</span>
+        </header>
         <table v-if="personas.length" class="w-full">
           <thead>
             <tr class="border-b border-line">
-              <th class="th whitespace-nowrap">페르소나</th>
+              <th class="th whitespace-nowrap pl-4">페르소나</th>
               <th class="th w-[140px] whitespace-nowrap">질문</th>
               <th class="th w-[150px] whitespace-nowrap">꼬리 질문</th>
               <th class="th w-[64px] whitespace-nowrap">사용</th>
@@ -120,14 +123,19 @@ async function remove() {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="p in personas" :key="p.id" class="row-line" :class="p.enabled ? '' : 'opacity-60'">
-              <td class="td">
-                <span class="badge" :class="`tone-${p.tone === 'neutral' ? 'idle' : p.tone}`">{{ p.name }}</span><span v-if="p.custom" class="ml-1.5 text-[0.76rem] font-semibold text-faint">직접 만든 것</span>
-                <p class="mt-1 text-[0.84rem] leading-snug text-sub">{{ p.description }}</p>
-                <p v-if="p.fit" class="mt-0.5 text-[0.82rem] leading-snug text-faint">어울리는 때: {{ p.fit }}</p>
+            <!-- 꺼 둔 페르소나는 글만 흐리게 한다(스위치와 단추는 그대로 또렷하게: 다시 켜는 곳이므로) -->
+            <tr v-for="p in personas" :key="p.id" class="row-line">
+              <td class="td py-3 pl-4 align-top" :class="p.enabled ? '' : 'opacity-60'">
+                <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span class="badge h-6 text-[0.93rem] font-semibold text-ink" :class="`tone-${p.tone === 'neutral' ? 'idle' : p.tone}`">{{ p.name }}</span>
+                  <span v-if="p.custom" class="text-[0.78rem] font-semibold text-faint">직접 만든 것</span>
+                  <span v-if="!p.enabled" class="text-[0.78rem] font-semibold text-faint">사용 안 함</span>
+                </span>
+                <p class="mt-1.5 max-w-[68ch] text-[0.88rem] leading-snug text-sub">{{ p.description }}</p>
+                <p v-if="p.fit" class="mt-0.5 max-w-[68ch] text-[0.82rem] leading-snug text-faint">어울리는 때: {{ p.fit }}</p>
               </td>
-              <td class="td whitespace-nowrap text-[0.9rem]">{{ p.questionType }}</td>
-              <td class="td whitespace-nowrap text-[0.9rem]">{{ p.followUpType }}</td>
+              <td class="td whitespace-nowrap py-3 align-top text-[0.9rem]" :class="p.enabled ? '' : 'opacity-60'">{{ p.questionType }}</td>
+              <td class="td whitespace-nowrap py-3 align-top text-[0.9rem]" :class="p.enabled ? '' : 'opacity-60'">{{ p.followUpType }}</td>
               <td class="td"><ToggleSwitch :model-value="p.enabled" :label="`${p.name} 사용`" :disabled="busy === p.id" @update:model-value="(v) => setEnabled(p, v)" /></td>
               <td class="td whitespace-nowrap text-right">
                 <button class="btn btn-ghost btn-icon btn-sm" :aria-label="`${p.name} 고치기`" title="고치기" @click="openEdit(p)"><Pencil :size="15" /></button>
@@ -142,12 +150,15 @@ async function remove() {
         <p v-if="personas.length" class="border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">기본 페르소나는 지울 수 없고 사용을 끌 수 있습니다. 직접 만든 페르소나는 지울 수 있습니다. 페르소나는 하나 이상 사용해야 합니다.</p>
       </section>
 
-      <section class="card">
-        <CardHead :icon="ShieldCheck" title="페르소나마다 지키는 것"><span class="text-[0.86rem] tabular-nums text-faint">사용 중 {{ enabled.length }}개</span></CardHead>
-        <div class="space-y-3 p-4">
-          <p class="text-[0.86rem] leading-relaxed text-sub">사용 중인 페르소나가 질문을 바꿀 때 지키는 것입니다. 수정 팝업의 ‘지키는 것’에서 고칩니다.</p>
-          <ul class="divide-y divide-line rounded-md bg-sunken text-[0.88rem]">
-            <li v-for="p in enabled" :key="p.id" class="px-3 py-2 leading-snug">
+      <section>
+        <header class="flex items-center justify-between gap-3 border-b border-line pb-2.5">
+          <h2 class="h-sec">페르소나마다 지키는 것</h2>
+          <span class="text-[0.86rem] tabular-nums text-faint">사용 중 {{ enabled.length }}개</span>
+        </header>
+        <div class="space-y-3 pt-3">
+          <p class="max-w-[70ch] text-[0.86rem] leading-relaxed text-sub">사용 중인 페르소나가 질문을 바꿀 때 지키는 것입니다. 수정 팝업의 ‘지키는 것’에서 고칩니다.</p>
+          <ul class="max-w-[70ch] divide-y divide-line text-[0.88rem]">
+            <li v-for="p in enabled" :key="p.id" class="py-2 leading-snug">
               <b class="font-semibold">{{ p.name }}</b>
               <span v-if="p.guard" class="block text-sub">{{ p.guard }}</span>
               <span v-else class="block text-faint">적지 않음</span>

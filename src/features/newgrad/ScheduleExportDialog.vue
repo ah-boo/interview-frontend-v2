@@ -2,6 +2,7 @@
 // 신입 > 면접 일정: 엑셀 내려받기 팝업. 전체 또는 면접일 하루를 골라, 올리는 양식과 같은 열의 엑셀 파일로 받는다(2026-11-27 사용자 요청).
 // 파일은 올릴 때와 같이 둘이다: 지원자 일정 파일, 면접위원 파일. 화면에서 고친 내용이 들어 있다.
 // 목업은 서버에서 줄을 받아 화면에서 엑셀 파일로 만든다(lib/xlsx-lite.js). 실제로는 서버가 만든 파일을 받는다.
+// [디자인 시안 2026-11-29] 고른 범위의 표시를 옅게(bg-brand-soft/40) 맞추고, 하루치 파일의 경고를 색 면 대신 왼쪽 세로선으로 바꿨다. 동작과 데이터는 그대로다.
 import { computed, ref } from 'vue'
 import { Download, TriangleAlert } from 'lucide-vue-next'
 import Modal from '@/components/Modal.vue'
@@ -55,11 +56,11 @@ async function run() {
       <div>
         <p class="label mb-1">범위</p>
         <div class="space-y-1.5" role="radiogroup" aria-label="범위">
-          <label class="flex cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2.5" :class="scope === 'ALL' ? 'border-brand bg-brand-soft' : 'border-line'">
+          <label class="flex cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2.5" :class="scope === 'ALL' ? 'border-brand bg-brand-soft/40' : 'border-line'">
             <input v-model="scope" type="radio" value="ALL" class="h-4 w-4 accent-[rgb(var(--brand))]" />
             <span class="font-semibold">전체</span><span class="text-[0.88rem] tabular-nums text-sub">면접일 {{ dated.length }}일 · 조 {{ total }}개</span>
           </label>
-          <label class="flex cursor-pointer flex-wrap items-center gap-2.5 rounded-md border px-3 py-2.5" :class="scope === 'DAY' ? 'border-brand bg-brand-soft' : 'border-line'">
+          <label class="flex cursor-pointer flex-wrap items-center gap-2.5 rounded-md border px-3 py-2.5" :class="scope === 'DAY' ? 'border-brand bg-brand-soft/40' : 'border-line'">
             <input v-model="scope" type="radio" value="DAY" class="h-4 w-4 accent-[rgb(var(--brand))]" :disabled="!dated.length" />
             <span class="font-semibold">면접일 하루</span>
             <select v-model="day" class="input h-8 w-[170px] text-[0.9rem]" aria-label="면접일" :disabled="!dated.length" @change="scope = 'DAY'">
@@ -79,7 +80,7 @@ async function run() {
           </label>
         </div>
         <p class="mt-1.5 text-[0.82rem] leading-snug text-faint">올리는 양식과 같은 열로 받습니다. 화면에서 고친 내용이 들어 있습니다.<template v-if="scope === 'ALL'"> 고쳐서 다시 올릴 수 있습니다.</template></p>
-        <p v-if="scope === 'DAY'" class="mt-1.5 flex items-start gap-2 rounded-md bg-warn-soft px-3 py-2 text-[0.86rem] font-medium leading-snug text-warn" role="alert"><TriangleAlert :size="15" class="mt-0.5 shrink-0" />하루치 파일은 보는 용도입니다. 다시 올리면 일정 전체가 그 파일로 바뀌어 다른 날의 일정이 모두 없어집니다. 고쳐서 다시 올리려면 ‘전체’로 받으세요.</p>
+        <p v-if="scope === 'DAY'" class="mt-2 flex items-start gap-2 border-l-2 border-warn pl-3 text-[0.86rem] font-medium leading-snug text-warn" role="alert"><TriangleAlert :size="15" class="mt-0.5 shrink-0" />하루치 파일은 보는 용도입니다. 다시 올리면 일정 전체가 그 파일로 바뀌어 다른 날의 일정이 모두 없어집니다. 고쳐서 다시 올리려면 ‘전체’로 받으세요.</p>
       </div>
     </div>
     <template #footer>

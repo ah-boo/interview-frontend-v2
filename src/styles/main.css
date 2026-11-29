@@ -27,6 +27,8 @@
   /* 양쪽으로 갈리는 값(편차)의 두 극. 상태 색과 겹치지 않는 두 색, 가운데는 line */
   --pole-a: 20 40 160;
   --pole-b: 217 119 6;
+  /* 움직임의 빠르기 곡선: 처음이 빨라 누른 즉시 반응하는 느낌을 준다 */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 .dark {
   --bg: 16 17 20;
@@ -60,8 +62,13 @@
   *:focus-visible { @apply outline-none ring-2 ring-brand/40 ring-offset-1 ring-offset-surface; }
   /* 운영체제에서 "움직임 줄이기"를 켠 사용자: 되풀이되는 움직임과 전환을 멈춘다(내용은 그대로 보인다) */
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+    /* 움직임을 없애는 것이 아니라 줄인다: 자리와 크기가 바뀌는 움직임만 멈추고, 색이 바뀌는 것과 도는 표시(기다리는 중)는 둔다 */
+    .animate-rise, .animate-pop, .animate-toast, .animate-dot, .animate-pulse { animation: none !important; }
+    .btn:active:not(:disabled) { transform: none; }
+    html { scroll-behavior: auto !important; }
   }
+  /* 제목이 두 줄이 될 때 마지막 줄에 한두 글자만 남지 않게 한다 */
+  h1, h2, h3 { text-wrap: balance; }
   ::-webkit-scrollbar { width: 10px; height: 10px; }
   ::-webkit-scrollbar-thumb { background: rgb(var(--line)); border-radius: 8px; border: 2px solid transparent; background-clip: content-box; }
   ::-webkit-scrollbar-thumb:hover { background: rgb(var(--faint)); background-clip: content-box; border: 2px solid transparent; }
@@ -73,8 +80,10 @@
   .card-pad { @apply p-4; }
 
   .btn {
-    @apply inline-flex h-9 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-surface px-3.5 text-[0.93rem] font-semibold text-ink transition-colors hover:bg-sunken disabled:pointer-events-none disabled:opacity-45;
+    @apply inline-flex h-9 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-surface px-3.5 text-[0.93rem] font-semibold text-ink transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] hover:bg-sunken disabled:pointer-events-none disabled:opacity-45;
   }
+  /* 누르면 살짝 줄어 눌렸다는 것을 바로 알린다 */
+  .btn:active:not(:disabled) { transform: scale(0.97); }
   .btn-primary { @apply border-transparent bg-brand text-white hover:bg-brand/90 dark:text-[#0d0f16]; }
   .btn-danger { @apply border-transparent bg-live text-white hover:bg-live/90 dark:text-[#0d0f16]; }
   .btn-ghost { @apply border-transparent bg-transparent hover:bg-sunken; }
@@ -114,9 +123,10 @@
   .tab { @apply relative flex h-10 items-center gap-1.5 px-3 text-[0.93rem] font-semibold text-faint transition-colors hover:text-ink; }
   .tab-on { @apply text-ink after:absolute after:inset-x-0 after:bottom-[-1px] after:h-0.5 after:bg-ink; }
 
-  .row-line { @apply border-b border-line transition-colors last:border-0 hover:bg-sunken/70; }
+  /* 목록의 줄은 하루에도 수없이 지나친다. 올림 색은 전환 없이 바로 바꾼다 */
+  .row-line { @apply border-b border-line last:border-0 hover:bg-sunken/70; }
   .th { @apply px-3 py-2 text-left text-[0.78rem] font-semibold text-faint; }
   .td { @apply px-3 py-2.5 align-middle text-[0.93rem]; }
 
-  .kbd { @apply inline-flex h-5 min-w-5 items-center justify-center rounded border border-line bg-sunken px-1 text-[0.72rem] font-semibold text-sub; }
+  .kbd { @apply inline-flex h-5 min-w-5 items-center justify-center rounded border border-line bg-sunken px-1 text-[0.76rem] font-semibold text-sub; }
 }

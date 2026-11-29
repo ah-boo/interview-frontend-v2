@@ -1,6 +1,6 @@
 <script setup>
 // [비교용] 이전에 만든 화면이다(개발팀 interview-frontend 의 features/rooms/RoomPlanPage.vue). 2026-11-28 사용자 요청으로 신입 > 면접 일정에 "현재" 화면과 나란히 골라 볼 수 있게 넣었다.
-// 동작은 그대로 두고 데이터만 바꿨다(모양은 2026-11-28 사용자 요청으로 다듬었고, 2026-11-29 에 칸을 따로 떨어진 타일에서 선이 이어진 시간표 모양으로 바꿨다: 방 코드를 가장 크게, 내 방은 왼쪽 세로선으로): 서버를 부르지 않고 legacy-store.js 가 지금의 일정을 이전 모양으로 바꿔 준다. 여기서 고친 것은 저장되지 않는다.
+// 동작은 그대로 두고 데이터만 바꿨다([디자인 시안 2026-11-29] 면접 종류를 탭으로 나눠 한 종류의 호실이 첫 화면에 다 들어오게 했다(고른 방이 화면 밖으로 나가지 않는다). 인원은 보통 인원과 다른 방에만 적고, 면접위원 이름은 "면접위원 이름 보기"를 켜면 칸에 나온다. 지원자를 옮기면 화면이 옮겨 간 방으로 따라간다. 칸에는 방 코드와 인원만 둔다(면접위원 이름은 칸에 올리면, 그리고 오른쪽 상세에 나온다. 건수가 많아 복잡해 보이지 않게). 손볼 곳(방이 없는 지원자, 면접위원이 없는 방)만 크게 두고 나머지 숫자는 작은 한 줄로 낮췄다. 면접위원이 없는 방은 칸에 빨간 세로선으로 표시한다. 모양은 2026-11-28 사용자 요청으로 다듬었고, 2026-11-29 에 칸을 따로 떨어진 타일에서 선이 이어진 시간표 모양으로 바꿨다: 방 코드를 가장 크게, 내 방은 왼쪽 세로선으로): 서버를 부르지 않고 legacy-store.js 가 지금의 일정을 이전 모양으로 바꿔 준다. 여기서 고친 것은 저장되지 않는다.
 // 방 배치(신입 공채, 11/25 회의 반영): 호실이 줄이고 날짜가 칸인 표. 현업이 쓰는 면접방 표와 같은 모양이다.
 // 칸을 누르면 오른쪽에 그 방의 면접위원과 지원자 순서가 열린다.
 // 면접위원은 자기 방이 표시되어 보이고, 지원자를 누르면 그 면접의 준비 화면(질문)으로 간다.
@@ -30,6 +30,8 @@ const loading = ref(true)
 const start = ref(0) // 보이는 첫 날짜의 순서
 const sel = ref(null) // { mode: 'room', id } | { mode: 'new', date, type, roomName } | { mode: 'unassigned' }
 const onlyMine = ref(false)
+const typeTab = ref('PERSONALITY') // 표에 보이는 면접 종류. 한 종류의 호실이 첫 화면에 다 들어오게 탭으로 나눈다
+const showNames = ref(false) // 칸에 면접위원 이름을 같이 보일지(기본은 방 코드만)
 
 const keyOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const todayKey = keyOf(new Date())
@@ -58,6 +60,7 @@ async function first() {
     const day = dates[at] ?? dates[0]
     const pick = items.find((r) => r.date === day && isMine(r)) || items.find((r) => r.date >= todayKey && isMine(r)) || items.find((r) => r.date === day)
     sel.value = pick ? { mode: 'room', id: pick.id } : null
+    if (pick) typeTab.value = pick.type // 처음 열어 둔 방의 종류가 표에 보이게
   } catch (e) {
     ui.fail(e)
   } finally {
@@ -77,23 +80,56 @@ const groups = computed(() => TYPES.map((t) => ({
   ...t,
   rows: (data.value?.roomNames[t.key] || []).filter((name) => !onlyMine.value || (data.value.items.some((r) => r.type === t.key && r.roomName === name && isMine(r)))),
 })).filter((g) => g.rows.length))
+// 지금 보이는 종류(탭). 그 종류에 줄이 없으면(내 방만 볼 때) 줄이 있는 첫 종류
+const shown = computed(() => groups.value.filter((g) => g.key === (groups.value.some((x) => x.key === typeTab.value) ? typeTab.value : groups.value[0]?.key)))
+// 방의 보통 인원(가장 흔한 지원자 수). 이것과 다른 방에만 인원을 적는다
+const usual = computed(() => {
+  const count = new Map()
+  ;(data.value?.items || []).forEach((r) => count.set(r.candidates.length, (count.get(r.candidates.length) || 0) + 1))
+  return [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0
+})
 
 const room = computed(() => (sel.value?.mode === 'room' ? data.value?.items.find((r) => r.id === sel.value.id) : null))
 const noInterviewers = computed(() => (data.value?.items || []).filter((r) => !r.interviewers.length && r.candidates.length))
 const myRooms = computed(() => (data.value?.items || []).filter(isMine))
 // 머리의 한 줄 요약: 방과 지원자(임원 · 직무 면접을 따로 세므로 지원자는 면접 건수다)
 const totals = computed(() => ({ rooms: data.value?.items.length || 0, seats: (data.value?.items || []).reduce((n, r) => n + r.candidates.length, 0) }))
+// 머리의 작은 숫자 줄
+const summary = computed(() => [
+  { label: '방', value: `${totals.value.rooms}개` },
+  { label: '면접', value: `${totals.value.seats}건` },
+  ...(myRooms.value.length ? [{ label: '내 방', value: `${myRooms.value.length}개`, tone: 'text-brand-ink' }] : []),
+  // 손볼 것이 없을 때는 크게 그리지 않고 이 줄에 0 으로 적는다
+  ...(auth.isAdmin && !data.value?.unassigned.length ? [{ label: '방이 없는 지원자', value: '0명' }] : []),
+  ...(auth.isAdmin && !noInterviewers.value.length ? [{ label: '면접위원이 없는 방', value: '0개' }] : []),
+])
+// 면접위원이 없는데 지원자는 있는 방(칸에 빨간 세로선으로 표시한다)
+const lacks = (r) => !r.interviewers.length && !!r.candidates.length
 const roomCount = (type) => (data.value?.items || []).filter((r) => r.type === type).length
 const isSel = (r) => sel.value?.mode === 'room' && sel.value.id === r.id
 const isNewSel = (date, type, roomName) => sel.value?.mode === 'new' && sel.value.date === date && sel.value.type === type && sel.value.roomName === roomName
 
 function openRoom(r) {
+  justMoved.value = null
+  typeTab.value = r.type // 고른 방의 종류가 표에 보이게
   sel.value = { mode: 'room', id: r.id }
   editing.value = false
   adding.value = false
   // 고른 방의 날짜가 보이는 범위 밖이면 그쪽으로 옮긴다
   const at = data.value.dates.indexOf(r.date)
   if (at < start.value || at >= start.value + COLS) start.value = Math.max(0, Math.min(at, data.value.dates.length - COLS))
+}
+// 날짜 머리를 누르면 그날의 방을 연다: 지금 보는 종류에서 내 방 → 첫 호실의 방. 그 종류의 방이 없으면 다른 종류의 방.
+// 이미 그날의 방을 보고 있으면 그대로 둔다
+const selDate = computed(() => room.value?.date || (sel.value?.mode === 'new' ? sel.value.date : null))
+const dayRooms = (d) => (data.value?.items || []).filter((r) => r.date === d)
+function openDay(d) {
+  if (selDate.value === d && sel.value?.mode === 'room') return
+  const type = shown.value[0]?.key
+  const names = data.value?.roomNames[type] || []
+  const same = dayRooms(d).filter((r) => r.type === type).sort((a, b) => names.indexOf(a.roomName) - names.indexOf(b.roomName))
+  const pick = same.find(isMine) || same[0] || dayRooms(d)[0]
+  if (pick) openRoom(pick)
 }
 function openNew(date, type, roomName) {
   sel.value = { mode: 'new', date, type, roomName }
@@ -157,12 +193,21 @@ function moveOrder(i, step) {
 // 고를 방의 순서: 같은 날의 방을 먼저, 그다음 날짜순(지난 날은 맨 뒤)
 const nearFirst = (list, date) => [...list.filter((r) => r.date === date), ...list.filter((r) => r.date > date), ...list.filter((r) => r.date < date)]
 const otherRooms = computed(() => (!room.value ? [] : nearFirst(data.value.items.filter((r) => r.type === room.value.type && r.id !== room.value.id), room.value.date)))
-function moveTo(c, e) {
+// 방금 옮긴 지원자(옮겨 간 방에서 어느 줄인지 표시한다). 다른 방을 열면 지운다
+const justMoved = ref(null)
+async function moveTo(c, e) {
   const v = e.target.value
   e.target.value = ''
   if (!v) return
   const to = v === 'out' ? null : data.value.items.find((r) => r.id === Number(v))
-  change(() => props.store.placeInterview(c.interviewId, to?.id ?? null), to ? `${c.candidate.name} 님을 ${to.roomCode}(${dayLabel(to.date)})로 옮겼습니다.` : `${c.candidate.name} 님을 방에서 뺐습니다.`)
+  const before = busy.value
+  await change(() => props.store.placeInterview(c.interviewId, to?.id ?? null), to ? `${c.candidate.name} 님을 ${to.roomCode}(${dayLabel(to.date)})로 옮겼습니다.` : `${c.candidate.name} 님을 방에서 뺐습니다.`)
+  // 옮겨 간 방으로 화면이 따라간다(2026-11-29 사용자 지시 "화면도 따라가면 좋겠다"). 실제로 그 방에 들어갔을 때만
+  const moved = !before && to && data.value.items.find((r) => r.id === to.id)
+  if (moved && moved.candidates.some((x) => x.interviewId === c.interviewId)) {
+    openRoom(moved)
+    justMoved.value = c.interviewId
+  }
 }
 
 // 방이 없는 지원자를 이 방에 넣기
@@ -199,19 +244,29 @@ function openUnassigned() {
 
 <template>
   <div class="space-y-4">
-    <div class="flex flex-wrap items-end justify-between gap-3">
-      <div class="flex items-baseline gap-2.5">
-        <h2 class="text-[1.05rem] font-bold">방 배치</h2>
-        <p v-if="data?.items.length" class="text-[0.84rem] tabular-nums text-faint">방 {{ totals.rooms }}개 · 면접 {{ totals.seats }}건</p>
-      </div>
-      <div v-if="data && auth.isAdmin" class="flex flex-wrap items-center gap-2">
-        <button v-if="data.unassigned.length" class="btn btn-sm" :class="sel?.mode === 'unassigned' ? 'border-warn text-warn' : ''" @click="openUnassigned">
-          <AlertTriangle :size="15" class="text-warn" />방이 없는 지원자 {{ data.unassigned.length }}명
+    <h2 class="sr-only">방 배치</h2>
+    <!-- 숫자 줄: 관리자가 먼저 알아야 하는 것은 "손볼 곳이 있는가"다. 그 둘만 크게, 나머지는 작은 한 줄 -->
+    <div v-if="data?.items.length" class="flex flex-wrap items-end gap-x-8 gap-y-2">
+      <template v-if="auth.isAdmin">
+        <button v-if="data.unassigned.length" type="button" class="border-l-2 pl-3.5 text-left" :class="data.unassigned.length ? 'border-warn' : 'border-line'" :disabled="!data.unassigned.length" :aria-pressed="sel?.mode === 'unassigned'" title="누르면 오른쪽에 방이 없는 지원자가 나옵니다" @click="openUnassigned">
+          <span class="block text-[0.86rem] font-semibold" :class="data.unassigned.length ? 'text-warn' : 'text-sub'">방이 없는 지원자</span>
+          <span class="block text-[1.6rem] font-bold leading-tight tabular-nums tracking-[-0.02em]" :class="data.unassigned.length ? '' : 'text-faint'">{{ data.unassigned.length }}<span class="text-[1.05rem]">명</span></span>
         </button>
-        <button v-for="r in noInterviewers" :key="r.id" class="btn btn-sm" @click="openRoom(r)">
-          <AlertTriangle :size="15" class="text-warn" />면접위원이 없는 방: {{ r.roomCode }}
-        </button>
-      </div>
+        <div v-if="noInterviewers.length" class="border-l-2 pl-3.5" :class="noInterviewers.length ? 'border-bad' : 'border-line'">
+          <p class="text-[0.86rem] font-semibold" :class="noInterviewers.length ? 'text-bad' : 'text-sub'">면접위원이 없는 방</p>
+          <p class="flex items-center gap-2">
+            <span class="text-[1.6rem] font-bold leading-tight tabular-nums tracking-[-0.02em]" :class="noInterviewers.length ? '' : 'text-faint'">{{ noInterviewers.length }}<span class="text-[1.05rem]">개</span></span>
+            <button v-for="r in noInterviewers.slice(0, 4)" :key="r.id" type="button" class="btn btn-sm tabular-nums" :title="`${dayLabel(r.date)} ${r.roomName}. 누르면 그 방이 열립니다`" @click="openRoom(r)">{{ r.roomCode }}</button>
+            <span v-if="noInterviewers.length > 4" class="text-[0.84rem] tabular-nums text-faint">외 {{ noInterviewers.length - 4 }}개</span>
+          </p>
+        </div>
+      </template>
+      <dl class="flex flex-wrap gap-y-1 pb-1">
+        <div v-for="x in summary" :key="x.label" class="flex items-baseline gap-1.5 border-l border-line px-4 first:border-0 first:pl-0">
+          <dt class="text-[0.86rem] text-sub">{{ x.label }}</dt>
+          <dd class="text-[1.05rem] font-bold tabular-nums" :class="x.tone || ''">{{ x.value }}</dd>
+        </div>
+      </dl>
     </div>
 
     <div v-if="loading" class="h-64 animate-pulse rounded-lg bg-sunken" />
@@ -228,52 +283,61 @@ function openUnassigned() {
             <span class="flex min-w-[168px] items-center justify-center gap-1.5 text-[0.95rem] font-bold tabular-nums"><CalendarDays :size="15" class="text-brand" />{{ dayLabel(dates[0]) }} ~ {{ dayLabel(dates[dates.length - 1]) }}</span>
             <button class="btn btn-ghost btn-icon btn-sm" aria-label="뒤 날짜" :disabled="!canNext" @click="start += 1"><ChevronRight :size="17" /></button>
           </div>
-          <label v-if="myRooms.length" class="flex cursor-pointer items-center gap-2 text-[0.88rem] font-medium text-sub">
-            <input v-model="onlyMine" type="checkbox" class="h-4 w-4 accent-[rgb(var(--brand))]" />내 방이 있는 호실만
-          </label>
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <label class="flex cursor-pointer items-center gap-2 text-[0.88rem] font-medium text-sub">
+              <input v-model="showNames" type="checkbox" class="h-4 w-4 accent-[rgb(var(--brand))]" />면접위원 이름 보기
+            </label>
+            <label v-if="myRooms.length" class="flex cursor-pointer items-center gap-2 text-[0.88rem] font-medium text-sub">
+              <input v-model="onlyMine" type="checkbox" class="h-4 w-4 accent-[rgb(var(--brand))]" />내 방이 있는 호실만
+            </label>
+          </div>
         </header>
+        <div class="flex border-b border-line px-2" role="tablist" aria-label="면접 종류">
+          <button v-for="g in groups" :key="g.key" type="button" role="tab" class="tab" :class="{ 'tab-on': shown[0]?.key === g.key }" :aria-selected="shown[0]?.key === g.key" @click="typeTab = g.key">
+            <component :is="g.icon" :size="15" />{{ g.label }}<span class="font-medium tabular-nums text-faint">방 {{ roomCount(g.key) }}개</span>
+          </button>
+        </div>
 
         <table class="w-full table-fixed border-collapse">
           <colgroup><col class="w-[88px]" /><col v-for="d in dates" :key="d" /></colgroup>
           <thead>
             <tr class="border-b border-line">
               <th class="px-3 py-2 text-left text-[0.76rem] font-semibold text-faint">호실</th>
-              <th v-for="d in dates" :key="d" class="border-l border-line/60 px-2 py-2 text-center font-normal" :class="d === todayKey ? 'bg-brand-soft/60' : ''" :aria-label="dayLabel(d)">
-                <span class="block text-[0.76rem] font-semibold leading-tight" :class="d === todayKey ? 'text-brand' : 'text-faint'">{{ d === todayKey ? '오늘' : dayWeek(d) }}</span>
-                <span class="block text-[1.02rem] font-bold leading-tight tabular-nums tracking-tight" :class="d === todayKey ? 'text-brand-ink' : d < todayKey ? 'text-sub' : ''">{{ dayNum(d) }}<span v-if="d === todayKey" class="ml-0.5 text-[0.76rem] font-semibold">{{ dayWeek(d) }}</span></span>
+              <th v-for="d in dates" :key="d" class="border-l border-line/60 p-0 text-center font-normal" :class="d === todayKey ? 'bg-brand-soft/60' : ''" scope="col">
+                <!-- 날짜를 누르면 그날의 방이 열린다. 보고 있는 방의 날짜는 아래 굵은 선으로 표시한다(오늘의 색 면과 다른 표시) -->
+                <button type="button" class="block w-full border-b-2 px-2 pb-1.5 pt-2 transition-colors hover:bg-sunken/70 disabled:hover:bg-transparent" :class="selDate === d ? 'border-b-brand' : 'border-b-transparent'" :disabled="!dayRooms(d).length" :aria-pressed="selDate === d" :aria-label="`${dayLabel(d)}${d === todayKey ? ' 오늘' : ''}. 누르면 이날의 방이 열립니다`" @click="openDay(d)">
+                  <span class="block text-[0.76rem] font-semibold leading-tight" :class="d === todayKey ? 'text-brand' : 'text-faint'">{{ d === todayKey ? '오늘' : dayWeek(d) }}</span>
+                  <span class="block text-[1.02rem] font-bold leading-tight tabular-nums tracking-tight" :class="d === todayKey ? 'text-brand-ink' : d < todayKey ? 'text-sub' : ''">{{ dayNum(d) }}<span v-if="d === todayKey" class="ml-0.5 text-[0.76rem] font-semibold">{{ dayWeek(d) }}</span></span>
+                </button>
               </th>
             </tr>
           </thead>
-          <tbody v-for="g in groups" :key="g.key">
-            <tr class="border-b border-line bg-sunken/50">
-              <td :colspan="dates.length + 1" class="px-3 py-1.5">
-                <span class="flex items-center gap-1.5 text-[0.82rem] font-bold"><component :is="g.icon" :size="14" class="text-brand" />{{ g.label }}<span class="font-medium tabular-nums text-faint">방 {{ roomCount(g.key) }}개</span></span>
-              </td>
-            </tr>
+          <tbody v-for="g in shown" :key="g.key">
             <tr v-for="name in g.rows" :key="name" class="border-b border-line/60 last:border-0">
               <th class="px-3 text-left align-middle" scope="row">
-                <span class="flex items-center gap-1.5 whitespace-nowrap text-[0.9rem] font-semibold tabular-nums text-sub"><DoorOpen :size="14" class="shrink-0 text-faint" />{{ name }}</span>
+                <span class="whitespace-nowrap text-[0.9rem] font-semibold tabular-nums text-sub">{{ name }}</span>
               </th>
-              <td v-for="d in dates" :key="d" class="h-[62px] border-l border-line/60 p-0" :class="d === todayKey ? 'bg-brand-soft/25' : d < todayKey ? 'bg-sunken/40' : ''">
+              <td v-for="d in dates" :key="d" class="border-l border-line/60 p-0" :class="[showNames ? 'h-[58px]' : 'h-[42px]', d === todayKey ? 'bg-brand-soft/25' : d < todayKey ? 'bg-sunken/40' : '']">
                 <template v-for="r in [cell(d, g.key, name)]" :key="r?.id ?? 0">
                   <button
                     v-if="r"
-                    class="relative flex h-full w-full flex-col justify-between border-l-2 px-2.5 py-2 text-left transition-colors focus-visible:z-10"
+                    class="relative flex h-full w-full flex-col justify-center gap-1 border-l-2 px-2.5 text-left transition-colors focus-visible:z-10"
                     :class="[
-                      isMine(r) ? 'border-brand' : 'border-transparent',
+                      isMine(r) ? 'border-brand' : lacks(r) ? 'border-bad' : 'border-transparent',
                       isSel(r) ? 'z-[1] bg-brand-soft ring-2 ring-inset ring-brand' : isMine(r) ? 'bg-brand-soft/50 hover:bg-brand-soft' : 'hover:bg-sunken',
                     ]"
                     :aria-pressed="isSel(r)"
-                    :aria-label="`${dayLabel(d)} ${name} ${r.roomCode}, 지원자 ${r.candidates.length}명`"
+                    :aria-label="`${dayLabel(d)} ${name} ${r.roomCode}, 지원자 ${r.candidates.length}명, ${r.interviewers.length ? `면접위원 ${r.interviewers.map((x) => x.name).join(', ')}` : '면접위원 없음'}`"
+                    :title="r.interviewers.length ? `면접위원 ${r.interviewers.map((x) => x.name).join(', ')}` : '면접위원이 없습니다'"
                     @click="openRoom(r)"
                   >
-                    <span class="flex w-full items-baseline gap-1.5">
-                      <span class="text-[1.2rem] font-bold leading-none tabular-nums tracking-tight" :class="isMine(r) || isSel(r) ? 'text-brand-ink' : d < todayKey ? 'text-faint' : ''">{{ r.code }}</span>
+                    <span class="flex w-full items-center gap-1.5">
+                      <span class="text-[1.08rem] font-bold leading-none tabular-nums tracking-tight" :class="isMine(r) || isSel(r) ? 'text-brand-ink' : d < todayKey ? 'text-faint' : ''">{{ r.code }}</span>
                       <span v-if="isMine(r)" class="text-[0.76rem] font-bold leading-none text-brand">내 방</span>
-                      <span class="ml-auto text-[0.8rem] font-semibold leading-none tabular-nums" :class="r.candidates.length && d >= todayKey ? 'text-sub' : 'text-faint'">{{ r.candidates.length }}명</span>
+                      <AlertTriangle v-if="lacks(r)" :size="14" class="shrink-0 text-bad" aria-hidden="true" />
+                      <span v-if="r.candidates.length !== usual" class="ml-auto text-[0.8rem] font-semibold leading-none tabular-nums" :class="r.candidates.length && d >= todayKey ? 'text-sub' : 'text-faint'">{{ r.candidates.length }}명</span>
                     </span>
-                    <span v-if="r.interviewers.length" class="block w-full truncate text-[0.8rem] leading-tight" :class="d < todayKey ? 'text-faint' : 'text-sub'" :title="r.interviewers.map((x) => x.name).join(', ')">{{ r.interviewers[0].name }}<template v-if="r.interviewers.length > 1"> 외 {{ r.interviewers.length - 1 }}</template></span>
-                    <span v-else class="flex items-center gap-1 text-[0.8rem] font-medium leading-tight text-warn"><AlertTriangle :size="12" />면접위원 없음</span>
+                    <span v-if="showNames" class="block w-full truncate text-[0.8rem] leading-none" :class="!r.interviewers.length ? 'text-bad' : d < todayKey ? 'text-faint' : 'text-sub'">{{ r.interviewers.length ? r.interviewers.map((x) => x.name).join(', ') : '면접위원 없음' }}</span>
                   </button>
                   <button
                     v-else-if="auth.isAdmin"
@@ -291,8 +355,10 @@ function openUnassigned() {
           <span class="flex items-center gap-1.5"><span class="h-3 w-3 bg-brand-soft ring-2 ring-inset ring-brand" />고른 방</span>
           <span v-if="myRooms.length" class="flex items-center gap-1.5"><span class="h-3 w-3 border-l-2 border-brand bg-brand-soft/50" />내 방</span>
           <span class="flex items-center gap-1.5"><span class="h-3 w-3 bg-sunken" />지난 날</span>
-          <span class="flex items-center gap-1"><Users :size="12" />지원자 수</span>
-          <span class="ml-auto">칸을 누르면 오른쪽에 그 방이 열립니다.<template v-if="auth.isAdmin"> 빈 칸을 누르면 방을 만듭니다.</template></span>
+          <span v-if="noInterviewers.length" class="flex items-center gap-1.5"><span class="h-3 w-3 border-l-2 border-bad" />면접위원 없음</span>
+          <span class="tabular-nums">방마다 지원자 {{ usual }}명. 다른 방에만 인원을 적습니다</span>
+          <span class="flex items-center gap-1.5"><span class="h-3 w-3 border-b-2 border-brand" />보고 있는 날</span>
+          <span class="ml-auto">날짜나 칸을 누르면 오른쪽에 그 방이 열립니다.<template v-if="auth.isAdmin"> 빈 칸을 누르면 방을 만듭니다.</template></span>
         </div>
       </section>
 
@@ -372,18 +438,18 @@ function openUnassigned() {
 
             <p v-if="!room.candidates.length" class="py-6 text-center text-[0.9rem] text-sub">이 방에 지원자가 없습니다.</p>
             <ol v-else>
-              <li v-for="(c, i) in room.candidates" :key="c.interviewId" class="group/row row-line flex items-center gap-2.5 py-1.5 pr-1 transition-colors hover:bg-sunken/60">
+              <li v-for="(c, i) in room.candidates" :key="c.interviewId" class="group/row row-line flex items-center gap-2.5 border-l-2 py-1.5 pl-2 pr-1 transition-colors hover:bg-sunken/60" :class="c.interviewId === justMoved ? 'border-l-brand bg-brand-soft/40' : 'border-l-transparent'">
                 <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sunken text-[0.86rem] font-bold tabular-nums text-sub">{{ c.orderNo }}</span>
                 <span class="min-w-0 flex-1">
-                  <span class="block truncate font-semibold">{{ c.candidate.name }}</span>
+                  <span class="block truncate font-semibold">{{ c.candidate.name }}<span v-if="c.interviewId === justMoved" class="ml-1.5 text-[0.8rem] font-semibold text-brand">방금 옮김</span></span>
                   <span class="block truncate text-[0.8rem] text-faint">{{ c.candidate.jobTitle }} · {{ c.candidate.applicantNo }}</span>
                 </span>
                 <template v-if="auth.isAdmin">
-                  <span class="flex shrink-0 opacity-50 transition-opacity focus-within:opacity-100 group-hover/row:opacity-100">
+                  <span class="flex shrink-0 opacity-0 transition-opacity focus-within:opacity-100 group-hover/row:opacity-100">
                     <button class="btn btn-ghost btn-icon btn-sm" :aria-label="`${c.candidate.name} 순서 앞으로`" :disabled="busy || i === 0" @click="moveOrder(i, -1)"><ArrowUp :size="16" /></button>
                     <button class="btn btn-ghost btn-icon btn-sm" :aria-label="`${c.candidate.name} 순서 뒤로`" :disabled="busy || i === room.candidates.length - 1" @click="moveOrder(i, 1)"><ArrowDown :size="16" /></button>
                   </span>
-                  <select class="input h-8 w-[84px] shrink-0 px-2 text-[0.84rem] text-sub" :aria-label="`${c.candidate.name} 다른 방으로`" :disabled="busy" @change="moveTo(c, $event)">
+                  <select class="input h-8 w-[84px] shrink-0 border-transparent bg-transparent px-2 text-[0.84rem] text-sub hover:border-line focus:border-brand group-hover/row:border-line" :aria-label="`${c.candidate.name} 다른 방으로`" :disabled="busy" @change="moveTo(c, $event)">
                     <option value="">옮기기</option>
                     <option v-for="r in otherRooms" :key="r.id" :value="r.id">{{ dayLabel(r.date) }} · {{ r.roomCode }} · {{ r.roomName }}</option>
                     <option value="out">방에서 빼기</option>

@@ -7,7 +7,8 @@
 //   - 줄을 눌러도 열리는 것이 없다(지원자 팝업은 지원자 · 질문 탭에 있다). 지원부서 고르기는 넣었다가 뺐다(2026-11-27 사용자 지시).
 //   - 들어오면 오늘 날짜 탭이 골라져 있다. 오늘 면접이 없으면 전체(2026-11-27 사용자 지시).
 // 면접 일정의 값(면접일, 시간, 장소, 면접위원)은 받은 경력 DB 구조에 없는 제안 값이다(api/index.js 의 experiencedApi.schedule).
-import { computed, onMounted, ref, watch } from 'vue'
+// [디자인 시안 2026-11-29] 숫자 줄을 작은 한 줄로 낮추고, 손볼 것(일정이 없는 지원자, 면접 종류 확인)만 왼쪽 세로선으로 따로 적었다. 목록은 시작 시각을 굵게 하고 날짜 묶음의 머리를 선과 여백으로 바꿨으며, 오늘 묶음에는 지금 시각을 줄로 표시한다. 동작과 데이터는 그대로다.
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { CalendarCheck, CalendarDays, CircleCheckBig, CircleOff, ShieldCheck, TriangleAlert, UserX } from 'lucide-vue-next'
 import ExperiencedHead from './ExperiencedHead.vue'
@@ -16,11 +17,10 @@ import EmptyState from '@/components/EmptyState.vue'
 import FilterTabs from '@/components/FilterTabs.vue'
 import NameChips from '@/components/NameChips.vue'
 import SearchBox from '@/components/SearchBox.vue'
-import StatStrip from '@/components/StatStrip.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { experiencedApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
-import { md, mdhm, todayYmd } from '@/lib/format.js'
+import { hm, md, mdhm, todayYmd } from '@/lib/format.js'
 import { APPLICANT_TYPE, INTERVIEW_STATUS, kindName, labelOf } from '@/lib/labels.js'
 
 
@@ -62,18 +62,42 @@ const groups = computed(() => {
   })
   return [...map.entries()].map(([d, items]) => ({ date: d, items }))
 })
+// 위쪽의 작은 숫자 줄. 일정이 없는 지원자는 그 왼쪽에 손볼 것으로 따로 적는다
 const stats = computed(() => [
   { label: '면접 일정', value: data.value?.total ?? 0, unit: '건' },
   { label: '면접일', value: data.value?.dayCount ?? 0, unit: '일' },
-  { label: '일정이 없는 지원자', value: data.value?.unscheduled.length ?? 0, unit: '명', tone: data.value?.unscheduled.length ? 'text-warn' : '' },
 ])
+// ---- 지금 시각 줄: 오늘 묶음에서 아직 시작 시각이 안 된 첫 면접 앞에 그린다. 첫 면접 전이거나 모두 지났으면 그리지 않는다 ----
+const now = ref(Date.now())
+const clock = setInterval(() => (now.value = Date.now()), 30000)
+onBeforeUnmount(() => clearInterval(clock))
+const nowIso = computed(() => new Date(now.value).toISOString())
+const nowBefore = computed(() => {
+  const items = groups.value.find((g) => g.date === today)?.items || []
+  const at = items.findIndex((x) => new Date(x.scheduledAt) > now.value)
+  return at > 0 ? items[at].interviewId : null
+})
+// 줄의 왼쪽 세로선: 손볼 것(면접 종류 확인)이 먼저, 그다음 진행 중
+const lineOf = (x) => (x.kindMissing ? 'border-bad' : x.status === 'IN_PROGRESS' ? 'border-live' : 'border-transparent')
 </script>
 
 <template>
   <div class="space-y-4">
     <ExperiencedHead tab="schedule" />
 
-    <StatStrip v-if="synced" :items="stats" />
+    <!-- 손볼 것만 왼쪽 세로선으로 적고, 숫자는 작은 한 줄. 이 화면에서 먼저 보이는 것은 아래의 시각 줄이다 -->
+    <div v-if="synced" class="flex flex-wrap items-center justify-between gap-x-8 gap-y-2">
+      <p v-if="data.unscheduled.length || data.kindMissing" class="flex flex-wrap items-baseline gap-x-5 gap-y-1 border-l-2 border-warn pl-3.5 text-[0.95rem]">
+        <span v-if="data.unscheduled.length">일정이 없는 지원자 <b class="text-[1.05rem] tabular-nums text-warn">{{ data.unscheduled.length }}명</b></span>
+        <span v-if="data.kindMissing">면접 종류 확인 필요 <b class="text-[1.05rem] tabular-nums text-bad">{{ data.kindMissing }}건</b></span>
+      </p>
+      <dl class="ml-auto flex">
+        <div v-for="s in stats" :key="s.label" class="flex items-baseline gap-1.5 border-l border-line px-4 first:border-0 first:pl-0 last:pr-0">
+          <dt class="text-[0.86rem] text-sub">{{ s.label }}</dt>
+          <dd class="text-[1.05rem] font-bold tabular-nums">{{ s.value }}{{ s.unit }}</dd>
+        </div>
+      </dl>
+    </div>
 
     <div class="grid items-start gap-4 min-[1400px]:grid-cols-[minmax(0,1fr)_380px]">
       <section class="card min-w-0">
@@ -90,7 +114,7 @@ const stats = computed(() => [
           <table class="w-full">
             <thead>
               <tr class="border-b border-line">
-                <th class="th w-[120px] whitespace-nowrap">시간</th>
+                <th class="th w-[124px] whitespace-nowrap border-l-2 border-transparent">시간</th>
                 <th class="th w-[150px] whitespace-nowrap">지원자</th>
                 <th class="th w-[130px] whitespace-nowrap">면접</th>
                 <th class="th w-[110px] whitespace-nowrap">장소</th>
@@ -99,11 +123,23 @@ const stats = computed(() => [
               </tr>
             </thead>
             <tbody v-for="g in groups" :key="g.date">
-              <tr>
-                <td colspan="6" class="bg-sunken/60 px-3 py-1.5 text-[0.82rem] font-bold text-sub">{{ longDay(g.date) }} <span class="ml-1 font-semibold tabular-nums text-faint">{{ g.items.length }}건</span></td>
+              <!-- 날짜 묶음의 머리: 색 면 대신 선과 여백. 오늘은 글자로도 적는다 -->
+              <tr class="border-b border-line">
+                <td colspan="6" class="border-l-2 border-transparent px-3 pb-1.5 pt-4 text-[0.93rem] font-bold">{{ longDay(g.date) }}<span v-if="g.date === today" class="ml-2 text-[0.84rem] font-semibold text-brand">오늘</span><span class="ml-2 text-[0.84rem] font-semibold tabular-nums text-faint">{{ g.items.length }}건</span></td>
               </tr>
-              <tr v-for="x in g.items" :key="x.interviewId" class="row-line" :class="x.status === 'DONE' ? 'opacity-60' : ''">
-                <td class="td whitespace-nowrap tabular-nums">{{ x.startTime }} ~ {{ x.endTime }}</td>
+              <template v-for="x in g.items" :key="x.interviewId">
+              <tr v-if="x.interviewId === nowBefore" :aria-label="`지금 시각 ${hm(nowIso)}`">
+                <td colspan="6" class="border-l-2 border-transparent px-3 py-1">
+                  <span class="flex items-center gap-3">
+                    <span class="text-[0.84rem] font-bold tabular-nums text-brand">{{ hm(nowIso) }}</span>
+                    <span class="h-2 w-2 shrink-0 rounded-full bg-brand" />
+                    <span class="h-px flex-1 bg-brand/50" />
+                    <span class="text-[0.8rem] font-semibold text-brand">지금</span>
+                  </span>
+                </td>
+              </tr>
+              <tr class="row-line" :class="x.status === 'DONE' ? 'opacity-60' : ''">
+                <td class="td whitespace-nowrap border-l-2 tabular-nums" :class="lineOf(x)"><b class="text-[1rem]" :class="x.status === 'IN_PROGRESS' ? 'text-live' : ''">{{ x.startTime }}</b><span class="text-[0.84rem] text-faint"> ~ {{ x.endTime }}</span></td>
                 <td class="td">
                   <span class="block whitespace-nowrap font-semibold">{{ x.applicant.name }}</span>
                   <span class="block whitespace-nowrap text-[0.84rem] tabular-nums text-faint">{{ x.applicant.applicantId }}</span>
@@ -117,6 +153,7 @@ const stats = computed(() => [
                 <td class="td"><NameChips :names="x.interviewers.map((v) => v.name)" :max="3" empty="면접위원 없음" /></td>
                 <td class="td whitespace-nowrap"><StatusBadge :map="INTERVIEW_STATUS" :value="x.status" /></td>
               </tr>
+              </template>
             </tbody>
           </table>
           <p class="border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">면접 일정은 채용 시스템에 등록된 그대로 보여 줍니다. 이 화면에서는 고칠 수 없습니다. 끝난 면접은 흐리게 보이고, AI 리포트와 메일 발송은 면접 평가 탭에서 봅니다.</p>

@@ -7,6 +7,7 @@
 //   - "면접관" → "면접위원"(2026-11-25 결정).
 //   - "앞으로 맡은 면접" 열을 뺐다. 대신 "권한 기간"(면접 일정에서 계산한 만료일과 마지막 면접일)을 보여 주고, 맡은 면접이 남은 면접위원을 관리자로 바꾸려 하면 경고한다.
 //   - 역할 설명 글을 새 목업의 메뉴에 맞췄다(평가를 뺐다).
+// [디자인 시안 2026-11-29] 위쪽 큰 숫자 넷을 작은 한 줄로 낮추고 이름 옆의 머리글자 네모를 뺐다(목록이 주인공). 회수된 사람은 이름을 흐리게, 창 안의 경고와 찾은 사람은 색 면 대신 왼쪽 세로선이다. 동작과 데이터는 그대로다.
 // API는 명세에 없는 제안이다(api/index.js 의 adminApi).
 import { computed, onMounted, ref, watch } from 'vue'
 import { ChevronRight, Plus, Search, TriangleAlert, Users } from 'lucide-vue-next'
@@ -16,12 +17,11 @@ import FilterTabs from '@/components/FilterTabs.vue'
 import Modal from '@/components/Modal.vue'
 import Pager from '@/components/Pager.vue'
 import SearchBox from '@/components/SearchBox.vue'
-import StatStrip from '@/components/StatStrip.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { adminApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
 import { GRANT_SOURCE, GRANT_STATE, ROLE, labelOf } from '@/lib/labels.js'
-import { initials, mdOf, todayYmd, withRo, ymd } from '@/lib/format.js'
+import { mdOf, todayYmd, withRo, ymd } from '@/lib/format.js'
 
 const ui = useUi()
 const users = ref([])
@@ -148,7 +148,13 @@ async function create() {
       </template>
     </AdminHead>
 
-    <StatStrip :items="stats" />
+    <!-- 숫자는 한 줄로 낮춘다. 이 화면의 주인공은 아래의 목록이다. 곧 만료되는 사람이 있을 때만 색을 쓴다 -->
+    <dl class="flex flex-wrap gap-y-1">
+      <div v-for="s in stats" :key="s.label" class="flex items-baseline gap-1.5 border-l border-line px-4 first:border-0 first:pl-0">
+        <dt class="text-[0.86rem] text-sub">{{ s.label }}</dt>
+        <dd class="text-[1.05rem] font-bold tabular-nums" :class="s.tone || ''">{{ s.value }}{{ s.unit }}</dd>
+      </div>
+    </dl>
 
     <section class="card">
       <div class="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
@@ -160,7 +166,7 @@ async function create() {
       <table v-if="items.length" class="w-full">
         <thead>
           <tr class="border-b border-line">
-            <th class="th w-[240px] whitespace-nowrap">사용자</th>
+            <th class="th w-[240px] whitespace-nowrap pl-4">사용자</th>
             <th class="th w-[200px] whitespace-nowrap">부서</th>
             <th class="th w-[130px] whitespace-nowrap">역할</th>
             <th class="th whitespace-nowrap">권한 기간</th>
@@ -169,16 +175,11 @@ async function create() {
         </thead>
         <tbody>
           <tr v-for="u in paged" :key="u.id" class="row-line cursor-pointer" tabindex="0" title="눌러서 역할 바꾸기" @click="openEdit(u)" @keydown.enter="openEdit(u)">
-            <td class="td">
-              <span class="flex items-center gap-3">
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-sunken text-[0.9rem] font-bold text-sub">{{ initials(u.name) }}</span>
-                <span class="min-w-0">
-                  <span class="block whitespace-nowrap font-semibold">{{ u.name }}<span v-if="u.me" class="ml-1.5 rounded border border-line px-1 text-[0.76rem] font-semibold text-faint">나</span></span>
-                  <span class="block whitespace-nowrap text-[0.84rem] tabular-nums text-faint">{{ u.employeeNo }}<template v-if="sourceText(u.grant)"> · {{ sourceText(u.grant) }}</template></span>
-                </span>
-              </span>
+            <td class="td pl-4" :class="stateOf(u) === 'REVOKED' ? 'opacity-60' : ''">
+              <span class="block whitespace-nowrap font-semibold">{{ u.name }}<span v-if="u.me" class="ml-1.5 rounded border border-line px-1 text-[0.76rem] font-semibold text-faint">나</span></span>
+              <span class="block whitespace-nowrap text-[0.84rem] tabular-nums text-faint">{{ u.employeeNo }}<template v-if="sourceText(u.grant)"> · {{ sourceText(u.grant) }}</template></span>
             </td>
-            <td class="td whitespace-nowrap">{{ u.department }}</td>
+            <td class="td whitespace-nowrap text-sub">{{ u.department }}</td>
             <td class="td whitespace-nowrap"><StatusBadge :map="ROLE" :value="u.role" /></td>
             <td class="td whitespace-nowrap text-[0.88rem] tabular-nums">
               <span v-if="u.grant" class="flex items-center gap-2"><StatusBadge :map="GRANT_STATE" :value="u.grant.state" /><span :class="u.grant.state === 'REVOKED' || u.grant.state === 'NONE' ? 'text-faint' : 'text-sub'">{{ grantLine(u.grant) }}</span></span>
@@ -202,23 +203,20 @@ async function create() {
 
     <!-- 역할 바꾸기 -->
     <Modal v-if="editing" title="역할 바꾸기" @close="editing = null">
-      <div class="flex items-center gap-3">
-        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-sunken text-[1rem] font-bold text-sub">{{ initials(editing.user.name) }}</span>
-        <div class="min-w-0">
-          <p class="flex items-center gap-2 font-semibold">{{ editing.user.name }}<StatusBadge :map="ROLE" :value="editing.user.role" /></p>
-          <p class="text-[0.86rem] tabular-nums text-faint">{{ editing.user.department }} · {{ editing.user.employeeNo }}</p>
-        </div>
+      <div class="min-w-0">
+        <p class="flex items-center gap-2 text-[1.1rem] font-bold">{{ editing.user.name }}<StatusBadge :map="ROLE" :value="editing.user.role" /></p>
+        <p class="text-[0.86rem] tabular-nums text-faint">{{ editing.user.department }} · {{ editing.user.employeeNo }}</p>
       </div>
-      <p v-if="hasUpcoming(editing.user) && editing.role === 'ADMIN'" class="mt-3 flex items-start gap-2 rounded-md border border-warn bg-warn-soft p-3 text-[0.88rem] text-warn"><TriangleAlert :size="16" class="mt-0.5 shrink-0" />이 면접위원은 {{ day(editing.user.grant.lastDate) }}까지 맡은 면접이 있습니다. 관리자로 바꾸면 면접위원 화면을 쓸 수 없어 그 면접을 진행할 수 없습니다. 면접 일정에서 먼저 다른 면접위원으로 바꿔 주세요.</p>
-      <p v-if="editing.user.me" class="mt-3 flex items-start gap-2 rounded-md border border-warn bg-warn-soft p-3 text-[0.88rem] text-warn"><TriangleAlert :size="16" class="mt-0.5 shrink-0" />내 역할은 스스로 바꿀 수 없습니다. 다른 관리자에게 요청해 주세요.</p>
+      <p v-if="hasUpcoming(editing.user) && editing.role === 'ADMIN'" class="mt-3 flex items-start gap-2 border-l-2 border-warn pl-3.5 text-[0.88rem] leading-snug text-warn"><TriangleAlert :size="16" class="mt-0.5 shrink-0" />이 면접위원은 {{ day(editing.user.grant.lastDate) }}까지 맡은 면접이 있습니다. 관리자로 바꾸면 면접위원 화면을 쓸 수 없어 그 면접을 진행할 수 없습니다. 면접 일정에서 먼저 다른 면접위원으로 바꿔 주세요.</p>
+      <p v-if="editing.user.me" class="mt-3 flex items-start gap-2 border-l-2 border-warn pl-3.5 text-[0.88rem] leading-snug text-warn"><TriangleAlert :size="16" class="mt-0.5 shrink-0" />내 역할은 스스로 바꿀 수 없습니다. 다른 관리자에게 요청해 주세요.</p>
       <p class="label mb-1 mt-4">역할</p>
       <div class="space-y-2" role="radiogroup" aria-label="역할">
-        <button v-for="o in ROLE_OPTS" :key="o.key" type="button" role="radio" :aria-checked="editing.role === o.key" :disabled="editing.user.me" class="block w-full rounded-md border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60" :class="editing.role === o.key ? 'border-brand bg-brand-soft' : 'border-line hover:bg-sunken'" @click="editing.role = o.key">
+        <button v-for="o in ROLE_OPTS" :key="o.key" type="button" role="radio" :aria-checked="editing.role === o.key" :disabled="editing.user.me" class="block w-full rounded-md border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60" :class="editing.role === o.key ? 'border-brand bg-brand-soft/40' : 'border-line hover:bg-sunken'" @click="editing.role = o.key">
           <span class="block font-semibold">{{ labelOf(ROLE, o.key) }}</span>
           <span class="block text-[0.86rem] leading-snug text-sub">{{ o.desc }}</span>
         </button>
       </div>
-      <p v-if="editing.user.grant && editing.user.grant.state !== 'NONE'" class="mt-3 flex items-center gap-2 rounded-md bg-sunken p-3 text-[0.88rem]"><StatusBadge :map="GRANT_STATE" :value="editing.user.grant.state" /><span class="tabular-nums text-sub">{{ grantLine(editing.user.grant) }}</span></p>
+      <p v-if="editing.user.grant && editing.user.grant.state !== 'NONE'" class="mt-3 flex items-center gap-2 border-t border-line pt-3 text-[0.88rem]"><span class="label">권한 기간</span><StatusBadge :map="GRANT_STATE" :value="editing.user.grant.state" /><span class="tabular-nums text-sub">{{ grantLine(editing.user.grant) }}</span></p>
       <p class="mt-3 text-[0.82rem] leading-snug text-faint">바꾼 역할은 그 사용자가 다음에 로그인할 때부터 적용됩니다. 한 사람은 역할을 하나만 가집니다. 면접위원의 권한 기간은 면접 일정으로 정해지고 여기서 고칠 수 없습니다. 관리자로 바꾸면 기한이 없어집니다.</p>
       <template #footer>
         <button class="btn" :disabled="saving" @click="editing = null">취소</button>
@@ -237,12 +235,9 @@ async function create() {
       <p v-else class="mt-1 text-[0.82rem] leading-snug text-faint">사번만 넣으면 이름과 부서는 인사 정보에서 가져옵니다. 면접위원은 여기서 추가하지 않습니다. 면접 일정이 들어오면 저절로 추가됩니다.</p>
 
       <template v-if="adding.found">
-        <div class="mt-4 flex items-center gap-3 rounded-md bg-sunken p-3">
-          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-surface text-[0.95rem] font-bold text-sub">{{ initials(adding.found.name) }}</span>
-          <div class="min-w-0">
-            <p class="font-semibold">{{ adding.found.name }}</p>
-            <p class="text-[0.86rem] tabular-nums text-faint">{{ adding.found.department }} · {{ adding.found.employeeNo }}</p>
-          </div>
+        <div class="mt-4 border-l-2 border-brand pl-3.5">
+          <p class="font-semibold">{{ adding.found.name }}</p>
+          <p class="text-[0.86rem] tabular-nums text-faint">{{ adding.found.department }} · {{ adding.found.employeeNo }}</p>
         </div>
         <p class="mt-3 text-[0.82rem] leading-snug text-faint">관리자로 추가합니다. 관리자는 기한 없이 신입, 경력, 에이전트 관리, 페르소나, 시스템 관리를 씁니다.</p>
       </template>

@@ -2,6 +2,7 @@
 // 면접 방 가운데: 준비된 질문과 꼬리 질문을 한 나무로 보여 준다. 꼬리 질문은 그것이 나온 질문 아래에 가지로 붙는다.
 // 면접위원이 질문을 말하면 저절로 "물었음" 표시가 붙고, 손으로도 바꿀 수 있다. 추천된 꼬리 질문은 누르거나 숫자 키, 또는 말로 물으면 채택된다.
 // 질문 목록과 물었음 · 채택은 **면접위원마다 따로**다(2026-11-27 사용자 결정). 말로 물어 저절로 붙는 것은 마이크를 맡은 면접위원(메인)의 목록뿐이다(audioOwner).
+// [디자인 시안 2026-11-29] 질문마다 두른 카드를 가는 선으로 나눈 줄로 바꾸고, 지금 질문은 왼쪽 세로선 + 옅은 면 + 가장 큰 글자로 둔다. 방금 추천된 꼬리 질문(숫자 키가 붙은 묶음)만 굵게 하고 앞선 추천은 한 단계 낮췄다. 동작과 데이터는 그대로다.
 // locked: 면접 AI를 쓰지 않는 면접(질문 화면). 추천은 오지 않고, 질문을 만들 때 미리 붙인 예상 꼬리 질문이 가지로 모두 보인다.
 //
 // 가져온 곳: 개발팀 interview-frontend 의 features/room/QuestionTreePane.vue 와 기존 목업(interview-mockup-2026-w53.html)의 면접 방.
@@ -64,7 +65,7 @@ watch(
 <template>
   <section class="flex min-h-0 flex-col">
     <header class="flex min-h-11 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line px-4 py-1.5">
-      <h2 class="flex items-center gap-2 text-[0.93rem] font-bold"><ListTree :size="16" class="text-faint" />질문과 꼬리 질문 <span class="font-semibold tabular-nums text-faint">{{ askedCount }} / {{ roots.length }}</span></h2>
+      <h2 class="flex items-center gap-2 text-[0.93rem] font-bold"><ListTree :size="16" class="text-faint" />질문과 꼬리 질문 <span class="font-medium tabular-nums text-faint">{{ askedCount }} / {{ roots.length }} 물음</span></h2>
       <div class="flex items-center gap-3">
         <label v-if="!float" class="flex cursor-pointer items-center gap-1.5 text-[0.8rem] font-medium text-sub">
           <input v-model="hideAsked" type="checkbox" class="h-3.5 w-3.5 accent-[rgb(var(--brand))]" />남은 것만
@@ -73,21 +74,22 @@ watch(
       </div>
     </header>
 
-    <div ref="box" class="min-h-0 flex-1 space-y-2 overflow-y-auto px-4 py-3">
+    <!-- 질문은 카드가 아니라 가는 선으로 나눈 줄이다. 지금 질문만 왼쪽 세로선과 옅은 면, 가장 큰 글자로 둔다 -->
+    <div ref="box" class="min-h-0 flex-1 overflow-y-auto">
       <article
         v-for="n in shown"
         :key="n.q.id"
         :data-qid="n.q.id"
         :data-current="n.q.id === tree.currentId ? '' : null"
-        class="rounded-lg border transition-colors"
-        :class="n.q.id === tree.currentId ? 'border-brand bg-brand-soft/40' : 'border-line'"
+        class="border-b border-l-2 border-b-line transition-colors last:border-b-0"
+        :class="n.q.id === tree.currentId ? 'border-l-brand bg-brand-soft/40' : 'border-l-transparent'"
       >
-        <button type="button" class="flex w-full gap-3 px-3.5 py-3 text-left" :disabled="readonly" :aria-pressed="n.q.asked" @click="emit('toggle', n.q)">
+        <button type="button" class="flex w-full gap-3 py-3 pl-3.5 pr-4 text-left" :disabled="readonly" :aria-pressed="n.q.asked" @click="emit('toggle', n.q)">
           <span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border text-[0.8rem] font-bold tabular-nums" :class="n.q.asked ? 'border-ok bg-ok text-white' : 'border-line text-faint'">
             <Check v-if="n.q.asked" :size="15" :stroke-width="3" /><template v-else>{{ n.no }}</template>
           </span>
           <span class="min-w-0 flex-1">
-            <span class="block text-[1.08rem] leading-snug" :class="n.q.asked && n.q.id !== tree.currentId ? 'text-sub' : 'font-semibold'">{{ n.q.text }}</span>
+            <span class="block leading-snug" :class="n.q.id === tree.currentId ? 'text-[1.2rem] font-bold tracking-[-0.01em]' : n.q.asked ? 'text-[1.08rem] text-sub' : 'text-[1.08rem] font-semibold'">{{ n.q.text }}</span>
             <span class="mt-1 flex items-center gap-2 text-[0.78rem] text-faint">
               <span class="min-w-0 truncate" :title="meta(n.q)">{{ meta(n.q) }}</span>
               <span v-if="n.q.fallback" class="badge tone-warn shrink-0">대체 질문</span>
@@ -97,13 +99,13 @@ watch(
         </button>
 
         <!-- 가지: 예상 꼬리 질문, 추천된 꼬리 질문, 채택한 꼬리 질문 -->
-        <ul v-if="n.branches.length" class="mb-3 ml-[26px] mr-3 space-y-1 border-l-2 pl-3" :class="n.q.id === tree.currentId ? 'border-brand/50' : 'border-line'">
+        <ul v-if="n.branches.length" class="mb-3 ml-[26px] mr-4 space-y-1 border-l pl-3" :class="n.q.id === tree.currentId ? 'border-brand/50' : 'border-line'">
           <li
             v-for="(c, i) in n.branches"
             :key="c.key"
             :data-last="i === n.branches.length - 1 ? '' : null"
             class="animate-rise"
-            :class="c.depth ? 'border-l-2 border-line pl-2' : ''"
+            :class="c.depth ? 'border-l border-line pl-2' : ''"
             :style="c.depth ? { marginLeft: `${c.depth * 20}px` } : null"
           >
             <!-- 질문 목록에 있는 가지(예상 꼬리 질문, 채택한 꼬리 질문): 누르면 물었음 -->
@@ -121,7 +123,8 @@ watch(
               <span v-if="hotkeyOf(c.f)" class="kbd mt-0.5 shrink-0">{{ hotkeyOf(c.f) }}</span>
               <Sparkles v-else :size="15" class="mt-1 shrink-0 text-faint" />
               <span class="min-w-0">
-                <span class="block text-[0.97rem] font-semibold leading-snug text-brand">{{ c.f.text }}</span>
+                <!-- 방금 추천된 묶음(숫자 키가 붙은 것)만 굵게. 앞서 추천된 것은 한 단계 낮춘다 -->
+                <span class="block leading-snug text-brand" :class="hotkeyOf(c.f) ? 'text-[1.02rem] font-bold' : 'text-[0.97rem] font-medium'">{{ c.f.text }}</span>
                 <span class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.78rem] leading-snug text-sub">
                   <StatusBadge v-if="c.f.origin" :map="FOLLOW_UP_ORIGIN" :value="c.f.origin" class="h-[20px] text-[0.76rem]" />
                   <span v-if="c.f.rationale" class="min-w-0">{{ c.f.rationale }}</span>
@@ -133,8 +136,8 @@ watch(
       </article>
 
       <!-- 어느 질문에도 붙지 못한 추천 -->
-      <div v-if="tree.loose.length" class="rounded-lg border border-dashed border-line px-3.5 py-2.5">
-        <p class="label mb-1">질문과 이어지지 않은 꼬리 질문</p>
+      <div v-if="tree.loose.length" class="px-4 py-3">
+        <p class="label mb-1 px-2">질문과 이어지지 않은 꼬리 질문</p>
         <template v-for="c in flattenBranches(tree.loose)" :key="c.key">
           <button v-if="c.kind === 'question'" type="button" class="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-[0.95rem] hover:bg-sunken" :disabled="readonly" @click="emit('toggle', c.q)">
             <span class="mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded border" :class="c.q.asked ? 'border-ok bg-ok text-white' : 'border-line text-faint'"><Check v-if="c.q.asked" :size="12" :stroke-width="3" /></span>{{ c.q.text }}
@@ -145,8 +148,8 @@ watch(
         </template>
       </div>
 
-      <div v-if="!roots.length" class="px-3 py-6 text-center"><p class="text-[0.9rem] text-sub">{{ emptyTitle }}</p><p v-if="emptyHint" class="mx-auto mt-1 max-w-sm text-[0.84rem] leading-snug text-faint">{{ emptyHint }}</p></div>
-      <p v-else-if="!shown.length" class="px-3 py-4 text-center text-[0.9rem] text-sub">준비한 질문을 모두 물었습니다.</p>
+      <div v-if="!roots.length" class="px-4 py-8 text-center"><p class="text-[0.9rem] text-sub">{{ emptyTitle }}</p><p v-if="emptyHint" class="mx-auto mt-1 max-w-sm text-[0.84rem] leading-snug text-faint">{{ emptyHint }}</p></div>
+      <p v-else-if="!shown.length" class="px-4 py-8 text-center text-[0.9rem] text-sub">준비한 질문을 모두 물었습니다.</p>
     </div>
 
     <p v-if="!readonly" class="shrink-0 border-t border-line px-4 py-2 text-[0.78rem] leading-snug text-faint">

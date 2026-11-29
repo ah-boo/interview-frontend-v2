@@ -166,8 +166,13 @@ const BUILDERS = {
   applicant: applicantRows, applicant_education: educationRows, applicant_course: courseRows, applicant_certificate: certificateRows,
   applicant_award: awardRows, applicant_activity: activityRows, applicant_career: careerRows, applicant_essay: essayRows,
 }
-/** 그 테이블의 견본 행 */
-export const sampleRows = (table) => (BUILDERS[table] ? BUILDERS[table]() : [])
+/** 그 테이블의 견본 행. applicantType 을 주면 견본에서 그 유형인 지원자의 행만(유형 하나만 담은 파일을 올린 것을 흉내 낸다) */
+export function sampleRows(table, applicantType = '') {
+  const rows = BUILDERS[table] ? BUILDERS[table]() : []
+  if (!applicantType) return rows
+  const nos = new Set(PEOPLE.filter((p) => p[2] === applicantType).map((p) => p[0]))
+  return rows.filter((r) => nos.has(r.applicant_no))
+}
 
 // ---- 면접 일정 ----
 /** 오늘에서 평일로 n일 떨어진 날의 날짜 "YYYY-MM-DD"(1 = 다음 평일, 0 = 오늘, -1 = 지난 평일) */

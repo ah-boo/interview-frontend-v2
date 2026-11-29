@@ -1,15 +1,15 @@
 <script setup>
 // 에이전트 상세 > 리포트 작성: 면접이 끝난 뒤 AI가 리포트를 쓸 때 따르는 기준.
+// [디자인 시안 2026-11-29] 카드를 선과 여백으로 나눈 구역으로 바꾸고, 작성 지침을 읽기 편한 줄 길이(720px)와 넉넉한 칸으로 넓혔다. 고른 "정리할 내용"은 테두리 색으로도 보인다. 동작과 데이터는 그대로다.
 // 기존 목업의 리포트 작성 탭을 같은 모양으로 옮겼다. 바꾼 것(2026-11-26 사용자 결정):
 //  - "평가 항목" → "리포트 항목". 4차 미팅에서 시스템 안의 평가 기능을 뺐으므로 평가 양식 · AI 참고 평가에 쓰인다는 설명을 없앴다.
 //    리포트 항목은 AI 리포트를 나눠 정리하는 기준으로만 쓴다.
 //  - 면접 AI 사용 여부가 N이면 이 탭이 숨겨진다(AI 리포트를 만들지 않는다. 2026-11-27).
 //  - 면접자 · 면접관 → 지원자 · 면접위원
 import { computed, ref, watch } from 'vue'
-import { Eye, FileText, ListChecks, Plus, Trash2 } from 'lucide-vue-next'
+import { Plus, Trash2 } from 'lucide-vue-next'
 import AgentHead from './AgentHead.vue'
 import CopySettingsCard from './CopySettingsCard.vue'
-import CardHead from '@/components/CardHead.vue'
 import { agentApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
 import { agentLabel } from '@/lib/labels.js'
@@ -98,12 +98,15 @@ async function copyFrom(other) {
     <div v-if="!form" class="space-y-2"><div v-for="n in 3" :key="n" class="h-14 animate-pulse rounded-md bg-sunken" /></div>
     <template v-else>
       <p class="text-[0.86rem] text-sub">리포트 항목은 AI 리포트를 나눠 정리하는 기준입니다. 리포트에는 점수를 넣지 않고, 리포트 항목마다 잘 드러난 부분과 미흡했던 부분을 정리합니다.</p>
-      <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <div class="space-y-4">
-          <section class="card">
-            <CardHead :icon="ListChecks" title="리포트 항목"><span class="flex items-center gap-2"><span v-if="dirty" class="badge tone-warn">저장 안 됨</span><span class="text-[0.86rem] tabular-nums text-faint">{{ form.items.length }}개</span></span></CardHead>
+      <div class="grid items-start gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div class="min-w-0 space-y-7">
+          <section>
+            <header class="flex items-center justify-between gap-3 border-b border-line pb-2.5">
+              <h2 class="h-sec">리포트 항목</h2>
+              <span class="flex items-center gap-2"><span v-if="dirty" class="badge tone-warn">저장 안 됨</span><span class="text-[0.86rem] tabular-nums text-faint">{{ form.items.length }}개</span></span>
+            </header>
             <ol>
-              <li v-for="(x, i) in form.items" :key="i" class="row-line flex items-start gap-3 px-4 py-3">
+              <li v-for="(x, i) in form.items" :key="i" class="flex items-start gap-3 border-b border-line py-2.5">
                 <span class="mt-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sunken text-[0.86rem] font-semibold tabular-nums text-sub">{{ i + 1 }}</span>
                 <div class="flex min-w-0 flex-1 flex-wrap gap-2">
                   <div class="w-60"><input v-model="x.name" class="input" autocomplete="off" :aria-label="`리포트 항목 ${i + 1} 이름`" placeholder="리포트 항목 이름" /></div>
@@ -112,18 +115,19 @@ async function copyFrom(other) {
                 <button type="button" class="btn btn-ghost btn-icon btn-sm mt-0.5" title="이 리포트 항목 빼기" :aria-label="`리포트 항목 ${i + 1} 빼기`" :disabled="form.items.length <= 1" @click="form.items.splice(i, 1)"><Trash2 :size="15" /></button>
               </li>
             </ol>
-            <div class="border-t border-line px-4 py-3">
+            <div class="pt-3">
               <button type="button" class="btn btn-sm" @click="form.items.push({ name: '', description: '' })"><Plus :size="15" />리포트 항목 추가</button>
             </div>
           </section>
 
-          <section class="card">
-            <CardHead :icon="FileText" title="리포트 작성 기준" />
-            <div class="space-y-4 px-4 py-4">
+          <section>
+            <h2 class="h-sec border-b border-line pb-2.5">리포트 작성 기준</h2>
+            <!-- 긴 글을 읽고 고치는 곳이라 줄 길이를 읽기 편한 폭으로 묶는다 -->
+            <div class="max-w-[720px] space-y-5 pt-3">
               <div>
                 <p class="label mb-1">리포트 항목마다 정리할 내용</p>
                 <div class="grid gap-2 sm:grid-cols-2">
-                  <label v-for="c in INCLUDE" :key="c.key" class="flex cursor-pointer items-start gap-2 rounded-md border border-line p-3">
+                  <label v-for="c in INCLUDE" :key="c.key" class="flex cursor-pointer items-start gap-2 rounded-md border p-3 transition-colors" :class="form.include[c.key] ? 'border-brand bg-brand-soft/40' : 'border-line hover:bg-sunken/70'">
                     <input v-model="form.include[c.key]" type="checkbox" class="mt-1 accent-[rgb(var(--brand))]" />
                     <span><span class="block font-semibold">{{ c.label }}</span><span class="block text-[0.82rem] leading-snug text-faint">{{ c.help }}</span></span>
                   </label>
@@ -132,17 +136,17 @@ async function copyFrom(other) {
               </div>
               <div>
                 <label class="label mb-1 block" for="rp-prompt">리포트 작성 지침</label>
-                <textarea id="rp-prompt" v-model="form.prompt" class="input" rows="5" placeholder="예: 점수나 등급은 매기지 않는다. 리포트 항목마다 잘 드러난 부분과 미흡했던 부분을 서술하고 근거가 된 답변을 인용한다." />
+                <textarea id="rp-prompt" v-model="form.prompt" class="input leading-[1.7]" rows="8" placeholder="예: 점수나 등급은 매기지 않는다. 리포트 항목마다 잘 드러난 부분과 미흡했던 부분을 서술하고 근거가 된 답변을 인용한다." />
                 <p class="mt-1 text-[0.82rem] leading-snug text-faint">AI가 면접이 끝난 뒤 리포트를 쓸 때 따르는 지침입니다. 점수, 등급, 합격 여부는 쓰지 않습니다.</p>
               </div>
             </div>
           </section>
         </div>
 
-        <div class="space-y-4">
-          <section class="card">
-            <CardHead :icon="Eye" title="리포트 예시" />
-            <div class="space-y-3 p-4">
+        <div class="space-y-7">
+          <section>
+            <h2 class="h-sec border-b border-line pb-2.5">리포트 예시</h2>
+            <div class="space-y-3 pt-3">
               <p class="text-[0.95rem] font-semibold">{{ first.name.trim() || '리포트 항목' }}</p>
               <p v-if="first.description" class="text-[0.82rem] text-faint">{{ first.description }}</p>
               <p v-if="form.include.good" class="flex gap-2 text-[0.88rem] leading-relaxed"><span class="w-[76px] shrink-0 font-semibold text-ok">잘 드러남</span><span>경험을 설명할 때 상황, 본인의 행동, 결과를 순서대로 말했고 맡은 역할이 분명했습니다.</span></p>
