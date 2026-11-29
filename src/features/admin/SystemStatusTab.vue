@@ -6,16 +6,18 @@
 //          "보고서" → "리포트", "면접관" → "면접위원".
 // [디자인 시안 2026-11-29] 맨 위에 "지금 문제가 있는가"를 두었다: 멈춤 · 지연 · 평소보다 긴 기다림이 있으면 크게(왼쪽 세로선, 무엇이 왜인지 한 줄씩), 정상이면 조용한 한 줄. 카드는 선과 여백으로 나눈 구역으로 바꾸고 대기열을 1366px 에서도 옆에 두었다. 동작과 데이터는 그대로다.
 // API 명세 2.13(api/index.js 의 systemApi).
+// [2026-11-29 사용자 지시] "저녁 자동 생성" 칸: 신입의 질문을 밤에 만드는 일이 켜져 있는지, 지난(또는 이번) 시간대에 몇 건을 만들었고 몇 건이 남았는지.
+//   예약해 둔 "모두 다시 만들기"도 여기에 같이 보인다. 이 칸은 1분마다 다시 읽는다(남은 수를 세는 일이 가볍지 않다).
 import { computed, onMounted, ref } from 'vue'
 import { TriangleAlert } from 'lucide-vue-next'
 import AdminHead from './AdminHead.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import SystemStatusPanel from '@/components/SystemStatusPanel.vue'
-import { modelApi, systemApi } from '@/api/index.js'
+import { modelApi, newGradApi, systemApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
 import { usePolling } from '@/lib/poll.js'
 import { SYSTEM_STATUS } from '@/lib/labels.js'
-import { hm } from '@/lib/format.js'
+import { hm, mdhm } from '@/lib/format.js'
 
 const ui = useUi()
 const status = ref(null)
@@ -28,6 +30,32 @@ async function load() {
 }
 onMounted(() => load().catch((e) => ui.fail(e)))
 usePolling(load, { interval: 10000 })
+
+// ---- 저녁 자동 생성: 이 칸을 읽지 못해도 나머지 화면은 그대로 보여 준다 ----
+const night = ref(null)
+const plan = ref(null) // 예약해 둔 "모두 다시 만들기". 없으면 startAt 이 null
+const nightFailed = ref(false)
+async function loadNight() {
+  try {
+    const [n, p] = await Promise.all([systemApi.nightBatch(), newGradApi.regeneratePlan().catch(() => null)])
+    night.value = n
+    plan.value = p
+    nightFailed.value = false
+  } catch {
+    nightFailed.value = true
+  }
+}
+onMounted(loadNight)
+usePolling(loadNight, { interval: 60000 })
+// 지금 무엇을 하고 있는가를 한 낱말로
+const nightState = computed(() => {
+  const n = night.value
+  if (!n) return null
+  if (!n.enabled) return { label: '꺼짐', tone: 'neutral', note: '저녁 자동 생성이 꺼져 있습니다. 질문은 화면의 "다시 만들기"로만 만들어집니다.' }
+  if (n.pausedAfterFailure) return { label: '잠시 멈춤', tone: 'warn', note: '방금 만든 것이 실패해 잠시 쉬고 있습니다. AI 모델의 상태를 확인해 주세요.' }
+  if (n.inWindow) return n.pending || n.active ? { label: '만드는 중', tone: 'brand', note: '' } : { label: '다 만듦', tone: 'ok', note: '' }
+  return { label: '기다리는 중', tone: 'neutral', note: '' }
+})
 
 // ---- 맨 위의 한 줄: 지금 문제가 있는가(이미 읽은 값으로 센다) ----
 const services = computed(() => status.value?.services || [])
@@ -113,6 +141,7 @@ const md = (iso) => {
         </section>
       </div>
 
+      <div class="space-y-7">
       <section>
         <h2 class="h-sec border-b border-line pb-2.5">분석 작업 대기열</h2>
         <table class="w-full">
@@ -129,6 +158,41 @@ const md = (iso) => {
         </table>
         <p class="pt-2.5 text-[0.8rem] leading-snug text-faint">대기가 쌓이면 ‘지금 요청하면 기다리는 시간’이 늘어납니다. 면접위원에게는 위쪽 줄의 상태 단추로 연결 상태와 기다리는 시간이 보입니다.</p>
       </section>
+      <!-- 저녁 자동 생성: 신입의 질문을 밤에 만드는 일의 상태 -->
+      <section v-if="night || nightFailed">
+        <header class="flex items-center justify-between gap-3 border-b border-line pb-2.5">
+          <h2 class="h-sec">저녁 자동 생성</h2>
+          <span v-if="nightState" class="badge" :class="`tone-${nightState.tone}`">{{ nightState.label }}</span>
+        </header>
+        <p v-if="nightFailed && !night" class="pt-3 text-[0.88rem] text-sub" role="alert">저녁 자동 생성의 상태를 읽지 못했습니다. 잠시 뒤에 다시 읽습니다.</p>
+        <template v-else>
+          <dl class="divide-y divide-line">
+            <div class="flex items-baseline justify-between gap-3 py-2">
+              <dt class="text-[0.9rem] text-sub">도는 시간</dt>
+              <dd class="text-[0.93rem] font-semibold tabular-nums">{{ night.start }} ~ {{ night.end }}<span class="ml-1.5 font-normal text-faint">동시에 {{ night.parallel }}개</span></dd>
+            </div>
+            <div class="flex items-baseline justify-between gap-3 py-2">
+              <dt class="text-[0.9rem] text-sub">아직 만들지 않은 질문</dt>
+              <dd class="text-[0.93rem] font-semibold tabular-nums" :class="night.pending ? '' : 'text-faint'">{{ night.pending }}건</dd>
+            </div>
+            <div class="flex items-baseline justify-between gap-3 py-2">
+              <dt class="text-[0.9rem] text-sub">{{ night.inWindow ? '오늘 밤' : '지난밤' }} 만든 것</dt>
+              <dd class="text-[0.93rem] tabular-nums">
+                <b class="font-semibold">{{ night.window.succeeded }}건</b>
+                <span v-if="night.window.failed" class="ml-1.5 font-semibold text-bad">실패 {{ night.window.failed }}건</span>
+                <span v-if="night.window.running" class="ml-1.5 text-sub">만드는 중 {{ night.window.running }}건</span>
+              </dd>
+            </div>
+            <div v-if="plan?.startAt" class="flex items-baseline justify-between gap-3 py-2">
+              <dt class="text-[0.9rem] text-sub">예약한 다시 만들기</dt>
+              <dd class="text-[0.93rem] font-semibold tabular-nums">{{ mdhm(plan.startAt) }}부터<span v-if="plan.requestedBy" class="ml-1.5 font-normal text-faint">{{ plan.requestedBy }}</span></dd>
+            </div>
+          </dl>
+          <p v-if="nightState?.note" class="mt-1 border-l-2 pl-3 text-[0.84rem] leading-snug" :class="nightState.tone === 'warn' ? 'border-warn text-warn' : 'border-line text-sub'">{{ nightState.note }}</p>
+          <p class="pt-2.5 text-[0.8rem] leading-snug text-faint">{{ mdhm(night.window.from) }} ~ {{ mdhm(night.window.to) }}에 접수된 사전 리포트 작업을 센 것입니다(그 시간에 화면에서 누른 것과 경력의 것도 들어갑니다). 실패한 것은 밤에 다시 만들지 않으니 신입 > 지원자 · 질문에서 다시 만들어 주세요. 1분마다 다시 읽습니다.</p>
+        </template>
+      </section>
+      </div>
     </div>
     </template>
   </div>

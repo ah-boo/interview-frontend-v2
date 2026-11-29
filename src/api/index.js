@@ -167,4 +167,6 @@ export const myApi = {
 // 시스템 상태(API 명세 2.13)
 export const systemApi = {
   status: () => http.get('/system/status'),
+  // 저녁 자동 생성의 상태(관리자만). { enabled, start, end, parallel, inWindow, pending, active, pausedAfterFailure, window{ from, to, succeeded, failed, running } }
+  nightBatch: () => http.get('/admin/night-batch'),
 }

@@ -2072,6 +2072,23 @@ const routes = [
   }],
 
   ['GET', '/system/status', () => D.systemStatus()],
+  // 저녁 자동 생성의 상태(관리자만). 목업은 밤에 스스로 만들지 않는다: 시간대와 남은 수만 지금 데이터로 세고, 만든 것 · 실패는 지금의 정상 · 실패 수로 보여 준다
+  ['GET', '/admin/night-batch', () => {
+    adminOnly()
+    const now = new Date()
+    const start = new Date(now)
+    start.setHours(21, 0, 0, 0)
+    if (start > now) start.setDate(start.getDate() - 1)
+    const end = new Date(start.getTime() + 9 * 3600 * 1000)
+    const inWindow = now < end
+    const sets = ngPeople().flatMap((p) => kindsFor('NEW_GRAD', p.applicantType).map((type) => questionSet('NEW_GRAD', p.id, p.applicantType, type)).filter((s) => s.agent))
+    const count = (st) => sets.filter((s) => s.status === st).length
+    return {
+      enabled: true, start: '21:00', end: '06:00', parallel: 1, inWindow,
+      pending: sets.filter((s) => s.status === 'NONE' && !s.locked).length, active: count('RUNNING'), pausedAfterFailure: false,
+      window: { from: start.toISOString(), to: (inWindow ? now : end).toISOString(), succeeded: count('OK'), failed: count('FAILED'), running: count('RUNNING') },
+    }
+  }],
 
   // ---- 페르소나(API 명세 2.12). 개발팀 원본에서 뺀 것: 추천(recommended), 면접에서 고르기(PUT /interviews/:id/persona) ----
   ['GET', '/personas', () => ({ items: db.personas })],
