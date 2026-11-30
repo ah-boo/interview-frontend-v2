@@ -184,7 +184,7 @@ const reportNote = (r) => {
           </p>
           <p class="text-[0.86rem] leading-relaxed text-sub">면접이 끝나면 시스템이 AI 리포트를 만듭니다. 메일은 면접 전체 음성을 다시 받아 적은 뒤, 그 내용으로 정리한 리포트를 그 면접의 면접위원에게 보냅니다. 이 화면에서 따로 누를 것은 없습니다.</p>
           <ol class="divide-y divide-line rounded-md bg-sunken text-[0.88rem]">
-            <li class="flex gap-2.5 px-3 py-2"><b class="tabular-nums text-faint">1</b><span><b class="font-semibold">면접 종료</b><span class="block text-sub">면접 시간이 지나면 끝난 면접이 됩니다.</span></span></li>
+            <li class="flex gap-2.5 px-3 py-2"><b class="tabular-nums text-faint">1</b><span><b class="font-semibold">면접 종료</b><span class="block text-sub">면접위원이 면접 방에서 면접을 종료하면 끝난 면접이 됩니다. 면접 시간이 지나도 종료하지 않으면 끝나지 않습니다.</span></span></li>
             <li class="flex gap-2.5 px-3 py-2"><b class="tabular-nums text-faint">2</b><span><b class="font-semibold">AI 리포트 만들기</b><span class="block text-sub">그 면접의 에이전트가 정한 리포트 항목으로 만듭니다.</span></span></li>
             <li class="flex gap-2.5 px-3 py-2"><b class="tabular-nums text-faint">3</b><span><b class="font-semibold">면접위원에게 메일 보내기</b><span class="block text-sub">음성을 다시 받아 적어 정리한 리포트를 면접위원마다 한 통씩 보냅니다.</span></span></li>
           </ol>

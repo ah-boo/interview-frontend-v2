@@ -4,7 +4,7 @@
 //            질문을 누르면 "물었음"("남은 것만" 단추는 2026-11-29 사용자 지시로 뺐다). 개발팀 원본의 면접 방(features/room)은 면접 한 건 · 녹음 기준이라 모양만 참고해 새로 썼다.
 // 바꾼 것(4차 미팅):
 //   - 면접 한 건이 아니라 조 단위다. 위쪽에서 조의 지원자를 고르고 "다음 지원자"로 바로 넘어간다. 평가를 적는 곳이 없다.
-//   - 신입은 상태를 관리하지 않는다. "물었음" 표시는 이 화면을 열어 둔 동안만 남고 저장하지 않는다. 면접의 시작 · 종료를 기록하지 않는다("면접 진행"은 질문 창을 띄우는 단추다).
+//   - 신입은 상태를 관리하지 않는다. "물었음" 표시는 서버에 저장하지 않고 이 브라우저 창에만 남긴다(2026-11-30부터 새로 고쳐도 남는다). 면접의 시작 · 종료를 기록하지 않는다("면접 진행"은 질문 창을 띄우는 단추다).
 //   - 질문을 누른 뒤에는 그 아래 예상 꼬리 질문도 하나씩 눌러 표시할 수 있다(2026-11-27 사용자 결정). 질문의 표시를 풀면 꼬리 질문의 표시도 풀린다.
 //   - 면접위원마다 질문을 다시 만들 수 있다: 페르소나를 고르고, 이유를 고르거나 적는다(RegenerateDialog.vue. 2026-11-27 사용자 결정).
 //     다시 만든 질문은 내 화면에만 적용되고, "처음 질문으로" 되돌릴 수 있다. 사전 리포트 접기 단추는 같은 날 지웠다.
@@ -29,6 +29,7 @@ import FilterTabs from '@/components/FilterTabs.vue'
 import FloatModePick from '@/components/FloatModePick.vue'
 import { myApi, personaApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
+import { useAuth } from '@/stores/auth.js'
 import { md } from '@/lib/format.js'
 import { openFloatWindow } from '@/lib/floatWindow.js'
 import { APPLICANT_TYPE, agentLabel, kindName, labelOf } from '@/lib/labels.js'
@@ -37,6 +38,7 @@ const props = defineProps({ code: { type: String, required: true } })
 const route = useRoute()
 const router = useRouter()
 const ui = useUi()
+const auth = useAuth()
 
 const group = ref(null)
 const detail = ref(null) // 고른 지원자의 { applicant, brief, interviews }
@@ -46,8 +48,27 @@ const personas = ref([]) // 사용 중인 페르소나(질문 다시 만들기 �
 const regenOpen = ref(false)
 const regenBusy = ref(false)
 const interviewType = ref('PERSONALITY')
-// 물었음 표시: 질문은 "접수번호:질문 id", 그 질문의 예상 꼬리 질문은 "접수번호:질문 id#번호" → true. 저장하지 않는다(화면을 열어 둔 동안만)
+// 물었음 표시: 질문은 "접수번호:질문 id", 그 질문의 예상 꼬리 질문은 "접수번호:질문 id#번호" → true.
+// 이 브라우저 창에만 남긴다(sessionStorage. 2026-11-30 사용자 결정 "물었음이나 상태 체크가 필요해"): 새로 고치거나 목록에 다녀와도 남고, 창을 닫으면 사라진다.
+// 서버에는 저장하지 않는다(신입은 상태를 관리하지 않는다. 기록으로 남길지는 현업에 묻는다). 열쇠는 사번 · 조 · 면접일이다
 const asked = reactive({})
+const askedStore = () => `iv.asked.${auth.user?.employeeNo || ''}.${props.code}.${group.value?.date || ''}`
+function restoreAsked() {
+  Object.keys(asked).forEach((k) => delete asked[k])
+  try {
+    Object.assign(asked, JSON.parse(sessionStorage.getItem(askedStore()) || '{}'))
+  } catch {
+    /* 못 읽으면 빈 채로 둔다 */
+  }
+}
+watch(asked, () => {
+  if (!group.value) return
+  try {
+    sessionStorage.setItem(askedStore(), JSON.stringify(asked))
+  } catch {
+    /* 못 적어도 화면은 그대로 쓴다 */
+  }
+})
 
 const dayLabel = (d) => (d ? md(`${d}T00:00:00`) : '날짜 없음')
 
@@ -88,6 +109,7 @@ async function init() {
   detail.value = null
   try {
     group.value = await myApi.newGradGroup(props.code)
+    restoreAsked()
     await loadDetail()
     // 페르소나 목록은 다시 만들기 팝업에서만 쓴다. 못 읽어도 화면은 그대로 쓴다
     personaApi.list().then((r) => (personas.value = r.items.filter((p) => p.enabled))).catch(() => {})
@@ -382,7 +404,7 @@ async function finish() {
               </ol>
               <p class="flex gap-2 border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">
                 <Info :size="14" class="mt-0.5 shrink-0" />
-                <span>질문을 누르면 ‘물었음’으로 표시합니다(다시 누르면 풀립니다). 질문을 누른 뒤에는 그 아래 예상 꼬리 질문도 눌러 표시할 수 있습니다. {{ interview?.agent?.liveEnabled ? '이 에이전트는 면접 AI 사용 여부가 Y이지만, 조 면접 화면에는 녹음과 실시간 꼬리 질문 추천이 없습니다.' : '이 에이전트는 면접 AI 사용 여부가 N이라 녹음과 실시간 꼬리 질문 추천을 쓰지 않습니다.' }} 표시는 저장하지 않습니다.</span>
+                <span>질문을 누르면 ‘물었음’으로 표시합니다(다시 누르면 풀립니다). 질문을 누른 뒤에는 그 아래 예상 꼬리 질문도 눌러 표시할 수 있습니다. {{ interview?.agent?.liveEnabled ? '이 에이전트는 면접 AI 사용 여부가 Y이지만, 조 면접 화면에는 녹음과 실시간 꼬리 질문 추천이 없습니다.' : '이 에이전트는 면접 AI 사용 여부가 N이라 녹음과 실시간 꼬리 질문 추천을 쓰지 않습니다.' }} 표시는 이 브라우저 창에만 남습니다. 새로 고쳐도 남고, 창을 닫으면 사라집니다.</span>
               </p>
             </template>
           </section>

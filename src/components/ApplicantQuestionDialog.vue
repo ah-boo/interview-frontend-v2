@@ -9,7 +9,7 @@
 //   실패한 첨부파일 없이 만든 질문에는 "첨부파일 없이 만듦"을 표시하고, 다시 추출한 뒤에는 질문을 저절로 바꾸지 않고 "질문을 다시 만들까요?"라고 안내만 한다(사용자 결정).
 // 질문을 다시 만들면 사전 리포트도 함께 다시 만든다(2026-11-27 사용자 결정. 신입 · 경력 공통). 다시 만든 때는 사전 리포트 카드의 머리 오른쪽에 적는다(detail.briefInfo).
 // 면접일이 지난 지원자(detail.applicant.closed)는 정보를 고칠 수 없다(2026-11-27 사용자 결정). 넘기는 줄 오른쪽에 자물쇠와 "면접일(…)이 지나 고칠 수 없습니다"를 보이고, 첨부파일의 "다시 추출"이 없다.
-//   질문 다시 만들기는 그보다 먼저 면접 당일부터 잠긴다(면접 종류마다의 locked).
+//   질문 다시 만들기는 그보다 먼저 면접 당일부터 잠긴다(면접 종류마다의 locked). 다만 면접 당일에 질문이 하나도 없으면 잠기지 않는다(2026-11-30. 서버가 정한다).
 // 이 부품은 서버를 부르지 않는다. 읽기와 다시 만들기 · 다시 추출은 부모(탭)가 하고 결과를 detail 로 내려 준다.
 import { computed, ref, watch } from 'vue'
 import { ArrowLeft, ArrowRight, ListChecks, Lock, Paperclip, RefreshCw } from 'lucide-vue-next'
@@ -73,11 +73,17 @@ function showQuestions(interviewType) {
   if (interviewType) type.value = interviewType
   panel.value = 'questions'
 }
+// 처음 만들 때 같이 만드는 다른 면접 종류: 질문이 하나도 없고 만들 수 있는 것(2026-11-30 사용자 결정 "한 지원자당 직무, 인성을 같이").
+// 이미 질문이 있는 면접 종류는 건드리지 않는다(지워지는 질문이 없어 묻지 않고 만든다)
+const emptyOthers = computed(() => (props.detail?.interviews || []).filter((x) => x.interviewType !== type.value && x.agent?.enabled && !x.locked && x.status !== 'RUNNING' && x.status !== 'SKIPPED' && !x.questions.length))
+const withOthers = computed(() => (set.value && !set.value.questions.length ? emptyOthers.value : []))
+const othersLabel = computed(() => withOthers.value.map((x) => kindName(x.interviewType, x.interviewTypeName)).join(' · '))
 function regenerate() {
   // 지워지는 질문이 있으면 한 번 더 묻는다
   if (set.value.questions.length && !confirming.value) return (confirming.value = true)
   confirming.value = false
-  emit('regenerate', type.value)
+  // 보고 있는 면접 종류를 먼저, 질문이 없는 다른 면접 종류를 그 뒤에 차례로 만든다
+  emit('regenerate', withOthers.value.length ? [type.value, ...withOthers.value.map((x) => x.interviewType)] : type.value)
 }
 </script>
 
@@ -131,7 +137,7 @@ function regenerate() {
             <span v-if="meta" class="tabular-nums text-faint">{{ meta }}</span>
           </template>
           <span v-if="set.locked" class="ml-auto flex items-center gap-1 text-[0.84rem] font-semibold text-faint"><Lock :size="13" />잠김</span>
-          <button v-else-if="canRegen && !confirming && !running" type="button" class="btn btn-sm ml-auto" :class="{ 'btn-primary': set.check }" :disabled="busy || running" @click="regenerate"><RefreshCw :size="14" />{{ set.questions.length ? '질문 다시 만들기' : '질문 만들기' }}</button>
+          <button v-else-if="canRegen && !confirming && !running" type="button" class="btn btn-sm ml-auto" :class="{ 'btn-primary': set.check }" :disabled="busy || running" :title="othersLabel ? `${kindName(type, set.interviewTypeName)} 질문을 만들고, 질문이 없는 ${othersLabel} 질문도 이어서 만듭니다` : undefined" @click="regenerate"><RefreshCw :size="14" />{{ set.questions.length ? '질문 다시 만들기' : othersLabel ? `질문 만들기 (${kindName(type, set.interviewTypeName)} · ${othersLabel})` : '질문 만들기' }}</button>
         </div>
         <!-- 지워지는 질문이 있을 때 한 번 더 묻는다 -->
         <div v-if="confirming" class="flex flex-wrap items-center gap-2 border-b border-line bg-warn-soft px-4 py-2.5 text-[0.88rem] text-warn">
@@ -155,10 +161,10 @@ function regenerate() {
           <template #icon><ListChecks :size="22" /></template>
         </EmptyState>
         <div v-else-if="running" class="space-y-2 p-4"><div v-for="n in 4" :key="n" class="h-16 animate-pulse rounded-md bg-sunken" /></div>
-        <EmptyState v-else-if="set.status === 'NONE'" title="아직 이 지원자의 질문을 만들지 않았습니다" :hint="canRegen ? '다음 자동 생성 때 만들어집니다. 지금 만들려면 ‘질문 만들기’를 눌러 주세요.' : '다음 자동 생성 때 만들어집니다.'">
+        <EmptyState v-else-if="set.status === 'NONE'" title="아직 이 지원자의 질문을 만들지 않았습니다" :hint="set.locked ? '면접일이 지나 만들 수 없습니다.' : canRegen ? `지금 만들려면 ‘질문 만들기’를 눌러 주세요.${othersLabel ? ` 질문이 없는 ${othersLabel} 질문도 함께 만듭니다.` : ''} 누르지 않으면 다음 자동 생성 때 만들어집니다.` : '다음 자동 생성 때 만들어집니다.'">
           <template #icon><ListChecks :size="22" /></template>
         </EmptyState>
-        <EmptyState v-else-if="!set.questions.length" title="질문을 만들지 못했습니다" :hint="`${set.reason} ${set.locked ? '' : '‘질문 만들기’를 눌러 다시 만들어 주세요.'}`">
+        <EmptyState v-else-if="!set.questions.length" title="질문을 만들지 못했습니다" :hint="`${set.reason} ${set.locked ? '' : `‘질문 만들기’를 눌러 다시 만들어 주세요.${othersLabel ? ` 질문이 없는 ${othersLabel} 질문도 함께 만듭니다.` : ''}`}`">
           <template #icon><ListChecks :size="22" /></template>
         </EmptyState>
         <PreparedQuestionList v-else :questions="set.questions" />

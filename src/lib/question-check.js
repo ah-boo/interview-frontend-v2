@@ -68,11 +68,13 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
     await api.regenerate(idOf(a))
     ui.toast(`${a.name} 지원자의 질문과 사전 리포트를 다시 만들기 시작했습니다.`)
   })
-  /** 팝업의 "질문 다시 만들기": 보고 있는 면접 종류(정상이어도) */
+  /** 팝업의 "질문 다시 만들기": 보고 있는 면접 종류(정상이어도). 배열로 주면 그 면접 종류들을 차례로 접수한다(처음 만들 때 질문이 없는 다른 면접 종류도 같이) */
   const regenerateOne = (interviewType) => run(async () => {
     const id = openId.value
-    const d = await api.regenerate(id, interviewType)
-    if (openId.value === id) detail.value = d
+    for (const t of Array.isArray(interviewType) ? interviewType : [interviewType]) {
+      const d = await api.regenerate(id, t)
+      if (openId.value === id) detail.value = d
+    }
   })
   /** 제목 줄의 "질문 n명 다시 만들기"(확인이 필요한 지원자 모두) */
   // startAt("HH:mm". 신입만): 주면 지금 만들지 않고 그 시각으로 예약한다. 실패하면 던진다(창이 닫히지 않게)

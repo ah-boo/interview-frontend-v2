@@ -200,7 +200,7 @@ function saved() {
                 <p class="label mb-1">최대 질문 수</p>
                 <div class="flex items-center gap-2"><NumberStepper v-model="form.maxQuestions" :min="limits.maxQuestions.min" :max="limits.maxQuestions.max" :disabled="settingBusy" /><span class="text-[0.9rem] text-sub">개</span></div>
                 <p class="mt-1 text-[0.82rem] leading-snug text-faint">지원자 한 명에게 면접 한 번에 만드는 질문의 최대 개수입니다. ({{ limits.maxQuestions.min }}~{{ limits.maxQuestions.max }})</p>
-                <p v-if="enabledCount < form.maxQuestions" class="mt-1 flex items-start gap-1.5 text-[0.82rem] leading-snug text-warn"><TriangleAlert :size="14" class="mt-0.5 shrink-0" />사용 중인 질문 유형이 {{ enabledCount }}개라 질문이 {{ enabledCount }}개까지만 만들어집니다.</p>
+                <p v-if="enabledCount < form.maxQuestions" class="mt-1 flex items-start gap-1.5 text-[0.82rem] leading-snug text-warn"><TriangleAlert :size="14" class="mt-0.5 shrink-0" /><template v-if="enabledCount">사용 중인 질문 유형이 {{ enabledCount }}개라, 유형마다 만든 뒤 모자란 질문은 우선순위가 높은 유형부터 더 만들어 {{ form.maxQuestions }}개를 채웁니다.</template><template v-else>사용 중인 질문 유형이 없습니다. 질문 유형에 맞추지 않고 지원자 정보만 보고 질문 {{ form.maxQuestions }}개를 만듭니다.</template></p>
               </div>
               <div>
                 <p class="label mb-1">질문마다 예상 꼬리 질문 수</p>
@@ -247,6 +247,7 @@ function saved() {
               <p>2. 질문 생성 설정의 최대 질문 수까지 질문을 만들고, 질문마다 정해 둔 수까지 예상 꼬리 질문을 붙입니다.</p>
               <p>3. 우선순위가 높아도 조건을 만족하지 않으면 건너뛰고 다음 순위로 넘어갑니다.</p>
               <p>4. AI가 질문을 만들지 못하면 그 질문 유형의 대체 질문을 대신 넣습니다.</p>
+              <p>5. 그래도 최대 질문 수보다 적으면 우선순위가 높은 질문 유형부터 질문을 더 만들어 채웁니다. 더 만들지 못하면 대체 질문과 질문 예시를 우선순위 순으로 넣습니다(‘대체 질문’으로 표시됩니다).</p>
             </div>
           </section>
         </div>
