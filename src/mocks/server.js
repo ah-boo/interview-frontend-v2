@@ -2083,10 +2083,13 @@ const routes = [
     const inWindow = now < end
     const sets = ngPeople().flatMap((p) => kindsFor('NEW_GRAD', p.applicantType).map((type) => questionSet('NEW_GRAD', p.id, p.applicantType, type)).filter((s) => s.agent))
     const count = (st) => sets.filter((s) => s.status === st).length
+    // 마지막으로 만든 때: 그 시간대 안의 02:14(견본. 아직 그 시각이 오지 않았으면 지금), 다음 시작: 시간대 밖이면 다음 21:00
+    const lastAt = Math.min(start.getTime() + (5 * 60 + 14) * 60000, now.getTime())
     return {
+      nextStart: inWindow ? null : new Date(start.getTime() + 86400000).toISOString(),
       enabled: true, start: '21:00', end: '06:00', parallel: 1, inWindow,
       pending: sets.filter((s) => s.status === 'NONE' && !s.locked).length, active: count('RUNNING'), pausedAfterFailure: false,
-      window: { from: start.toISOString(), to: (inWindow ? now : end).toISOString(), succeeded: count('OK'), failed: count('FAILED'), running: count('RUNNING') },
+      window: { from: start.toISOString(), to: (inWindow ? now : end).toISOString(), succeeded: count('OK'), failed: count('FAILED'), running: count('RUNNING'), lastSucceededAt: count('OK') ? new Date(lastAt).toISOString() : null },
     }
   }],
 

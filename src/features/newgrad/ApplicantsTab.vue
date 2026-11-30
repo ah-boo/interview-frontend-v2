@@ -24,7 +24,7 @@ import QuestionStatusCard from '@/components/QuestionStatusCard.vue'
 import ApplicantQuestionDialog from '@/components/ApplicantQuestionDialog.vue'
 import RegenerateAllDialog from './RegenerateAllDialog.vue'
 import { applicantTypeCounts } from './type-counts.js'
-import { newGradApi } from '@/api/index.js'
+import { newGradApi, systemApi } from '@/api/index.js'
 import { useQuestionCheck } from '@/lib/question-check.js'
 import { useUi } from '@/stores/ui.js'
 import { md, mdhm } from '@/lib/format.js'
@@ -107,8 +107,20 @@ const readList = () =>
       failed.value = true
       ui.fail(e)
     })
+// 오른쪽 카드의 "밤 자동 생성" 세 줄. 못 읽어도 목록은 그대로 보여 준다
+const night = ref(null)
+const nightFailed = ref(false)
+async function loadNight() {
+  try {
+    night.value = await systemApi.nightBatch()
+    nightFailed.value = false
+  } catch {
+    nightFailed.value = true
+  }
+}
 onMounted(reload)
 onMounted(loadPlan)
+onMounted(loadNight)
 // 검색 · 유형 · "확인 필요만"을 바꾸면 첫 쪽부터 다시 읽는다
 watch([q, type, () => onlyCheck.value], () => {
   page.value = 0
@@ -277,7 +289,7 @@ const infoSummary = (a) => {
       </section>
 
       <div class="flex flex-col gap-4">
-      <QuestionStatusCard v-if="total" :summary="summary" />
+      <QuestionStatusCard v-if="total" :summary="summary" :night="night" :night-failed="nightFailed" />
       <section class="card">
         <CardHead :icon="Upload" title="지원자 파일"><span v-if="files" class="text-[0.86rem] tabular-nums text-faint">{{ uploadedCount }} / {{ files.items.length }}개</span></CardHead>
         <div v-if="files" class="space-y-3 p-4">
