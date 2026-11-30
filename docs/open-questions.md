@@ -27,8 +27,8 @@ API 문서 4.1과 5장에 "Agent에 아직 반영하지 않았다"고 적혀 있
 
 | 무엇이 | 가짜 데이터에서 | 실제 백엔드에 붙으면 |
 | --- | --- | --- |
-| 예상 꼬리 질문(질문마다 미리 만들어 두는 꼬리 질문) | 견본에 들어 있어 질문 아래에 보인다 | Agent가 만들지 않아 비어 있다. 그리는 곳은 `components/PreparedQuestionList.vue`, `features/interviewer/GroupRoomPage.vue`, `features/room/QuestionTreePane.vue` |
-| 페르소나와 지원자 유형을 질문의 표현에 반영 | 견본 질문에 페르소나 이름이 붙어 보인다 | Agent가 반영하지 않는다. 질문 유형과 금지 질문은 반영한다(2026-11-29) |
+| 예상 꼬리 질문(질문마다 미리 만들어 두는 꼬리 질문) | 견본에 들어 있어 질문 아래에 보인다 | Agent가 만든다(2026-11-30. 가짜 모델로만 확인했다). 못 만들면 비어 있다. 그리는 곳은 `components/PreparedQuestionList.vue`, `features/interviewer/GroupRoomPage.vue`, `features/room/QuestionTreePane.vue` |
+| 페르소나와 지원자 유형을 질문의 표현에 반영 | 견본 질문에 페르소나 이름이 붙어 보인다 | 페르소나는 면접 전 질문과 예상 꼬리 질문에 반영한다(2026-11-30. 가짜 모델로만 확인했다). 지원자 유형은 Agent가 반영하지 않는다. 질문 유형과 금지 질문은 반영한다(2026-11-29) |
 
 ## 가짜 서버가 실제 백엔드와 다른 곳
 
