@@ -33,7 +33,7 @@ npm run dev:api
 
 파일: `.env.mock`(npm run dev), `.env.development`(npm run dev:api), `.env.production`(npm run build), `.env.demo`(npm run build:mockup).
 
-현업 시연용 목업(서버 없이 여는 HTML 한 파일)은 `npm run build:mockup`으로 만든다. 이 레포의 한 칸 위 폴더에 `dsinterview-mockup-v2.html`이 생긴다. 자세한 것은 `docs/setup.md`.
+현업 시연용 목업(서버 없이 여는 HTML 한 파일)은 `npm run build:mockup`으로 만든다. 이 레포의 한 칸 위 폴더에 `dsinterview-mockup-v2.html`이 생긴다. 2026-11-30에 만든 것은 공통 문서 레포의 `mockup/` 폴더에 넣어 두었다. 자세한 것은 `docs/setup.md`.
 
 ## 화면
 
