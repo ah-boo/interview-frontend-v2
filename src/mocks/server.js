@@ -50,6 +50,7 @@ const db = {
   expMyQuestions: new Map(), // 경력 면접 전에 면접위원이 다시 만든 질문: "면접ID:사번" → { personaId, reasons, note, at, round }
   // 신입 조 면접: "조:접수번호:면접 종류:사번" → 그 면접위원이 질문을 다시 만든 기록 { personaId, reasons[], note, at, round }
   ngMyQuestions: new Map(),
+  ngAsked: new Map(), // 신입 조 면접의 내 물었음 표시: '면접 종류:조:사번' → { 접수번호: { 열쇠: true } }
   // 경력 면접 방: 면접 id → { id, interviewId, startedAt, endedAt, startedBy, endedBy, audioBy(마이크를 맡은 면접위원의 사번 = 메인 면접위원),
   //   asked(사번 → 질문 id → { asked, askedAtSeq }), revealed(사번 → 추천해서 보이게 된 예상 꼬리 질문 id), adopted(사번 → [채택한 꼬리 질문]), utterances[], followUps[{ …, usedBy[사번] }] }
   //   물었음 · 채택한 꼬리 질문은 면접위원마다 따로다(2026-11-27 사용자 결정). 받아 적은 대화와 꼬리 질문 추천은 모두가 같이 본다
@@ -1012,9 +1013,9 @@ function expSync(by) {
 // ---- 신입 채용 시즌(2026-12-03 사용자 결정) ----
 // 목업은 시즌마다 신입 데이터를 따로 들고, 요청이 온 시즌의 것을 db 에 펼쳐서(activateSeason) 지금까지의 신입 코드를 그대로 쓴다.
 // 실제로는 모든 신입 표에 시즌 번호(recruitment_id)가 있고 요청의 시즌 번호로 거른다(DB 설계 3.40).
-const NG_SEASON_KEYS = ['newGradTables', 'newGradSchedule', 'ngGroupMeta', 'ngScheduleRev', 'ngRegenPlan', 'ngMyQuestions']
+const NG_SEASON_KEYS = ['newGradTables', 'newGradSchedule', 'ngGroupMeta', 'ngScheduleRev', 'ngRegenPlan', 'ngMyQuestions', 'ngAsked']
 const NG_SEASON_MAPS = ['questionJobs', 'frozenQuestions'] // 경력과 함께 쓰는 기록. NEW_GRAD: 로 시작하는 것만 시즌을 따라간다
-const freshSeasonData = () => ({ newGradTables: {}, newGradSchedule: {}, ngGroupMeta: new Map(), ngScheduleRev: 1, ngRegenPlan: null, ngMyQuestions: new Map(), maps: {} })
+const freshSeasonData = () => ({ newGradTables: {}, newGradSchedule: {}, ngGroupMeta: new Map(), ngScheduleRev: 1, ngRegenPlan: null, ngMyQuestions: new Map(), ngAsked: new Map(), maps: {} })
 /** 그 시즌의 데이터를 db 에 펼친다(앞의 시즌 것은 따로 넣어 둔다) */
 function activateSeason(id) {
   if (id == null || db.ngActive === id) return
@@ -1188,6 +1189,13 @@ function seedForInterviewer() {
 // 질문을 다시 만드는 이유(화면의 이름은 lib/labels.js 의 REGEN_REASON). 실제로는 고른 이유와 적은 글을 AI에게 함께 준다
 const NG_REGEN_REASONS = ['NOT_FIT', 'TOO_GENERAL', 'ALREADY_KNOWN', 'GO_DEEPER', 'TONE']
 const ngMyQuestionKey = (code, applicantNo, interviewType) => `${code}:${applicantNo}:${interviewType}:${me().employeeNo}`
+/** 내 물었음 표시(그 조 전체). 없으면 만든다 */
+const ngAskedOf = (type, code) => {
+  const k = `${type}:${code}:${me().employeeNo}`
+  if (!db.ngAsked.has(k)) db.ngAsked.set(k, {})
+  return db.ngAsked.get(k)
+}
+const ngAskedView = (type, code) => ({ items: Object.fromEntries(Object.entries(ngAskedOf(type, code)).map(([no, m]) => [no, Object.keys(m)]).filter(([, ks]) => ks.length)) })
 /** 조 면접에서 지원자 한 명의 사전 리포트와 질문. 내가 질문을 다시 만들었으면 그 질문과 기록(regen)을 준다 */
 function ngApplicantView(type, code, no) {
   const g = myGroup(type, code)
@@ -1217,7 +1225,8 @@ function ngApplicantView(type, code, no) {
       return {
         interviewType, interviewTypeName, agent, defaultPersona,
         note: '',
-        questions: sampleQuestions(a, Number(no.slice(-4)) + 7 + mine.round * 2, false, prepSetting(a)).map((q) => ({ ...q, text: rewrite ? rewrite(q.text) : q.text })),
+        // fixed: 고른 질문만 다시 만든 묶음(그때의 질문을 그대로 둔다)
+        questions: mine.fixed || sampleQuestions(a, Number(no.slice(-4)) + 7 + mine.round * 2, false, prepSetting(a)).map((q) => ({ ...q, text: rewrite ? rewrite(q.text) : q.text })),
         regen: { personaId: persona ? persona.id : null, personaName: persona ? persona.name : '', personaTone: persona ? persona.tone : null, reasons: mine.reasons, note: mine.note, at: mine.at, round: mine.round },
       }
     }),
@@ -2444,6 +2453,35 @@ const routes = [
     const it = view.interviews.find((x) => x.interviewType === kind)
     if (!it) throw new ApiError(400, 'INTERVIEW_TYPE_INVALID', '면접 종류를 골라 주세요.')
     if (!it.agent || !it.agent.enabled) throw new ApiError(409, 'REGEN_NO_AGENT', '질문을 만들 에이전트가 없습니다.')
+    // questionIds 를 주면 지금 보이는 질문 가운데 그 질문만 다시 만든다(지금 적용된 페르소나로). 보이는 질문이 아니면 409(API 명세 12.1)
+    const ids = Array.isArray(body.questionIds) ? body.questionIds.map(String) : []
+    if (ids.length) {
+      if (ids.some((k) => !it.questions.some((q) => String(q.id) === k))) throw new ApiError(409, 'QUESTION_CHANGED', '질문이 바뀌었습니다. 화면을 새로 읽어 주세요.')
+      await wait(1200)
+      const key = ngMyQuestionKey(g, no, kind)
+      const prev = db.ngMyQuestions.get(key)
+      const round = (prev?.round || 0) + 1
+      const a = db.agents.find((x) => x.track === 'NEW_GRAD' && x.applicantType === view.applicant.applicantType && x.interviewType === kind)
+      const shownTexts = new Set(it.questions.map((q) => q.text))
+      // 지금 보이는 질문과 글이 같은 것은 빼고 고른다(모두 같으면 그대로 쓴다)
+      const sample = sampleQuestions(a, Number(no.slice(-4)) + 31 + round * 3, false, prepSetting(a))
+      const pool = sample.some((q) => !shownTexts.has(q.text)) ? sample.filter((q) => !shownTexts.has(q.text)) : sample
+      if (!pool.length) throw new ApiError(502, 'REGEN_FAILED', '질문을 다시 만들지 못했습니다. 잠시 뒤에 다시 해 주세요.')
+      const persona = db.personas.find((p) => p.id === prev?.personaId && p.enabled) || null
+      const rewrite = (persona && PERSONA_REWRITE[persona.id]) || null
+      let n = 0
+      // 고른 질문만 견본의 다른 질문으로 바꾸고(새 id), 나머지는 그대로 둔다
+      const fixed = it.questions.map((q) => {
+        if (!ids.includes(String(q.id))) return { ...q, regenerated: false }
+        const s = pool[n++ % pool.length]
+        return { ...s, id: `${q.id}-p${round}`, order: q.order, text: rewrite ? rewrite(s.text) : s.text, regenerated: true }
+      })
+      db.ngMyQuestions.set(key, { personaId: prev?.personaId ?? null, reasons: prev?.reasons || [], note: prev?.note || '', at: new Date().toISOString(), round, fixed })
+      // 다시 만든 질문에 한 내 물었음 표시만 지운다(그대로 둔 질문의 표시는 남는다)
+      const m = ngAskedOf(type, g)[no] || {}
+      Object.keys(m).forEach((x) => ids.some((k) => x === k || x.startsWith(`${k}#`)) && delete m[x])
+      return ngApplicantView(type, g, no)
+    }
     const personaId = body.personaId == null ? null : String(body.personaId)
     if (personaId != null && !db.personas.some((p) => p.id === personaId && p.enabled)) throw new ApiError(400, 'PERSONA_NOT_AVAILABLE', '쓸 수 없는 페르소나입니다.')
     const reasons = (Array.isArray(body.reasons) ? body.reasons : []).filter((k) => NG_REGEN_REASONS.includes(k))
@@ -2451,6 +2489,7 @@ const routes = [
     await wait(1200) // AI가 다시 만드는 시간 흉내
     const key = ngMyQuestionKey(g, no, kind)
     db.ngMyQuestions.set(key, { personaId, reasons, note, at: new Date().toISOString(), round: (db.ngMyQuestions.get(key)?.round || 0) + 1 })
+    delete ngAskedOf(type, g)[no] // 앞에 보이던 질문에 한 내 물었음 표시를 지운다
     return ngApplicantView(type, g, no)
   }],
   // 다시 만든 것을 버리고 처음 질문으로 돌아간다
@@ -2459,7 +2498,33 @@ const routes = [
     ngApplicantView(type, g, no)
     if (myGroup(type, g).locked) throw new ApiError(409, 'GROUP_CLOSED', '면접일이 지난 조에서는 질문을 바꿀 수 없습니다.')
     db.ngMyQuestions.delete(ngMyQuestionKey(g, no, body.interviewType))
+    delete ngAskedOf(type, g)[no]
     return ngApplicantView(type, g, no)
+  }],
+  // 신입 조 면접의 내 물었음 표시(API 명세 12.1) → { items: { 접수번호: ["질문 id", "질문 id#꼬리 순번"] } }
+  ['GET', '/me/new-grad/groups/:type/:code/asked', ([type, code]) => {
+    const g = decodeURIComponent(code)
+    myGroup(type, g)
+    return ngAskedView(type, g)
+  }],
+  // 표시 하나를 켜고 끈다. body: { interviewType, questionId, followUp(꼬리 질문이면 0부터의 순번, 아니면 null), asked }
+  // 꼬리 질문을 켜면 위 질문도 켜고, 위 질문을 끄면 그 꼬리 질문도 끈다. 답은 그 조의 내 표시 전체
+  ['PUT', '/me/new-grad/groups/:type/:code/applicants/:no/asked', ([type, code, no], { body }) => {
+    const g = decodeURIComponent(code)
+    const view = ngApplicantView(type, g, no)
+    if (body?.interviewType && body.interviewType !== type) throw new ApiError(400, 'INTERVIEW_TYPE_INVALID', '면접 종류를 골라 주세요.')
+    const q = view.interviews.find((x) => x.interviewType === type)?.questions.find((x) => String(x.id) === String(body?.questionId))
+    const fi = body?.followUp == null ? null : Number(body.followUp)
+    if (!q || (fi != null && !(fi >= 0 && fi < q.followUps.length))) throw new ApiError(409, 'QUESTION_CHANGED', '질문이 바뀌었습니다. 화면을 새로 읽어 주세요.')
+    const m = (ngAskedOf(type, g)[no] ||= {})
+    if (fi == null) {
+      if (body.asked) m[q.id] = true
+      else Object.keys(m).forEach((x) => (x === String(q.id) || x.startsWith(`${q.id}#`)) && delete m[x])
+    } else if (body.asked) {
+      m[q.id] = true
+      m[`${q.id}#${fi}`] = true
+    } else delete m[`${q.id}#${fi}`]
+    return ngAskedView(type, g)
   }],
   // 경력: 내가 면접위원인 면접(시각 순). 끝난 면접에는 AI 리포트 작업의 상태가 붙는다
   ['GET', '/me/experienced/interviews', () => {
@@ -2553,7 +2618,9 @@ const routes = [
   // 추천은 모두가 같이 본다. used(채택했는가)는 면접위원마다 다르다
   ['GET', '/rooms/:id/follow-ups', ([id]) => ({ items: expRoomById(id).room.followUps.map(({ usedBy, ...f }) => ({ ...f, used: (usedBy || []).includes(me().employeeNo) })) })],
   // 추천된 꼬리 질문을 채택한다(누른 면접위원의 목록에만): 미리 만든 예상 꼬리 질문이면 그 질문을 보이게 하고, 답변에서 만든 것이면 질문 목록에 새로 올린다
-  ['POST', '/follow-ups/:id/use', ([id]) => {
+  // 보내는 값(선택) { method: CLICK | SPOKEN }(API 명세 9.7). 없으면 CLICK, 다른 값이면 400
+  ['POST', '/follow-ups/:id/use', ([id], { body }) => {
+    if (!['CLICK', 'SPOKEN'].includes(body?.method ?? 'CLICK')) throw new ApiError(400, 'VALIDATION_FAILED', '채택 방법(CLICK · SPOKEN)을 확인해 주세요.')
     for (const room of db.expRooms.values()) {
       const fu = room.followUps.find((x) => String(x.id) === String(id))
       if (!fu) continue

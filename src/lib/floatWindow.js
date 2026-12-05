@@ -120,3 +120,17 @@ function openTallPopup(width) {
   }
   return win
 }
+
+// ---- 다른 화면에서 띄운 창을 넘겨받기(2026-12-03 사용자 지시: 조 준비의 "조 면접 입장"을 누르면 고른 방식으로 질문 창을 띄운다) ----
+// 브라우저는 사용자가 누른 그 자리에서 띄운 창만 허락한다. 그래서 조 준비가 누른 자리에서 창을 띄워 여기에 맡기고,
+// 조 면접 화면이 열리면서 받아 간다(handFloat → takeFloat). 받아 가지 않으면 창은 비어 있으니 맡긴 쪽이 닫는다.
+let handed = null
+export function handFloat(f) {
+  handed?.win.close()
+  handed = f
+}
+export function takeFloat() {
+  const f = handed
+  handed = null
+  return f
+}

@@ -32,7 +32,7 @@ features/room/use-microphone.js ── public/audio/pcm16-worklet.js (16kHz PCM1
 | 관리자 | 에이전트 관리 | `features/agent/` | 유형과 면접 종류(`AgentListPage.vue`) → 면접 종류 하나(`AgentDetailPage.vue`: 질문 준비, 꼬리 질문 추천, 리포트 작성) |
 | 관리자 | 페르소나 | `features/personas/` | `PersonaPage.vue`(목록), `PersonaDialog.vue`(추가 · 수정, 배지 색), `PersonaCompare.vue`(테스트), `persona-examples.js`(견본 틀 · 예시 질문) |
 | 관리자 | 시스템 관리 | `features/admin/` | 탭 넷: 사용자와 권한, AI 모델, 시스템 상태, 질문 은행 |
-| 면접위원 | 신입 | `features/interviewer/` | 내 조(`NewGradPage.vue`) → 조 면접(`GroupRoomPage.vue`) |
+| 면접위원 | 신입 | `features/interviewer/` | 내 조(`NewGradPage.vue`) → 조 준비(`GroupPrepPage.vue`. 질문 다시 만들기) → 조 면접(`GroupRoomPage.vue`. 물었음 표시 · 질문 창). 조 읽기는 `useNewGradGroup.js`. 물었음 표시는 서버에 둔다(면접위원마다 따로) |
 | 면접위원 | 경력 | `features/interviewer/`, `features/room/` | 내 면접(`ExperiencedPage.vue`) → 면접 전(`PrepPage.vue`) → 면접 방(`room/RoomPage.vue`) → 면접 후(`ReviewPage.vue`) |
 
 - 탭이 있는 화면은 탭을 주소의 `?tab=`에 남긴다.
@@ -49,7 +49,7 @@ features/room/use-microphone.js ── public/audio/pcm16-worklet.js (16kHz PCM1
 
 - 평가는 점수 · 등급 · 제출 없이 **리포트 항목마다 글로만** 적는다(2026-12-05. API 명세 12.2 의 `myEvaluation`. 2026-11-25 회의에서 뺐던 평가 기능을 새 목업 · 새 DB 구상에서 이 모양으로 되살렸다). 적은 사람만 본다.
 - 면접 방을 실시간으로 쓰는지는 신입 · 경력이 아니라 그 면접의 에이전트(면접 AI 사용 여부)로 정한다([realtime-room.md](realtime-room.md)).
-- 신입은 면접 한 건이 아니라 조 단위다. 조 면접 화면(`GroupRoomPage.vue`)에서 지원자를 순번대로 넘기며 사전 리포트와 질문을 본다. 녹음과 실시간 꼬리 질문은 쓰지 않는다.
+- 신입은 면접 한 건이 아니라 조 단위다. 면접 전에는 조 준비 화면(`GroupPrepPage.vue`), 면접 중에는 조 면접 화면(`GroupRoomPage.vue`)에서 지원자를 순번대로 넘기며 사전 리포트와 질문을 본다(2026-12-05 둘로 나눔). 녹음과 실시간 꼬리 질문은 쓰지 않는다.
 
 ## AI 작업을 기다리는 방식
 

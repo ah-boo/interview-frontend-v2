@@ -155,14 +155,14 @@ export function useRoom(interviewId) {
     if (asked) send({ type: 'question.asked', questionId: q.id })
     await interviewApi.patchQuestion(q.id, { asked })
   }
-  /** 추천된 꼬리 질문을 질문 목록에 올린다 */
-  async function adoptFollowUp(item) {
+  /** 추천된 꼬리 질문을 질문 목록에 올린다. method: CLICK(눌러서 · 숫자 키) | SPOKEN(말로 물어 저절로). 서버에 채택 방법을 함께 보낸다(API 명세 9.7) */
+  async function adoptFollowUp(item, method = 'CLICK') {
     if (item.used) return
     item.used = true
     let q = null
     try {
       const saved = (await roomApi.followUps(room.value.id)).items.find((f) => String(f.clientId ?? f.id) === String(item.id))
-      if (saved) q = await roomApi.useFollowUp(saved.id)
+      if (saved) q = await roomApi.useFollowUp(saved.id, method)
     } catch {
       q = null
     }
@@ -187,7 +187,7 @@ export function useRoom(interviewId) {
     const item = state.followUps.flatMap((g) => g.items).find((f) => String(f.id) === String(e.id))
     if (!item || !audioOwner.value) return
     try {
-      const q = (await adoptFollowUp(item)) || state.questions.find((x) => x.text === item.text)
+      const q = (await adoptFollowUp(item, 'SPOKEN')) || state.questions.find((x) => x.text === item.text)
       if (q && !q.asked) await toggleAsked(q)
     } catch {
       /* 자동 채택이 실패해도 면접은 계속된다. 면접위원이 눌러서 올릴 수 있다 */

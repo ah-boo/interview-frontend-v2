@@ -26,7 +26,7 @@ const allNav = [
   { to: { name: 'agent' }, label: '에이전트 관리', icon: Bot, match: ['agent', 'agent-detail'], admin: true },
   { to: { name: 'personas' }, label: '페르소나', icon: Drama, match: ['personas'], admin: true },
   { to: { name: 'admin' }, label: '시스템 관리', icon: LayoutGrid, match: ['admin'], admin: true },
-  { to: { name: 'iv-newgrad' }, label: '신입', icon: GraduationCap, match: ['iv-newgrad', 'group-room'], interviewer: true },
+  { to: { name: 'iv-newgrad' }, label: '신입', icon: GraduationCap, match: ['iv-newgrad', 'group-prep', 'group-room'], interviewer: true },
   { to: { name: 'iv-experienced' }, label: '경력', icon: Briefcase, match: ['iv-experienced', 'prep', 'room', 'review'], interviewer: true },
 ]
 // 면접위원의 권한 만료일(로그인할 때 받은 값). 관리자는 없다
