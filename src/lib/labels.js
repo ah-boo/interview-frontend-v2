@@ -199,3 +199,27 @@ export const QUESTION_LENGTH = {
   MEDIUM: { label: '보통', short: '보통' },
   LONG: { label: '자세히 (배경 설명 포함)', short: '자세히' },
 }
+
+// 질문 유형의 질문 대상(API 명세 7절. 2026-12-05)
+export const QUESTION_TARGET = {
+  RULE: { label: '조건에 해당하는 지원자' },
+  ALL: { label: '모든 지원자' },
+}
+// 판단이 애매할 때(지원자 정보가 비어 있거나 기준에 걸칠 때) AI가 할 일
+export const RULE_UNSURE = {
+  SKIP: { label: '질문 만들지 않음' },
+  ASK: { label: '질문 만들기' },
+}
+// 질문 준비 목록에서 질문 유형 이름 옆에 붙는 상태(화면이 대상 조건 글을 검사해 정한다. features/agent/rule-text.js 의 ruleStatus)
+export const RULE_STATUS = {
+  ALL: { label: '모든 지원자', tone: 'brand' },
+  FIX: { label: '수정 필요', tone: 'bad' },
+  ASK: { label: '기준 확인 필요', tone: 'warn' },
+  UNTESTED: { label: '테스트 안 함', tone: 'idle' },
+}
+// 실제 지원자로 테스트한 결과
+export const RULE_TEST = {
+  HIT: { label: '해당', tone: 'ok' },
+  MISS: { label: '해당 없음', tone: 'idle' },
+  UNKNOWN: { label: '판단 불가', tone: 'warn' },
+}

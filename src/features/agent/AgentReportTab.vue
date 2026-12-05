@@ -3,7 +3,8 @@
 // [디자인 시안 2026-11-29] 카드를 선과 여백으로 나눈 구역으로 바꾸고, 작성 지침을 읽기 편한 줄 길이(720px)와 넉넉한 칸으로 넓혔다. 고른 "정리할 내용"은 테두리 색으로도 보인다. 동작과 데이터는 그대로다.
 // 기존 목업의 리포트 작성 탭을 같은 모양으로 옮겼다. 바꾼 것(2026-11-26 사용자 결정):
 //  - "평가 항목" → "리포트 항목". 4차 미팅에서 시스템 안의 평가 기능을 뺐으므로 평가 양식 · AI 참고 평가에 쓰인다는 설명을 없앴다.
-//    리포트 항목은 AI 리포트를 나눠 정리하는 기준으로만 쓴다.
+//    리포트 항목은 AI 리포트를 나눠 정리하는 기준이다.
+// 2026-12-03 사용자 결정: 리포트 항목에 글로벌인재포털의 평가 항목을 넣는다. 경력 면접위원은 면접 후 화면에서 이 항목마다 평가를 적는다(interviewer/ReviewPage.vue).
 //  - 면접 AI 사용 여부가 N이면 이 탭이 숨겨진다(AI 리포트를 만들지 않는다. 2026-11-27).
 //  - 면접자 · 면접관 → 지원자 · 면접위원
 // 2026-11-29 사용자 지시: 저장하지 않은 값이 있을 때 탭을 바꾸거나 나가거나 설정을 가져오려 하면 먼저 묻는다(lib/unsaved.js). 읽지 못했으면 뼈대 대신 "다시 읽기"를 보여 준다.
@@ -23,7 +24,7 @@ const props = defineProps({ agent: { type: Object, default: null } })
 const emit = defineEmits(['changed'])
 
 const ui = useUi()
-const form = ref(null) // { items[{ name, description }], include{ good, bad, quote, unknown }, prompt, updatedAt, updatedBy }
+const form = ref(null) // { items[{ id(리포트 항목 id. 새로 더한 항목은 없음. 2026-12-04), name, description }], include{ good, bad, quote, unknown }, prompt, updatedAt, updatedBy }
 const saved = ref('')
 const busy = ref(false)
 const failed = ref(false) // 리포트 기준을 읽지 못했다
@@ -107,7 +108,7 @@ async function copyFrom(other) {
     <section v-if="failed && !form" class="card"><LoadFailed title="리포트 기준을 불러오지 못했습니다" @retry="load" /></section>
     <div v-else-if="!form" class="space-y-2"><div v-for="n in 3" :key="n" class="h-14 animate-pulse rounded-md bg-sunken" /></div>
     <template v-else>
-      <p class="text-[0.86rem] text-sub">리포트 항목은 AI 리포트를 나눠 정리하는 기준입니다. 리포트에는 점수를 넣지 않고, 리포트 항목마다 잘 드러난 부분과 미흡했던 부분을 정리합니다.</p>
+      <p class="text-[0.86rem] text-sub">리포트 항목은 AI 리포트를 나눠 정리하는 기준이고, 경력 면접위원이 면접 후에 평가를 적는 항목입니다. 글로벌인재포털의 평가 항목과 같게 적어 주세요. 리포트에는 점수를 넣지 않고, 리포트 항목마다 잘 드러난 부분과 미흡했던 부분을 정리합니다.</p>
       <div class="grid items-start gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div class="min-w-0 space-y-7">
           <section>
@@ -119,8 +120,8 @@ async function copyFrom(other) {
               <li v-for="(x, i) in form.items" :key="i" class="flex items-start gap-3 border-b border-line py-2.5">
                 <span class="mt-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sunken text-[0.86rem] font-semibold tabular-nums text-sub">{{ i + 1 }}</span>
                 <div class="flex min-w-0 flex-1 flex-wrap gap-2">
-                  <div class="w-60"><input v-model="x.name" class="input" autocomplete="off" :aria-label="`리포트 항목 ${i + 1} 이름`" placeholder="리포트 항목 이름" /></div>
-                  <div class="min-w-0 flex-1"><input v-model="x.description" class="input" autocomplete="off" :aria-label="`리포트 항목 ${i + 1} 기준`" placeholder="기준 (예: 직무 지식과 경험을 구체적 사례로 설명하는가)" /></div>
+                  <div class="w-60"><input v-model="x.name" class="input" maxlength="100" autocomplete="off" :aria-label="`리포트 항목 ${i + 1} 이름`" placeholder="리포트 항목 이름" /></div>
+                  <div class="min-w-0 flex-1"><input v-model="x.description" class="input" maxlength="500" autocomplete="off" :aria-label="`리포트 항목 ${i + 1} 기준`" placeholder="기준 (예: 직무 지식과 경험을 구체적 사례로 설명하는가)" /></div>
                 </div>
                 <button type="button" class="btn btn-ghost btn-icon btn-sm mt-0.5" title="이 리포트 항목 빼기" :aria-label="`리포트 항목 ${i + 1} 빼기`" :disabled="form.items.length <= 1" @click="form.items.splice(i, 1)"><Trash2 :size="15" /></button>
               </li>

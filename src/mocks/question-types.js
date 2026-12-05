@@ -1,18 +1,48 @@
 // 에이전트의 질문 유형 견본(2026-11-26 사용자 요청: 에이전트마다 6개 이상, 전문가가 쓴 것처럼. 신입을 먼저, 이어서 경력).
 // 에이전트 = 구분 · 유형 · 면접 종류. 14개 에이전트에 각각 다른 묶음을 넣는다(파일 맨 아래 SETS).
 // 대상 조건의 source · fields 는 지원자 DB 구조의 키다. 신입은 docs/schema-newgrad-applicant.sql, 경력은 docs/schema-experienced-applicant.sql
-// (목록은 features/agent/applicant-sources.js).
+// (목록은 mocks/applicant-sources.js. 2026-12-04 화면에서 가짜 서버로 옮겼다). 견본을 글로 바꿀 때 화면 이름을 그 목록에서 가져온다(실제로는 서버가 견본을 글로 갖고 있다).
 // 쓰는 원칙:
 //  - 질문 생성 기준은 "무엇을 확인하는가"와 "어떻게 묻는가"를 함께 적는다. 경험을 묻는 질문은 상황 → 과제 → 행동 → 결과 순서로, '우리'가 아니라 '본인'이 한 일을 가려낸다.
 //  - 질문 예시는 지원자가 적은 내용에서 출발하는 첫 질문과, 사실을 좁혀 가는 다음 질문을 함께 둔다.
 //  - 대체 질문은 지원자 정보가 없어도 물을 수 있는 일반 질문이다.
 //  - 금지 질문은 그 질문 유형에서 넘기 쉬운 선(차별 · 사생활 · 평판 비교)을 적는다.
 
+import { fieldName, sourceName } from './applicant-sources.js'
+
 const cond = (source, fields, condition) => ({ source, fields, condition })
-const q = (name, description, criteria, conditions, examples, fallback, extra = {}) => ({
-  name, description, criteria, conditionMode: extra.mode || 'AND', conditions,
-  examples: examples.join('\n'), fallback, ban: extra.ban || '', enabled: extra.enabled !== false,
-})
+
+// 2026-12-02 대상 조건을 글 한 덩이로 적는 방식으로 바꿨다(features/agent/rule-text.js). 견본은 처음 쓴 조건(지원자 정보 · 항목 · 조건 글)을 그대로 두고 여기서 글로 바꾼다:
+//  - 조건 글에 항목 이름이 나오면 처음 나온 곳을 「지원자 정보.항목」으로 바꾼다. 나오지 않은 항목은 끝에 "(함께 볼 항목: …)"으로 붙인다(하나도 나오지 않으면 "(볼 항목: …)").
+//  - 조건이 여럿이면 모두 만족(AND)은 " 그리고 ", 하나라도 만족(OR)은 " 또는 "으로 잇는다.
+//  - 견본은 테스트를 마친 것으로 둔다(testedRule = rule). 판단이 애매하면 질문을 만들지 않는다(SKIP).
+const token = (L, c) => `「${L}.${c}」`
+function ruleOf(conditions, mode) {
+  const parts = conditions.map(({ source, fields, condition }) => {
+    const L = sourceName(source)
+    const names = fields.map((k) => fieldName(source, k))
+    const marks = []
+    let text = condition
+    ;[...names].sort((a, b) => b.length - a.length).forEach((n) => {
+      const i = text.indexOf(n)
+      if (i < 0) return
+      marks.push(n)
+      text = text.slice(0, i) + `⟦${marks.length - 1}⟧` + text.slice(i + n.length)
+    })
+    text = text.replace(/⟦(\d+)⟧/g, (_, k) => token(L, marks[Number(k)]))
+    const rest = names.filter((n) => !marks.includes(n)).map((n) => token(L, n))
+    if (!marks.length) return `${text} (볼 항목: ${rest.join(', ')})`
+    return rest.length ? `${text} (함께 볼 항목: ${rest.join(', ')})` : text
+  })
+  return parts.join(mode === 'OR' ? ' 또는 ' : ' 그리고 ')
+}
+const q = (name, description, criteria, conditions, examples, fallback, extra = {}) => {
+  const rule = ruleOf(conditions, extra.mode || 'AND')
+  return {
+    name, description, criteria, target: 'RULE', rule, unsure: 'SKIP', testedRule: rule,
+    examples: examples.join('\n'), fallback, ban: extra.ban || '', enabled: extra.enabled !== false,
+  }
+}
 
 // ---------- 인성 면접에서 같이 쓰는 질문 유형 ----------
 const P = {

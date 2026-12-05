@@ -133,14 +133,14 @@ async function copyFrom(other) {
               </div>
               <div class="flex items-start justify-between gap-3">
                 <div>
-                  <p class="label">면접에 고른 페르소나의 말투 반영</p>
+                  <p class="label">페르소나 지침 반영</p>
                   <p class="mt-1 text-[0.82rem] leading-snug text-faint">질문을 만들 때 고른 페르소나의 말투와 방식을 꼬리 질문에도 따릅니다.</p>
                 </div>
-                <ToggleSwitch v-model="form.usePersonaTone" label="페르소나의 말투 반영" />
+                <ToggleSwitch v-model="form.usePersonaTone" label="페르소나 지침 반영" />
               </div>
               <div>
                 <label class="label mb-1 block" for="fu-ban">금지 질문 (면접 중)<span class="ml-1 font-normal text-faint">(선택)</span></label>
-                <textarea id="fu-ban" v-model="form.ban" class="input" rows="3" placeholder="예: 전 직장의 영업 비밀에 해당하는 내용은 묻지 않는다" />
+                <textarea id="fu-ban" v-model="form.ban" class="input" rows="3" maxlength="1000" placeholder="예: 전 직장의 영업 비밀에 해당하는 내용은 묻지 않는다" />
                 <p class="mt-1 text-[0.82rem] leading-snug text-faint">면접 중 실시간 꼬리 질문에만 적용됩니다. 미리 만드는 질문의 금지 질문은 질문 준비 탭에서 정합니다.</p>
               </div>
             </div>

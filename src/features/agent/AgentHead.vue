@@ -13,7 +13,7 @@ import ToggleSwitch from '@/components/ToggleSwitch.vue'
 import TrackBadge from '@/components/TrackBadge.vue'
 import { agentApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
-import { APPLICANT_TYPE, TRACK, kindName, labelOf } from '@/lib/labels.js'
+import { APPLICANT_TYPE, kindName, labelOf } from '@/lib/labels.js'
 
 const props = defineProps({ agent: { type: Object, default: null }, tab: { type: String, required: true }, unsaved: { type: Object, default: null } })
 const emit = defineEmits(['changed'])
@@ -113,10 +113,8 @@ async function remove() {
 <template>
   <div class="space-y-3">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <div class="flex min-w-0 items-center gap-1 text-[0.88rem] text-sub">
-        <button class="btn btn-ghost btn-sm -ml-2" @click="back"><ArrowLeft :size="16" />{{ agent ? typeName : '에이전트 관리' }}</button>
-        <span v-if="agent" class="truncate text-faint">에이전트 관리 › {{ labelOf(TRACK, agent.track) }} › {{ typeName }}</span>
-      </div>
+      <!-- 2026-12-03 디자인 점검: 돌아가기 옆의 경로("에이전트 관리 › 신입 › 공채")를 빼고, 다른 화면처럼 돌아가기 글 하나만 둔다(돌아가면 그 유형이 골라져 있다) -->
+      <button type="button" class="flex items-center gap-1.5 text-[0.9rem] font-semibold text-sub hover:text-ink" @click="back"><ArrowLeft :size="16" />에이전트 관리</button>
       <span v-if="agent" :title="deleteBlock">
         <button type="button" class="btn btn-ghost btn-sm text-bad disabled:text-faint" :disabled="!!deleteBlock || !!busy" @click="confirmDelete = true"><Trash2 :size="15" />면접 종류 지우기</button>
       </span>
@@ -148,6 +146,8 @@ async function remove() {
             <span class="font-semibold">사용 여부</span>
             <span :class="agent.enabled ? 'text-sub' : 'text-warn'">{{ agent.enabled ? '이 면접 종류의 질문을 만듭니다' : '질문을 만들지 않습니다' }}</span>
           </div>
+          <!-- 2026-12-03 디자인 점검: 아래 탭의 내용은 '저장'을 눌러야 저장되므로, 이 두 스위치는 누르는 즉시 저장된다는 것을 적어 둔다 -->
+          <span class="ml-5 text-[0.82rem] text-faint">두 스위치는 누르면 바로 저장됩니다</span>
           <!-- 경력: 면접 일정과 잇는 면접 종류 코드(채용 시스템 값). 신입은 시스템이 정해 화면에 내지 않는다 -->
           <div v-if="agent.track === 'EXPERIENCED'" class="flex items-center gap-2">
             <span class="font-semibold">면접 종류 코드</span>
@@ -162,7 +162,9 @@ async function remove() {
             </template>
           </div>
         </div>
-        <nav class="mt-2 flex border-b border-line" aria-label="에이전트 하위 메뉴">
+        <!-- 탭이 하나뿐이면(면접 AI 사용 여부 N: 질문 준비만) 탭 줄을 그리지 않고 구분선만 둔다(2026-12-03 디자인 점검) -->
+        <div v-if="tabs.length < 2" class="mt-3 border-b border-line" />
+        <nav v-else class="mt-2 flex border-b border-line" aria-label="에이전트 하위 메뉴">
           <button v-for="t in tabs" :key="t.key" type="button" class="tab" :class="{ 'tab-on': tab === t.key }" :aria-current="tab === t.key ? 'page' : undefined" :disabled="!agent" @click="go(t.key)">
             <component :is="t.icon" :size="15" />{{ t.label }}
           </button>

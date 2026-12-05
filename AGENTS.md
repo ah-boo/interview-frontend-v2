@@ -29,7 +29,7 @@ DSInterview(면접 지원 서비스)의 화면(면접관·관리자용). 세 레
 src/
   api/http.js        fetch 한 곳(토큰, 401 처리, 가짜 서버 전환). 화면에서 호출에 직접 쓰지 않는다(`isMock`만 가져다 쓴다)
   api/index.js       엔드포인트 함수(경로 문자열은 여기에만). 기능별 묶음: authApi, agentApi, experiencedApi, newGradApi, personaApi, adminApi, modelApi, myApi, systemApi, interviewApi, roomApi 등
-  mocks/             가짜 백엔드(server.js), 가짜 Agent 소켓(socket.js), 견본 데이터(data.js, newgrad.js, experienced.js, question-types.js)
+  mocks/             가짜 백엔드(server.js), 가짜 Agent 소켓(socket.js), 견본 데이터(data.js, newgrad.js, experienced.js, question-types.js, applicant-sources.js: 대상 조건에서 고르는 지원자 정보와 항목)
   stores/            pinia: auth(로그인한 사람, 처음 화면), ui(테마, 알림)
   lib/               labels.js(열거형→한국어·색), format.js(날짜·시각), poll.js(기다리며 다시 읽기), question-check.js(지원자 · 질문 탭의 질문 확인. 신입 · 경력이 같이 쓴다),
                      unsaved.js(저장하지 않은 변경 지키기), floatWindow.js(질문 창), xlsx-lite.js(엑셀 파일 만들기)
@@ -44,7 +44,7 @@ src/
                      일정의 세 보기(목록은 ScheduleTab, 카드 ScheduleCards · ScheduleCardsFolded, 현황판 ScheduleBoard), legacy/(견주어 보려고 둔 이전 화면)
     experienced/     관리자 > 경력. ExperiencedPage(탭 셋) → ApplicantsTab(지원자 · 질문), ScheduleTab(면접 일정), ReportTab(면접 평가) · ReportDialog
     agent/           관리자 > 에이전트 관리. AgentListPage(유형과 면접 종류) → AgentDetailPage(탭 셋: AgentPrepTab, AgentFollowUpTab, AgentReportTab), AgentHead,
-                     QuestionTypeDialog, AgentKindDialog, CopySettingsCard
+                     QuestionTypeDialog(대상 조건 글 · 실제 지원자로 테스트), QuestionTypeAddDialog(새로 만들기 · 다른 면접 종류에서 가져오기), rule-text.js(대상 조건 글 검사), AgentKindDialog, CopySettingsCard
     personas/        관리자 > 페르소나. PersonaPage(목록) · PersonaDialog(추가 · 수정) · PersonaCompare(테스트) · persona-examples.js
     admin/           관리자 > 시스템 관리. AdminPage(탭 넷) → UsersTab, ModelsTab, SystemStatusTab, QuestionBankTab
     interviewer/     면접위원. NewGradPage(내 조) → GroupRoomPage(조 면접). ExperiencedPage(내 면접) → PrepPage(면접 전) → ReviewPage(면접 후).

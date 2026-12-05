@@ -85,9 +85,11 @@ const AGENT_TYPES = [
   ['NEW_GRAD', 'OPEN'], ['NEW_GRAD', 'INTERN'], ['NEW_GRAD', 'SCHOLARSHIP'],
   ['EXPERIENCED', 'PHD'], ['EXPERIENCED', 'CAREER'], ['EXPERIENCED', 'CAREER_PHD'], ['EXPERIENCED', 'CAREER_MASTER'],
 ]
+// 에이전트 ID: AGT + 날짜 8자리 + 번호 8자리(API 명세 7절. 2026-12-05 새 DB 구상)
+export const agentId = (n) => `AGT20261204${String(n).padStart(8, '0')}`
 export const agents = AGENT_TYPES.flatMap(([track, applicantType], i) =>
   ['PERSONALITY', 'JOB'].map((interviewType, j) => ({
-    id: i * 2 + j + 1, track, applicantType, interviewType, name: interviewType === 'PERSONALITY' ? '인성 면접' : '직무 면접', order: j + 1,
+    id: agentId(i * 2 + j + 1), track, applicantType, interviewType, name: interviewType === 'PERSONALITY' ? '인성 면접' : '직무 면접', order: j + 1,
     // 2026-11-26 사용자 결정: 면접 AI 사용 여부는 신입 N · 경력 Y, 사용 여부는 모두 Y
     liveEnabled: track === 'EXPERIENCED', enabled: true, everUsed: true,
   })),
@@ -101,10 +103,19 @@ export const followUpDefault = (agent) => ({
   ban: agent.track === 'EXPERIENCED' ? '전 직장의 영업 비밀에 해당하는 내용은 묻지 않는다.' : '',
 })
 
-/** 리포트 작성의 기본값. 리포트 항목은 면접 종류와 구분에 따라 다르다 */
+/**
+ * 리포트 작성의 기본값. 리포트 항목은 면접 종류와 구분에 따라 다르다.
+ * 2026-12-03 사용자 결정: 리포트 항목에 글로벌인재포털의 평가 항목을 넣는다. 경력 면접위원은 면접 후 화면에서 이 항목마다 평가를 적는다.
+ * 견본은 경력 직무 면접만 사용자가 알려 준 항목(Job Description · 보유역량 FIT)이다. 경력 인성 면접의 글로벌인재포털 항목은 아직 받지 못해 예전 견본 그대로다.
+ */
 export function reportDefault(agent) {
   const exp = agent.track === 'EXPERIENCED'
-  const items = agent.interviewType === 'JOB'
+  const items = agent.interviewType === 'JOB' && exp
+    ? [
+        { name: 'Job Description', description: '공고의 직무 내용과 지원자의 경력 · 경험이 맞는가' },
+        { name: '보유역량 FIT', description: '업무 경험/성과, 전문지식' },
+      ]
+    : agent.interviewType === 'JOB'
     ? [
         { name: '직무 역량', description: '직무 지식과 경험을 구체적 사례로 설명하는가' },
         { name: '문제 해결', description: '문제의 원인을 파악하고 해결한 과정이 논리적인가' },
@@ -219,12 +230,12 @@ export const aiModelRoles = [
 // 원본의 interviewType 과 경력 표시(_exp)는 에이전트가 대신한다: 1 신입 · 공채 · 인성, 2 신입 · 공채 · 직무, 10 경력 · 기업경력 · 직무.
 // 면접 중에 AI가 알아보는 질문이라 면접 AI 사용 여부가 Y인 경력 에이전트에만 둔다(2026-11-27 전체 점검: 신입 에이전트에 있던 견본을 옮김)
 export const questionBank = [
-  { id: 31, jobCode: 'SW', agentId: 10, category: 'CS기초', text: '프로세스와 스레드의 차이를 설명해 주세요.' },
-  { id: 32, jobCode: 'SW', agentId: 10, category: 'CS기초', text: '교착 상태가 생기는 조건과 해결 방법은 무엇인가요?' },
-  { id: 33, jobCode: 'SW', agentId: 10, category: '설계', text: '메모리가 제한된 환경에서 자료구조를 어떻게 고르나요?' },
-  { id: 34, jobCode: 'AI', agentId: 8, category: 'ML기초', text: '과적합을 줄이는 방법을 세 가지 이상 말해 주세요.' },
-  { id: 35, jobCode: 'AI', agentId: 8, category: 'ML기초', text: '편향과 분산의 관계를 설명해 주세요.' },
-  { id: 36, jobCode: 'HW', agentId: 10, category: '회로', text: '셋업 타임과 홀드 타임 위반은 각각 어떻게 해결하나요?' },
-  { id: 37, jobCode: 'SW', agentId: 9, category: '협업', text: '팀원과 의견이 달랐을 때 어떻게 조율했나요?' },
-  { id: 38, jobCode: 'SW', agentId: 10, category: '설계', text: '트래픽이 열 배가 되면 지금 구조에서 무엇이 먼저 무너지나요?' },
+  { id: 31, jobCode: 'SW', agentId: agentId(10), category: 'CS기초', text: '프로세스와 스레드의 차이를 설명해 주세요.' },
+  { id: 32, jobCode: 'SW', agentId: agentId(10), category: 'CS기초', text: '교착 상태가 생기는 조건과 해결 방법은 무엇인가요?' },
+  { id: 33, jobCode: 'SW', agentId: agentId(10), category: '설계', text: '메모리가 제한된 환경에서 자료구조를 어떻게 고르나요?' },
+  { id: 34, jobCode: 'AI', agentId: agentId(8), category: 'ML기초', text: '과적합을 줄이는 방법을 세 가지 이상 말해 주세요.' },
+  { id: 35, jobCode: 'AI', agentId: agentId(8), category: 'ML기초', text: '편향과 분산의 관계를 설명해 주세요.' },
+  { id: 36, jobCode: 'HW', agentId: agentId(10), category: '회로', text: '셋업 타임과 홀드 타임 위반은 각각 어떻게 해결하나요?' },
+  { id: 37, jobCode: 'SW', agentId: agentId(9), category: '협업', text: '팀원과 의견이 달랐을 때 어떻게 조율했나요?' },
+  { id: 38, jobCode: 'SW', agentId: agentId(10), category: '설계', text: '트래픽이 열 배가 되면 지금 구조에서 무엇이 먼저 무너지나요?' },
 ]
