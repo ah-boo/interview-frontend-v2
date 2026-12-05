@@ -20,10 +20,12 @@ import StatusBadge from '@/components/StatusBadge.vue'
 import { seasonApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
 import { md, mdhm } from '@/lib/format.js'
-import { APPLICANT_TYPE, SEASON_STATUS, labelOf } from '@/lib/labels.js'
+import { SEASON_STATUS } from '@/lib/labels.js'
+import { useNewGradTypes } from './useNewGradTypes.js'
 
 const ui = useUi()
 const router = useRouter()
+const { typeName } = useNewGradTypes()
 const items = ref([])
 const loaded = ref(false)
 const failed = ref(false)
@@ -93,7 +95,7 @@ function created(s) {
           <tr v-for="s in shown" :key="s.id" class="row-line cursor-pointer" tabindex="0" title="눌러서 이 채용 시즌의 지원자와 면접 일정 보기" @click="open(s)" @keydown.enter="open(s)">
             <td class="td">
               <span class="block max-w-[420px] truncate font-semibold" :title="s.name">{{ s.name }}</span>
-              <span class="block text-[0.84rem] text-faint">{{ s.year }}년 {{ s.halfName }}<template v-if="s.applicantTypes.length"> · {{ s.applicantTypes.map((t) => labelOf(APPLICANT_TYPE, t)).join(' · ') }}</template></span>
+              <span class="block text-[0.84rem] text-faint">{{ s.year }}년 {{ s.halfName }}<template v-if="s.applicantTypes.length"> · {{ s.applicantTypes.map(typeName).join(' · ') }}</template></span>
             </td>
             <td class="td whitespace-nowrap tabular-nums">
               <template v-if="s.firstDate">{{ day(s.firstDate) }} ~ {{ day(s.lastDate) }}</template>

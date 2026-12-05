@@ -1,0 +1,25 @@
+// 신입 지원자의 유형(2026-12-05). 유형은 코드 그룹 APPLICANT_TYPE 에서 추가 내용 1 이 NEW_GRAD 인 코드다.
+// DB 표에 정해진 값(CHECK)을 두지 않고 코드로만 관리하므로, 코드 관리에서 유형을 더하면 화면의 유형 고르기와 이름에도 나와야 한다.
+// 코드를 읽기 전이나 읽지 못했을 때는 lib/labels.js 의 처음 값(공채 · 인턴 · 장학생)을 쓴다.
+import { computed, onMounted, ref } from 'vue'
+import { codeApi } from '@/api/index.js'
+import { APPLICANT_TYPE, labelOf } from '@/lib/labels.js'
+
+const FIRST = ['OPEN', 'INTERN', 'SCHOLARSHIP'].map((code) => ({ code, name: labelOf(APPLICANT_TYPE, code) }))
+
+export function useNewGradTypes() {
+  const codes = ref(null) // 코드 그룹에서 읽은 신입 유형 [{ code, name }]. 아직이면 null
+  onMounted(async () => {
+    try {
+      const { items } = await codeApi.codes('APPLICANT_TYPE')
+      codes.value = items.filter((c) => c.extras?.[0] === 'NEW_GRAD').map((c) => ({ code: c.code, name: c.name || c.code }))
+    } catch {
+      codes.value = null // 유형 이름을 못 읽어도 화면은 처음 값으로 그린다
+    }
+  })
+  /** 신입 유형, 코드 그룹의 순서대로 */
+  const types = computed(() => (codes.value?.length ? codes.value : FIRST))
+  /** 유형 코드 → 화면 이름. 코드 그룹에 없으면 처음 값의 이름, 그것도 없으면 코드 그대로 */
+  const typeName = (code) => types.value.find((t) => t.code === code)?.name || labelOf(APPLICANT_TYPE, code)
+  return { types, typeName }
+}

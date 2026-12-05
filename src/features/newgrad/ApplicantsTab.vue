@@ -31,7 +31,7 @@ import { newGradApi, systemApi } from '@/api/index.js'
 import { useQuestionCheck } from '@/lib/question-check.js'
 import { useUi } from '@/stores/ui.js'
 import { md, mdhm } from '@/lib/format.js'
-import { APPLICANT_TYPE, labelOf } from '@/lib/labels.js'
+import { useNewGradTypes } from './useNewGradTypes.js'
 
 const ui = useUi()
 const files = ref(null) // { items[{ table, name, upload }], applicantCount, orphanRows }
@@ -69,7 +69,9 @@ const KEYWORDS = {
   applicant_award: ['수상'], applicant_activity: ['활동'], applicant_career: ['경력사항', '경력'], applicant_essay: ['에세이'],
 }
 const kinds = computed(() => (files.value?.items || []).map((t) => ({ key: t.table, name: t.name, keywords: KEYWORDS[t.table] || [t.name], existing: t.upload })))
-const TYPE_TABS = [{ value: '', label: '전체' }, ...['OPEN', 'INTERN', 'SCHOLARSHIP'].map((k) => ({ value: k, label: labelOf(APPLICANT_TYPE, k) }))]
+// 유형은 코드 그룹 APPLICANT_TYPE 의 신입 코드다(코드 관리에서 더하면 여기에도 나온다)
+const { types, typeName } = useNewGradTypes()
+const TYPE_TABS = computed(() => [{ value: '', label: '전체' }, ...types.value.map((t) => ({ value: t.code, label: t.name }))])
 
 async function loadFiles() {
   files.value = await newGradApi.applicantFiles()
@@ -252,7 +254,7 @@ const infoSummary = (a) => {
                   <span class="flex items-center gap-1 whitespace-nowrap font-semibold">{{ a.name }}<Lock v-if="a.closed" :size="12" class="shrink-0 text-faint" :aria-label="closedTip(a)" /></span>
                   <span class="block whitespace-nowrap text-[0.84rem] tabular-nums text-faint">{{ a.applicantNo }}</span>
                 </td>
-                <td class="td whitespace-nowrap">{{ labelOf(APPLICANT_TYPE, a.applicantType) }}</td>
+                <td class="td whitespace-nowrap">{{ typeName(a.applicantType) }}</td>
                 <td class="td">
                   <span class="block max-w-[150px] truncate" :title="a.jobCategory">{{ a.jobCategory }}</span>
                   <span class="block max-w-[150px] truncate text-[0.84rem] text-faint" :title="`${a.applyDivision} · ${a.jobGroup}`">{{ a.applyDivision }} · {{ a.jobGroup }}</span>

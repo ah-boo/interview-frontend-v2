@@ -43,7 +43,8 @@ src/
                      → ApplicantsTab(지원자 · 질문), ScheduleTab(면접 일정). 올리기 창 ExcelUploadDialog · ScheduleUploadDialog(일정 네 칸),
                      다시 만들기 창 RegenerateAllDialog, 엑셀 내려받기 QuestionExportDialog · ScheduleExportDialog, 조 고치기 GroupEditor,
                      일정의 보기(목록은 ScheduleTab, 카드 ScheduleCards · ScheduleCardsFolded, 현황판 ScheduleBoard, 달력 ScheduleCalendar),
-                     schedule-kind.js(조를 면접 종류 + 조 코드로 가리키는 열쇠와 이름)
+                     schedule-kind.js(조를 면접 종류 + 조 코드로 가리키는 열쇠와 이름),
+                     useNewGradTypes.js(신입 유형을 코드 그룹 APPLICANT_TYPE 에서 읽는다)
     experienced/     관리자 > 경력. ExperiencedPage(탭 셋) → ApplicantsTab(지원자 · 질문), ScheduleTab(면접 일정), ReportTab(면접 평가) · ReportDialog
     agent/           관리자 > 에이전트 관리. AgentListPage(유형과 면접 종류) → AgentDetailPage(탭 셋: AgentPrepTab, AgentFollowUpTab, AgentReportTab), AgentHead,
                      QuestionTypeDialog(대상 조건 글 · 실제 지원자로 테스트), QuestionTypeAddDialog(새로 만들기 · 다른 면접 종류에서 가져오기), rule-text.js(대상 조건 글 검사), AgentKindDialog, CopySettingsCard
