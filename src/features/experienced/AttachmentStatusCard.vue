@@ -31,7 +31,7 @@ const rows = computed(() => ['OK', 'LOW', 'FAILED', 'RUNNING'].map((k) => ({ key
       </ul>
       <p v-if="summary?.total" class="text-[0.86rem] tabular-nums text-sub">{{ labelOf(EXTRACT_METHOD, 'TEXT') }} {{ summary.byMethod.TEXT }}개 · {{ labelOf(EXTRACT_METHOD, 'OCR') }} {{ summary.byMethod.OCR }}개<template v-if="summary.lastExtractAt"> · 추출 {{ mdhm(summary.lastExtractAt) }}</template></p>
       <p v-if="summary?.locked" class="text-[0.86rem] tabular-nums text-sub">면접일이 지나 잠긴 지원자 {{ summary.locked }}명<template v-if="summary.lockedIssues"> · 그 가운데 잘못 추출된 채 남은 지원자 {{ summary.lockedIssues }}명</template></p>
-      <p class="text-[0.78rem] leading-snug text-faint">워드 · PPT · PDF는 글자를 그대로 뽑고(텍스트 추출), 이미지와 스캔한 PDF는 그림 속 글자를 읽어 냅니다(OCR). 글자 적음 · 실패를 묶어 ‘확인 필요’라고 부릅니다. 다시 추출해도 질문과 사전 리포트는 저절로 바뀌지 않고, 질문을 다시 만들 때 사전 리포트도 함께 다시 만듭니다. 면접일이 지난 지원자의 첨부파일은 다시 추출할 수 없고 ‘확인 필요’에 세지 않습니다.</p>
+      <p class="text-[0.78rem] leading-snug text-faint">워드 · PPT · PDF는 글자를 그대로 뽑고(텍스트 추출), 이미지와 스캔한 PDF는 그림 속 글자를 읽어 냅니다(OCR). 글자 적음 · 실패를 묶어 ‘확인 필요’라고 부릅니다. 다시 추출이 끝나면 사전 리포트와 질문을 스스로 다시 만듭니다(면접일이 오늘이거나 지난 면접 종류의 질문과 면접위원이 다시 만든 질문은 그대로 둡니다). 면접일이 지난 지원자의 첨부파일은 다시 추출할 수 없고 ‘확인 필요’에 세지 않습니다.</p>
     </div>
   </section>
 </template>

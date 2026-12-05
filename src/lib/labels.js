@@ -52,6 +52,16 @@ export const EXTRACT_RESULT = {
   FAILED: { label: '실패', tone: 'bad' },
   RUNNING: { label: '추출 중', tone: 'brand' },
 }
+// 첨부파일의 저장된 상태 여섯 가지(API 명세 11.2 의 extractionStatus). 원본을 받기 전 · 받기 실패를 따로 적는다(지원자 팝업의 첨부파일 탭)
+export const EXTRACT_STATE = { ...EXTRACT_RESULT, WAITING: { label: '받기 전', tone: 'idle' }, DOWNLOAD_FAILED: { label: '받기 실패', tone: 'bad' } }
+// 경력 면접 일정을 지원자의 유형 + 면접 종류 코드로 면접 종류에 맞춘 결과(API 명세 11.2 의 matchStatus). tip 은 배지의 도움말
+export const SCHEDULE_MATCH = {
+  MATCHED: { label: '맞춤', tone: 'ok', tip: '' },
+  DUPLICATE: { label: '겹친 일정', tone: 'warn', tip: '같은 지원자의 같은 면접 종류에 맞춘 일정이 이미 있습니다. 빠른 일정 하나만 면접으로 만들었습니다. 채용 시스템에서 겹친 일정을 정리한 뒤 다시 가져와 주세요.' },
+  UNKNOWN_KIND: { label: '없는 면접 종류', tone: 'bad', tip: '이 지원자의 유형에 그 코드의 면접 종류가 없습니다. 에이전트 관리에서 면접 종류를 더한 뒤 다시 가져와 주세요.' },
+  NO_TYPE: { label: '유형 없음', tone: 'warn', tip: '지원자의 유형을 정하지 못해 면접 종류를 맞추지 못했습니다(학력 · 근무경력으로 정합니다).' },
+  NO_APPLICANT: { label: '없는 지원자', tone: 'bad', tip: '우리 쪽에 없는 지원자의 일정입니다.' },
+}
 // 글자를 뽑는 방법: 워드 · PPT · PDF는 텍스트 추출, 이미지와 스캔한 PDF는 OCR
 export const EXTRACT_METHOD = {
   TEXT: { label: '텍스트 추출' },

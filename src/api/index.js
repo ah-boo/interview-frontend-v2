@@ -88,8 +88,8 @@ const fileForm = (fields, file) => {
 }
 // 경력: 지원자 정보와 면접 정보를 채용 시스템에서 API로 가져온다(모두 명세에 없는 제안)
 export const experiencedApi = {
-  applicantSync: () => http.get('/experienced/applicant-sync'), // { items[{ table, name, rows }], lastSync, applicantCount }
-  runApplicantSync: () => http.post('/experienced/applicant-sync'), // 지금 가져온다. 끝나면 위와 같은 모양. 면접일이 지난 지원자의 정보는 바꾸지 않는다(lastSync.kept = 그대로 둔 지원자 수)
+  applicantSync: () => http.get('/experienced/applicant-sync'), // { items[{ table, name, rows }], lastSync{ importId, at, by, applicants, added, existing, untyped, attachments, interviews, scheduleAlerts, kept }, applicantCount, results[{ applicantId, name, result(NEW · EXISTS), applicantType }], lastFailure, running }
+  runApplicantSync: () => http.post('/experienced/applicant-sync'), // 지금 불러온다(새 지원자만 받고 면접 일정은 갱신한다). 끝나면 위와 같은 모양. 불러오는 중이면 409 IMPORT_RUNNING
   // { q, applicantType, needsCheck('Y' 면 질문이나 첨부파일에 확인이 필요한 지원자만), page, size } → 줄마다 questions[] · questionState · attachments{ total, ok, low, failed, running, check, state }, 응답에 questionSummary · attachmentSummary · checkCount
   applicants: (params) => http.get('/experienced/applicants', params),
   applicant: (applicantId) => http.get(`/experienced/applicants/${applicantId}`), // 지원자 팝업: { applicant, brief, interviews[면접 종류마다 생성 결과와 질문], questionState, attachments[첨부파일마다 추출 결과와 뽑힌 글], attachmentState }
@@ -199,10 +199,11 @@ export const myApi = {
   regenerateNewGradQuestions: (season, type, code, applicantNo, body) => http.post(`/me/new-grad/seasons/${season}/groups/${type}/${encodeURIComponent(code)}/applicants/${applicantNo}/questions/regenerate`, body),
   resetNewGradQuestions: (season, type, code, applicantNo, interviewType) => http.post(`/me/new-grad/seasons/${season}/groups/${type}/${encodeURIComponent(code)}/applicants/${applicantNo}/questions/reset`, { interviewType }), // 처음 질문으로
   experiencedInterviews: () => http.get('/me/experienced/interviews'), // { items[면접 + report(끝난 면접의 AI 리포트 작업 상태)] }
-  experiencedInterview: (id) => http.get(`/me/experienced/interviews/${id}`), // 면접 하나: { …면접, agent, brief, myPersona, defaultPersona, regen, regenLocked, questions, report, myMail }
+  experiencedInterview: (id) => http.get(`/me/experienced/interviews/${id}`), // 면접 하나: { …면접, agent, brief, myPersona, defaultPersona, regen, defaultRenewed, regenLocked, questions, report, myMail, myEvaluation }
   // 경력 면접 전: 그 면접의 질문을 나만 다시 만든다(신입 조 면접과 같다). { personaId(null 이면 페르소나 없이), reasons[REGEN_REASON], note } → 위와 같은 모양
   regenerateExperiencedQuestions: (id, body) => http.post(`/me/experienced/interviews/${id}/questions/regenerate`, body),
   resetExperiencedQuestions: (id) => http.post(`/me/experienced/interviews/${id}/questions/reset`), // 처음 질문으로. 위와 같은 모양
+  saveExperiencedEvaluation: (id, items) => http.put(`/me/experienced/interviews/${id}/evaluation`, { items }), // 끝난 면접에 내 평가를 적는다. items[{ itemId, result }] → 면접 하나
 }
 
 // 시스템 상태(API 명세 2.13)

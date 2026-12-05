@@ -11,6 +11,7 @@ export const EXP_TABLES = [
   { key: 'exp_research_career', name: '연구경력' },
   { key: 'exp_language_cert', name: '어학자격' },
   { key: 'exp_activity', name: '면담/지원활동' },
+  { key: 'exp_motivation', name: '지원동기' }, // 2026-12-05 더함(API 명세 11.2). 견본에는 줄이 없다
   { key: 'exp_attachment', name: '첨부파일' }, // 테이블 이름은 첨부문서(exp_attachment). 화면에는 첨부파일(용어표)
   // 면접 일정: 받은 DB 구조에는 없다. 지원자 정보를 가져올 때 함께 온다고 보고 만든 제안 값이다(2026-11-27 사용자 말 "지원자 API 호출 시 면접 일정이 함께 전송")
   { key: 'exp_interview', name: '면접 일정' },

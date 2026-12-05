@@ -57,6 +57,7 @@ const db = {
   expRooms: new Map(),
   // 경력 면접 방의 내 메모: "면접 id:사번" → { memo, savedAt }
   expMemo: new Map(),
+  expEvaluations: new Map(), // 경력 면접 후 내 평가: "면접ID:사번" → { results: Map(리포트 항목 id → { name, result }), savedAt }
   // 질문 다시 만들기 작업: "구분:지원자 번호:면접 종류" → { round(몇 번째 다시 만들기), startedAt, runMs, by }. 끝나는 때(startedAt + runMs)가 지나면 다시 만든 질문이 나온다
   questionJobs: new Map(),
   frozenQuestions: new Map(), // 잠긴 질문(면접일부터)을 굳힌 것: questionKey → 질문 목록
@@ -333,6 +334,10 @@ function expSyncView() {
     items: EX.EXP_TABLES.map((t) => ({ table: t.key, name: t.name, rows: exRows(t.key).length })),
     lastSync: db.expApplicantSync,
     applicantCount: exRows('exp_applicant').length,
+    // 마지막 불러오기에서 받은 지원자마다 한 줄(새로 받음 NEW 먼저, 그다음 건너뜀 EXISTS). 목업은 실패 · 불러오는 중을 흉내 내지 않는다
+    results: db.expSyncResults || [],
+    lastFailure: null,
+    running: false,
   }
 }
 function expApplicantRow(r) {
@@ -399,8 +404,9 @@ function attachmentView(row, now = Date.now()) {
   // 글자 적음의 견본: 앞의 두 줄만, 군데군데 읽지 못한 글자(□)로
   const text = s.status === 'OK' ? full : s.status === 'LOW' ? (s.why === 'SHORT' ? full : full.split('\n').slice(0, 2).join('\n').replace(/[가-힣]/g, (c, k) => (k % 3 === 1 ? '□' : c))) : ''
   return {
+    attachmentId: `EXA${String(row.applicant_id).replace(/\D/g, '').padStart(12, '0')}${String(row.seq).padStart(4, '0')}`,
     seq: row.seq, docType: row.doc_type, fileName: row.file_name, fileSize: row.file_size, kind: s.kind, method: extractMethod(row, s.kind),
-    status: s.status, reason: EXTRACT_REASON[s.why] || '', text, chars: text.replace(/\s/g, '').length, check: s.status === 'LOW' || s.status === 'FAILED',
+    status: s.status, extractionStatus: s.status, reason: EXTRACT_REASON[s.why] || '', text, chars: text.replace(/\s/g, '').length, check: s.status === 'LOW' || s.status === 'FAILED',
     round: s.job ? s.job.round : 0, reextractedBy: s.job ? s.job.by : '', extractedAt: s.redone ? iso(s.doneAt) : s.status === 'RUNNING' ? null : db.expApplicantSync?.at || null,
   }
 }
@@ -526,6 +532,7 @@ const expInterviewRow = (r, now) => ({
   interviewId: r.interview_id, applicant: expApplicantRef(r.applicant_id), interviewType: r.interview_type,
   // 면접 일정의 면접 종류 코드로 그 유형의 면접 종류를 찾는다(2026-11-27 사용자 결정: 채용 시스템이 면접 종류 코드를 준다고 가정). 없거나 한 번도 쓰지 않은 것이면 kindMissing
   ...expKindOf(r),
+  matchStatus: 'MATCHED', // 견본의 일정은 모두 맞춰진다(API 명세 11.2)
   date: r.interview_date, startTime: r.start_time, endTime: r.end_time, scheduledAt: new Date(expIvAt(r, r.start_time)).toISOString(), endedAt: new Date(expRoomState(r, now).endedAt ?? expIvAt(r, r.end_time)).toISOString(),
   room: r.room_name, interviewers: r.interviewers.map((v) => ({ employeeNo: v.employee_no, name: v.name, department: v.dept_name, knoxId: v.knox_id })),
   status: expIvStatus(r, now),
@@ -642,7 +649,9 @@ function briefInfo(track, id) {
   const at = redo ? redo.doneAt : 0
   const now = Date.now()
   const changed = track === 'EXPERIENCED' ? exOf('exp_attachment', id).filter((row) => { const s = extractStateAt(row, now); return s.redone && s.doneAt > at && s.status !== 'FAILED' }).map((row) => row.doc_type) : []
-  return { regeneratedAt: redo ? iso(redo.doneAt) : null, regeneratedBy: redo ? redo.by : '', changedAttachments: changed, stale: changed.length > 0 }
+  // 경력은 사전 리포트의 상태도 준다(API 명세 11.2). 목업의 사전 리포트는 늘 만들어져 있다
+  const state = track === 'EXPERIENCED' ? { status: 'SUCCEEDED', generatedAt: redo ? iso(redo.doneAt) : db.expApplicantSync?.at || null, attempts: 1, maxAttempts: 3, nextRetryAt: null, showingPrevious: false, needsRegeneration: false, regenerationCause: null, reason: '', missingAttachments: exOf('exp_attachment', id).filter((row) => extractStateAt(row, at).status === 'FAILED').map((row) => row.file_name) } : {}
+  return { regeneratedAt: redo ? iso(redo.doneAt) : null, regeneratedBy: redo ? redo.by : '', changedAttachments: changed, stale: changed.length > 0, ...state }
 }
 /** 경력 지원자 정보(테이블 7개)로 만든 사전 리포트 */
 function expBrief(applicantId) {
@@ -733,6 +742,21 @@ function myExpInterviewView(r) {
     // 끝난 면접에만: AI 리포트와 내게 보내는 메일
     report: row.status === 'DONE' ? body.report : null,
     myMail: row.status === 'DONE' ? jobView(s.mails[mine]) : null,
+    // 내가 다시 만든 뒤에 기본 질문이 새로 만들어졌는가(목업은 흉내 내지 않는다)
+    defaultRenewed: false,
+    // 끝난 면접에만: 그 에이전트의 리포트 항목마다 내가 적은 평가(나만 본다)
+    myEvaluation: row.status === 'DONE' ? myExpEvaluationView(r, a) : null,
+  }
+}
+/** 내 평가(API 명세 12.2): 지금 리포트 항목마다 적은 글, 지금은 없는 항목에 적어 둔 글(past), 마지막으로 저장한 때 */
+function myExpEvaluationView(r, a) {
+  const saved = db.expEvaluations.get(myPersonaKey(r)) || { results: new Map(), savedAt: null }
+  const items = a ? reportOf(a).items : []
+  const ids = new Set(items.map((x) => x.id))
+  return {
+    items: items.map((x) => ({ itemId: x.id, name: x.name, description: x.description || '', result: saved.results.get(x.id)?.result || '' })),
+    past: [...saved.results].filter(([id, v]) => !ids.has(id) && v.result).map(([, v]) => ({ name: v.name, result: v.result })),
+    savedAt: saved.savedAt,
   }
 }
 
@@ -959,7 +983,18 @@ function expSync(by) {
   const old = { ...db.expTables }
   EX.EXP_TABLES.forEach((t) => { db.expTables[t.key] = keepClosedRows(EX.expSampleRows(t.key), old[t.key], 'applicant_id', closed).rows })
   const now = exRows('exp_applicant')
-  db.expApplicantSync = { at: new Date().toISOString(), by, applicants: now.length, added: now.filter((r) => !before.has(r.applicant_id)).length, interviews: exRows('exp_interview').length, kept: closed.size }
+  const fresh = now.filter((r) => !before.has(r.applicant_id))
+  const freshIds = new Set(fresh.map((r) => r.applicant_id))
+  db.expSyncSeq = (db.expSyncSeq || 0) + 1
+  // API 명세 11.2: applicants = 이번에 받은 지원자 수, added = 새로 받음, existing = 이미 있어 건너뜀. 견본은 유형이 모두 정해져 있고 일정이 모두 맞춰진다
+  db.expApplicantSync = {
+    importId: `EXI${todayYmd().replace(/-/g, '')}${String(db.expSyncSeq).padStart(8, '0')}`, at: new Date().toISOString(), by,
+    applicants: now.length, added: fresh.length, existing: now.length - fresh.length, untyped: 0,
+    attachments: exRows('exp_attachment').filter((r) => freshIds.has(r.applicant_id)).length, interviews: exRows('exp_interview').length, scheduleAlerts: 0, kept: closed.size,
+  }
+  const resultRow = (r, result) => ({ applicantId: r.applicant_id, name: r.name, result, applicantType: result === 'NEW' ? r.career_type : null })
+  const byId = (x, y) => x.applicant_id.localeCompare(y.applicant_id)
+  db.expSyncResults = [...fresh.sort(byId).map((r) => resultRow(r, 'NEW')), ...now.filter((r) => !freshIds.has(r.applicant_id)).sort(byId).map((r) => resultRow(r, 'EXISTS'))]
   // 시작했거나 끝낸 면접의 방(받아 적은 대화 · 물었음 · 끝난 때)도 그대로 둔다. 다시 가져왔다고 오늘 한 면접이 "예정"으로 돌아가면 안 된다(2026-11-27 전체 점검)
   const usedRooms = new Set([...db.expRooms].filter(([, room]) => room.startedAt || room.endedAt).map(([interviewId]) => interviewId))
   const keepJobs = new Map([...(db.expJobs || new Map())].filter(([interviewId]) => usedRooms.has(interviewId)))
@@ -1257,7 +1292,7 @@ function sampleQuestions(a, seed, onlyFallback = false, setting = PREP_DEFAULT) 
     const follow = [...lines.slice(1), ...GENERIC_FOLLOWUPS.slice(at), ...GENERIC_FOLLOWUPS.slice(0, at)].slice(0, setting.maxFollowUps)
     return {
       id: `${a.id}-${t.id}`, order: i + 1, text: fallback ? t.fallback : lines[0], followUps: fallback ? [] : follow,
-      typeName: t.name, priority: t.priority, basis: [...new Set(t.conditions.map((c) => names[c.source] || c.source))], fallback,
+      typeName: t.name, priority: t.priority, basis: [...new Set((t.conditions || []).map((c) => names[c.source] || c.source))], fallback, // 질문 유형의 대상 조건이 글(rule)로 바뀐 뒤로는 conditions 가 없다
     }
   }).filter((q) => q.text)
 }
@@ -2463,6 +2498,21 @@ const routes = [
     const r = myExpInterview(id)
     if (expIvStatus(r, Date.now()) !== 'SCHEDULED') throw new ApiError(409, 'REGEN_LOCKED', '면접이 시작된 뒤에는 질문을 바꿀 수 없습니다.')
     db.expMyQuestions.delete(myPersonaKey(r))
+    return myExpInterviewView(r)
+  }],
+  // 끝난 면접에 내 평가를 적는다. 보낸 항목만 바꾸고, 글을 다 지운 항목은 지운다. 지금 리포트 항목에 없는 itemId 는 버린다
+  ['PUT', '/me/experienced/interviews/:id/evaluation', ([id], { body }) => {
+    const r = myExpInterview(id)
+    if (expIvStatus(r, Date.now()) !== 'DONE') throw new ApiError(409, 'EVAL_NOT_DONE', '면접이 끝난 뒤에 평가를 적을 수 있습니다.')
+    const a = expAgentOf(r)
+    const items = new Map((a ? reportOf(a).items : []).map((x) => [x.id, x]))
+    const sent = (Array.isArray(body?.items) ? body.items : []).filter((x) => items.has(x?.itemId)).map((x) => ({ itemId: x.itemId, result: txt(x.result).trim() }))
+    if (sent.some((x) => x.result.length > 1000)) throw new ApiError(400, 'EVAL_TOO_LONG', '평가는 항목마다 1,000자까지 적을 수 있습니다.')
+    const key = myPersonaKey(r)
+    const saved = db.expEvaluations.get(key) || { results: new Map(), savedAt: null }
+    sent.forEach((x) => (x.result ? saved.results.set(x.itemId, { name: saved.results.get(x.itemId)?.name || items.get(x.itemId).name, result: x.result }) : saved.results.delete(x.itemId)))
+    saved.savedAt = new Date().toISOString()
+    db.expEvaluations.set(key, saved)
     return myExpInterviewView(r)
   }],
 

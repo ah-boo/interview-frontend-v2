@@ -10,6 +10,9 @@
 // 질문을 다시 만들면 사전 리포트도 함께 다시 만든다(2026-11-27 사용자 결정. 신입 · 경력 공통). 다시 만든 때는 사전 리포트 카드의 머리 오른쪽에 적는다(detail.briefInfo).
 // 면접일이 지난 지원자(detail.applicant.closed)는 정보를 고칠 수 없다(2026-11-27 사용자 결정). 넘기는 줄 오른쪽에 자물쇠와 "면접일(…)이 지나 고칠 수 없습니다"를 보이고, 첨부파일의 "다시 추출"이 없다.
 //   질문 다시 만들기는 그보다 먼저 면접 당일부터 잠긴다(면접 종류마다의 locked). 다만 면접 당일에 질문이 하나도 없으면 잠기지 않는다(2026-11-30. 서버가 정한다).
+// 2026-12-05 경력(API 명세 11.2 · 11.3. 새 DB 구상): 사전 리포트는 지원자마다 하나이고 자기 상태(briefInfo.status)를 가진다. 만드는 중 · 다시 시도 · 실패는 사전 리포트 카드의 머리 오른쪽에 적는다.
+//   질문은 면접 일정이 맞춰진 면접 종류에만 만든다. 맞춰진 일정이 없으면 "만들지 않음"(SKIPPED)이고 다시 만들기 단추가 없다(서버가 409 QUESTION_NO_SCHEDULE 로 막는다).
+//   다시 추출이 끝나면 서버가 사전 리포트와 질문을 스스로 다시 만든다. "추출 내용이 바뀌었습니다" 안내는 그렇게 하지 못한 때(스스로 만들기를 끈 서버)에만 나온다.
 // 이 부품은 서버를 부르지 않는다. 읽기와 다시 만들기 · 다시 추출은 부모(탭)가 하고 결과를 detail 로 내려 준다.
 import { computed, ref, watch } from 'vue'
 import { ArrowLeft, ArrowRight, ListChecks, Lock, Paperclip, RefreshCw } from 'lucide-vue-next'
@@ -44,6 +47,10 @@ const fileCheck = computed(() => (files.value || []).filter((f) => f.check).leng
 // 사전 리포트 카드의 머리 오른쪽: 질문과 함께 다시 만든 때
 const briefSide = computed(() => {
   const b = props.detail?.briefInfo
+  // 경력: 사전 리포트의 상태(신입의 briefInfo 에는 status 가 없다)
+  if (b?.status === 'RUNNING' || b?.status === 'PENDING') return '만드는 중'
+  if (b?.status === 'RETRY') return `오류가 나서 다시 시도합니다${b.nextRetryAt ? `(${mdhm(b.nextRetryAt)})` : ''}`
+  if (b?.status === 'FAILED') return b.showingPrevious ? '다시 만들지 못해 앞서 만든 것을 보여 줍니다' : '만들지 못했습니다'
   return b?.regeneratedAt ? `${md(b.regeneratedAt)} ${hm(b.regeneratedAt)} 다시 만듦` : ''
 })
 // 첨부파일을 다시 추출한 뒤 사전 리포트를 아직 다시 만들지 않았는가(경력)
@@ -62,7 +69,8 @@ watch(type, () => (confirming.value = false))
 const set = computed(() => props.detail?.interviews.find((x) => x.interviewType === type.value) || null)
 // 만드는 중이거나, 오류가 나서 다시 시도를 기다리는 중(RETRY. 신입. API 명세 10.2)
 const running = computed(() => set.value?.status === 'RUNNING' || set.value?.status === 'RETRY')
-const canRegen = computed(() => !!set.value?.agent?.enabled && !set.value.locked)
+// 만들지 않는 면접 종류(SKIPPED: 사용하지 않거나, 경력에서 맞춰진 면접 일정이 없다)는 다시 만들 수 없다
+const canRegen = computed(() => !!set.value?.agent?.enabled && !set.value.locked && set.value.status !== 'SKIPPED')
 const meta = computed(() => {
   const s = set.value
   if (!s || !s.generatedAt) return ''
@@ -122,7 +130,7 @@ function regenerate() {
         <!-- 첨부파일: 추출 결과와 뽑힌 글, 다시 추출 -->
         <template v-if="panel === 'attachments'">
           <div v-if="stale.length" class="flex flex-wrap items-center gap-2 border-b border-line bg-brand-soft px-4 py-2.5 text-[0.88rem] text-brand-ink">
-            <span class="min-w-0 flex-1 font-medium">첨부파일의 추출 내용이 바뀌었습니다. 질문과 사전 리포트는 저절로 바뀌지 않습니다. 질문을 다시 만들면 사전 리포트도 함께 다시 만듭니다.</span>
+            <span class="min-w-0 flex-1 font-medium">첨부파일의 추출 내용이 바뀌었는데 질문과 사전 리포트는 아직 그 전의 것입니다. 질문을 다시 만들면 사전 리포트도 함께 다시 만듭니다.</span>
             <button type="button" class="btn btn-sm" @click="showQuestions(stale[0].interviewType)">면접 질문 보기</button>
           </div>
           <AttachmentList :files="files" :owner="ownerId" :busy="busy" @reextract="emit('reextract', $event)" />
@@ -131,7 +139,7 @@ function regenerate() {
         <!-- 생성 결과 한 줄 -->
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line px-4 py-2.5 text-[0.88rem]">
           <StatusBadge :map="QUESTION_RESULT" :value="set.status" />
-          <span v-if="set.missingAttachments?.length && !running" class="badge tone-warn" :title="`추출에 실패한 첨부파일(${set.missingAttachments.join(', ')}) 없이 나머지 정보로 만든 질문입니다.`">첨부파일 없이 만듦</span>
+          <span v-if="set.missingAttachments?.length && !running" class="badge tone-warn" :title="`쓰지 못한 첨부파일(${set.missingAttachments.join(', ')}) 없이 나머지 정보로 만든 질문입니다.`">첨부파일 없이 만듦</span>
           <span v-if="set.status === 'RETRY'" class="flex items-center gap-1.5 text-warn"><RefreshCw :size="14" />오류가 나서 다시 시도합니다<template v-if="set.nextRetryAt">({{ mdhm(set.nextRetryAt) }}<template v-if="set.maxAttempts"> · {{ set.attempts }} / {{ set.maxAttempts }}번 시도</template>)</template>. 끝나면 저절로 바뀝니다.</span>
           <span v-else-if="running" class="flex items-center gap-1.5 text-sub"><RefreshCw :size="14" class="animate-spin text-brand" />질문을 만드는 중입니다. 끝나면 저절로 바뀝니다.</span>
           <template v-else>
@@ -154,11 +162,14 @@ function regenerate() {
           <button v-if="canRegen" type="button" class="btn btn-primary btn-sm" :disabled="busy" @click="regenerate"><RefreshCw :size="14" />질문 다시 만들기</button>
         </div>
         <p v-if="set.needsRegeneration && !running" class="border-b border-line px-4 py-2 text-[0.82rem] leading-snug text-warn">이 질문을 만든 뒤에 지원자 정보가 바뀌었습니다. 저녁 자동 생성이 다시 만듭니다.<template v-if="!set.locked && canRegen"> 지금 바꾸려면 질문을 다시 만들어 주세요.</template></p>
-        <p v-if="set.missingAttachments?.length && !running" class="border-b border-line px-4 py-2 text-[0.82rem] leading-snug text-warn">추출에 실패한 첨부파일({{ set.missingAttachments.join(', ') }}) 없이 나머지 정보로 만든 질문입니다.<template v-if="!set.locked && canRegen"> 첨부파일에서 다시 추출한 뒤 질문을 다시 만들 수 있습니다.</template></p>
+        <p v-if="set.missingAttachments?.length && !running" class="border-b border-line px-4 py-2 text-[0.82rem] leading-snug text-warn">쓰지 못한 첨부파일({{ set.missingAttachments.join(', ') }}) 없이 나머지 정보로 만든 질문입니다(추출 실패 · 글자 적음 · 받기 실패).<template v-if="!set.locked && canRegen"> 첨부파일 탭에서 다시 추출하면 사전 리포트와 질문을 다시 만듭니다.</template></p>
         <p v-if="set.locked" class="border-b border-line px-4 py-2 text-[0.82rem] leading-snug text-faint">면접일({{ set.interviewDate ? md(`${set.interviewDate}T00:00:00`) : '오늘' }})부터는 질문을 다시 만들 수 없습니다. 면접에 쓴 질문을 기록으로 그대로 둡니다.</p>
         <p v-else-if="set.agent && set.questions.length" class="border-b border-line px-4 py-2 text-[0.82rem] text-faint">{{ agentLabel(set.agent) }} 에이전트의 질문 유형으로 만든 질문입니다. 마음에 들지 않으면 다시 만들 수 있습니다. 다시 만들면 사전 리포트도 함께 다시 만듭니다.<template v-if="set.defaultPersona"> 면접위원 화면에서는 기본 페르소나 ‘{{ set.defaultPersona.name }}’의 말투로 보입니다.</template></p>
 
         <EmptyState v-if="!set.agent" title="맞는 면접 종류가 없습니다" hint="이 지원자의 유형에 맞는 면접 종류를 찾지 못했습니다.">
+          <template #icon><ListChecks :size="22" /></template>
+        </EmptyState>
+        <EmptyState v-else-if="set.status === 'SKIPPED' && set.agent.enabled" title="질문을 만들지 않았습니다" :hint="set.reason || '이 면접 종류에 맞춰진 면접 일정이 없어 질문을 만들지 않았습니다. 일정이 맞춰지면 다음에 가져올 때 만듭니다.'">
           <template #icon><ListChecks :size="22" /></template>
         </EmptyState>
         <EmptyState v-else-if="set.status === 'SKIPPED'" title="이 면접 종류는 사용하지 않습니다" hint="면접 종류의 사용 여부가 N이라 질문을 만들지 않습니다.">

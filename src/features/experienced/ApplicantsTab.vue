@@ -1,7 +1,7 @@
 <script setup>
 // 경력 > 지원자 · 질문: 채용 시스템에서 API로 지원자 정보를 가져오고, 가져온 지원자를 목록으로 본다.
 // 신입의 지원자 · 질문 탭(features/newgrad/ApplicantsTab.vue)과 같은 구성이다: 왼쪽 목록 + 오른쪽 380px 카드.
-// 다른 점: 엑셀 파일을 올리지 않는다. "지원자 정보 가져오기"를 누르면 서버가 채용 시스템을 불러 테이블 7개를 채운다. 면접 일정도 함께 들어온다(면접 일정 탭).
+// 다른 점: 엑셀 파일을 올리지 않는다. "지원자 정보 가져오기"를 누르면 서버가 채용 시스템을 불러 지원자 정보(지원자 기본 ~ 지원동기, 첨부파일)를 채운다. 면접 일정도 함께 들어온다(면접 일정 탭).
 // 목록에서 지원자마다 면접 질문이 제대로 만들어졌는지 보고, 필요한 지원자만 다시 만든다. 지원자를 누르면 사전 리포트와 만들어진 질문이 팝업으로 뜬다(2026-11-27 사용자 요청).
 // 질문은 화면에서 만들지 않는다. 정해진 때에 도는 자동 작업이 한꺼번에 만들고, 이 화면은 결과만 본다. 신입 탭과 같은 부품을 쓴다.
 // 첨부파일(2026-11-27 사용자 요청): 채용 시스템은 원본(워드 · PPT · PDF · 이미지 등)을 넘겨주고 우리 시스템이 글자를 뽑는다. 순서는 가져오기 → 추출 → 사전 리포트 → 질문이다. 목록의 "첨부파일" 칸에서 제대로 뽑혔는지 보고,
@@ -10,8 +10,12 @@
 //   (2) 여러 명의 질문을 한꺼번에 다시 만들기 · 첨부파일을 한꺼번에 다시 추출하기 전에 한 번 묻는다(되돌릴 수 없다). 묻는 것은 이 탭이 한다(lib/question-check.js 는 그대로다).
 //   (3) "마지막으로 가져온 때"를 위쪽 숫자 줄에도 적는다(1366 화면에서는 오른쪽 카드가 목록 아래에 있다).
 // [디자인 시안 2026-11-29] 위쪽 숫자 줄을 둘로 나눴다: 확인이 필요한 수만 크게(빨간 왼쪽 세로선) 두고 그 옆에 그것을 고치는 단추를 붙였다. 나머지 숫자는 작은 한 줄로 낮췄다. 확인이 필요한 지원자의 줄에는 왼쪽 세로선을 그었다. 동작과 데이터는 그대로다.
+// 2026-12-05 새 DB 구상(API 명세 11.2 · 11.3)에 맞췄다:
+//   - 가져오기는 **새 지원자만** 받는다. 이미 있는 지원자의 정보 · 첨부파일은 다시 받지 않고, 면접 일정만 가져올 때마다 갱신한다. 오른쪽 카드에 마지막 가져오기의 결과(받음 · 새로 받음 · 건너뜀)와 새로 받은 지원자를 적는다.
+//   - 가져오기는 한 번에 하나만 돈다. 다른 사람이 가져오는 중이면(running · 409 IMPORT_RUNNING) 단추를 잠그고 끝날 때까지 3초마다 다시 읽는다. 마지막 가져오기가 실패했으면(lastFailure) 까닭을 적는다.
+//   - 유형은 서버가 학력 · 근무경력으로 정한다. 정하지 못한 지원자는 "유형 없음"이고 질문과 사전 리포트를 만들지 않는다.
 import { computed, onMounted, ref, watch } from 'vue'
-import { ChevronRight, CircleCheckBig, CircleOff, DatabaseZap, Lock, RefreshCw, ScanText, Users } from 'lucide-vue-next'
+import { ChevronRight, CircleCheckBig, CircleOff, DatabaseZap, Lock, RefreshCw, ScanText, TriangleAlert, Users } from 'lucide-vue-next'
 import ExperiencedHead from './ExperiencedHead.vue'
 import CardHead from '@/components/CardHead.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -27,13 +31,14 @@ import AttachmentBadge from '@/components/AttachmentBadge.vue'
 import AttachmentStatusCard from './AttachmentStatusCard.vue'
 import { experiencedApi } from '@/api/index.js'
 import { useQuestionCheck } from '@/lib/question-check.js'
+import { usePolling } from '@/lib/poll.js'
 import { useUi } from '@/stores/ui.js'
 import { md, mdhm } from '@/lib/format.js'
 import { APPLICANT_TYPE, labelOf } from '@/lib/labels.js'
 
 
 const ui = useUi()
-const sync = ref(null) // { items[{ table, name, rows }], lastSync, applicantCount }
+const sync = ref(null) // { items[{ table, name, rows }], lastSync, applicantCount, results[{ applicantId, name, result, applicantType }], lastFailure, running }
 const list = ref({ items: [], total: 0 })
 const loaded = ref(false)
 const failed = ref(false) // 가져온 정보나 지원자 목록을 읽지 못했다
@@ -94,8 +99,10 @@ const total = computed(() => sync.value?.applicantCount || 0)
 // 면접일이 지난 지원자: 정보를 고칠 수 없다(이름 옆 자물쇠의 도움말)
 const closedTip = (a) => `면접일(${md(`${a.lastInterviewDate}T00:00:00`)})이 지나 고칠 수 없습니다`
 
+// 가져오는 중인가: 내가 눌렀거나(syncing), 다른 사람 · 작업이 가져오는 중이다(sync.running)
+const importing = computed(() => syncing.value || !!sync.value?.running)
 async function runSync() {
-  if (syncing.value || failed.value) return
+  if (importing.value || failed.value) return
   syncing.value = true
   try {
     sync.value = await experiencedApi.runApplicantSync()
@@ -103,14 +110,21 @@ async function runSync() {
     await loadList()
     failed.value = false
     const s = sync.value.lastSync
-    // 면접일이 지난 지원자의 정보는 바꾸지 않는다(2026-11-27 사용자 결정)
-    ui.toast(`지원자 정보를 가져왔습니다. 지원자 ${s.applicants}명${s.added ? ` (새 지원자 ${s.added}명)` : ''}, 면접 일정 ${s.interviews}건.${s.kept ? ` 면접일이 지난 ${s.kept}명은 그대로 두었습니다.` : ''}`, 'ok')
+    // 새 지원자만 받는다. 이미 있는 지원자는 건너뛰고, 면접 일정만 갱신한다(면접일이 지났거나 시작한 일정은 그대로 둔다)
+    ui.toast(`지원자 정보를 가져왔습니다. 받은 지원자 ${s.applicants}명 가운데 새 지원자 ${s.added}명${s.existing ? `, 이미 있는 ${s.existing}명은 건너뜀` : ''}. 면접 일정 ${s.interviews}건.${s.untyped ? ` 유형을 정하지 못한 지원자가 ${s.untyped}명 있습니다.` : ''}${s.scheduleAlerts ? ` 맞추지 못한 면접 일정이 ${s.scheduleAlerts}건 있습니다(면접 일정 탭).` : ''}`, s.untyped || s.scheduleAlerts ? 'warn' : 'ok')
   } catch (e) {
     ui.fail(e)
+    // 다른 사람이 가져오는 중이다: 그 상태를 읽어 단추를 잠그고 끝나기를 기다린다
+    if (e?.code === 'IMPORT_RUNNING') experiencedApi.applicantSync().then((r) => (sync.value = r)).catch(() => {})
   } finally {
     syncing.value = false
   }
 }
+// 다른 사람 · 작업이 가져오는 동안 3초마다 다시 읽는다. 끝나면 목록도 함께 바뀐다
+usePolling(reload, { interval: 3000, when: () => !!sync.value?.running && !syncing.value })
+// 마지막 가져오기에서 새로 받은 지원자(오른쪽 카드에 적는다)
+const newcomers = computed(() => (sync.value?.results || []).filter((x) => x.result === 'NEW'))
+const typeLabel = (t) => (t ? labelOf(APPLICANT_TYPE, t) : '유형 없음')
 
 const educationOf = (a) => (a.finalEducation ? `${a.finalEducation.level}${a.finalEducation.integratedPhd ? '(석박사통합)' : ''} · ${a.finalEducation.majorName}` : '')
 // 지원자마다 가져온 정보: [이름, 줄 수]
@@ -149,8 +163,8 @@ const infoSummary = (a) => {
   <div class="space-y-4">
     <ExperiencedHead tab="applicants">
       <template #actions>
-        <button class="btn" :class="{ 'btn-primary': loaded && !failed && !total }" :disabled="!sync || syncing || failed" :title="failed ? '지금 내용을 읽지 못했습니다. 먼저 다시 읽어 주세요' : ''" @click="runSync">
-          <RefreshCw :size="16" :class="{ 'animate-spin': syncing }" />{{ syncing ? '가져오는 중…' : '지원자 정보 가져오기' }}
+        <button class="btn" :class="{ 'btn-primary': loaded && !failed && !total }" :disabled="!sync || importing || failed" :title="failed ? '지금 내용을 읽지 못했습니다. 먼저 다시 읽어 주세요' : '채용 시스템에서 새 지원자와 면접 일정을 가져옵니다. 이미 있는 지원자의 정보는 다시 받지 않습니다'" @click="runSync">
+          <RefreshCw :size="16" :class="{ 'animate-spin': importing }" />{{ importing ? '가져오는 중…' : '지원자 정보 가져오기' }}
         </button>
       </template>
     </ExperiencedHead>
@@ -215,7 +229,8 @@ const infoSummary = (a) => {
                   <span class="block whitespace-nowrap text-[0.84rem] tabular-nums text-faint">{{ a.applicantId }}</span>
                 </td>
                 <td class="td">
-                  <span class="block whitespace-nowrap">{{ labelOf(APPLICANT_TYPE, a.applicantType) }}</span>
+                  <span v-if="a.applicantType" class="block whitespace-nowrap">{{ labelOf(APPLICANT_TYPE, a.applicantType) }}</span>
+                  <span v-else class="block whitespace-nowrap font-semibold text-warn" title="학력(졸업한 학위)과 근무경력으로 유형을 정하지 못했습니다. 맞는 면접 종류가 없어 질문과 사전 리포트를 만들지 않습니다.">유형 없음</span>
                   <span class="block max-w-[116px] truncate text-[0.84rem] text-faint" :title="a.applyDeptName">{{ a.applyDeptName }}</span>
                 </td>
                 <td class="td">
@@ -248,10 +263,10 @@ const infoSummary = (a) => {
           </EmptyState>
           <EmptyState v-else title="가져온 지원자가 없습니다" hint="지원자 정보 가져오기를 눌러 채용 시스템에서 경력 지원자 정보를 가져와 주세요.">
             <template #icon><Users :size="22" /></template>
-            <button type="button" class="btn btn-primary" :disabled="syncing" @click="runSync"><RefreshCw :size="16" :class="{ 'animate-spin': syncing }" />{{ syncing ? '가져오는 중…' : '지원자 정보 가져오기' }}</button>
+            <button type="button" class="btn btn-primary" :disabled="importing" @click="runSync"><RefreshCw :size="16" :class="{ 'animate-spin': importing }" />{{ importing ? '가져오는 중…' : '지원자 정보 가져오기' }}</button>
           </EmptyState>
         </template>
-        <p v-if="!failed && list.items.length" class="border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">‘지원자 기본’에 있는 지원자가 목록에 나옵니다. ‘가져온 정보’는 나머지 여섯 정보 가운데 그 지원자의 줄이 있는 정보의 수입니다(마우스를 올리면 줄 수가 보입니다). 대표 경력은 근무경력 가운데 대표경력으로 표시된 줄입니다. ‘첨부파일’은 글자를 추출한 첨부파일의 수이고, 잘못 추출된 파일이 있으면 ‘확인 n’으로 나옵니다. ‘질문’은 면접 종류마다 만들어진 질문의 수이고, 지원자를 누르면 사전 리포트와 질문, 첨부파일에서 추출된 글이 보입니다.</p>
+        <p v-if="!failed && list.items.length" class="border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">‘지원자 기본’에 있는 지원자가 목록에 나옵니다. ‘가져온 정보’는 학력 · 근무 · 연구 · 어학 · 자격 · 활동 · 첨부 여섯 가지 가운데 그 지원자의 줄이 있는 정보의 수입니다(마우스를 올리면 줄 수가 보입니다). 대표 경력은 근무경력 가운데 대표경력으로 표시된 줄입니다. ‘첨부파일’은 글자를 추출한 첨부파일의 수이고, 잘못 추출된 파일이 있으면 ‘확인 n’으로 나옵니다. ‘질문’은 면접 종류마다 만들어진 질문의 수이고, 지원자를 누르면 사전 리포트와 질문, 첨부파일에서 추출된 글이 보입니다.</p>
       </section>
 
       <div class="flex flex-col gap-4">
@@ -261,10 +276,12 @@ const infoSummary = (a) => {
         <CardHead :icon="DatabaseZap" title="가져온 지원자 정보"><span v-if="sync" class="text-[0.86rem] tabular-nums text-faint">{{ sync.items.length }}가지</span></CardHead>
         <div v-if="sync" class="space-y-3 p-4">
           <p class="flex items-center gap-2 text-[0.95rem]">
-            <template v-if="syncing"><RefreshCw :size="17" class="animate-spin text-brand" />채용 시스템에서 가져오는 중입니다…</template>
+            <template v-if="importing"><RefreshCw :size="17" class="animate-spin text-brand" />채용 시스템에서 가져오는 중입니다…</template>
             <template v-else-if="sync.lastSync"><CircleCheckBig :size="17" class="text-ok" />지원자 {{ sync.applicantCount }}명의 정보를 가져왔습니다</template>
             <template v-else><CircleOff :size="17" class="text-faint" />아직 가져온 적이 없습니다</template>
           </p>
+          <!-- 가장 최근의 가져오기가 실패했다: 아무것도 바뀌지 않았다(서버가 모두 되돌린다) -->
+          <p v-if="sync.lastFailure && !importing" class="flex items-start gap-2 border-l-2 border-bad pl-3 text-[0.86rem] leading-snug text-bad"><TriangleAlert :size="15" class="mt-0.5 shrink-0" /><span>{{ mdhm(sync.lastFailure.at) }}의 가져오기({{ sync.lastFailure.by }})가 실패했습니다: {{ sync.lastFailure.reason }} 바뀐 것은 없습니다. 다시 가져와 주세요.</span></p>
           <p class="text-[0.86rem] leading-relaxed text-sub">경력 지원자 정보는 엑셀로 올리지 않고 채용 시스템에서 가져옵니다. 면접 일정도 함께 들어옵니다. 지원자는 지원자ID로 찾습니다.</p>
           <ul class="divide-y divide-line rounded-md bg-sunken text-[0.88rem]">
             <li v-for="t in sync.items" :key="t.table" class="flex items-center justify-between gap-3 px-3 py-2">
@@ -273,8 +290,21 @@ const infoSummary = (a) => {
               <span v-else class="text-faint">가져오지 않음</span>
             </li>
           </ul>
-          <p v-if="sync.lastSync" class="text-[0.86rem] tabular-nums text-sub">마지막으로 가져온 때 {{ mdhm(sync.lastSync.at) }} · {{ sync.lastSync.by }}</p>
-          <p class="text-[0.78rem] leading-snug text-faint">다시 가져오면 채용 시스템의 지금 내용으로 바뀝니다. 면접일이 지난 지원자(이름 옆 자물쇠)의 정보는 바뀌지 않습니다. 이 화면에서는 지원자 정보를 고치지 않습니다.</p>
+          <!-- 마지막 가져오기의 결과: 받은 지원자 가운데 새로 받은 수와 건너뛴 수 -->
+          <div v-if="sync.lastSync" class="space-y-1.5 border-t border-line pt-3 text-[0.86rem]">
+            <p class="tabular-nums text-sub">마지막으로 가져온 때 {{ mdhm(sync.lastSync.at) }} · {{ sync.lastSync.by }}</p>
+            <p class="tabular-nums">받은 지원자 <b>{{ sync.lastSync.applicants }}명</b> · 새로 받음 <b :class="sync.lastSync.added ? 'text-brand' : ''">{{ sync.lastSync.added }}명</b> · 이미 있어 건너뜀 {{ sync.lastSync.existing }}명</p>
+            <p class="tabular-nums text-sub">새 첨부파일 {{ sync.lastSync.attachments }}개 · 면접 일정 {{ sync.lastSync.interviews }}건<template v-if="sync.lastSync.kept"> · 면접일이 지나 일정을 그대로 둔 지원자 {{ sync.lastSync.kept }}명</template></p>
+            <p v-if="sync.lastSync.untyped" class="flex items-start gap-2 leading-snug text-warn"><TriangleAlert :size="15" class="mt-0.5 shrink-0" />새로 받은 지원자 가운데 {{ sync.lastSync.untyped }}명은 유형을 정하지 못했습니다. 그 지원자의 질문과 사전 리포트는 만들지 않습니다.</p>
+            <p v-if="sync.lastSync.scheduleAlerts" class="flex items-start gap-2 leading-snug text-warn"><TriangleAlert :size="15" class="mt-0.5 shrink-0" />면접 종류에 맞추지 못한 면접 일정이 {{ sync.lastSync.scheduleAlerts }}건 있습니다. 면접 일정 탭에서 확인해 주세요.</p>
+            <details v-if="newcomers.length" class="rounded-md bg-sunken px-3 py-2">
+              <summary class="cursor-pointer font-semibold text-sub">새로 받은 지원자 {{ newcomers.length }}명</summary>
+              <ul class="mt-1.5 max-h-[220px] space-y-1 overflow-y-auto">
+                <li v-for="n in newcomers" :key="n.applicantId" class="flex items-baseline justify-between gap-2"><span class="min-w-0 truncate"><b class="font-semibold">{{ n.name }}</b> <span class="text-[0.82rem] tabular-nums text-faint">{{ n.applicantId }}</span></span><span class="shrink-0 text-[0.82rem]" :class="n.applicantType ? 'text-sub' : 'font-semibold text-warn'">{{ typeLabel(n.applicantType) }}</span></li>
+              </ul>
+            </details>
+          </div>
+          <p class="text-[0.78rem] leading-snug text-faint">가져올 때 새 지원자만 받습니다. 이미 있는 지원자의 정보와 첨부파일은 다시 받지 않아, 채용 시스템에서 나중에 고친 내용은 들어오지 않습니다. 면접 일정은 가져올 때마다 갱신하고, 면접일이 지났거나 시작한 일정은 그대로 둡니다. 이 화면에서는 지원자 정보를 고치지 않습니다.</p>
         </div>
       </section>
       </div>
@@ -302,7 +332,7 @@ const infoSummary = (a) => {
     </ConfirmDialog>
     <ConfirmDialog v-if="bulk === 'reextract'" :title="`첨부파일 ${attachmentSummary?.check || 0}명 다시 추출`" confirm-label="다시 추출" @confirm="confirmBulk" @cancel="bulk = ''">
       <p>첨부파일의 글자가 제대로 추출되지 않은 지원자 <b class="tabular-nums text-ink">{{ attachmentSummary?.check || 0 }}명</b>의 첨부파일을 지금 다시 추출합니다.</p>
-      <p>앞에 추출한 글은 새로 추출한 글로 바뀌고 <b class="text-ink">되돌릴 수 없습니다.</b></p>
+      <p>앞에 추출한 글은 새로 추출한 글로 바뀌고 <b class="text-ink">되돌릴 수 없습니다.</b> 추출이 끝나면 그 지원자의 사전 리포트와 질문도 다시 만듭니다(면접일이 오늘이거나 지난 면접 종류의 질문은 그대로 둡니다).</p>
     </ConfirmDialog>
   </div>
 </template>
