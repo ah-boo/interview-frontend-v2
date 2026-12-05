@@ -295,7 +295,21 @@ function applicantRow(r) {
   }
 }
 // ---- 경력 ----
-const exRows = (table) => db.expTables[table] || []
+const exAll = (table) => db.expTables[table] || []
+/** 질문 은행의 분야: 코드 그룹 QUESTION_BANK_FIELD 의 코드(all 이 아니면 쓰는 것만), 순서대로 */
+const bankFieldCodes = (all = false) => (db.codeGroups.find((g) => g.groupCode === 'QUESTION_BANK_FIELD')?.codes || []).filter((c) => all || c.enabled).sort((a, b) => a.sortOrder - b.sortOrder)
+// 숨기는 지원자(명세 11.2. 2026-12-06): 유형이 있고 마지막 면접일 + 30일이 오늘보다 앞이다. 저장하지 않고 읽을 때 뺀다
+const EXP_HIDE_DAYS = 30
+function expHiddenIds() {
+  const typed = new Set(exAll('exp_applicant').filter((a) => a.applicant_type).map((a) => a.applicant_id))
+  const last = new Map()
+  exAll('exp_interview').forEach((r) => typed.has(r.applicant_id) && String(r.interview_date) > String(last.get(r.applicant_id) || '') && last.set(r.applicant_id, r.interview_date))
+  return new Set([...last].filter(([, d]) => ymdAdd(d, EXP_HIDE_DAYS) < todayYmd()).map(([id]) => id))
+}
+const exRows = (table) => {
+  const hid = expHiddenIds()
+  return hid.size ? exAll(table).filter((r) => !hid.has(r.applicant_id)) : exAll(table)
+}
 const exOf = (table, id) => exRows(table).filter((r) => r.applicant_id === id)
 
 // ---- 면접일이 지난 지원자(신입 · 경력) ----
@@ -335,6 +349,8 @@ function expSyncView() {
     items: EX.EXP_TABLES.map((t) => ({ table: t.key, name: t.name, rows: exRows(t.key).length })),
     lastSync: db.expApplicantSync,
     applicantCount: exRows('exp_applicant').length,
+    untypedCount: exRows('exp_applicant').filter((r) => !r.applicant_type).length,
+    hiddenCount: expHiddenIds().size,
     // 마지막 불러오기에서 받은 지원자마다 한 줄(새로 받음 NEW 먼저, 그다음 건너뜀 EXISTS). 목업은 실패 · 불러오는 중을 흉내 내지 않는다
     results: db.expSyncResults || [],
     lastFailure: null,
@@ -348,7 +364,7 @@ function expApplicantRow(r) {
   const main = works.find((w) => w.is_main_career === 'Y') || works[works.length - 1]
   return {
     ...closedView('EXPERIENCED', r.applicant_id),
-    applicantId: r.applicant_id, name: r.name, applicantType: r.career_type, applyDeptCode: r.apply_dept_code, applyDeptName: r.apply_dept_name,
+    applicantId: r.applicant_id, name: r.name, applicantType: r.applicant_type, applyDeptCode: r.apply_dept_code, applyDeptName: r.apply_dept_name,
     finalEducation: final ? { level: final.edu_level, majorName: final.major_name, integratedPhd: final.is_integrated_phd === 'Y' } : null,
     mainCareer: main ? { companyName: main.company_name, jobDuty: main.job_duty, employed: main.is_employed === 'Y' } : null,
     counts: {
@@ -526,7 +542,7 @@ function expRoomState(r, now) {
 const expIvStatus = (r, now) => ({ ENDED: 'DONE', LIVE: 'IN_PROGRESS', CREATED: 'SCHEDULED' })[expRoomState(r, now).status]
 const expApplicantRef = (id) => {
   const a = exRows('exp_applicant').find((x) => x.applicant_id === id)
-  return { applicantId: id, name: a?.name || '', applicantType: a?.career_type || null, applyDeptCode: a?.apply_dept_code || '', applyDeptName: a?.apply_dept_name || '' }
+  return { applicantId: id, name: a?.name || '', applicantType: a?.applicant_type || null, applyDeptCode: a?.apply_dept_code || '', applyDeptName: a?.apply_dept_name || '' }
 }
 /** 면접 일정의 한 줄 */
 const expInterviewRow = (r, now) => ({
@@ -990,10 +1006,10 @@ function expSync(by) {
   // API 명세 11.2: applicants = 이번에 받은 지원자 수, added = 새로 받음, existing = 이미 있어 건너뜀. 견본은 유형이 모두 정해져 있고 일정이 모두 맞춰진다
   db.expApplicantSync = {
     importId: `EXI${todayYmd().replace(/-/g, '')}${String(db.expSyncSeq).padStart(8, '0')}`, at: new Date().toISOString(), by,
-    applicants: now.length, added: fresh.length, existing: now.length - fresh.length, untyped: 0,
+    applicants: now.length, added: fresh.length, existing: now.length - fresh.length, skipped: now.length - fresh.length, untyped: 0,
     attachments: exRows('exp_attachment').filter((r) => freshIds.has(r.applicant_id)).length, interviews: exRows('exp_interview').length, scheduleAlerts: 0, kept: closed.size,
   }
-  const resultRow = (r, result) => ({ applicantId: r.applicant_id, name: r.name, result, applicantType: result === 'NEW' ? r.career_type : null })
+  const resultRow = (r, result) => ({ applicantId: r.applicant_id, name: r.name, result, applicantType: result === 'NEW' ? r.applicant_type : null })
   const byId = (x, y) => x.applicant_id.localeCompare(y.applicant_id)
   db.expSyncResults = [...fresh.sort(byId).map((r) => resultRow(r, 'NEW')), ...now.filter((r) => !freshIds.has(r.applicant_id)).sort(byId).map((r) => resultRow(r, 'EXISTS'))]
   // 시작했거나 끝낸 면접의 방(받아 적은 대화 · 물었음 · 끝난 때)도 그대로 둔다. 다시 가져왔다고 오늘 한 면접이 "예정"으로 돌아가면 안 된다(2026-11-27 전체 점검)
@@ -1543,7 +1559,7 @@ function ngQuestionExport(params) {
   const widths = [6, 11, 7, 6, 12, 9, 7, 16, 10, 8, 18, 60, ...Array(follow).fill(40), 22, 16]
   return { ...summary, sheetName: '면접 질문', columns, rows, widths }
 }
-const exPeople = () => exRows('exp_applicant').map((r) => ({ id: r.applicant_id, applicantType: r.career_type }))
+const exPeople = () => exRows('exp_applicant').map((r) => ({ id: r.applicant_id, applicantType: r.applicant_type }))
 /** 목록 응답에 질문 요약을 붙이고, questionState=CHECK 면 확인이 필요한 지원자만 남긴다 */
 function applicantsWithQuestions(track, rows, idOf, typeOf, toRow, params, people) {
   const withSets = rows.map((r) => ({ r, sets: kindsFor(track, typeOf(r)).map((type) => questionSet(track, idOf(r), typeOf(r), type)) }))
@@ -1561,7 +1577,7 @@ function applicantDetail(track, id) {
   }
   const r = exRows('exp_applicant').find((x) => x.applicant_id === id)
   if (!r) throw new ApiError(404, 'APPLICANT_NOT_FOUND', '지원자를 찾을 수 없습니다.')
-  const sets = kindsFor(track, r.career_type).map((type) => questionSet(track, id, r.career_type, type))
+  const sets = kindsFor(track, r.applicant_type).map((type) => questionSet(track, id, r.applicant_type, type))
   const files = attachmentsOf(id)
   return { applicant: expApplicantRow(r), brief: expBrief(id), briefInfo: briefInfo(track, id), interviews: sets.map((s) => ({ ...s, check: needsCheck(s) })), questionState: questionStateOf(sets), attachments: files, attachmentState: attachmentBrief(files).state }
 }
@@ -1582,7 +1598,7 @@ const PREP_DEFAULT = { maxQuestions: 5, maxFollowUps: 2 }
 const PREP_LIMIT = { maxQuestions: { min: 1, max: 10 }, maxFollowUps: { min: 0, max: 4 } }
 /** 에이전트의 질문 유형 · 설정을 바꾸기 전에, 그 에이전트로 만든 잠긴 질문을 굳힌다(실제로는 만든 질문을 저장하므로 필요 없다) */
 function freezeLocked(a) {
-  const ids = a.track === 'NEW_GRAD' ? ngRows('applicant').filter((r) => (r.applicant_type || 'OPEN') === a.applicantType).map((r) => r.applicant_no) : exRows('exp_applicant').filter((r) => r.career_type === a.applicantType).map((r) => r.applicant_id)
+  const ids = a.track === 'NEW_GRAD' ? ngRows('applicant').filter((r) => (r.applicant_type || 'OPEN') === a.applicantType).map((r) => r.applicant_no) : exRows('exp_applicant').filter((r) => r.applicant_type === a.applicantType).map((r) => r.applicant_id)
   ids.forEach((id) => questionSetBase(a.track, id, a.applicantType, a.interviewType))
 }
 function prepOf(a) {
@@ -1628,7 +1644,7 @@ function agentView(a) {
 // 쓰는 중: 이 면접 종류로 만든 질문(질문 묶음)이 있는 지원자 · 면접 일정 · 질문 은행의 질문(2026-12-04 DB 대조 점검 B-4, DB 3.16 규칙 1-3.
 // 전에는 "사용을 켠 적이 있으면" 그 유형의 지원자 모두를 셌다). 신입 면접 일정은 인성 · 직무 두 면접 종류만 있어 새 면접 종류에는 생기지 않는다
 function agentUse(a) {
-  const ids = a.enabled || a.everUsed ? (a.track === 'NEW_GRAD' ? ngRows('applicant').filter((r) => (r.applicant_type || 'OPEN') === a.applicantType).map((r) => r.applicant_no) : exRows('exp_applicant').filter((r) => r.career_type === a.applicantType).map((r) => r.applicant_id)) : []
+  const ids = a.enabled || a.everUsed ? (a.track === 'NEW_GRAD' ? ngRows('applicant').filter((r) => (r.applicant_type || 'OPEN') === a.applicantType).map((r) => r.applicant_no) : exRows('exp_applicant').filter((r) => r.applicant_type === a.applicantType).map((r) => r.applicant_id)) : []
   const people = ids.filter((id) => questionSetBase(a.track, id, a.applicantType, a.interviewType).questions.length > 0).length
   const ivs = a.track === 'EXPERIENCED' ? exRows('exp_interview').filter((r) => r.interview_type === a.interviewType && expApplicantRef(r.applicant_id).applicantType === a.applicantType) : []
   const bank = db.bank.filter((x) => x.agentId === a.id).length
@@ -1706,7 +1722,7 @@ const testRows = (a, table) => (a.track === 'NEW_GRAD' ? (db.newGradTables[table
 function typeApplicants(a) {
   return a.track === 'NEW_GRAD'
     ? testRows(a, 'applicant').filter((r) => (r.applicant_type || 'OPEN') === a.applicantType).map((r) => ({ id: r.applicant_no, name: r.name }))
-    : testRows(a, 'exp_applicant').filter((r) => r.career_type === a.applicantType).map((r) => ({ id: r.applicant_id, name: r.name }))
+    : testRows(a, 'exp_applicant').filter((r) => r.applicant_type === a.applicantType).map((r) => ({ id: r.applicant_id, name: r.name }))
 }
 /** 지원자 한 명의 항목 값들(여러 줄이면 여러 개). 시스템 계산은 번호로 흉내 낸 값 */
 function tokenValues(a, id, t) {
@@ -2301,15 +2317,16 @@ const routes = [
     adminOnly()
     const k = txt(params?.q).toLowerCase()
     let rows = exRows('exp_applicant')
-    if (params?.applicantType) rows = rows.filter((r) => r.career_type === params.applicantType)
+    // applicantType=NONE: 유형이 없는 지원자만
+    if (params?.applicantType) rows = rows.filter((r) => (params.applicantType === 'NONE' ? !r.applicant_type : r.applicant_type === params.applicantType))
     if (k) rows = rows.filter((r) => r.name.toLowerCase().includes(k) || r.applicant_id.toLowerCase().includes(k))
     const now = Date.now()
     const brief = new Map(exRows('exp_applicant').map((r) => [r.applicant_id, attachmentBrief(attachmentsOf(r.applicant_id, now))]))
-    const qCheck = (r) => questionStateOf(kindsFor('EXPERIENCED', r.career_type).map((type) => questionSet('EXPERIENCED', r.applicant_id, r.career_type, type))) === 'CHECK'
+    const qCheck = (r) => questionStateOf(kindsFor('EXPERIENCED', r.applicant_type).map((type) => questionSet('EXPERIENCED', r.applicant_id, r.applicant_type, type))) === 'CHECK'
     const anyCheck = (r) => brief.get(r.applicant_id).state === 'CHECK' || qCheck(r)
     // needsCheck=Y: 질문이나 첨부파일에 확인이 필요한 지원자만
     if (params?.needsCheck === 'Y') rows = rows.filter(anyCheck)
-    const res = applicantsWithQuestions('EXPERIENCED', rows, (r) => r.applicant_id, (r) => r.career_type, (r) => ({ ...expApplicantRow(r), attachments: brief.get(r.applicant_id) }), params, exPeople())
+    const res = applicantsWithQuestions('EXPERIENCED', rows, (r) => r.applicant_id, (r) => r.applicant_type, (r) => ({ ...expApplicantRow(r), attachments: brief.get(r.applicant_id) }), params, exPeople())
     return { ...res, attachmentSummary: attachmentSummary(), checkCount: exRows('exp_applicant').filter(anyCheck).length }
   }],
   ['GET', '/experienced/applicants/:id', ([id]) => {
@@ -2826,8 +2843,11 @@ const routes = [
   // ---- 시스템 관리 > 질문 은행. 질문마다 에이전트를 하나 가진다(agentId 는 제안 값) ----
   ['GET', '/question-bank', (_, { params }) => {
     const q = String(params?.q || '').trim()
-    return { items: db.bank.filter((x) => (!params?.agentId || x.agentId === String(params.agentId)) && (!q || x.text.includes(q))) }
+    const names = new Map(bankFieldCodes(true).map((c) => [c.code, c.name]))
+    return { items: db.bank.filter((x) => (!params?.agentId || x.agentId === String(params.agentId)) && (!q || x.text.includes(q))).map((x) => ({ ...x, jobName: x.jobCode ? names.get(x.jobCode) || x.jobCode : null })) }
   }],
+  // 질문 은행의 분야로 고를 수 있는 값: 코드 그룹 QUESTION_BANK_FIELD 의 쓰는 코드(명세 9.5)
+  ['GET', '/question-bank/fields', () => ({ items: bankFieldCodes().map((c) => ({ code: c.code, name: c.name })) })],
   ['POST', '/question-bank', (_, { body }) => {
     adminOnly()
     const a = db.agents.find((x) => x.id === String(body.agentId))
@@ -2835,6 +2855,8 @@ const routes = [
     if (!a.enabled || !a.liveEnabled) throw new ApiError(400, 'BANK_AGENT_OFF', '면접 AI를 쓰는 에이전트만 고를 수 있습니다.')
     const text = (body.text || '').trim()
     if (!text) throw new ApiError(400, 'BANK_TEXT', '질문을 적어 주세요.')
+    if (!bankFieldCodes().some((c) => c.code === String(body.jobCode || '').trim())) throw new ApiError(400, 'BANK_FIELD', '분야를 골라 주세요.')
+    if (String(body.category || '').trim().length > 50) throw new ApiError(400, 'BANK_CATEGORY', '분류는 50자까지 적을 수 있습니다.')
     // interviewType 은 개발팀 명세의 값이다. 에이전트의 면접 종류를 그대로 넣는다
     const item = { id: nextId(), jobCode: (body.jobCode || '').trim(), category: (body.category || '').trim(), agentId: a.id, interviewType: a.interviewType, text }
     db.bank.unshift(item)

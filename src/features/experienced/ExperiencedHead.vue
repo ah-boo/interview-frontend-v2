@@ -10,7 +10,7 @@ const router = useRouter()
 const TABS = [
   { key: 'applicants', label: '지원자 · 질문', icon: Users },
   { key: 'schedule', label: '면접 일정', icon: CalendarDays },
-  { key: 'report', label: '면접 평가', icon: FileText },
+  { key: 'report', label: 'AI 리포트', icon: FileText }, // 2026-12-05 "면접 평가"에서 바꿈(목업과 같다)
 ]
 const go = (key) => {
   if (key !== props.tab) router.push({ name: 'experienced', query: key === 'applicants' ? {} : { tab: key } })

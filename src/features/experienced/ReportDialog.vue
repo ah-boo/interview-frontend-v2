@@ -52,7 +52,7 @@ const mailLine = computed(() => {
 </script>
 
 <template>
-  <Modal title="면접 평가" max-width="1080px" @close="emit('close')">
+  <Modal title="AI 리포트" max-width="1080px" @close="emit('close')">
     <div v-if="!d" class="space-y-2"><div v-for="n in 4" :key="n" class="h-14 animate-pulse rounded-md bg-sunken" /></div>
     <div v-else class="space-y-4">
       <!-- 머리: 누구의 어느 면접인가 -->

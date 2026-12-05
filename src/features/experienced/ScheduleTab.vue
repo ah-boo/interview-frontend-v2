@@ -205,7 +205,7 @@ const typeLabel = (t) => (t ? labelOf(APPLICANT_TYPE, t) : '유형 없음')
               </template>
             </tbody>
           </table>
-          <p class="border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">면접 일정은 채용 시스템에 등록된 그대로 보여 줍니다. 이 화면에서는 고칠 수 없습니다. 끝난 면접은 흐리게 보이고, AI 리포트와 메일 발송은 면접 평가 탭에서 봅니다.</p>
+          <p class="border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">면접 일정은 채용 시스템에 등록된 그대로 보여 줍니다. 이 화면에서는 고칠 수 없습니다. 끝난 면접은 흐리게 보이고, AI 리포트와 메일 발송은 AI 리포트 탭에서 봅니다.</p>
         </template>
         <template v-else-if="data">
           <EmptyState v-if="!synced" title="가져온 면접 일정이 없습니다" hint="지원자 · 질문 탭에서 지원자 정보를 가져오면 면접 일정이 함께 들어옵니다.">

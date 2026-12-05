@@ -78,12 +78,19 @@ watch(q, () => {
 const choices = computed(() => agents.value.filter((a) => a.enabled && a.liveEnabled))
 const form = ref(null) // { jobCode, category, agentId, text }
 const saving = ref(false)
-function openAdd() {
-  // 처음 값: 지금 보고 있는 탭의 에이전트, 없으면 사용 중인 첫 직무 면접 에이전트
+// 분야는 코드 관리의 "질문 은행 분야"(QUESTION_BANK_FIELD)에서 고른다(2026-12-05 DB 설계. 전에는 직접 적었다)
+const fields = ref([])
+async function openAdd() {
+  try {
+    fields.value = (await miscApi.bankFields()).items
+  } catch (e) {
+    return ui.fail(e)
+  }
+  // 처음 값: 지금 보고 있는 탭의 에이전트, 없으면 사용 중인 첫 직무 면접 에이전트. 분야는 고르게 비워 둔다
   const first = choices.value.find((a) => String(a.id) === agentTab.value) || choices.value.find((a) => a.interviewType === 'JOB') || choices.value[0]
-  form.value = { jobCode: 'SW', category: '', agentId: first?.id ?? null, text: '' }
+  form.value = { jobCode: '', category: '', agentId: first?.id ?? null, text: '' }
 }
-const canAdd = computed(() => form.value && form.value.agentId && form.value.text.trim())
+const canAdd = computed(() => form.value && form.value.jobCode && form.value.agentId && form.value.text.trim())
 async function add() {
   if (!canAdd.value || saving.value) return
   saving.value = true
@@ -152,7 +159,7 @@ async function remove() {
             <td class="td pl-4 font-medium leading-snug">{{ r.text }}</td>
             <td class="td whitespace-nowrap text-[0.88rem]">
               <span class="block max-w-[138px] truncate" :title="`${r.jobCode || '분야 없음'} · ${r.category || '분류 없음'}`">
-                <span v-if="r.jobCode" class="font-semibold">{{ r.jobCode }}</span><span v-else class="text-faint">분야 없음</span>
+                <span v-if="r.jobCode" class="font-semibold">{{ r.jobName || r.jobCode }}</span><span v-else class="text-faint">분야 없음</span>
                 <span class="text-faint"> · {{ r.category || '분류 없음' }}</span>
               </span>
             </td>
@@ -177,11 +184,16 @@ async function remove() {
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="label mb-1 block" for="bank-job">분야</label>
-            <input id="bank-job" v-model="form.jobCode" class="input" maxlength="10" placeholder="예: SW" />
+            <select id="bank-job" v-model="form.jobCode" class="input">
+              <option value="" disabled>분야 고르기</option>
+              <option v-for="f in fields" :key="f.code" :value="f.code">{{ f.name }}</option>
+            </select>
+            <p class="mt-1 text-[0.82rem] leading-snug text-faint">코드 관리의 "질문 은행 분야"에서 고릅니다.</p>
           </div>
           <div>
             <label class="label mb-1 block" for="bank-cat">분류</label>
-            <input id="bank-cat" v-model="form.category" class="input" maxlength="20" placeholder="예: CS기초" />
+            <input id="bank-cat" v-model="form.category" class="input" maxlength="50" placeholder="예: CS기초" />
+            <p class="mt-1 text-[0.82rem] leading-snug text-faint">직접 적습니다. 비워 둬도 됩니다.</p>
           </div>
         </div>
         <div>

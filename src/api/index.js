@@ -185,8 +185,9 @@ export const modelApi = {
 
 // 시스템 관리 > 질문 은행. agentId 는 명세에 없는 제안 값
 export const miscApi = {
-  questionBank: (params) => http.get('/question-bank', params), // { q, agentId }
-  addBankQuestion: (body) => http.post('/question-bank', body), // { jobCode, category, agentId, text }
+  questionBank: (params) => http.get('/question-bank', params), // { q, agentId } → { items[{ …, jobName }] }
+  bankFields: () => http.get('/question-bank/fields'), // 분야로 고를 수 있는 값 { items[{ code, name }] }(코드 그룹 QUESTION_BANK_FIELD. 명세 9.5)
+  addBankQuestion: (body) => http.post('/question-bank', body), // { jobCode(분야 코드. 꼭), category(분류. 50자까지), agentId, text }
   removeBankQuestion: (id) => http.del(`/question-bank/${id}`),
 }
 

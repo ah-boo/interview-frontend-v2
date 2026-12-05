@@ -25,7 +25,7 @@ export const DEPARTMENTS = [
   ['D110', '메모리사업부 Flash개발실'], ['D120', '메모리사업부 DRAM개발실'], ['D210', '시스템LSI사업부 SOC개발실'], ['D310', '파운드리사업부 공정개발팀'],
   ['D410', '반도체연구소 공정개발실'], ['D510', 'AI센터'], ['D610', 'TSP총괄 패키지개발팀'], ['D710', '설비기술연구소'],
 ]
-// 유형(경력유형 career_type): 열두 명 가운데 기업경력 6 · 신입박사 3 · 기업경력+석사 2 · 기업경력+박사 1
+// 유형(경력유형 applicant_type): 열두 명 가운데 기업경력 6 · 신입박사 3 · 기업경력+석사 2 · 기업경력+박사 1
 const TYPES = ['CAREER', 'PHD', 'CAREER', 'CAREER_MASTER', 'CAREER', 'PHD', 'CAREER_PHD', 'CAREER', 'CAREER_MASTER', 'CAREER', 'PHD', 'CAREER']
 // [전공계열, 전공, 직무, 연구 주제]
 const FIELDS = [
@@ -66,7 +66,7 @@ function applicantRows() {
     military_status: p.i % 3 === 1 ? '비대상' : pick(['군필', '군필', '면제'], p.i),
     military_period: p.i % 3 === 1 || p.i % 3 === 2 ? '' : `${2008 + (p.i % 6)}-03 ~ ${2009 + (p.i % 6)}-12`,
     sourcing_channel: pick(CHANNELS, p.i), apply_dept_code: p.dept[0], apply_dept_name: p.dept[1],
-    recruiter_code: `R${100 + (p.i % 4)}`, career_type: p.type, data_base_date: '2026-11-20',
+    recruiter_code: `R${100 + (p.i % 4)}`, applicant_type: p.type, data_base_date: '2026-11-20',
   }))
 }
 

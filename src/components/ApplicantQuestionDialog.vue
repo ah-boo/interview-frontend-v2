@@ -53,8 +53,6 @@ const briefSide = computed(() => {
   if (b?.status === 'FAILED') return b.showingPrevious ? '다시 만들지 못해 앞서 만든 것을 보여 줍니다' : '만들지 못했습니다'
   return b?.regeneratedAt ? `${md(b.regeneratedAt)} ${hm(b.regeneratedAt)} 다시 만듦` : ''
 })
-// 첨부파일을 다시 추출한 뒤 사전 리포트를 아직 다시 만들지 않았는가(경력)
-const briefStale = computed(() => !!props.detail?.briefInfo?.stale)
 const ownerId = computed(() => props.detail?.applicant.applicantNo || props.detail?.applicant.applicantId || '')
 // 지원자가 바뀌면 확인이 필요한 면접 종류부터 보여 준다
 watch(() => props.detail?.applicant, (a, old) => {
@@ -76,12 +74,6 @@ const meta = computed(() => {
   if (!s || !s.generatedAt) return ''
   return `질문 ${s.questions.length}개 · ${mdhm(s.generatedAt)}에 ${s.round ? `다시 만듦${s.regeneratedBy ? `(${s.regeneratedBy})` : ''}` : '만듦'}`
 })
-// 첨부파일을 다시 추출한 뒤에 아직 다시 만들지 않은 질문(잠긴 것은 뺀다): 저절로 바꾸지 않고 안내만 한다
-const stale = computed(() => (props.detail?.interviews || []).filter((x) => x.changedAttachments?.length && !x.locked && x.status !== 'RUNNING'))
-function showQuestions(interviewType) {
-  if (interviewType) type.value = interviewType
-  panel.value = 'questions'
-}
 // 처음 만들 때 같이 만드는 다른 면접 종류: 질문이 하나도 없고 만들 수 있는 것(2026-11-30 사용자 결정 "한 지원자당 직무, 인성을 같이").
 // 이미 질문이 있는 면접 종류는 건드리지 않는다(지워지는 질문이 없어 묻지 않고 만든다)
 const emptyOthers = computed(() => (props.detail?.interviews || []).filter((x) => x.interviewType !== type.value && x.agent?.enabled && !x.locked && x.status !== 'RUNNING' && x.status !== 'SKIPPED' && !x.questions.length))
@@ -129,10 +121,8 @@ function regenerate() {
 
         <!-- 첨부파일: 추출 결과와 뽑힌 글, 다시 추출 -->
         <template v-if="panel === 'attachments'">
-          <div v-if="stale.length" class="flex flex-wrap items-center gap-2 border-b border-line bg-brand-soft px-4 py-2.5 text-[0.88rem] text-brand-ink">
-            <span class="min-w-0 flex-1 font-medium">첨부파일의 추출 내용이 바뀌었는데 질문과 사전 리포트는 아직 그 전의 것입니다. 질문을 다시 만들면 사전 리포트도 함께 다시 만듭니다.</span>
-            <button type="button" class="btn btn-sm" @click="showQuestions(stale[0].interviewType)">면접 질문 보기</button>
-          </div>
+          <!-- 다시 추출이 끝나면 서버가 사전 리포트와 기본 질문을 저절로 다시 만든다(2026-12-05. 묻는 띠는 없앴다) -->
+          <p class="border-b border-line px-4 py-2 text-[0.82rem] leading-snug text-faint">다시 추출이 끝나면 사전 리포트와 질문을 저절로 다시 만듭니다. 면접일이 지난 면접 종류는 다시 만들지 않습니다.</p>
           <AttachmentList :files="files" :owner="ownerId" :busy="busy" @reextract="emit('reextract', $event)" />
         </template>
         <template v-else>
@@ -155,11 +145,6 @@ function regenerate() {
           <span class="min-w-0 flex-1 font-medium">{{ kindName(type, set.interviewTypeName) }} 질문 {{ set.questions.length }}개를 지우고 새로 만듭니다. 사전 리포트도 함께 다시 만듭니다. 되돌릴 수 없습니다.</span>
           <button type="button" class="btn btn-sm" @click="confirming = false">취소</button>
           <button type="button" class="btn btn-primary btn-sm" :disabled="busy" @click="regenerate">지우고 다시 만들기</button>
-        </div>
-        <!-- 첨부파일을 다시 추출한 뒤: 질문을 저절로 바꾸지 않고 묻기만 한다 -->
-        <div v-if="set.changedAttachments?.length && canRegen && !running && !confirming" class="flex flex-wrap items-center gap-2 border-b border-line bg-brand-soft px-4 py-2.5 text-[0.88rem] text-brand-ink">
-          <span class="min-w-0 flex-1 font-medium">첨부파일({{ set.changedAttachments.join(', ') }})의 추출 내용이 바뀌었습니다. 이 질문{{ briefStale ? '과 사전 리포트는' : '은' }} 그 전에 만든 것입니다. {{ briefStale ? '질문과 사전 리포트를' : '질문을' }} 다시 만들까요?</span>
-          <button v-if="canRegen" type="button" class="btn btn-primary btn-sm" :disabled="busy" @click="regenerate"><RefreshCw :size="14" />질문 다시 만들기</button>
         </div>
         <p v-if="set.needsRegeneration && !running" class="border-b border-line px-4 py-2 text-[0.82rem] leading-snug text-warn">이 질문을 만든 뒤에 지원자 정보가 바뀌었습니다. 저녁 자동 생성이 다시 만듭니다.<template v-if="!set.locked && canRegen"> 지금 바꾸려면 질문을 다시 만들어 주세요.</template></p>
         <p v-if="set.missingAttachments?.length && !running" class="border-b border-line px-4 py-2 text-[0.82rem] leading-snug text-warn">쓰지 못한 첨부파일({{ set.missingAttachments.join(', ') }}) 없이 나머지 정보로 만든 질문입니다(추출 실패 · 글자 적음 · 받기 실패).<template v-if="!set.locked && canRegen"> 첨부파일 탭에서 다시 추출하면 사전 리포트와 질문을 다시 만듭니다.</template></p>

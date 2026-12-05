@@ -48,7 +48,8 @@ const type = ref('')
 const page = ref(0)
 const SIZE = 50
 
-const TYPE_TABS = [{ value: '', label: '전체' }, ...['PHD', 'CAREER', 'CAREER_PHD', 'CAREER_MASTER'].map((k) => ({ value: k, label: labelOf(APPLICANT_TYPE, k) }))]
+// 유형 없음(NONE): 학력 · 근무경력으로 유형을 정할 수 없는 지원자(명세 11.2. 2026-12-06)
+const TYPE_TABS = [{ value: '', label: '전체' }, ...['PHD', 'CAREER', 'CAREER_PHD', 'CAREER_MASTER'].map((k) => ({ value: k, label: labelOf(APPLICANT_TYPE, k) })), { value: 'NONE', label: '유형 없음' }]
 
 // ---- 면접 질문: 제대로 만들어졌는지 보고, 필요한 지원자만 다시 만든다(lib/question-check.js) ----
 const { summary, attachmentSummary, onlyCheck, busy, openId, detail, openIndex, open, close, prev, next, regenerateRow, regenerateOne, regenerateCheck, reextractOne, reextractCheck } = useQuestionCheck({
@@ -111,7 +112,7 @@ async function runSync() {
     failed.value = false
     const s = sync.value.lastSync
     // 새 지원자만 받는다. 이미 있는 지원자는 건너뛰고, 면접 일정만 갱신한다(면접일이 지났거나 시작한 일정은 그대로 둔다)
-    ui.toast(`지원자 정보를 가져왔습니다. 받은 지원자 ${s.applicants}명 가운데 새 지원자 ${s.added}명${s.existing ? `, 이미 있는 ${s.existing}명은 건너뜀` : ''}. 면접 일정 ${s.interviews}건.${s.untyped ? ` 유형을 정하지 못한 지원자가 ${s.untyped}명 있습니다.` : ''}${s.scheduleAlerts ? ` 맞추지 못한 면접 일정이 ${s.scheduleAlerts}건 있습니다(면접 일정 탭).` : ''}`, s.untyped || s.scheduleAlerts ? 'warn' : 'ok')
+    ui.toast(`지원자 정보를 가져왔습니다. 받은 지원자 ${s.applicants}명 가운데 새 지원자 ${s.added}명${(s.skipped ?? s.existing) ? `, 이미 있는 ${s.skipped ?? s.existing}명은 건너뜀` : ''}. 면접 일정 ${s.interviews}건.${s.untyped ? ` 유형을 정하지 못한 지원자가 ${s.untyped}명 있습니다.` : ''}${s.scheduleAlerts ? ` 맞추지 못한 면접 일정이 ${s.scheduleAlerts}건 있습니다(면접 일정 탭).` : ''}`, s.untyped || s.scheduleAlerts ? 'warn' : 'ok')
   } catch (e) {
     ui.fail(e)
     // 다른 사람이 가져오는 중이다: 그 상태를 읽어 단추를 잠그고 끝나기를 기다린다
@@ -293,7 +294,7 @@ const infoSummary = (a) => {
           <!-- 마지막 가져오기의 결과: 받은 지원자 가운데 새로 받은 수와 건너뛴 수 -->
           <div v-if="sync.lastSync" class="space-y-1.5 border-t border-line pt-3 text-[0.86rem]">
             <p class="tabular-nums text-sub">마지막으로 가져온 때 {{ mdhm(sync.lastSync.at) }} · {{ sync.lastSync.by }}</p>
-            <p class="tabular-nums">받은 지원자 <b>{{ sync.lastSync.applicants }}명</b> · 새로 받음 <b :class="sync.lastSync.added ? 'text-brand' : ''">{{ sync.lastSync.added }}명</b> · 이미 있어 건너뜀 {{ sync.lastSync.existing }}명</p>
+            <p class="tabular-nums">받은 지원자 <b>{{ sync.lastSync.applicants }}명</b> · 새로 받음 <b :class="sync.lastSync.added ? 'text-brand' : ''">{{ sync.lastSync.added }}명</b> · 이미 있어 건너뜀 {{ sync.lastSync.skipped ?? sync.lastSync.existing }}명</p>
             <p class="tabular-nums text-sub">새 첨부파일 {{ sync.lastSync.attachments }}개 · 면접 일정 {{ sync.lastSync.interviews }}건<template v-if="sync.lastSync.kept"> · 면접일이 지나 일정을 그대로 둔 지원자 {{ sync.lastSync.kept }}명</template></p>
             <p v-if="sync.lastSync.untyped" class="flex items-start gap-2 leading-snug text-warn"><TriangleAlert :size="15" class="mt-0.5 shrink-0" />새로 받은 지원자 가운데 {{ sync.lastSync.untyped }}명은 유형을 정하지 못했습니다. 그 지원자의 질문과 사전 리포트는 만들지 않습니다.</p>
             <p v-if="sync.lastSync.scheduleAlerts" class="flex items-start gap-2 leading-snug text-warn"><TriangleAlert :size="15" class="mt-0.5 shrink-0" />면접 종류에 맞추지 못한 면접 일정이 {{ sync.lastSync.scheduleAlerts }}건 있습니다. 면접 일정 탭에서 확인해 주세요.</p>
@@ -304,6 +305,9 @@ const infoSummary = (a) => {
               </ul>
             </details>
           </div>
+          <!-- 지금 목록의 유형 없음 · 30일이 지나 숨긴 지원자(명세 11.2. 2026-12-06) -->
+          <p v-if="sync.untypedCount" class="flex items-start gap-2 border-l-2 border-warn pl-3 text-[0.86rem] leading-snug text-warn"><TriangleAlert :size="15" class="mt-0.5 shrink-0" /><span>유형을 정할 수 없는 지원자 {{ sync.untypedCount }}명이 있습니다. 질문과 사전 리포트를 만들지 않습니다. 목록의 유형에서 ‘유형 없음’으로 볼 수 있습니다.</span></p>
+          <p v-if="sync.hiddenCount" class="text-[0.84rem] leading-snug text-sub">마지막 면접일에서 30일이 지난 지원자 {{ sync.hiddenCount }}명은 목록에서 뺐습니다(지우지는 않았습니다).</p>
           <p class="text-[0.78rem] leading-snug text-faint">가져올 때 새 지원자만 받습니다. 이미 있는 지원자의 정보와 첨부파일은 다시 받지 않아, 채용 시스템에서 나중에 고친 내용은 들어오지 않습니다. 면접 일정은 가져올 때마다 갱신하고, 면접일이 지났거나 시작한 일정은 그대로 둡니다. 이 화면에서는 지원자 정보를 고치지 않습니다.</p>
         </div>
       </section>
