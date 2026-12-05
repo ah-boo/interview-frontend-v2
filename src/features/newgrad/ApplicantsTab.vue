@@ -77,7 +77,7 @@ async function loadFiles() {
   files.value = await newGradApi.applicantFiles()
 }
 // ---- 면접 질문: 제대로 만들어졌는지 보고, 필요한 지원자만 다시 만든다(lib/question-check.js) ----
-const { summary, onlyCheck, busy, openId, detail, openIndex, open, close, prev, next, regenerateRow, regenerateOne, regenerateCheck } = useQuestionCheck({
+const { summary, onlyCheck, busy, openId, detail, openIndex, open, close, prev, next, regenerateRow, regenerateOne, regeneratePicked, regenerateCheck } = useQuestionCheck({
   list, loadList, idOf: (a) => a.applicantNo,
   api: { detail: newGradApi.applicant, regenerate: newGradApi.regenerateQuestions, regenerateCheck: newGradApi.regenerateCheckQuestions },
 })
@@ -352,6 +352,7 @@ const infoSummary = (a) => {
       @prev="prev"
       @next="next"
       @regenerate="regenerateOne"
+      @regenerate-picked="regeneratePicked"
       @close="close"
     />
   </div>

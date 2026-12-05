@@ -95,7 +95,8 @@ export const experiencedApi = {
   applicants: (params) => http.get('/experienced/applicants', params),
   applicant: (applicantId) => http.get(`/experienced/applicants/${applicantId}`), // 지원자 팝업: { applicant, brief, interviews[면접 종류마다 생성 결과와 질문], questionState, attachments[첨부파일마다 추출 결과와 뽑힌 글], attachmentState }
   // 그 지원자의 질문을 다시 만든다. interviewType 을 주면 그 면접 종류(정상이어도), 안 주면 확인이 필요한 면접 종류 모두. 답은 applicant 와 같은 모양
-  regenerateQuestions: (applicantId, interviewType) => http.post(`/experienced/applicants/${applicantId}/questions/regenerate`, interviewType ? { interviewType } : {}),
+  // questionIds 를 주면 그 면접 종류에서 고른 질문만 요청 안에서 다시 만든다(사전 리포트는 그대로. API 명세 11.3. 2026-12-06). 지금 질문이 아니면 409 QUESTION_CHANGED
+  regenerateQuestions: (applicantId, interviewType, questionIds) => http.post(`/experienced/applicants/${applicantId}/questions/regenerate`, interviewType ? { interviewType, ...(questionIds?.length ? { questionIds } : {}) } : {}),
   regenerateCheckQuestions: () => http.post('/experienced/questions/regenerate-check'), // 확인이 필요한 지원자 모두 → { applicants, sets }
   // 첨부파일의 글자를 다시 추출한다. seq 를 주면 그 파일(정상이어도), 안 주면 그 지원자의 확인이 필요한 파일 모두. 답은 applicant 와 같은 모양
   reextractAttachments: (applicantId, seq) => http.post(`/experienced/applicants/${applicantId}/attachments/re-extract`, seq ? { seq } : {}),
@@ -126,7 +127,8 @@ export const newGradApi = {
   applicants: (params) => http.get(ng('/applicants'), params), // { q, applicantType, applyDivision(지원부문. 같은 값만), questionState(CHECK 면 확인이 필요한 지원자만), page, size } → 줄마다 questions[] · questionState, 응답에 questionSummary · applyDivisions[지원부문 셀렉트 박스에 넣을 값. 지원자 전체에서 모은 것]
   applicant: (applicantNo) => http.get(ng(`/applicants/${applicantNo}`)), // 지원자 팝업: { applicant, brief, briefInfo, interviews[면접 종류마다 생성 결과와 질문], questionState }
   // 그 지원자의 질문을 다시 만든다. interviewType 을 주면 그 면접 종류(정상이어도), 안 주면 확인이 필요한 면접 종류 모두. 답은 applicant 와 같은 모양
-  regenerateQuestions: (applicantNo, interviewType) => http.post(ng(`/applicants/${applicantNo}/questions/regenerate`), interviewType ? { interviewType } : {}),
+  // questionIds 를 주면 그 면접 종류에서 고른 질문만 요청 안에서 다시 만든다(사전 리포트는 그대로. API 명세 10.3. 2026-12-06). 지금 질문이 아니면 409 QUESTION_CHANGED
+  regenerateQuestions: (applicantNo, interviewType, questionIds) => http.post(ng(`/applicants/${applicantNo}/questions/regenerate`), interviewType ? { interviewType, ...(questionIds?.length ? { questionIds } : {}) } : {}),
   regenerateCheckQuestions: (startAt) => http.post(ng('/questions/regenerate-check'), startAt ? { startAt } : undefined), // 확인이 필요한 지원자 모두 → { applicants, sets, startAt }. startAt("HH:mm")을 주면 그 시각으로 예약한다
   regeneratePlan: () => http.get(ng('/questions/regenerate-plan')), // 예약한 "모두 다시 만들기"(시즌마다 하나) → { startAt, requestedAt, requestedBy, started }(없으면 모두 null)
   cancelRegeneratePlan: () => http.del(ng('/questions/regenerate-plan')),
@@ -174,8 +176,10 @@ export const personaApi = {
 export const adminApi = {
   users: () => http.get('/admin/users'),
   lookupUser: (employeeNo) => http.get('/admin/users/lookup', { employeeNo }), // 인사 정보에서 사번으로 찾기
-  addUser: (body) => http.post('/admin/users', body), // { employeeNo, role }
+  addUser: (body) => http.post('/admin/users', body), // { employeeNo, role } 또는 { departmentCode, role }(부서에 관리자 권한 주기. API 명세 8장. 2026-12-06)
   setRole: (id, role) => http.patch(`/admin/users/${id}`, { role }),
+  departments: (q) => http.get('/admin/departments', { q }), // 관리자 추가 > 부서 찾기 { items[{ code, name, memberCount, admin }] }
+  removeDepartment: (code) => http.del(`/admin/departments/${code}`), // 관리자 부서 빼기(그 부서의 관리자 권한을 뺀다)
 }
 
 // 시스템 관리 > AI 모델(보기 전용. API 명세 13장, 제안). ADMIN 전용
@@ -208,6 +212,7 @@ export const myApi = {
   experiencedInterviews: () => http.get('/me/experienced/interviews'), // { items[면접 + report(끝난 면접의 AI 리포트 작업 상태)] }
   experiencedInterview: (id) => http.get(`/me/experienced/interviews/${id}`), // 면접 하나: { …면접, agent, brief, myPersona, defaultPersona, regen, defaultRenewed, regenLocked, questions, report, myMail, myEvaluation }
   // 경력 면접 전: 그 면접의 질문을 나만 다시 만든다(신입 조 면접과 같다). { personaId(null 이면 페르소나 없이), reasons[REGEN_REASON], note } → 위와 같은 모양
+  // { questionIds[지금 보이는 질문 id] } 를 주면 그 질문만 다시 만든다(지금 적용된 페르소나로. API 명세 12.2. 2026-12-06). 보이는 질문이 아니면 409 QUESTION_CHANGED
   regenerateExperiencedQuestions: (id, body) => http.post(`/me/experienced/interviews/${id}/questions/regenerate`, body),
   resetExperiencedQuestions: (id) => http.post(`/me/experienced/interviews/${id}/questions/reset`), // 처음 질문으로. 위와 같은 모양
   saveExperiencedEvaluation: (id, items) => http.put(`/me/experienced/interviews/${id}/evaluation`, { items }), // 끝난 면접에 내 평가를 적는다. items[{ itemId, result }] → 면접 하나

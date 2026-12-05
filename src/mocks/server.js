@@ -18,6 +18,8 @@ const clone = (x) => JSON.parse(JSON.stringify(x))
 // ---- 상태 (새로 고침하면 처음으로 돌아간다) ----
 const db = {
   me: null,
+  // 관리자 권한이 있는 부서 { code, name, at, by }(API 명세 8장. 2026-12-06)
+  adminDepts: [],
   // 사용자. roleAt · roleBy: 역할을 정한 날과 정한 사람(시스템 관리 > 사용자와 권한)
   users: [
     ...D.users.map((u) => ({ ...u, roleAt: '2026-11-02T09:00:00', roleBy: '김서연' })),
@@ -122,8 +124,18 @@ function syncGrants() {
   })
 }
 /** 면접위원의 권한(관리자는 null). state: ACTIVE | SOON(만료일까지 3일 안) | REVOKED(만료일이 지남) | NONE(맡은 면접 없음) */
+// ---- 부서로 받은 관리자 권한(API 명세 8장. 2026-12-06) ----
+// u.role 은 개인으로 받은 역할이다. 실제 역할은 roleOf: 개인이나 부서로 관리자 권한이 있으면 관리자
+const deptByName = (name) => db.adminDepts.find((d) => d.name === name)
+const roleOf = (u) => (u.role === 'ADMIN' || deptByName(u.department) ? 'ADMIN' : u.role)
+const adminVia = (u) => (u.role === 'ADMIN' ? 'PERSON' : deptByName(u.department) ? 'DEPARTMENT' : null)
+const deptMembers = (name) => db.users.filter((u) => u.department === name).length
+/** 관리자 수(부서로 받은 사람도 센다). skip.id: 그 사람의 개인 권한을 뺀다면, skip.code: 그 부서 줄을 뺀다면 */
+const adminCount = (skip = {}) => db.users.filter((u) => (u.role === 'ADMIN' && u.id !== skip.id) || db.adminDepts.some((d) => d.name === u.department && d.code !== skip.code)).length
+const deptView = (d) => ({ kind: 'DEPARTMENT', id: `D:${d.code}`, code: d.code, name: d.name, department: d.name, role: 'ADMIN', memberCount: deptMembers(d.name), roleAt: d.at, roleBy: d.by, me: me().department === d.name })
+
 function grantView(u) {
-  if (u.role !== 'INTERVIEWER') return null
+  if (roleOf(u) !== 'INTERVIEWER') return null
   const g = u.grant
   if (!g) return { state: 'NONE', sources: [] }
   const left = ymdDiff(todayYmd(), g.expiresOn)
@@ -157,7 +169,7 @@ function codeExtras(g, raw) {
 
 /** 관리자가 아니면 403(백엔드의 ADMIN 전용 경로와 같게) */
 function adminOnly() {
-  if (me().role !== 'ADMIN') throw new ApiError(403, 'FORBIDDEN', '관리자만 할 수 있습니다.')
+  if (roleOf(me()) !== 'ADMIN') throw new ApiError(403, 'FORBIDDEN', '관리자만 할 수 있습니다.')
 }
 
 // 지금 로그인한 사람. 화면을 새로 읽으면 db.me가 사라지므로 브라우저에 남은 로그인 정보로 되찾는다.
@@ -219,7 +231,7 @@ function maxLen(v, n, subject) {
   if (String(v ?? '').trim().length > n) throw new ApiError(400, 'TEXT_TOO_LONG', `${subject} ${n.toLocaleString()}자까지 적을 수 있습니다.`)
 }
 /** 사용자 목록의 한 줄. me: 지금 로그인한 본인인가 */
-const userView = (u) => ({ id: u.id, employeeNo: u.employeeNo, name: u.name, department: u.department, role: u.role, roleAt: u.roleAt, roleBy: u.roleBy, grant: grantView(u), me: u.id === me().id })
+const userView = (u) => ({ kind: 'USER', id: u.id, employeeNo: u.employeeNo, name: u.name, department: u.department, role: roleOf(u), adminVia: adminVia(u), roleAt: u.roleAt, roleBy: u.roleBy, grant: grantView(u), me: u.id === me().id })
 const userRef = (id, matchedBy = 'JD') => {
   const u = D.users.find((x) => x.id === id)
   return { id: u.id, name: u.name, matchedBy }
@@ -729,7 +741,8 @@ function expQuestionsFor(r, employeeNo) {
   const rewrite = (persona && PERSONA_REWRITE[persona.id]) || null
   const qset = questionSet('EXPERIENCED', r.applicant_id, expApplicantRef(r.applicant_id).applicantType, r.interview_type)
   const base = mineQ && a ? sampleQuestions(a, Number(String(r.applicant_id).slice(-4)) + 7 + mineQ.round * 2, false, prepSetting(a)) : qset.questions
-  return { mineQ, persona, agentDefault, qset, questions: base.map((q) => ({ ...q, baseText: q.text, text: rewrite ? rewrite(q.text) : q.text, rewritten: !!rewrite })) }
+  // mineQ.fixed: 고른 질문만 다시 만든 내 질문(그때의 질문을 그대로 둔다. 2026-12-06)
+  return { mineQ, persona, agentDefault, qset, questions: mineQ?.fixed || base.map((q) => ({ ...q, baseText: q.text, text: rewrite ? rewrite(q.text) : q.text, rewritten: !!rewrite, regenerated: false })) }
 }
 function myExpInterviewView(r) {
   const now = Date.now()
@@ -1407,7 +1420,8 @@ function questionSetBase(track, id, applicantType, interviewType) {
   // 다시 만들면 질문 유형을 고르는 자리를 옮겨 다른 묶음이 나오게 한다(견본)
   // 잠긴 질문(면접일부터)은 처음 읽을 때의 것을 굳혀 둔다. 그 뒤에 질문 유형을 고치거나 지워도 바뀌지 않는다(2026-11-27 전체 점검. freezeLocked 가 고치기 전에 굳힌다)
   const key = questionKey(track, id, interviewType)
-  let questions = lock.locked && db.frozenQuestions.has(key) ? db.frozenQuestions.get(key) : sampleQuestions(a, seed + (job ? job.round * 2 + 1 : 0), issue === 'FALLBACK', setting)
+  // job.fixed: 고른 질문만 다시 만든 묶음(그때의 질문을 그대로 둔다. 2026-12-06)
+  let questions = lock.locked && db.frozenQuestions.has(key) ? db.frozenQuestions.get(key) : job?.fixed || sampleQuestions(a, seed + (job ? job.round * 2 + 1 : 0), issue === 'FALLBACK', setting)
   if (lock.locked && !db.frozenQuestions.has(key)) db.frozenQuestions.set(key, questions)
   if (issue === 'SHORT') questions = questions.slice(0, Math.max(1, base.target - 2))
   // 만든 때: 다시 만들었으면 그때, 아니면 지난 자동 생성. 면접일이 있으면 면접일 이틀 전의 자동 생성보다 늦지 않게 한다(지난 면접의 질문이 면접 뒤에 만들어진 것으로 보이지 않게)
@@ -1478,6 +1492,30 @@ function regenerateQuestions(track, id, applicantType, interviewType) {
   if (!targets.length) throw new ApiError(409, 'QUESTION_NOTHING', '다시 만들 질문이 없습니다.')
   targets.forEach((s) => startQuestionJob(track, id, s.interviewType, 0, s.agent.id))
   return targets.length
+}
+/**
+ * 고른 질문만 다시 만든다(API 명세 10.3 · 11.3. 2026-12-06): 요청 안에서 끝낸다. 고른 질문만 견본의 다른 질문으로 바꾸고(새 id) 나머지는 그대로 둔다.
+ * 사전 리포트는 그대로다. 면접 종류가 없으면 400, 잠김 · 만드는 중 등은 전체 다시 만들기와 같은 409, 지금 질문이 아니면 409 QUESTION_CHANGED.
+ */
+function regeneratePickedQuestions(track, id, applicantType, interviewType, ids) {
+  if (!interviewType) throw new ApiError(400, 'VALIDATION', '면접 종류를 골라 주세요.')
+  const s = kindsFor(track, applicantType).map((type) => questionSet(track, id, applicantType, type)).find((x) => x.interviewType === interviewType)
+  if (!s) throw new ApiError(400, 'VALIDATION', '면접 종류를 확인해 주세요.')
+  if (s.locked) throw new ApiError(409, 'QUESTION_LOCKED', '면접일부터는 질문을 다시 만들 수 없습니다.')
+  if (s.status === 'SKIPPED' || !s.agent || s.kindOff) throw new ApiError(409, 'QUESTION_NO_AGENT', '이 면접 종류는 없거나 사용하지 않아 질문을 다시 만들 수 없습니다.')
+  if (s.status === 'RUNNING') throw new ApiError(409, 'QUESTION_RUNNING', '이미 질문을 만드는 중입니다.')
+  if (!['OK', 'SHORT', 'FALLBACK'].includes(s.status) || ids.some((k) => !s.questions.some((q) => String(q.id) === k))) throw new ApiError(409, 'QUESTION_CHANGED', '질문이 바뀌었습니다. 화면을 새로 읽어 주세요.')
+  const a = db.agents.find((x) => x.id === s.agent.id)
+  const key = questionKey(track, id, interviewType)
+  const prev = db.questionJobs.get(key)
+  const round = (prev?.round || 0) + 1
+  const shown = new Set(s.questions.map((q) => q.text))
+  const sample = sampleQuestions(a, Number(String(id).slice(-4)) + 41 + round * 3, false, prepSetting(a))
+  const pool = sample.some((q) => !shown.has(q.text)) ? sample.filter((q) => !shown.has(q.text)) : sample
+  if (!pool.length) throw new ApiError(502, 'REGEN_FAILED', '질문을 다시 만들지 못했습니다. 잠시 뒤에 다시 해 주세요.')
+  let n = 0
+  const fixed = s.questions.map((q) => (ids.includes(String(q.id)) ? { ...pool[n++ % pool.length], id: `${q.id}-p${round}`, order: q.order, regenerated: true } : { ...q, regenerated: false }))
+  db.questionJobs.set(key, { round, startedAt: Date.now(), runMs: 0, by: me().name, setting: prev?.setting || { maxQuestions: s.target, maxFollowUps: s.maxFollowUps }, fixed })
 }
 /** 확인이 필요한 지원자 모두의 질문을 다시 만든다. 돌려주는 값 { applicants, sets } */
 function regenerateCheckQuestions(track, people) {
@@ -1798,7 +1836,7 @@ const routes = [
     syncGrants()
     const user = db.users.find((u) => u.employeeNo === String(body.employeeNo || '').trim().toUpperCase())
     if (!user) throw new ApiError(401, 'UNAUTHORIZED', '등록되지 않은 사번입니다.')
-    if (user.role === 'INTERVIEWER') {
+    if (roleOf(user) === 'INTERVIEWER') {
       // 권한이 이미 회수된 사람은 견본을 채우기 전에 막는다(막힌 로그인이 데이터를 바꾸지 않게)
       const g0 = grantView(user)
       if (g0.state === 'REVOKED') throw new ApiError(403, 'GRANT_EXPIRED', `면접위원 권한이 ${ymdDot(g0.expiresOn)}에 끝났습니다. 관리자에게 문의해 주세요.`)
@@ -1810,7 +1848,7 @@ const routes = [
       if (g.state === 'NONE') throw new ApiError(403, 'GRANT_NONE', '맡은 면접이 없어 면접위원 권한이 없습니다. 면접 일정에 들어가면 권한이 생깁니다.')
     }
     db.me = user
-    return { accessToken: `mock.${user.id}`, refreshToken: `mock-r.${user.id}`, expiresIn: 1800, user: { ...user, grant: grantView(user) } }
+    return { accessToken: `mock.${user.id}`, refreshToken: `mock-r.${user.id}`, expiresIn: 1800, user: { ...user, role: roleOf(user), adminVia: adminVia(user), grant: grantView(user) } }
   }],
   ['POST', '/auth/logout', () => {
     db.me = null
@@ -2138,9 +2176,15 @@ const routes = [
     return d
   }],
   // 그 지원자의 질문을 다시 만든다. { interviewType } 을 주면 그 면접 종류(정상이어도), 안 주면 확인이 필요한 면접 종류 모두
-  ['POST', '/new-grad/applicants/:no/questions/regenerate', ([no], { body }) => {
+  // { interviewType, questionIds } 를 주면 그 면접 종류에서 고른 질문만(요청 안에서. API 명세 10.3)
+  ['POST', '/new-grad/applicants/:no/questions/regenerate', async ([no], { body }) => {
     adminOnly()
     const d = applicantDetail('NEW_GRAD', no)
+    if (body?.questionIds?.length) {
+      await wait(1200)
+      regeneratePickedQuestions('NEW_GRAD', no, d.applicant.applicantType || 'OPEN', body.interviewType || '', body.questionIds.map(String))
+      return applicantDetail('NEW_GRAD', no)
+    }
     regenerateQuestions('NEW_GRAD', no, d.applicant.applicantType || 'OPEN', body?.interviewType || '')
     return applicantDetail('NEW_GRAD', no)
   }],
@@ -2333,9 +2377,15 @@ const routes = [
     adminOnly()
     return applicantDetail('EXPERIENCED', id)
   }],
-  ['POST', '/experienced/applicants/:id/questions/regenerate', ([id], { body }) => {
+  // { interviewType, questionIds } 를 주면 그 면접 종류에서 고른 질문만(요청 안에서. API 명세 11.3)
+  ['POST', '/experienced/applicants/:id/questions/regenerate', async ([id], { body }) => {
     adminOnly()
     const d = applicantDetail('EXPERIENCED', id)
+    if (body?.questionIds?.length) {
+      await wait(1200)
+      regeneratePickedQuestions('EXPERIENCED', id, d.applicant.applicantType, body.interviewType || '', body.questionIds.map(String))
+      return applicantDetail('EXPERIENCED', id)
+    }
     regenerateQuestions('EXPERIENCED', id, d.applicant.applicantType, body?.interviewType || '')
     return applicantDetail('EXPERIENCED', id)
   }],
@@ -2566,6 +2616,27 @@ const routes = [
     if (expIvStatus(r, Date.now()) !== 'SCHEDULED') throw new ApiError(409, 'REGEN_LOCKED', '면접이 시작된 뒤에는 질문을 다시 만들 수 없습니다.')
     const a = expAgentOf(r)
     if (!a || !a.enabled) throw new ApiError(409, 'REGEN_NO_AGENT', '질문을 만들 에이전트가 없습니다.')
+    // questionIds 를 주면 지금 보이는 질문 가운데 그 질문만 다시 만든다(지금 적용된 페르소나로. 보이는 질문이 아니면 409. API 명세 12.2)
+    const ids = Array.isArray(body?.questionIds) ? body.questionIds.map(String) : []
+    if (ids.length) {
+      const { mineQ, persona, questions } = expQuestionsFor(r, me().employeeNo)
+      if (ids.some((k) => !questions.some((q) => String(q.id) === k))) throw new ApiError(409, 'QUESTION_CHANGED', '질문이 바뀌었습니다. 화면을 새로 읽어 주세요.')
+      await wait(1200)
+      const round = (mineQ?.round || 0) + 1
+      const shown = new Set(questions.map((q) => q.baseText))
+      const sample = sampleQuestions(a, Number(String(r.applicant_id).slice(-4)) + 53 + round * 3, false, prepSetting(a))
+      const pool = sample.some((q) => !shown.has(q.text)) ? sample.filter((q) => !shown.has(q.text)) : sample
+      if (!pool.length) throw new ApiError(502, 'REGEN_FAILED', '질문을 다시 만들지 못했습니다. 잠시 뒤에 다시 해 주세요.')
+      const rewrite = (persona && mineQ && PERSONA_REWRITE[persona.id]) || null
+      let n = 0
+      const fixed = questions.map((q) => {
+        if (!ids.includes(String(q.id))) return { ...q, regenerated: false }
+        const s = pool[n++ % pool.length]
+        return { ...s, id: `${q.id}-p${round}`, order: q.order, baseText: s.text, text: rewrite ? rewrite(s.text) : s.text, rewritten: !!rewrite, regenerated: true }
+      })
+      db.expMyQuestions.set(myPersonaKey(r), { personaId: mineQ ? mineQ.personaId : null, reasons: mineQ?.reasons || [], note: mineQ?.note || '', at: new Date().toISOString(), round, fixed })
+      return myExpInterviewView(r)
+    }
     const personaId = body?.personaId == null ? null : String(body.personaId)
     if (personaId != null && !db.personas.some((p) => p.id === personaId && p.enabled)) throw new ApiError(400, 'PERSONA_NOT_AVAILABLE', '쓸 수 없는 페르소나입니다.')
     const reasons = (Array.isArray(body?.reasons) ? body.reasons : []).filter((k) => NG_REGEN_REASONS.includes(k))
@@ -2800,9 +2871,27 @@ const routes = [
   ['GET', '/admin/users', () => {
     adminOnly()
     syncGrants()
-    // 관리자 먼저, 면접위원은 이름 순
-    const order = (u) => (u.role === 'ADMIN' ? 0 : 1)
-    return { items: [...db.users].sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name, 'ko')).map(userView) }
+    // 관리자 부서 먼저(부서 이름 순), 그다음 관리자, 면접위원은 이름 순
+    const order = (u) => (roleOf(u) === 'ADMIN' ? 0 : 1)
+    const depts = [...db.adminDepts].sort((a, b) => a.name.localeCompare(b.name, 'ko')).map(deptView)
+    return { items: [...depts, ...[...db.users].sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name, 'ko')).map(userView)] }
+  }],
+  // 관리자 추가 > 부서 찾기: 부서 이름 · 코드로(8개까지. API 명세 8장)
+  ['GET', '/admin/departments', (_, { params }) => {
+    adminOnly()
+    const k = String(params?.q || '').trim().toLowerCase()
+    if (!k) return { items: [] }
+    return { items: D.departments.filter((d) => d.name.toLowerCase().includes(k) || d.code.toLowerCase().includes(k)).slice(0, 8).map((d) => ({ ...d, memberCount: deptMembers(d.name), admin: !!deptByName(d.name) })) }
+  }],
+  // 관리자 부서 빼기 = 그 부서의 관리자 권한을 뺀다. 개인으로 받은 관리자 권한과 일정으로 받은 면접위원 권한은 그대로다
+  ['DELETE', '/admin/departments/:code', ([code]) => {
+    adminOnly()
+    const d = db.adminDepts.find((x) => x.code === code)
+    if (!d) throw new ApiError(404, 'DEPARTMENT_NOT_FOUND', '관리자 권한이 있는 부서가 아닙니다.')
+    if (me().department === d.name && me().role !== 'ADMIN') throw new ApiError(409, 'SELF_ROLE', '내 권한은 스스로 바꿀 수 없습니다. 다른 관리자에게 요청해 주세요.')
+    if (!adminCount({ code: d.code })) throw new ApiError(409, 'LAST_ADMIN', '관리자가 한 명은 있어야 합니다.')
+    db.adminDepts = db.adminDepts.filter((x) => x !== d)
+    return null
   }],
   ['GET', '/admin/users/lookup', (_, { params }) => {
     adminOnly()
@@ -2814,11 +2903,22 @@ const routes = [
   }],
   ['POST', '/admin/users', (_, { body }) => {
     adminOnly()
+    // 부서에 주기: { departmentCode, role }. 그 부서에 든 사람은 모두 관리자다(API 명세 8장)
+    if (body.departmentCode) {
+      if (body.role !== 'ADMIN') throw new ApiError(400, 'ROLE_INVALID', '면접위원은 면접 일정이 들어오면 저절로 추가됩니다. 여기서는 관리자만 추가합니다.')
+      const d = D.departments.find((x) => x.code === String(body.departmentCode).trim())
+      if (!d) throw new ApiError(404, 'DEPARTMENT_NOT_FOUND', '부서를 찾을 수 없습니다.')
+      if (deptByName(d.name)) throw new ApiError(409, 'DEPARTMENT_EXISTS', '이미 관리자 권한이 있는 부서입니다.')
+      const row = { code: d.code, name: d.name, at: new Date().toISOString(), by: me().name }
+      db.adminDepts.push(row)
+      return deptView(row)
+    }
     const no = String(body.employeeNo || '').trim().toUpperCase()
     if (db.users.some((u) => u.employeeNo === no)) throw new ApiError(409, 'USER_EXISTS', '이미 등록된 사용자입니다.')
     const p = D.hrDirectory.find((x) => x.employeeNo === no)
     if (!p) throw new ApiError(404, 'HR_NOT_FOUND', '인사 정보에서 찾을 수 없는 사번입니다.')
     if (body.role !== 'ADMIN') throw new ApiError(400, 'ROLE_INVALID', '면접위원은 면접 일정이 들어오면 저절로 추가됩니다. 여기서는 관리자만 추가합니다.')
+    if (deptByName(p.department)) throw new ApiError(409, 'ALREADY_ADMIN', `부서(${p.department})로 이미 관리자 권한이 있습니다.`)
     const u = { id: nextId(), ...p, role: body.role, jobCodes: [], roleAt: new Date().toISOString(), roleBy: me().name }
     db.users.push(u)
     return userView(u)
@@ -2829,7 +2929,12 @@ const routes = [
     if (!u) throw new ApiError(404, 'USER_NOT_FOUND', '사용자를 찾을 수 없습니다.')
     if (!['ADMIN', 'INTERVIEWER'].includes(body.role)) throw new ApiError(400, 'ROLE_INVALID', '역할을 골라 주세요.')
     if (u.id === me().id) throw new ApiError(409, 'SELF_ROLE', '내 역할은 스스로 바꿀 수 없습니다. 다른 관리자에게 요청해 주세요.')
-    if (u.role === 'ADMIN' && body.role !== 'ADMIN' && db.users.filter((x) => x.role === 'ADMIN').length === 1) throw new ApiError(409, 'LAST_ADMIN', '관리자가 한 명은 있어야 합니다.')
+    // 부서로 받은 관리자 권한은 여기서 바꾸지 않는다
+    if (adminVia(u) === 'DEPARTMENT') {
+      if (body.role === 'ADMIN') throw new ApiError(409, 'ALREADY_ADMIN', `부서(${u.department})로 이미 관리자 권한이 있습니다.`)
+      throw new ApiError(409, 'DEPT_ADMIN', `부서(${u.department})로 받은 관리자 권한입니다. 목록에서 그 부서 줄을 빼 주세요.`)
+    }
+    if (u.role === 'ADMIN' && body.role !== 'ADMIN' && !adminCount({ id: u.id })) throw new ApiError(409, 'LAST_ADMIN', '관리자가 한 명은 있어야 합니다.')
     Object.assign(u, { role: body.role, roleAt: new Date().toISOString(), roleBy: me().name })
     return userView(u)
   }],

@@ -9,6 +9,7 @@
 // API는 명세에 없는 제안이다(api/index.js 의 myApi.experiencedInterview · regenerateExperiencedQuestions · resetExperiencedQuestions).
 // [디자인 시안 2026-11-29] 사전 리포트와 준비된 질문을 카드 두 장 대신 세로선 하나로 나눈 두 칸으로 그렸다(위쪽 선은 단계 탭의 밑줄). 동작과 데이터는 그대로다.
 // 2026-12-05(API 명세 12.2 의 defaultRenewed): 내가 다시 만든 뒤에 기본 질문이 새로 만들어졌으면(첨부파일 다시 추출 · 관리자의 다시 만들기) 띠 아래에 알린다. 내 질문은 그대로다.
+// 2026-12-06(API 명세 12.2 의 questionIds): 질문마다 체크 칸을 두고 고른 질문만 새로 만든다(한 줄로 한 번 묻는다. 지금 적용된 페르소나로). 신입 조 준비와 같다.
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { FileText, Info, ListChecks, Lock, Mic, RefreshCw } from 'lucide-vue-next'
@@ -54,6 +55,7 @@ async function regenerate(payload) {
   try {
     it.value = await myApi.regenerateExperiencedQuestions(props.id, payload)
     regenOpen.value = false
+    clearPicks()
     ui.toast(`${it.value.applicant.name} 지원자의 ${kindName(it.value.interviewType, it.value.interviewTypeName)} 질문 ${it.value.questions.length}개를 다시 만들었습니다.`, 'ok')
   } catch (e) {
     ui.fail(e)
@@ -61,11 +63,46 @@ async function regenerate(payload) {
     regenBusy.value = false
   }
 }
+// ---- 고른 질문만 다시 만들기 ----
+const picked = ref([]) // 고른 질문의 id
+const confirmingPick = ref(false)
+const appliedPersona = computed(() => regen.value?.personaName || '')
+const pickable = computed(() => canRegen.value && !regenBusy.value && !!it.value?.questions.length)
+const allPicked = computed(() => !!it.value?.questions.length && picked.value.length === it.value.questions.length)
+function clearPicks() {
+  picked.value = []
+  confirmingPick.value = false
+}
+function toggleAll() {
+  picked.value = allPicked.value ? [] : it.value.questions.map((q) => q.id)
+  confirmingPick.value = false
+}
+async function regeneratePicked() {
+  if (regenBusy.value || !picked.value.length) return
+  regenBusy.value = true
+  const count = picked.value.length
+  try {
+    it.value = await myApi.regenerateExperiencedQuestions(props.id, { questionIds: [...picked.value] })
+    clearPicks()
+    ui.toast(`${it.value.applicant.name} 지원자의 고른 질문 ${count}개를 다시 만들었습니다.`, 'ok')
+  } catch (e) {
+    ui.fail(e)
+    // 그 사이 질문이 바뀌었으면 새로 읽는다
+    if (e?.code === 'QUESTION_CHANGED') {
+      clearPicks()
+      myApi.experiencedInterview(props.id).then((d) => (it.value = d)).catch(() => {})
+    }
+  } finally {
+    regenBusy.value = false
+  }
+}
+watch(() => props.id, clearPicks)
 async function resetQuestions() {
   if (regenBusy.value) return
   regenBusy.value = true
   try {
     it.value = await myApi.resetExperiencedQuestions(props.id)
+    clearPicks()
     ui.toast('처음 질문으로 돌아갔습니다.', 'ok')
   } catch (e) {
     ui.fail(e)
@@ -110,7 +147,22 @@ async function resetQuestions() {
           <EmptyState v-else-if="!it.questions.length" title="미리 만든 질문이 없습니다" :hint="it.questionNote || '에이전트에 사용 중인 질문 유형이 없어 질문을 만들지 못했습니다.'">
             <template #icon><ListChecks :size="22" /></template>
           </EmptyState>
-          <PreparedQuestionList v-else :questions="it.questions" />
+          <template v-else>
+            <!-- 고른 질문만 다시 만들기: 고르는 줄. 면접이 시작되면 없다 -->
+            <div v-if="canRegen" class="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line bg-sunken px-4 py-2 text-[0.86rem]">
+              <label class="flex items-center gap-2 font-semibold text-ink"><input type="checkbox" class="h-4 w-4 accent-[rgb(var(--brand))]" :checked="allPicked" :indeterminate.prop="!!picked.length && !allPicked" :disabled="!pickable" @change="toggleAll" />전체 선택</label>
+              <span :class="picked.length ? 'font-semibold text-brand' : 'text-faint'">{{ picked.length ? `질문 ${picked.length}개 골랐습니다` : '다시 만들 질문을 고르세요' }}</span>
+              <button v-if="picked.length" type="button" class="btn btn-ghost btn-sm h-7 px-2" :disabled="regenBusy" @click="clearPicks">고르기 해제</button>
+              <button type="button" class="btn btn-sm ml-auto" :class="{ 'btn-primary': picked.length }" :disabled="!picked.length || !pickable || confirmingPick" :title="appliedPersona ? `고른 질문만 지금 적용한 ${appliedPersona} 페르소나로 다시 만듭니다` : '고른 질문만 다시 만듭니다'" @click="confirmingPick = true"><RefreshCw :size="14" />고른 질문 다시 만들기</button>
+            </div>
+            <!-- 한 번 더 묻는 줄. 페르소나 · 이유는 묻지 않는다 -->
+            <div v-if="confirmingPick && picked.length" class="flex flex-wrap items-center gap-2 border-b border-line border-l-2 border-l-warn bg-surface px-4 py-2.5 text-[0.88rem]" role="alert">
+              <span class="min-w-0 flex-1 font-medium text-ink">고른 질문 {{ picked.length }}개와 그 예상 꼬리 질문을 <template v-if="appliedPersona">지금 적용한 <b class="font-semibold">{{ appliedPersona }}</b> 페르소나로 </template>새로 만듭니다. 고르지 않은 질문은 그대로 두고, 다시 만든 질문은 내 화면에만 보입니다.</span>
+              <button type="button" class="btn btn-sm" :disabled="regenBusy" @click="confirmingPick = false">취소</button>
+              <button type="button" class="btn btn-primary btn-sm" :disabled="regenBusy" @click="regeneratePicked"><RefreshCw :size="14" :class="{ 'animate-spin': regenBusy }" />{{ regenBusy ? '다시 만드는 중…' : '다시 만들기' }}</button>
+            </div>
+            <PreparedQuestionList v-model="picked" :questions="it.questions" :selectable="canRegen" :disabled="!pickable || confirmingPick" />
+          </template>
           <p v-if="it.questions.length" class="flex gap-2 border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">
             <Info :size="14" class="mt-0.5 shrink-0" />
             <span v-if="it.agent?.liveEnabled">가지는 질문을 만들 때 미리 붙인 예상 꼬리 질문입니다. 면접 중에는 답변을 듣고 실시간 꼬리 질문을 따로 추천합니다(면접 방).</span>

@@ -52,7 +52,7 @@ const SIZE = 50
 const TYPE_TABS = [{ value: '', label: '전체' }, ...['PHD', 'CAREER', 'CAREER_PHD', 'CAREER_MASTER'].map((k) => ({ value: k, label: labelOf(APPLICANT_TYPE, k) })), { value: 'NONE', label: '유형 없음' }]
 
 // ---- 면접 질문: 제대로 만들어졌는지 보고, 필요한 지원자만 다시 만든다(lib/question-check.js) ----
-const { summary, attachmentSummary, onlyCheck, busy, openId, detail, openIndex, open, close, prev, next, regenerateRow, regenerateOne, regenerateCheck, reextractOne, reextractCheck } = useQuestionCheck({
+const { summary, attachmentSummary, onlyCheck, busy, openId, detail, openIndex, open, close, prev, next, regenerateRow, regenerateOne, regeneratePicked, regenerateCheck, reextractOne, reextractCheck } = useQuestionCheck({
   list, loadList, idOf: (a) => a.applicantId,
   api: {
     detail: experiencedApi.applicant, regenerate: experiencedApi.regenerateQuestions, regenerateCheck: experiencedApi.regenerateCheckQuestions,
@@ -326,6 +326,7 @@ const infoSummary = (a) => {
       @prev="prev"
       @next="next"
       @regenerate="regenerateOne"
+      @regenerate-picked="regeneratePicked"
       @reextract="reextractOne"
       @close="close"
     />

@@ -76,6 +76,19 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
       if (openId.value === id) detail.value = d
     }
   })
+  /** 팝업의 "고른 질문 다시 만들기": 보고 있는 면접 종류에서 고른 질문만. 서버가 요청 안에서 만든다(API 명세 10.3 · 11.3) */
+  const regeneratePicked = ({ interviewType, questionIds }) => run(async () => {
+    const id = openId.value
+    try {
+      const d = await api.regenerate(id, interviewType, questionIds)
+      if (openId.value === id) detail.value = d
+      ui.toast(`고른 질문 ${questionIds.length}개를 다시 만들었습니다. 고르지 않은 질문과 사전 리포트는 그대로입니다.`, 'ok')
+    } catch (e) {
+      // 그 사이 질문이 바뀌었으면 새로 읽는다
+      if (e?.code === 'QUESTION_CHANGED') await refresh()
+      throw e
+    }
+  }, 'none')
   /** 제목 줄의 "질문 n명 다시 만들기"(확인이 필요한 지원자 모두) */
   // startAt("HH:mm". 신입만): 주면 지금 만들지 않고 그 시각으로 예약한다. 실패하면 던진다(창이 닫히지 않게)
   const regenerateCheck = (startAt) => run(async () => {
@@ -121,5 +134,5 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
     if (next) open(next)
   }
 
-  return { summary, attachmentSummary, onlyCheck, busy, openId, detail, openIndex, open, close, prev: () => step(-1), next: () => step(1), regenerateRow, regenerateOne, regenerateCheck, reextractOne, reextractCheck }
+  return { summary, attachmentSummary, onlyCheck, busy, openId, detail, openIndex, open, close, prev: () => step(-1), next: () => step(1), regenerateRow, regenerateOne, regeneratePicked, regenerateCheck, reextractOne, reextractCheck }
 }

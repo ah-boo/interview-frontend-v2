@@ -187,6 +187,16 @@ export const hrDirectory = [
   { employeeNo: 'E1013', name: '문태호', department: 'HW설계팀' },
 ]
 
+// 부서(시스템 관리 > 사용자와 권한의 "관리자 추가 > 부서"가 찾는 견본. API 명세 8장. 2026-12-06). 실제는 사내 부서 표(DEPARTMENT). 코드는 임의로 붙였다(백엔드 견본과 같다)
+export const departments = [
+  { code: 'D1001', name: 'People팀' },
+  { code: 'D2001', name: 'SW개발1그룹' },
+  { code: 'D2002', name: 'SW개발2그룹' },
+  { code: 'D3001', name: 'HW설계팀' },
+  { code: 'D4001', name: 'AI연구소' },
+  { code: 'D5001', name: '공정개발팀' },
+]
+
 // ---- 페르소나 (API 명세 2.12) ----
 // 개발팀 원본의 견본 다섯 그대로다. 뺀 값: recommended(추천). 새 목업에는 추천을 정하는 곳이 아직 없다.
 // tone 은 이름 배지의 색(main.css 의 .tone-*). custom: 관리자가 직접 만든 것(지울 수 있다).
