@@ -15,7 +15,7 @@
   - 구역 제목: `h-sec` 아래에 가는 선(`border-b border-line pb-2`). 글만 있는 구역은 카드로 감싸지 않는다. 표와 필터가 붙은 목록만 `.card`로 감싼다.
   - 숫자 요약: 칸마다 카드로 만들지 않고 세로선(`border-l border-line`)으로 나눈 한 줄.
   - 고르는 것(필터, 하위 메뉴): 채운 버튼이 아니라 밑줄 탭(`.tab` / `.tab-on`). 켜고 끄는 필터 버튼은 켜졌을 때 `border-ink bg-sunken`.
-  - 켜고 끄는 설정(저장되는 값): `components/ToggleSwitch.vue`. 값은 부모가 들고, `label`은 꼭 준다(화면에 글자가 없어 `aria-label`로 쓰인다). 관리 > 면접 페르소나의 추천·사용 칸이 쓴다.
+  - 켜고 끄는 설정(저장되는 값): `components/ToggleSwitch.vue`. 값은 부모가 들고, `label`은 꼭 준다(화면에 글자가 없어 `aria-label`로 쓰인다). 페르소나 목록의 사용 칸이 쓴다.
   - 여러 개 가운데 하나를 고르는 카드(면접 전의 페르소나): 고른 것은 `border-brand bg-brand-soft/40`, 나머지는 `border-line`. 면접 방의 "지금 질문"도 같은 표시다.
   - 강조·경고·AI가 만든 글: 색 면이 아니라 왼쪽 세로선(`border-l-2 border-ok|warn|bad|brand pl-3.5`).
 
@@ -49,6 +49,7 @@
 | `.btn` + `.btn-primary` `.btn-danger` `.btn-ghost` + `.btn-sm` `.btn-lg` `.btn-icon` | 버튼. 화면마다 주 버튼(`btn-primary`)은 하나만 |
 | `.input` | 입력·textarea |
 | `.badge` + `.tone-neutral|brand|ok|warn|bad|live` | 상태 배지: 색 점 + 글자(색 면을 깔지 않는다). 점은 `.badge`가 그리므로 안에 점을 따로 넣지 않는다. 보통 `StatusBadge` 컴포넌트로. 배지가 아닌 곳에 `tone-*`만 붙이면 옅은 면 + 같은 색 글자가 된다 |
+| `.badge` + `.tone-code` | 이름 배지(페르소나): 점의 색을 코드 관리의 "배지 색"에서 읽어 그린다. `:style="badgeStyle(색 코드)"` 와 함께 쓴다(`src/lib/badge-colors.js`). 색을 모르면 회색 점 |
 | `.label`, `.h-page`, `.h-sec` | 작은 라벨, 페이지 제목, 구역 제목 |
 | `.tab`, `.tab-on` | 탭 |
 | `.row-line`, `.th`, `.td` | 목록·표의 줄 |

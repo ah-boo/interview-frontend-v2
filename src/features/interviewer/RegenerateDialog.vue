@@ -8,13 +8,14 @@ import { computed, ref } from 'vue'
 import { Check, Info, RefreshCw } from 'lucide-vue-next'
 import Modal from '@/components/Modal.vue'
 import { REGEN_REASON } from '@/lib/labels.js'
+import { badgeStyle } from '@/lib/badge-colors.js'
 
 const props = defineProps({
   applicantName: { type: String, required: true },
   interviewLabel: { type: String, required: true }, // 면접 종류의 이름(관리자가 정한 이름)
   count: { type: Number, default: 0 }, // 지금 질문 수
   personas: { type: Array, default: () => [] }, // 사용 중인 페르소나
-  personaId: { type: Number, default: null }, // 앞서 다시 만들 때 고른 페르소나(처음 값)
+  personaId: { type: String, default: null }, // 앞서 다시 만들 때 고른 페르소나(처음 값)
   others: { type: String, default: '같은 조의' }, // 다른 면접위원을 가리키는 말(경력: "같은 면접의")
   busy: Boolean,
 })
@@ -38,7 +39,7 @@ const submit = () => !props.busy && emit('submit', { personaId: picked.value, re
         <p class="label mb-1">페르소나</p>
         <div class="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="페르소나">
           <button v-for="o in options" :key="o.id ?? 'none'" type="button" role="radio" :aria-checked="o.id === picked" :disabled="busy" class="rounded-md border p-3 text-left transition-colors disabled:cursor-not-allowed" :class="o.id === picked ? 'border-brand bg-brand-soft/40' : 'border-line hover:bg-sunken'" @click="picked = o.id">
-            <span class="flex items-center justify-between gap-2"><span class="badge" :class="`tone-${o.tone}`">{{ o.name }}</span><span v-if="o.id === picked" class="text-[0.78rem] font-semibold text-brand">선택됨</span></span>
+            <span class="flex items-center justify-between gap-2"><span class="badge" :class="o.id == null ? 'tone-neutral' : 'tone-code'" :style="badgeStyle(o.tone)">{{ o.name }}</span><span v-if="o.id === picked" class="text-[0.78rem] font-semibold text-brand">선택됨</span></span>
             <span class="mt-1.5 block text-[0.84rem] leading-snug text-sub">{{ o.description }}</span>
           </button>
         </div>

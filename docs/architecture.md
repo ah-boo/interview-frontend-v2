@@ -30,7 +30,7 @@ features/room/use-microphone.js ── public/audio/pcm16-worklet.js (16kHz PCM1
 | 관리자 | 신입 | `features/newgrad/` | 탭 둘: 지원자 · 질문(`ApplicantsTab.vue`), 면접 일정(`ScheduleTab.vue`) |
 | 관리자 | 경력 | `features/experienced/` | 탭 셋: 지원자 · 질문, 면접 일정, 면접 평가(`ReportTab.vue`) |
 | 관리자 | 에이전트 관리 | `features/agent/` | 유형과 면접 종류(`AgentListPage.vue`) → 면접 종류 하나(`AgentDetailPage.vue`: 질문 준비, 꼬리 질문 추천, 리포트 작성) |
-| 관리자 | 페르소나 | `features/personas/` | `PersonaPage.vue` |
+| 관리자 | 페르소나 | `features/personas/` | `PersonaPage.vue`(목록), `PersonaDialog.vue`(추가 · 수정, 배지 색), `PersonaCompare.vue`(테스트), `persona-examples.js`(견본 틀 · 예시 질문) |
 | 관리자 | 시스템 관리 | `features/admin/` | 탭 넷: 사용자와 권한, AI 모델, 시스템 상태, 질문 은행 |
 | 면접위원 | 신입 | `features/interviewer/` | 내 조(`NewGradPage.vue`) → 조 면접(`GroupRoomPage.vue`) |
 | 면접위원 | 경력 | `features/interviewer/`, `features/room/` | 내 면접(`ExperiencedPage.vue`) → 면접 전(`PrepPage.vue`) → 면접 방(`room/RoomPage.vue`) → 면접 후(`ReviewPage.vue`) |

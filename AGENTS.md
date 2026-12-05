@@ -45,7 +45,7 @@ src/
     experienced/     관리자 > 경력. ExperiencedPage(탭 셋) → ApplicantsTab(지원자 · 질문), ScheduleTab(면접 일정), ReportTab(면접 평가) · ReportDialog
     agent/           관리자 > 에이전트 관리. AgentListPage(유형과 면접 종류) → AgentDetailPage(탭 셋: AgentPrepTab, AgentFollowUpTab, AgentReportTab), AgentHead,
                      QuestionTypeDialog, AgentKindDialog, CopySettingsCard
-    personas/        관리자 > 페르소나. PersonaPage
+    personas/        관리자 > 페르소나. PersonaPage(목록) · PersonaDialog(추가 · 수정) · PersonaCompare(테스트) · persona-examples.js
     admin/           관리자 > 시스템 관리. AdminPage(탭 넷) → UsersTab, ModelsTab, SystemStatusTab, QuestionBankTab
     interviewer/     면접위원. NewGradPage(내 조) → GroupRoomPage(조 면접). ExperiencedPage(내 면접) → PrepPage(면접 전) → ReviewPage(면접 후).
                      RegenBand · RegenerateDialog(내 질문 다시 만들기), InterviewHead

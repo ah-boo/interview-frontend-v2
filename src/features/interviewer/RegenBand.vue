@@ -8,6 +8,7 @@ import { Sparkles } from 'lucide-vue-next'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { mdhm } from '@/lib/format.js'
 import { REGEN_REASON, labelOf } from '@/lib/labels.js'
+import { badgeStyle } from '@/lib/badge-colors.js'
 
 const props = defineProps({
   regen: { type: Object, required: true }, // { personaName, personaTone, reasons[], note, at, round }
@@ -26,7 +27,7 @@ const reasonText = () => [...props.regen.reasons.map((k) => labelOf(REGEN_REASON
 <template>
   <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-l-2 border-line border-l-brand py-2.5 pl-3.5 pr-4 text-[0.86rem]">
     <span class="flex items-center gap-1.5 font-semibold text-brand-ink"><Sparkles :size="15" />내가 다시 만든 질문입니다</span>
-    <span class="badge" :class="`tone-${regen.personaTone}`">{{ regen.personaName || '페르소나 없이' }}</span>
+    <span class="badge" :class="regen.personaName ? 'tone-code' : 'tone-neutral'" :style="badgeStyle(regen.personaTone)">{{ regen.personaName || '페르소나 없이' }}</span>
     <span v-if="reasonText()" class="min-w-0 text-sub">이유: {{ reasonText() }}</span>
     <span class="tabular-nums text-faint">{{ mdhm(regen.at) }}<template v-if="regen.round > 1"> · {{ regen.round }}번째</template></span>
     <button v-if="canReset" type="button" class="btn btn-sm ml-auto" :disabled="busy" @click="asking = true">처음 질문으로</button>

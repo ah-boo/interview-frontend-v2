@@ -108,6 +108,9 @@
   .tone-warn { --tone: var(--warn); }
   .tone-bad { --tone: var(--bad); }
   .tone-live { --tone: var(--live); }
+  /* 이름 배지(페르소나)의 색: 코드 관리의 "배지 색"에서 읽은 RGB 를 --tone-light · --tone-dark 로 받는다(lib/badge-colors.js). 없으면 회색 점 */
+  .tone-code { --tone: var(--tone-light, var(--faint)); }
+  .dark .tone-code { --tone: var(--tone-dark, var(--tone-light, var(--faint))); }
   /* 배지가 아닌 곳(버튼 등)에 tone-*을 붙이면 옅은 면 + 같은 색 글자 */
   .tone-neutral:not(.badge) { @apply bg-sunken text-sub; }
   .tone-brand:not(.badge) { @apply bg-brand-soft text-brand-ink; }

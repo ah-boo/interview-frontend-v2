@@ -179,12 +179,13 @@ export const hrDirectory = [
 // ---- 페르소나 (API 명세 2.12) ----
 // 개발팀 원본의 견본 다섯 그대로다. 뺀 값: recommended(추천). 새 목업에는 추천을 정하는 곳이 아직 없다.
 // tone 은 이름 배지의 색(main.css 의 .tone-*). custom: 관리자가 직접 만든 것(지울 수 있다).
+// id 는 글자다(API 명세 2.12. 2026-12-05): PSN + 만든 날짜 8자리 + 번호 8자리.
 export const personas = [
-  { id: 1, name: '기술 심층형', tone: 'brand', description: '구조와 원리, 대안 사이의 장단점을 단계별로 파고듭니다.', questionType: '원리·대안 질문', followUpType: '장단점 심화', fit: '설계 판단과 기술 이해를 깊게 볼 때', guard: '정답을 유도하지 않고 지원자가 실제로 한 선택을 묻습니다.', enabled: true, custom: false },
-  { id: 2, name: '압박 검증형', tone: 'bad', description: '서류의 주장에 반론을 걸고, 수치와 근거가 나올 때까지 같은 지점을 다시 묻습니다.', questionType: '반박형 질문', followUpType: '근거 추궁', fit: '성과 주장이 크고 검증되지 않은 항목이 많을 때', guard: '압박은 주장과 근거에만 겁니다. 인격·감정을 자극하는 표현은 만들지 않습니다.', enabled: true, custom: false },
-  { id: 3, name: '경험 행동형', tone: 'ok', description: '상황, 과제, 행동, 결과 순서로 실제 사례를 끌어냅니다.', questionType: '행동 사례 질문', followUpType: '빠진 단계 보완', fit: '본인 역할과 실행의 구체성을 확인할 때', guard: '가정이 아니라 실제로 있었던 일만 묻습니다.', enabled: true, custom: false },
-  { id: 4, name: '표준 구조화형', tone: 'neutral', description: '모든 지원자에게 같은 질문을 같은 순서로 묻고, 빠진 근거만 짧게 확인합니다.', questionType: '구조화 질문', followUpType: '근거 확인', fit: '여러 지원자를 같은 기준으로 비교할 때', guard: '준비한 질문 표현을 그대로 씁니다.', enabled: true, custom: false },
-  { id: 5, name: '편안한 대화형', tone: 'warn', description: '열린 질문으로 시작해 지원자가 스스로 이야기를 이어 가도록 돕습니다.', questionType: '열린 질문', followUpType: '이어 말하기 유도', fit: '긴장도가 높은 지원자를 만날 때', guard: '칭찬이나 평가로 들릴 수 있는 표현은 최소로 씁니다.', enabled: true, custom: false },
+  { id: 'PSN2026120400000001', name: '전통형', tone: 'NAVY', description: '이력서 순서대로 학력, 경력, 자격을 차례로 확인합니다.', interviewStyle: '질문 유형이 정한 질문을 표준 문장 그대로 묻고, 답변에서 기간 · 수치 · 역할 중 빠진 사실만 짧게 다시 묻는다.', questionLength: 'MEDIUM', followUpGuide: '답변이 모호하면 기간, 수치, 역할 중 빠진 것을 하나만 묻는다.\n성과가 과해 보이면 이력서 내용과 다르면 그 차이만 짧게 확인한다.\n답변이 충분하면 다음 이력 항목으로 넘어간다.', guard: '모든 지원자에게 같은 표현으로 묻는다.', enabled: true },
+  { id: 'PSN2026120400000002', name: '행동 탐색형', tone: 'GREEN', description: '"~했던 경험을 말해 주세요"로 실제 사례를 끝까지 파고듭니다.', interviewStyle: '질문 주제를 실제로 있었던 사례로 바꿔 묻고, 상황 · 과제 · 행동 · 결과 중 빠진 단계를 다시 묻는다.', questionLength: 'LONG', followUpGuide: '답변이 모호하면 "우리"나 "열심히"가 나오면 본인이 한 행동을 다시 묻는다.\n성과가 과해 보이면 성과 숫자가 크면 본인 기여분이 얼마인지 나눠서 묻는다.\n답변이 충분하면 결과에서 배운 점이나 다음에 바꿀 점을 묻는다.', guard: '가정이 아니라 실제로 있었던 일만 묻는다.', enabled: true },
+  { id: 'PSN2026120400000003', name: '상황 가정형', tone: 'GRAY', description: '질문 주제를 입사 후 겪을 만한 상황으로 바꿔 어떻게 할지 묻습니다.', interviewStyle: '질문 주제를 입사 후 생길 법한 가정 상황으로 바꿔 묻고, 조건을 바꿔도 판단 기준이 유지되는지 확인한다.', questionLength: 'MEDIUM', followUpGuide: '답변이 모호하면 같은 상황에서 가장 먼저 할 행동을 묻는다.\n성과가 과해 보이면 시간, 자원, 사람 중 하나를 줄여 다시 묻는다.\n답변이 충분하면 다른 사람이 반대하면 어떻게 할지 묻는다.', guard: '정답이 정해진 상황은 만들지 않는다.', enabled: true },
+  { id: 'PSN2026120400000004', name: '기술 심층형', tone: 'NAVY', description: '질문 주제는 그대로 두고, 답변의 근거와 판단 기준을 한 단계씩 더 파고듭니다.', interviewStyle: '답변의 근거를 구체적인 사례, 수치, 판단 기준으로 한 단계씩 더 파고들고, 다른 선택지와 비교한 이유를 묻는다.', questionLength: 'MEDIUM', followUpGuide: '답변이 모호하면 무엇을 근거로 그렇게 판단했는지 구체적인 사례를 묻는다.\n성과가 과해 보이면 수치가 나오면 어떻게 측정했는지 묻는다.\n답변이 충분하면 다른 선택지와 비교해 그 선택을 한 이유를 묻는다.', guard: '질문 유형의 주제를 벗어나 기술 지식 시험으로 바꾸지 않는다.', enabled: true },
+  { id: 'PSN2026120400000005', name: '컬처핏형', tone: 'GREEN', description: '일하는 방식과 가치관이 조직과 맞는지 대화하듯 확인합니다.', interviewStyle: '질문 주제에서 지원자가 중요하게 본 가치와 동기를 묻고, 그 가치가 일하는 방식으로 어떻게 이어지는지 다시 묻는다.', questionLength: 'MEDIUM', followUpGuide: '답변이 모호하면 왜 그 선택을 했는지 이유를 묻는다.\n성과가 과해 보이면 성과보다 과정에서 중요했던 점을 묻는다.\n답변이 충분하면 우리 조직에서 같은 상황이면 어떨지 묻는다.', guard: '종교, 가족 관계, 사생활은 묻지 않는다. 특정 성향을 정답으로 보지 않는다.', enabled: true },
 ]
 
 // ---- AI 모델 (화면 시안, API 명세에 아직 없다) ----

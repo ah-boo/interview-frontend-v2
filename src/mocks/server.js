@@ -9,6 +9,7 @@ import * as NG from './newgrad.js'
 import * as EX from './experienced.js'
 // 엑셀 내려받기의 칸에 한국어 이름을 넣는다(실제로는 서버가 파일을 만들 때 같은 표를 쓴다)
 import { APPLICANT_TYPE, INTERVIEW_TYPE, labelOf } from '@/lib/labels.js'
+import { codeGroups } from './codes.js'
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const clone = (x) => JSON.parse(JSON.stringify(x))
@@ -23,6 +24,7 @@ const db = {
     { id: 8009, employeeNo: 'E1009', name: '배성훈', department: '공정개발팀', role: 'INTERVIEWER', jobCodes: [], roleAt: '2026-11-02T09:00:00', roleBy: '면접 일정', grant: (() => { const last = ymdAdd(todayYmd(), -12); return { newGradLast: last, experiencedLast: null, lastDate: last, expiresOn: ymdAdd(last, 3) } })() },
   ],
   personas: clone(D.personas),
+  codeGroups: clone(codeGroups), // 코드 관리: 코드 그룹 → codes[코드]
   aiModels: { tasks: clone(D.aiModelTasks), history: [] },
   bank: clone(D.questionBank),
   recruitments: clone(D.recruitments),
@@ -64,6 +66,8 @@ const db = {
 }
 let seq = 9000
 const nextId = () => ++seq
+/** 페르소나 ID: PSN + 오늘 날짜 8자리 + 번호 8자리(API 명세 2.12. 실제 서버는 공용 시퀀스로 번호를 붙인다) */
+const nextPersonaId = () => `PSN${new Date().toISOString().slice(0, 10).replace(/-/g, '')}${String(nextId()).padStart(8, '0')}`
 
 // ---- 면접위원 권한(2026-11-27 사용자 결정) ----
 // 면접위원은 신입 일정 파일(면접위원 파일)이나 경력 채용 시스템의 면접 일정에 들어오면 사용자로 저절로 추가되고 권한을 받는다.
@@ -113,6 +117,30 @@ function grantView(u) {
   return { ...g, sources, daysLeft: left, state: left < 0 ? 'REVOKED' : left <= GRANT_DAYS ? 'SOON' : 'ACTIVE' }
 }
 
+// ---- 코드 관리(API 명세 16장) ----
+function codeGroupOf(groupCode) {
+  const g = db.codeGroups.find((x) => x.groupCode === groupCode)
+  if (!g) throw new ApiError(404, 'CODE_GROUP_NOT_FOUND', '코드 그룹을 찾을 수 없습니다.')
+  return g
+}
+/** 코드 이름: 비어 있거나 같은 그룹 안에서 겹치면 막는다 */
+function codeName(g, raw, selfCode) {
+  const name = (raw || '').trim()
+  if (!name) throw new ApiError(400, 'CODE_NAME_REQUIRED', '이름을 적어 주세요.')
+  if (g.codes.some((c) => c.code !== selfCode && c.name === name)) throw new ApiError(409, 'CODE_NAME_TAKEN', '같은 이름의 코드가 이 그룹에 이미 있습니다.')
+  return name
+}
+/** 그룹 코드: 영문 대문자로 시작하고 영문 대문자 · 숫자 · 밑줄만, 30자까지. 코드 값: 숫자로 시작해도 된다 */
+const GROUP_CODE_RE = /^[A-Z][A-Z0-9_]{0,29}$/
+const CODE_RE = /^[A-Z0-9][A-Z0-9_]{0,29}$/
+const isRgb = (v) => !v || (/^\d{1,3}( +\d{1,3}){2}$/.test(v) && v.split(/ +/).every((n) => Number(n) <= 255))
+/** 추가 내용 세 칸: 늘 세 칸으로 맞춘다(쓰지 않는 칸은 빈 글). "배지 색" 그룹의 1 · 2 칸은 RGB 여야 한다 */
+function codeExtras(g, raw) {
+  const extras = [0, 1, 2].map((i) => String(raw?.[i] ?? '').trim())
+  if (g.groupCode === 'BADGE_COLOR' && !(isRgb(extras[0]) && isRgb(extras[1]))) throw new ApiError(400, 'CODE_EXTRA_INVALID', '색은 0~255 의 수 셋을 빈칸으로 띄워 적어 주세요(예: 20 40 160).')
+  return extras
+}
+
 /** 관리자가 아니면 403(백엔드의 ADMIN 전용 경로와 같게) */
 function adminOnly() {
   if (me().role !== 'ADMIN') throw new ApiError(403, 'FORBIDDEN', '관리자만 할 수 있습니다.')
@@ -144,12 +172,38 @@ function me() {
 const cand = (id) => db.candidates.find((c) => c.id === Number(id))
 
 // ---- 페르소나 · 사용자 ----
-const personasOn = () => db.personas.filter((p) => p.enabled)
-/** 관리자가 적는 페르소나의 글 항목만 골라 다듬는다 */
+/** 관리자가 적는 페르소나의 글 항목만 골라 다듬는다(2026-12-02 참고 목업의 칸으로 바꿈. 색(tone)은 personaTone 으로 따로 검사한다) */
 const personaFields = (b) => ({
-  description: (b.description || '').trim(), questionType: (b.questionType || '').trim(), followUpType: (b.followUpType || '').trim(),
-  fit: (b.fit || '').trim(), guard: (b.guard || '').trim(), tone: ['brand', 'ok', 'warn', 'bad', 'neutral'].includes(b.tone) ? b.tone : 'neutral',
+  description: (b.description || '').trim(), interviewStyle: (b.interviewStyle || '').trim(),
+  questionLength: ['SHORT', 'MEDIUM', 'LONG'].includes(b.questionLength) ? b.questionLength : 'MEDIUM',
+  followUpGuide: (b.followUpGuide || '').trim(), guard: (b.guard || '').trim(),
 })
+/** 필수 칸(페르소나명 · 설명 · 면접 스타일)을 확인한다. 참고 목업의 저장 검사와 같다 */
+function personaRequired(name, f) {
+  if (!name) throw new ApiError(400, 'PERSONA_NAME_REQUIRED', '페르소나명을 적어 주세요.')
+  if (!f.description) throw new ApiError(400, 'PERSONA_DESCRIPTION_REQUIRED', '설명을 적어 주세요.')
+  if (!f.interviewStyle) throw new ApiError(400, 'PERSONA_STYLE_REQUIRED', '면접 스타일을 적어 주세요.')
+  maxLen(name, TEXT_MAX_PERSONA.personaName, '페르소나명은') // 화면과 같은 길이(2026-12-04 DB 대조 점검 C-9. DB 칸은 100자 그대로)
+  maxLen(f.description, TEXT_MAX_PERSONA.personaDescription, '설명은') // 화면과 같은 길이(DB 칸은 1000자 그대로)
+}
+// 이름 배지의 색(2026-12-04 사용자 지시 "배지색을 코드값으로 관리하고 선택하는 화면을 만들자".).
+// 고를 수 있는 색 = 코드 관리의 "배지 색"(BADGE_COLOR) 그룹에서 사용 중인 코드(순서대로). 같은 색을 여러 페르소나가 써도 된다
+const badgeColors = () => (db.codeGroups.find((g) => g.groupCode === 'BADGE_COLOR')?.codes || []).filter((c) => c.enabled).sort((a, b) => a.sortOrder - b.sortOrder)
+/** 새로 만들 때 미리 골라 둘 색: 고를 수 있는 색 가운데 지우지 않은 페르소나 수 번째(끝나면 처음부터). 서버가 색을 붙이지는 않는다 */
+const nextPersonaTone = () => {
+  const cs = badgeColors()
+  return cs.length ? cs[db.personas.length % cs.length].code : null
+}
+/** 색은 필수다. 새로 고른 색이 없는 코드 · 사용을 끈 코드면 400. 페르소나의 지금 색 그대로면 꺼져 있어도 부르지 않는다(PATCH 에서 거른다) */
+function personaTone(tone) {
+  if (!badgeColors().some((c) => c.code === tone)) throw new ApiError(400, 'BADGE_COLOR_INVALID', '쓸 수 없는 배지 색입니다.')
+  return tone
+}
+/** 글 길이 검사(화면 칸과 같은 길이) */
+const TEXT_MAX_PERSONA = { personaName: 20, personaDescription: 120 }
+function maxLen(v, n, subject) {
+  if (String(v ?? '').trim().length > n) throw new ApiError(400, 'TEXT_TOO_LONG', `${subject} ${n.toLocaleString()}자까지 적을 수 있습니다.`)
+}
 /** 사용자 목록의 한 줄. me: 지금 로그인한 본인인가 */
 const userView = (u) => ({ id: u.id, employeeNo: u.employeeNo, name: u.name, department: u.department, role: u.role, roleAt: u.roleAt, roleBy: u.roleBy, grant: grantView(u), me: u.id === me().id })
 const userRef = (id, matchedBy = 'JD') => {
@@ -620,10 +674,10 @@ function expBrief(applicantId) {
 }
 // 페르소나에 맞춘 질문 표현(견본). 개발팀 원본의 규칙 그대로: 기본 페르소나 1 · 2 · 3 · 5만 문장을 덧붙이고, 표준 구조화형(4)과 직접 만든 페르소나는 원래 문장을 쓴다
 const PERSONA_REWRITE = {
-  1: (t) => `${t} 판단한 근거와 검토한 대안까지 단계별로 설명해 주세요.`,
-  2: (t) => `${t} 본인이 직접 한 일만, 수치나 사례를 근거로 말씀해 주세요.`,
-  3: (t) => `${t} 그때의 상황, 본인이 한 일, 결과 순서로 말씀해 주세요.`,
-  5: (t) => `편하게 말씀해 주세요. ${t}`,
+  PSN2026120400000002: (t) => `천천히 자세히 들려주세요. ${t} 그때의 상황, 맡은 일, 본인이 한 행동, 결과 순서로 말해 주세요.`,
+  PSN2026120400000003: (t) => `가상 상황을 하나 드릴게요. ${t}`,
+  PSN2026120400000004: (t) => `${t} 그렇게 선택한 이유와 고려한 다른 방법도 함께 말해 주세요.`,
+  PSN2026120400000005: (t) => `${t} 왜 그렇게 하고 싶었는지도 함께 말해 주세요.`,
 }
 /** 면접위원 한 사람의 그 면접 기록(메모 · 다시 만든 질문)의 키. 면접위원마다 따로다(4차 미팅: 한 면접에 여러 페르소나) */
 const myPersonaKey = (r) => `${r.interview_id}:${me().employeeNo}`
@@ -656,7 +710,7 @@ function myExpInterviewView(r) {
     myPersona: persona ? { id: persona.id, name: persona.name, tone: persona.tone } : null,
     defaultPersona: agentDefault,
     // 내가 다시 만든 기록. 없으면 null
-    regen: mineQ ? { personaId: persona ? persona.id : null, personaName: persona ? persona.name : '', personaTone: persona ? persona.tone : 'neutral', reasons: mineQ.reasons, note: mineQ.note, at: mineQ.at, round: mineQ.round } : null,
+    regen: mineQ ? { personaId: persona ? persona.id : null, personaName: persona ? persona.name : '', personaTone: persona ? persona.tone : null, reasons: mineQ.reasons, note: mineQ.note, at: mineQ.at, round: mineQ.round } : null,
     durationMinutes: Math.round((expIvAt(r, r.end_time) - expIvAt(r, r.start_time)) / 60000),
     // 면접 방의 꼬리 질문 추천: pick = 한 번에 추천하는 수(에이전트의 꼬리 질문 추천 설정), max = 질문 하나에 자동으로 추천하는 횟수
     followUp: { pick: a ? followUpOf(a).count : 0, max: EXP_FOLLOWUP_MAX },
@@ -938,7 +992,7 @@ function ngApplicantView(code, no) {
         interviewType, interviewTypeName, agent, defaultPersona,
         note: '',
         questions: sampleQuestions(a, Number(no.slice(-4)) + 7 + mine.round * 2, false, prepSetting(a)).map((q) => ({ ...q, text: rewrite ? rewrite(q.text) : q.text })),
-        regen: { personaId: persona ? persona.id : null, personaName: persona ? persona.name : '', personaTone: persona ? persona.tone : 'neutral', reasons: mine.reasons, note: mine.note, at: mine.at, round: mine.round },
+        regen: { personaId: persona ? persona.id : null, personaName: persona ? persona.name : '', personaTone: persona ? persona.tone : null, reasons: mine.reasons, note: mine.note, at: mine.at, round: mine.round },
       }
     }),
   }
@@ -1506,7 +1560,7 @@ const routes = [
     const maxQuestions = Number(body?.maxQuestions)
     const maxFollowUps = Number(body?.maxFollowUps)
     if (!inRange(maxQuestions, PREP_LIMIT.maxQuestions) || !inRange(maxFollowUps, PREP_LIMIT.maxFollowUps)) throw new ApiError(400, 'VALIDATION', '질문은 1~10개, 예상 꼬리 질문은 0~4개 사이에서 정해 주세요.')
-    const personaId = body?.personaId == null ? null : Number(body.personaId)
+    const personaId = body?.personaId == null ? null : String(body.personaId)
     if (personaId && !db.personas.some((p) => p.id === personaId && p.enabled)) throw new ApiError(400, 'PERSONA_NOT_AVAILABLE', '쓸 수 없는 페르소나입니다.')
     freezeLocked(a)
     prepOf(a).setting = { maxQuestions, maxFollowUps, personaId, savedAt: new Date().toISOString(), savedBy: me().name }
@@ -1939,7 +1993,7 @@ const routes = [
     const it = view.interviews.find((x) => x.interviewType === body.interviewType)
     if (!it) throw new ApiError(400, 'INTERVIEW_TYPE_INVALID', '면접 종류를 골라 주세요.')
     if (!it.agent || !it.agent.enabled) throw new ApiError(409, 'REGEN_NO_AGENT', '질문을 만들 에이전트가 없습니다.')
-    const personaId = body.personaId == null ? null : Number(body.personaId)
+    const personaId = body.personaId == null ? null : String(body.personaId)
     if (personaId != null && !db.personas.some((p) => p.id === personaId && p.enabled)) throw new ApiError(400, 'PERSONA_NOT_AVAILABLE', '쓸 수 없는 페르소나입니다.')
     const reasons = (Array.isArray(body.reasons) ? body.reasons : []).filter((k) => NG_REGEN_REASONS.includes(k))
     const note = txt(body.note).slice(0, 200)
@@ -1979,7 +2033,7 @@ const routes = [
     if (expIvStatus(r, Date.now()) !== 'SCHEDULED') throw new ApiError(409, 'REGEN_LOCKED', '면접이 시작된 뒤에는 질문을 다시 만들 수 없습니다.')
     const a = expAgentOf(r)
     if (!a || !a.enabled) throw new ApiError(409, 'REGEN_NO_AGENT', '질문을 만들 에이전트가 없습니다.')
-    const personaId = body?.personaId == null ? null : Number(body.personaId)
+    const personaId = body?.personaId == null ? null : String(body.personaId)
     if (personaId != null && !db.personas.some((p) => p.id === personaId && p.enabled)) throw new ApiError(400, 'PERSONA_NOT_AVAILABLE', '쓸 수 없는 페르소나입니다.')
     const reasons = (Array.isArray(body?.reasons) ? body.reasons : []).filter((k) => NG_REGEN_REASONS.includes(k))
     const note = txt(body?.note).slice(0, 200)
@@ -2094,36 +2148,100 @@ const routes = [
   }],
 
   // ---- 페르소나(API 명세 2.12). 개발팀 원본에서 뺀 것: 추천(recommended), 면접에서 고르기(PUT /interviews/:id/persona) ----
+  // ---- 코드 관리(API 명세 16장). 그룹 하나의 코드 읽기는 로그인한 사용자 모두, 나머지는 관리자만 ----
+  ['GET', '/code-groups/:groupCode/codes', ([groupCode]) => ({ items: clone(codeGroupOf(groupCode).codes) })],
+  ['GET', '/admin/code-groups', () => {
+    adminOnly()
+    return { items: clone(db.codeGroups) }
+  }],
+  ['POST', '/admin/code-groups', (_, { body }) => {
+    adminOnly()
+    const groupCode = String(body.groupCode || '').trim()
+    const name = String(body.name || '').trim()
+    if (!groupCode) throw new ApiError(400, 'CODE_GROUP_CODE_REQUIRED', '그룹 코드를 적어 주세요.')
+    if (!GROUP_CODE_RE.test(groupCode)) throw new ApiError(400, 'CODE_GROUP_CODE_INVALID', '그룹 코드는 영문 대문자로 시작하고 영문 대문자 · 숫자 · 밑줄(_)만 쓸 수 있습니다.')
+    if (!name) throw new ApiError(400, 'CODE_GROUP_NAME_REQUIRED', '그룹 이름을 적어 주세요.')
+    if (db.codeGroups.some((g) => g.groupCode === groupCode)) throw new ApiError(409, 'CODE_GROUP_CODE_TAKEN', '이미 있는 그룹 코드입니다.')
+    if (db.codeGroups.some((g) => g.name === name)) throw new ApiError(409, 'CODE_GROUP_NAME_TAKEN', '같은 이름의 코드 그룹이 이미 있습니다.')
+    const g = { groupCode, name, description: String(body.description || '').trim(), sortOrder: db.codeGroups.length + 1, codes: [] }
+    db.codeGroups.push(g)
+    return clone(g)
+  }],
+  // 순서 바꾸기: { codes[코드 값, 새 순서대로 모두] }
+  ['PUT', '/admin/code-groups/:groupCode/codes/order', ([groupCode], { body }) => {
+    adminOnly()
+    const g = codeGroupOf(groupCode)
+    const order = body.codes || []
+    if (order.length !== g.codes.length || new Set(order).size !== order.length || g.codes.some((c) => !order.includes(c.code))) throw new ApiError(400, 'CODE_ORDER_INVALID', '코드 순서가 맞지 않습니다. 다시 읽어 주세요.')
+    g.codes.sort((a, b) => order.indexOf(a.code) - order.indexOf(b.code)).forEach((c, i) => (c.sortOrder = i + 1))
+    return clone(g)
+  }],
+  // 코드 더하기: { code, name, description, extras[추가 내용 1 · 2 · 3] }. 코드 값은 관리자가 적는다
+  ['POST', '/admin/code-groups/:groupCode/codes', ([groupCode], { body }) => {
+    adminOnly()
+    const g = codeGroupOf(groupCode)
+    const code = String(body.code || '').trim()
+    if (!code) throw new ApiError(400, 'CODE_REQUIRED', '코드 값을 적어 주세요.')
+    if (!CODE_RE.test(code)) throw new ApiError(400, 'CODE_INVALID', '코드 값은 영문 대문자나 숫자로 시작하고 영문 대문자 · 숫자 · 밑줄(_)만 쓸 수 있습니다.')
+    if (g.codes.some((c) => c.code === code)) throw new ApiError(409, 'CODE_TAKEN', '같은 코드 값이 이 그룹에 이미 있습니다.')
+    const name = codeName(g, body.name, null)
+    g.codes.push({ code, name, description: (body.description || '').trim(), extras: codeExtras(g, body.extras), tone: null, sortOrder: g.codes.length + 1, enabled: true, updatedAt: new Date().toISOString(), updatedBy: me().employeeNo })
+    return clone(g)
+  }],
+  // 코드 고치기: { name?, description?, extras?, enabled? }. 코드 값은 바꾸지 못한다
+  ['PATCH', '/admin/code-groups/:groupCode/codes/:code', ([groupCode, code], { body }) => {
+    adminOnly()
+    const g = codeGroupOf(groupCode)
+    const c = g.codes.find((x) => x.code === decodeURIComponent(code))
+    if (!c) throw new ApiError(404, 'CODE_NOT_FOUND', '코드를 찾을 수 없습니다.')
+    if (body.name != null) c.name = codeName(g, body.name, c.code)
+    if (body.description != null) c.description = (body.description || '').trim()
+    if (body.extras != null) c.extras = codeExtras(g, body.extras)
+    if (body.enabled != null) c.enabled = !!body.enabled
+    Object.assign(c, { updatedAt: new Date().toISOString(), updatedBy: me().employeeNo })
+    return clone(g)
+  }],
+
   ['GET', '/personas', () => ({ items: db.personas })],
+  // 페르소나 팝업의 "배지 색" 칸(명세에 없는 제안. 2026-12-04): 고를 수 있는 색과 새로 만들 때 미리 골라 둘 색
+  ['GET', '/admin/personas/badge-colors', () => {
+    adminOnly()
+    return { items: badgeColors().map((c) => ({ code: c.code, name: c.name, light: c.extras[0], dark: c.extras[1] })), next: nextPersonaTone() }
+  }],
   ['POST', '/admin/personas', (_, { body }) => {
     adminOnly()
     const name = (body.name || '').trim()
-    if (!name) throw new ApiError(400, 'PERSONA_NAME_REQUIRED', '페르소나 이름을 적어 주세요.')
+    const f = personaFields(body)
+    personaRequired(name, f)
     if (db.personas.some((x) => x.name === name)) throw new ApiError(409, 'PERSONA_NAME_TAKEN', '같은 이름의 페르소나가 이미 있습니다.')
-    const p = { id: nextId(), ...personaFields(body), name, enabled: true, custom: true }
+    const p = { id: nextPersonaId(), ...f, name, tone: personaTone(body.tone), enabled: body.enabled !== false }
     db.personas.push(p)
     return p
   }],
+  // 2026-12-02: 참고 목업처럼 어느 페르소나든 지울 수 있다(견본도)
   ['DELETE', '/admin/personas/:id', ([id]) => {
     adminOnly()
-    const p = db.personas.find((x) => x.id === Number(id))
+    const p = db.personas.find((x) => x.id === id)
     if (!p) throw new ApiError(404, 'PERSONA_NOT_FOUND', '페르소나를 찾을 수 없습니다.')
-    if (!p.custom) throw new ApiError(409, 'PERSONA_BUILT_IN', '기본 페르소나는 지울 수 없습니다. 사용을 꺼 주세요.')
-    if (p.enabled && personasOn().length === 1) throw new ApiError(409, 'PERSONA_LAST_ONE', '페르소나는 하나 이상 사용해야 합니다.')
-    db.personas = db.personas.filter((x) => x.id !== Number(id))
+    // 면접위원이 이 페르소나로 만든 질문이 있으면 지우지 못한다(2026-12-04 DB 대조 점검 C-5, DB 3.22 규칙 2). 더 쓰지 않으려면 사용을 끈다
+    const inUse = [...db.ngMyQuestions.values(), ...db.expMyQuestions.values()].some((m) => m.personaId === p.id)
+    if (inUse) throw new ApiError(409, 'PERSONA_IN_USE', '면접위원이 이 페르소나로 만든 질문이 있어 삭제할 수 없습니다. 더 쓰지 않으려면 사용을 꺼 주세요.')
+    db.personas = db.personas.filter((x) => x.id !== id)
     return null
   }],
   ['PATCH', '/admin/personas/:id', ([id], { body }) => {
     adminOnly()
-    const p = db.personas.find((x) => x.id === Number(id))
+    const p = db.personas.find((x) => x.id === id)
     if (!p) throw new ApiError(404, 'PERSONA_NOT_FOUND', '페르소나를 찾을 수 없습니다.')
     if (body.name !== undefined) {
       const name = (body.name || '').trim()
-      if (!name) throw new ApiError(400, 'PERSONA_NAME_REQUIRED', '페르소나 이름을 적어 주세요.')
-      if (db.personas.some((x) => x.id !== Number(id) && x.name === name)) throw new ApiError(409, 'PERSONA_NAME_TAKEN', '같은 이름의 페르소나가 이미 있습니다.')
-      Object.assign(p, personaFields({ ...p, ...body }), { name })
+      const f = personaFields({ ...p, ...body })
+      personaRequired(name, f)
+      if (db.personas.some((x) => x.id !== id && x.name === name)) throw new ApiError(409, 'PERSONA_NAME_TAKEN', '같은 이름의 페르소나가 이미 있습니다.')
+      // 팝업에서 고칠 때는 색도 함께 보낸다. 지금 색 그대로면 코드 관리에서 사용을 껐어도 그대로 둔다. 켜고 끄기만 할 때(enabled 만)는 색을 보지 않는다
+      const tone = (body.tone ?? p.tone) === p.tone ? p.tone : personaTone(body.tone)
+      Object.assign(p, f, { name, tone })
     }
-    if (body.enabled === false && p.enabled && personasOn().length === 1) throw new ApiError(409, 'PERSONA_LAST_ONE', '페르소나는 하나 이상 사용해야 합니다.')
     if (body.enabled !== undefined) p.enabled = !!body.enabled
     return p
   }],

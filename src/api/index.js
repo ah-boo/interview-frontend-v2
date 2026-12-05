@@ -121,12 +121,27 @@ export const newGradApi = {
   scheduleExport: (date) => http.get('/new-grad/schedule/export', date ? { date } : {}),
 }
 
+// 코드 관리(API 명세 16장). 그룹 하나의 코드 읽기는 로그인한 사용자 모두, 나머지는 ADMIN 전용
+//   CodeGroup: { groupCode, name, description, sortOrder, codes[Code] }
+//   Code: { code, name, description, extras[추가 내용 1 · 2 · 3], tone, sortOrder, enabled, updatedAt, updatedBy }
+export const codeApi = {
+  codes: (groupCode) => http.get(`/code-groups/${groupCode}/codes`), // { items[Code] } 그 그룹의 코드(쓰지 않는 것 포함), 순서대로
+  groups: () => http.get('/admin/code-groups'), // { items[CodeGroup] }
+  addGroup: (body) => http.post('/admin/code-groups', body), // { groupCode(영문 대문자 · 숫자 · 밑줄. 더한 뒤에는 못 바꾼다), name, description } → 더한 CodeGroup(codes 는 빈 목록)
+  addCode: (groupCode, body) => http.post(`/admin/code-groups/${groupCode}/codes`, body), // { code(더한 뒤에는 못 바꾼다), name, description, extras[3] } → 고친 CodeGroup
+  updateCode: (groupCode, code, body) => http.patch(`/admin/code-groups/${groupCode}/codes/${encodeURIComponent(code)}`, body), // { name?, description?, extras?, enabled? } → 고친 CodeGroup
+  orderCodes: (groupCode, codes) => http.put(`/admin/code-groups/${groupCode}/codes/order`, { codes }), // 코드 값을 새 순서대로 모두 → 고친 CodeGroup
+}
+
 // 페르소나(API 명세 2.12). 고치기 · 더하기 · 지우기는 ADMIN 전용
 export const personaApi = {
   list: () => http.get('/personas'),
-  create: (body) => http.post('/admin/personas', body), // { name, description, questionType, followUpType, fit, guard, tone }
-  update: (id, body) => http.patch(`/admin/personas/${id}`, body), // { enabled?, name?, description?, … }
-  remove: (id) => http.del(`/admin/personas/${id}`), // 직접 만든 것만 지울 수 있다
+  // 2026-12-02 참고 목업의 칸으로 바꿈: { name, description, interviewStyle, questionLength(SHORT · MEDIUM · LONG), followUpGuide, guard, enabled }
+  // 명세 2.12(2026-12-04). tone 은 배지 색 코드(코드 관리 "배지 색" 그룹의 코드 값)로 관리자가 고른다
+  badgeColors: () => http.get('/admin/personas/badge-colors'), // { items[{ code, name, light, dark }](코드 관리 "배지 색"에서 사용 중인 것, 순서대로), next(새로 만들 때 미리 골라 둘 색) }
+  create: (body) => http.post('/admin/personas', body), // tone(배지 색 코드)은 필수. 없는 코드면 400 BADGE_COLOR_INVALID
+  update: (id, body) => http.patch(`/admin/personas/${id}`, body), // { enabled?, name?, description?, … } name 을 보내면 글 칸 전체를 함께 고친다
+  remove: (id) => http.del(`/admin/personas/${id}`), // 면접위원이 이 페르소나로 만든 질문이 있으면 409 PERSONA_IN_USE(2026-12-04 DB 대조 점검 C-5). 끄기는 언제나 된다(이미 만든 질문은 그대로)
 }
 
 // 시스템 관리 > 사용자와 권한(명세에 없는 제안). ADMIN 전용
