@@ -3,30 +3,35 @@
 // 보기만 한다. 고치는 것은 "목록" 보기에서 한다. 칸이나 "확인할 것"의 줄을 누르면 목록 보기에서 그 조가 열린다.
 // 위: 오늘과 확인할 것의 숫자 / 가운데: 표 / 아래: 확인할 것(지나지 않은 날만), 조가 없는 지원자.
 // 조가 없는 지원자의 수는 화면 맨 위 숫자 줄에 있어 여기 숫자 줄에는 두지 않는다.
+// 2026-12-03 현업 요청: 한 면접위원이 여러 조에 들어가도 된다. 그래서 "같은 날 다른 조에도 든 면접위원"을 알리지 않는다(경고 · 주황 이름 · 확인 필요에서 모두 뺐다).
 // [디자인 시안 2026-11-29] 둘째 숫자 줄을 작은 한 줄로 낮추고, 표의 칸은 색 면 대신 왼쪽 세로선과 까닭 글로 확인할 조를 알린다(준비된 조는 점 없이 조용히). 아래 두 목록은 카드 대신 제목 아래 가는 선으로 나누고, 되풀이되는 날짜는 첫 줄에만 적는다. 동작과 데이터는 그대로다.
 import { computed } from 'vue'
 import { Lock, TriangleAlert, UserX } from 'lucide-vue-next'
 import { md, todayYmd } from '@/lib/format.js'
+import { KIND_ORDER, applicantCount, groupKey, groupLabel, kindShort } from './schedule-kind.js'
 
 const props = defineProps({
   days: { type: Array, required: true }, // [{ date, groups, letters }]
   check: { type: Function, required: true },
-  dupCodes: { type: Function, required: true },
   unassigned: { type: Array, default: () => [] },
+  showKind: { type: Boolean, default: false }, // 면접 종류 "전체"(2026-12-03): 줄을 면접 종류 + 조 번호로 나누고(인성 1, 직무 1 …) 조 이름 앞에 면접 종류를 붙인다
 })
 const emit = defineEmits(['open', 'unassigned'])
 
 const today = todayYmd()
 const numOf = (g) => Number(g.groupCode.replace(/^[^0-9]+/, '')) || 0
-const rows = computed(() => [...new Set(props.days.flatMap((d) => d.groups.map(numOf)))].sort((a, b) => a - b))
-const cell = (d, n) => d.groups.find((g) => numOf(g) === n) || null
+// 줄: 조 번호마다(전체면 면접 종류 + 조 번호마다. 인성 줄이 먼저)
+const rowKey = (g) => (props.showKind ? `${g.interviewType}:${numOf(g)}` : String(numOf(g)))
+const rows = computed(() => {
+  const map = new Map()
+  props.days.forEach((d) => d.groups.forEach((g) => map.has(rowKey(g)) || map.set(rowKey(g), { key: rowKey(g), n: numOf(g), order: KIND_ORDER[g.interviewType] ?? 9, label: props.showKind ? `${kindShort(g)} ${numOf(g)}` : String(numOf(g)) })))
+  return [...map.values()].sort((a, b) => a.order - b.order || a.n - b.n)
+})
+const cell = (d, r) => d.groups.find((g) => rowKey(g) === r.key) || null
 const todayDay = computed(() => props.days.find((d) => d.date === today) || null)
-const count = (d) => d.groups.reduce((n, g) => n + g.applicants.length, 0)
+const count = (d) => applicantCount(d.groups) // 한 지원자는 한 번만 센다(전체에서 인성 · 직무 조에 함께 든다)
 // 확인할 것: 아직 지나지 않은 날의 조 가운데 준비되지 않은 것을 날짜 순으로
-const todo = computed(() => props.days.filter((d) => !d.groups[0]?.locked).flatMap((d) => d.groups.filter((g) => props.check(g).tone !== 'ok').map((g) => {
-  const dup = g.interviewers.filter((m) => props.dupCodes(g, m).length)
-  return { date: d.date, code: g.groupCode, tone: props.check(g).tone, text: props.check(g).label + (dup.length && g.applicants.length && g.interviewers.length ? `: ${dup.map((m) => `${m.name}(${props.dupCodes(g, m).join(', ')} 조에도 있음)`).join(', ')}` : '') }
-})))
+const todo = computed(() => props.days.filter((d) => !d.groups[0]?.locked).flatMap((d) => d.groups.filter((g) => props.check(g).tone !== 'ok').map((g) => ({ date: d.date, key: groupKey(g), code: groupLabel(g, props.showKind), tone: props.check(g).tone, text: props.check(g).label }))))
 const stats = computed(() => [
   { label: '오늘의 조', value: todayDay.value?.groups.length ?? 0, unit: '개' },
   { label: '오늘 지원자', value: todayDay.value ? count(todayDay.value) : 0, unit: '명' },
@@ -50,11 +55,11 @@ const TEXT = { ok: 'text-faint', warn: 'text-warn', bad: 'text-bad' }
 
     <!-- 날이 많아 칸이 좁아지면(칸마다 150px 아래) 표 안에서만 옆으로 민다 -->
     <div class="overflow-x-auto rounded-lg border border-line">
-      <table class="w-full table-fixed border-collapse text-[0.88rem]" :style="{ minWidth: `${52 + days.length * 150}px` }">
-        <colgroup><col class="w-[52px]" /><col v-for="d in days" :key="d.date" /></colgroup>
+      <table class="w-full table-fixed border-collapse text-[0.88rem]" :style="{ minWidth: `${(showKind ? 68 : 52) + days.length * 150}px` }">
+        <colgroup><col :class="showKind ? 'w-[68px]' : 'w-[52px]'" /><col v-for="d in days" :key="d.date" /></colgroup>
         <thead>
           <tr>
-            <th class="th w-[52px] border-b border-line bg-sunken text-center">조</th>
+            <th class="th border-b border-line bg-sunken text-center">조</th>
             <th v-for="d in days" :key="d.date" class="border-b border-l border-line px-2 py-2 text-left" :class="d.date === today ? 'bg-brand-soft' : 'bg-sunken'">
               <span class="flex items-center gap-1.5 whitespace-nowrap font-bold tabular-nums" :class="d.groups[0]?.locked ? 'text-faint' : ''">
                 <Lock v-if="d.groups[0]?.locked" :size="12" aria-label="지난 면접일" />{{ d.date ? md(d.date) : '면접일 없음' }}
@@ -65,16 +70,16 @@ const TEXT = { ok: 'text-faint', warn: 'text-warn', bad: 'text-bad' }
           </tr>
         </thead>
         <tbody>
-          <tr v-for="n in rows" :key="n">
-            <td class="border-b border-line bg-sunken text-center font-bold tabular-nums text-sub">{{ n }}</td>
+          <tr v-for="n in rows" :key="n.key">
+            <td class="whitespace-nowrap border-b border-line bg-sunken text-center font-bold tabular-nums text-sub">{{ n.label }}</td>
             <td v-for="d in days" :key="d.date" class="border-b border-l border-line p-1 align-top" :class="d.date === today ? 'bg-brand-soft/40' : ''">
               <button
                 v-if="cell(d, n)"
                 type="button"
                 class="block w-full border-l-2 px-1.5 py-1 text-left hover:bg-sunken"
                 :class="[LINE[check(cell(d, n)).tone], d.groups[0]?.locked ? 'opacity-60' : '']"
-                :title="`${cell(d, n).groupCode} 조 · ${check(cell(d, n)).label} · 지원자 ${cell(d, n).applicants.length}명 · 면접위원 ${cell(d, n).interviewers.map((m) => m.name).join(', ') || '없음'} · 눌러서 목록 보기에서 열기`"
-                @click="emit('open', d.date, cell(d, n).groupCode)"
+                :title="`${groupLabel(cell(d, n), showKind)} 조 · ${check(cell(d, n)).label} · 지원자 ${cell(d, n).applicants.length}명 · 면접위원 ${cell(d, n).interviewers.map((m) => m.name).join(', ') || '없음'} · 눌러서 목록 보기에서 열기`"
+                @click="emit('open', d.date, groupKey(cell(d, n)))"
               >
                 <span class="block font-bold tabular-nums">{{ cell(d, n).groupCode }}</span>
                 <!-- 준비된 조는 숫자만 조용히, 확인이 필요한 조는 그 까닭을 글로 -->
@@ -87,7 +92,7 @@ const TEXT = { ok: 'text-faint', warn: 'text-warn', bad: 'text-bad' }
       </table>
     </div>
     <p class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.8rem] text-faint">
-      <span class="flex items-center gap-1.5"><span class="h-3 w-0.5 bg-warn" />확인 필요(지원자 없음, 목록에 없는 지원자, 같은 날 두 조에 든 면접위원)</span>
+      <span class="flex items-center gap-1.5"><span class="h-3 w-0.5 bg-warn" />확인 필요(지원자 없음, 목록에 없는 지원자)</span>
       <span class="flex items-center gap-1.5"><span class="h-3 w-0.5 bg-bad" />면접위원 없음</span>
       <span>세로선이 없는 칸은 준비된 조입니다.</span>
       <span class="flex items-center gap-1.5"><Lock :size="12" />면접일이 지난 날</span>
@@ -98,11 +103,11 @@ const TEXT = { ok: 'text-faint', warn: 'text-warn', bad: 'text-bad' }
       <section>
         <h3 class="h-sec flex items-center gap-2 border-b border-line px-2 pb-2"><TriangleAlert :size="16" :class="todo.length ? 'text-warn' : 'text-faint'" />확인할 것 <span class="font-semibold tabular-nums text-faint">{{ todo.length }}건</span></h3>
         <ul v-if="todo.length">
-          <li v-for="(x, i) in todo" :key="x.code" class="row-line">
-            <button type="button" class="flex w-full items-center gap-3 px-2 py-2 text-left" :aria-label="`${x.date ? md(x.date) : '면접일 없음'} ${x.code} 조: ${x.text}. 목록 보기에서 열기`" @click="emit('open', x.date, x.code)">
+          <li v-for="(x, i) in todo" :key="x.key" class="row-line">
+            <button type="button" class="flex w-full items-center gap-3 px-2 py-2 text-left" :aria-label="`${x.date ? md(x.date) : '면접일 없음'} ${x.code} 조: ${x.text}. 목록 보기에서 열기`" @click="emit('open', x.date, x.key)">
               <!-- 같은 날짜가 줄마다 되풀이되지 않게 그날의 첫 줄에만 적는다 -->
               <span class="w-[88px] shrink-0 font-semibold tabular-nums" :class="i && todo[i - 1].date === x.date ? 'invisible' : ''">{{ x.date ? md(x.date) : '면접일 없음' }}</span>
-              <span class="w-[48px] shrink-0 font-bold tabular-nums">{{ x.code }} 조</span>
+              <span class="shrink-0 whitespace-nowrap font-bold tabular-nums" :class="showKind ? 'w-[84px]' : 'w-[48px]'">{{ x.code }} 조</span>
               <span class="min-w-0 flex-1 text-[0.9rem]" :class="x.tone === 'bad' ? 'text-bad' : 'text-warn'">{{ x.text }}</span>
               <span class="shrink-0 text-[0.84rem] font-semibold text-brand">열기</span>
             </button>

@@ -27,7 +27,7 @@ features/room/use-microphone.js ── public/audio/pcm16-worklet.js (16kHz PCM1
 
 | 역할 | 메뉴 | 폴더 | 화면 |
 | --- | --- | --- | --- |
-| 관리자 | 신입 | `features/newgrad/` | 탭 둘: 지원자 · 질문(`ApplicantsTab.vue`), 면접 일정(`ScheduleTab.vue`) |
+| 관리자 | 신입 | `features/newgrad/` | 채용 시즌 목록(`SeasonListPage.vue`) → 시즌 하나(`NewGradPage.vue`. 주소 `/new-grad/seasons/{시즌 ID}`). 탭 둘: 지원자 · 질문(`ApplicantsTab.vue`), 면접 일정(`ScheduleTab.vue`. 인성 · 직무 면접마다 조가 따로) |
 | 관리자 | 경력 | `features/experienced/` | 탭 셋: 지원자 · 질문, 면접 일정, 면접 평가(`ReportTab.vue`) |
 | 관리자 | 에이전트 관리 | `features/agent/` | 유형과 면접 종류(`AgentListPage.vue`) → 면접 종류 하나(`AgentDetailPage.vue`: 질문 준비, 꼬리 질문 추천, 리포트 작성) |
 | 관리자 | 페르소나 | `features/personas/` | `PersonaPage.vue`(목록), `PersonaDialog.vue`(추가 · 수정, 배지 색), `PersonaCompare.vue`(테스트), `persona-examples.js`(견본 틀 · 예시 질문) |

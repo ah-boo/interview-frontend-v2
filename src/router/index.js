@@ -9,7 +9,9 @@ const routes = [
   { path: '/login', name: 'login', component: () => import('@/features/auth/LoginPage.vue'), meta: { public: true, bare: true } },
 
   // 관리자 메뉴(2026-11-26 사용자 요청: 신입, 경력, 에이전트 관리, 페르소나, 시스템 관리). 다섯 메뉴 모두 화면이 있다(페르소나 · 시스템 관리는 2026-11-27 기존 목업에서 가져옴).
-  { path: '/new-grad', name: 'newgrad', component: () => import('@/features/newgrad/NewGradPage.vue'), meta: { admin: true } },
+  // 신입: 채용 시즌 목록 → 시즌을 누르면 그 시즌의 지원자 · 질문 / 면접 일정(탭은 ?tab=)
+  { path: '/new-grad', name: 'newgrad', component: () => import('@/features/newgrad/SeasonListPage.vue'), meta: { admin: true } },
+  { path: '/new-grad/seasons/:id', name: 'newgrad-season', component: () => import('@/features/newgrad/NewGradPage.vue'), props: true, meta: { admin: true } },
   { path: '/experienced', name: 'experienced', component: () => import('@/features/experienced/ExperiencedPage.vue'), meta: { admin: true } },
   { path: '/agent', name: 'agent', component: () => import('@/features/agent/AgentListPage.vue'), meta: { admin: true } },
   { path: '/agent/:id', name: 'agent-detail', component: () => import('@/features/agent/AgentDetailPage.vue'), props: true, meta: { admin: true } },
@@ -21,7 +23,8 @@ const routes = [
   { path: '/interviewer/new-grad', name: 'iv-newgrad', component: () => import('@/features/interviewer/NewGradPage.vue'), meta: { interviewer: true } },
   { path: '/interviewer/experienced', name: 'iv-experienced', component: () => import('@/features/interviewer/ExperiencedPage.vue'), meta: { interviewer: true } },
   // 신입 조 면접: 조의 지원자를 순번대로 넘기며 사전 리포트와 질문을 본다. 보고 있는 지원자는 ?applicant= 에 남긴다
-  { path: '/interviewer/new-grad/groups/:code', name: 'group-room', component: () => import('@/features/interviewer/GroupRoomPage.vue'), props: true, meta: { interviewer: true } },
+  // 조는 시즌 · 면접 종류 · 조 코드로 가린다(진행 중인 시즌이 여럿일 수 있다)
+  { path: '/interviewer/new-grad/groups/:season/:kind/:code', name: 'group-room', component: () => import('@/features/interviewer/GroupRoomPage.vue'), props: true, meta: { interviewer: true } },
   // 경력 면접 하나: 사전 리포트(면접 전) → 면접 방(면접 중) → 면접 후. 주소와 이름은 개발팀 원본과 같다.
   // 면접 방은 왼쪽 메뉴 없이 화면 전체를 쓴다(bare. 개발팀 원본과 같다)
   { path: '/interviews/:id', name: 'prep', component: () => import('@/features/interviewer/PrepPage.vue'), props: true, meta: { interviewer: true } },

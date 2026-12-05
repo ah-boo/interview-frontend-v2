@@ -60,7 +60,8 @@ watch(() => props.detail?.applicant, (a, old) => {
 watch(type, () => (confirming.value = false))
 
 const set = computed(() => props.detail?.interviews.find((x) => x.interviewType === type.value) || null)
-const running = computed(() => set.value?.status === 'RUNNING')
+// 만드는 중이거나, 오류가 나서 다시 시도를 기다리는 중(RETRY. 신입. API 명세 10.2)
+const running = computed(() => set.value?.status === 'RUNNING' || set.value?.status === 'RETRY')
 const canRegen = computed(() => !!set.value?.agent?.enabled && !set.value.locked)
 const meta = computed(() => {
   const s = set.value
@@ -131,9 +132,11 @@ function regenerate() {
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line px-4 py-2.5 text-[0.88rem]">
           <StatusBadge :map="QUESTION_RESULT" :value="set.status" />
           <span v-if="set.missingAttachments?.length && !running" class="badge tone-warn" :title="`추출에 실패한 첨부파일(${set.missingAttachments.join(', ')}) 없이 나머지 정보로 만든 질문입니다.`">첨부파일 없이 만듦</span>
-          <span v-if="running" class="flex items-center gap-1.5 text-sub"><RefreshCw :size="14" class="animate-spin text-brand" />질문을 만드는 중입니다. 끝나면 저절로 바뀝니다.</span>
+          <span v-if="set.status === 'RETRY'" class="flex items-center gap-1.5 text-warn"><RefreshCw :size="14" />오류가 나서 다시 시도합니다<template v-if="set.nextRetryAt">({{ mdhm(set.nextRetryAt) }}<template v-if="set.maxAttempts"> · {{ set.attempts }} / {{ set.maxAttempts }}번 시도</template>)</template>. 끝나면 저절로 바뀝니다.</span>
+          <span v-else-if="running" class="flex items-center gap-1.5 text-sub"><RefreshCw :size="14" class="animate-spin text-brand" />질문을 만드는 중입니다. 끝나면 저절로 바뀝니다.</span>
           <template v-else>
             <span v-if="set.reason" class="min-w-0" :class="set.status === 'FAILED' ? 'text-bad' : 'text-sub'">{{ set.reason }}</span>
+            <span v-if="set.showingPrevious" class="text-sub">앞서 만든 질문을 보여 줍니다.</span>
             <span v-if="meta" class="tabular-nums text-faint">{{ meta }}</span>
           </template>
           <span v-if="set.locked" class="ml-auto flex items-center gap-1 text-[0.84rem] font-semibold text-faint"><Lock :size="13" />잠김</span>
@@ -150,6 +153,7 @@ function regenerate() {
           <span class="min-w-0 flex-1 font-medium">첨부파일({{ set.changedAttachments.join(', ') }})의 추출 내용이 바뀌었습니다. 이 질문{{ briefStale ? '과 사전 리포트는' : '은' }} 그 전에 만든 것입니다. {{ briefStale ? '질문과 사전 리포트를' : '질문을' }} 다시 만들까요?</span>
           <button v-if="canRegen" type="button" class="btn btn-primary btn-sm" :disabled="busy" @click="regenerate"><RefreshCw :size="14" />질문 다시 만들기</button>
         </div>
+        <p v-if="set.needsRegeneration && !running" class="border-b border-line px-4 py-2 text-[0.82rem] leading-snug text-warn">이 질문을 만든 뒤에 지원자 정보가 바뀌었습니다. 저녁 자동 생성이 다시 만듭니다.<template v-if="!set.locked && canRegen"> 지금 바꾸려면 질문을 다시 만들어 주세요.</template></p>
         <p v-if="set.missingAttachments?.length && !running" class="border-b border-line px-4 py-2 text-[0.82rem] leading-snug text-warn">추출에 실패한 첨부파일({{ set.missingAttachments.join(', ') }}) 없이 나머지 정보로 만든 질문입니다.<template v-if="!set.locked && canRegen"> 첨부파일에서 다시 추출한 뒤 질문을 다시 만들 수 있습니다.</template></p>
         <p v-if="set.locked" class="border-b border-line px-4 py-2 text-[0.82rem] leading-snug text-faint">면접일({{ set.interviewDate ? md(`${set.interviewDate}T00:00:00`) : '오늘' }})부터는 질문을 다시 만들 수 없습니다. 면접에 쓴 질문을 기록으로 그대로 둡니다.</p>
         <p v-else-if="set.agent && set.questions.length" class="border-b border-line px-4 py-2 text-[0.82rem] text-faint">{{ agentLabel(set.agent) }} 에이전트의 질문 유형으로 만든 질문입니다. 마음에 들지 않으면 다시 만들 수 있습니다. 다시 만들면 사전 리포트도 함께 다시 만듭니다.<template v-if="set.defaultPersona"> 면접위원 화면에서는 기본 페르소나 ‘{{ set.defaultPersona.name }}’의 말투로 보입니다.</template></p>

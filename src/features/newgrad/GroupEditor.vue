@@ -6,6 +6,8 @@
 //  - 면접위원: 빼기, 이름이나 사번으로 찾아 넣기. 위원장 · 위원 구분은 없다(2026-11-27 사용자 지시).
 //  - 지원자: 빼기, 순번 올리기 · 내리기, 이름이나 접수번호로 찾아 넣기. 다른 조에 있던 지원자를 넣으면 그 조에서 빠진다(옮겨 오기).
 //    조가 없는 지원자는 찾지 않아도 "지원자 넣기" 아래에 바로 보인다.
+// 2026-12-03 현업 요청: 한 면접위원이 여러 조에 들어가도 된다. 그래서 "같은 날 다른 조에도 든 면접위원"을 알리지 않는다(경고 · 주황 이름 · 확인 필요에서 모두 뺐다).
+// 조는 면접 종류 + 평가위원조로 가린다(2026-12-03): 찾기 · 저장에 그 조의 면접 종류(interviewType)를 함께 보낸다. 지원자는 같은 면접 종류의 조 사이에서만 옮긴다.
 // 저장은 조 하나를 통째로 보낸다(newGradApi.saveScheduleGroup). 면접일이 지난 조에는 이 부품을 쓰지 않는다(ScheduleTab 이 보기만 그린다).
 // 2026-11-29 사용자 지시: "빼기"는 누르면 바로 저장되므로 잘못 누르면 그대로 빠진다. 면접위원 · 지원자를 빼기 전에 한 번 묻는다. 넣기와 순번 바꾸기는 묻지 않는다(바로 되돌릴 수 있다).
 // [디자인 시안 2026-11-29] 이름 옆 머리글자 동그라미를 빼고, 줄마다 되풀이되는 단추를 테두리 없는 단추로 낮췄다. 면접위원 · 지원자가 없는 조는 왼쪽 세로선으로 알린다. 동작과 데이터는 그대로다.
@@ -17,8 +19,8 @@ import { newGradApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
 
 const props = defineProps({
+  interviewType: { type: String, required: true }, // 이 조의 면접 종류(PERSONALITY · JOB)
   group: { type: Object, required: true },
-  dupCodes: { type: Function, required: true }, // (면접위원) → 같은 날 그 사람이 들어 있는 다른 조들
   unassigned: { type: Array, default: () => [] }, // 조가 없는 지원자
   afterSave: { type: Function, required: true }, // (알림 글) → 부모가 조를 다시 읽는다. 다 읽을 때까지 기다린다
   version: { type: String, default: '' }, // 부모가 읽은 일정의 버전. 저장할 때 실어 보낸다(그 사이에 다른 사람이 고쳤으면 서버가 받지 않는다)
@@ -28,6 +30,8 @@ const ui = useUi()
 const busy = ref(false)
 
 const code = computed(() => props.group.groupCode)
+// 알림 글에 적는 조 이름: 면접 종류를 붙인다(면접 종류 "전체"에서는 인성 B1 · 직무 B1 이 함께 보여 어느 조인지 알 수 있게. 2026-12-03)
+const label = computed(() => `${props.group.interviewTypeName} ${props.group.groupCode}`)
 const memberNos = computed(() => props.group.interviewers.map((m) => m.employeeNo))
 const applicantNos = computed(() => props.group.applicants.map((a) => a.applicantNo))
 
@@ -39,7 +43,7 @@ async function save(members, applicants, message) {
   if (busy.value) return
   busy.value = true
   try {
-    await newGradApi.saveScheduleGroup(code.value, { version: props.version, interviewers: members.map((employeeNo) => ({ employeeNo })), applicants })
+    await newGradApi.saveScheduleGroup(props.interviewType, code.value, { version: props.version, interviewers: members.map((employeeNo) => ({ employeeNo })), applicants })
     await props.afterSave(message)
   } catch (e) {
     ui.fail(e)
@@ -59,10 +63,10 @@ async function confirmRemove() {
 }
 
 // ---- 면접위원 ----
-const removeMember = (m) => save(memberNos.value.filter((x) => x !== m.employeeNo), applicantNos.value, `${code.value} 조에서 ${m.name} 면접위원을 뺐습니다.`)
+const removeMember = (m) => save(memberNos.value.filter((x) => x !== m.employeeNo), applicantNos.value, `${label.value} 조에서 ${m.name} 면접위원을 뺐습니다.`)
 function addMember(p) {
   mq.value = ''
-  save([...memberNos.value, p.employeeNo], applicantNos.value, `${code.value} 조에 ${p.name} 면접위원을 넣었습니다.`)
+  save([...memberNos.value, p.employeeNo], applicantNos.value, `${label.value} 조에 ${p.name} 면접위원을 넣었습니다.`)
 }
 const hasMember = (no) => memberNos.value.includes(no)
 
@@ -73,10 +77,10 @@ function move(i, d) {
   list.splice(i + d, 0, x)
   save(memberNos.value, list, `${props.group.applicants[i].name} 지원자의 순번을 ${i + d + 1}번으로 바꿨습니다.`)
 }
-const removeApplicant = (a) => save(memberNos.value, applicantNos.value.filter((x) => x !== a.applicantNo), `${code.value} 조에서 ${a.name} 지원자를 뺐습니다. 조가 없는 지원자가 됩니다.`)
+const removeApplicant = (a) => save(memberNos.value, applicantNos.value.filter((x) => x !== a.applicantNo), `${label.value} 조에서 ${a.name} 지원자를 뺐습니다. 조가 없는 지원자가 됩니다.`)
 function addApplicant(p) {
   aq.value = ''
-  save(memberNos.value, [...applicantNos.value, p.applicantNo], p.groupCode && p.groupCode !== code.value ? `${p.name} 지원자를 ${p.groupCode} 조에서 ${code.value} 조로 옮겼습니다.` : `${code.value} 조에 ${p.name} 지원자를 넣었습니다.`)
+  save(memberNos.value, [...applicantNos.value, p.applicantNo], p.groupCode && p.groupCode !== code.value ? `${p.name} 지원자를 ${p.groupCode} 조에서 ${label.value} 조로 옮겼습니다.` : `${label.value} 조에 ${p.name} 지원자를 넣었습니다.`)
 }
 const hasApplicant = (no) => applicantNos.value.includes(no)
 
@@ -93,7 +97,7 @@ function search(q, hits, fn) {
     if (!k) return (hits.value = null)
     timer = setTimeout(async () => {
       try {
-        const r = await fn(k, code.value)
+        const r = await fn(k, props.interviewType, code.value)
         if (q.value.trim() === k) hits.value = r.items
       } catch (e) {
         ui.fail(e)
@@ -103,8 +107,8 @@ function search(q, hits, fn) {
 }
 search(mq, memberHits, newGradApi.scheduleMembers)
 search(aq, applicantHits, newGradApi.scheduleApplicants)
-// 다른 조를 고르면 찾던 말을 지운다
-watch(code, () => {
+// 다른 조를 고르면 찾던 말을 지운다(면접 종류 "전체"에서는 인성 A1 → 직무 A1 처럼 이름이 같은 조로 바뀔 수 있어 면접 종류도 함께 본다)
+watch(() => `${props.interviewType}:${code.value}`, () => {
   mq.value = ''
   aq.value = ''
 })
@@ -120,7 +124,6 @@ watch(code, () => {
           <span class="min-w-0 flex-1">
             <span class="flex flex-wrap items-baseline gap-2"><span class="font-semibold">{{ m.name }}</span><span class="text-[0.84rem] tabular-nums text-faint">{{ m.employeeNo }}</span></span>
             <span class="block truncate text-[0.84rem] text-sub">{{ m.department }}<template v-if="m.knoxId"> · Knox {{ m.knoxId }}</template></span>
-            <span v-if="dupCodes(m).length" class="flex items-center gap-1 text-[0.82rem] text-warn"><TriangleAlert :size="13" />같은 날 {{ dupCodes(m).join(', ') }} 조에도 들어 있습니다</span>
           </span>
           <button type="button" class="btn btn-ghost btn-sm shrink-0 text-sub" :disabled="busy" :title="`${m.name} 면접위원을 이 조에서 뺍니다`" @click="removing = { kind: 'member', item: m }"><X :size="14" />빼기</button>
         </li>
@@ -134,7 +137,6 @@ watch(code, () => {
           <li v-for="p in memberHits" :key="p.employeeNo" class="flex items-center gap-3 px-3 py-2">
             <span class="min-w-0 flex-1">
               <span class="flex flex-wrap items-baseline gap-2"><span class="font-semibold">{{ p.name }}</span><span class="text-[0.84rem] tabular-nums text-faint">{{ p.employeeNo }}</span><span class="text-[0.84rem] text-sub">{{ p.department }}</span></span>
-              <span v-if="p.sameDay.length" class="flex items-center gap-1 text-[0.82rem] text-warn"><TriangleAlert :size="13" />같은 날 {{ p.sameDay.join(', ') }} 조에 들어 있습니다</span>
             </span>
             <span v-if="hasMember(p.employeeNo)" class="shrink-0 text-[0.84rem] text-faint">이 조에 있음</span>
             <button v-else type="button" class="btn btn-sm shrink-0" :disabled="busy" @click="addMember(p)"><Plus :size="14" />넣기</button>

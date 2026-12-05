@@ -21,7 +21,7 @@ const router = useRouter()
 // 2026-11-26 사용자 요청으로 모든 메뉴를 지운 뒤 관리자 메뉴 다섯 개를 넣었다. 2026-11-27 면접위원 메뉴 둘(신입 · 경력)을 넣었다.
 // 면접위원의 신입 · 경력은 관리자의 것과 이름 · 아이콘이 같고 화면이 다르다(내가 들어가는 면접만 보인다).
 const allNav = [
-  { to: { name: 'newgrad' }, label: '신입', icon: GraduationCap, match: ['newgrad'], admin: true },
+  { to: { name: 'newgrad' }, label: '신입', icon: GraduationCap, match: ['newgrad', 'newgrad-season'], admin: true },
   { to: { name: 'experienced' }, label: '경력', icon: Briefcase, match: ['experienced'], admin: true },
   { to: { name: 'agent' }, label: '에이전트 관리', icon: Bot, match: ['agent', 'agent-detail'], admin: true },
   { to: { name: 'personas' }, label: '페르소나', icon: Drama, match: ['personas'], admin: true },

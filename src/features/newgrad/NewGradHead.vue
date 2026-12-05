@@ -1,48 +1,60 @@
 <script setup>
-// 신입 화면의 머리(두 탭 공통): 제목과 설명, 탭 줄, 오른쪽에 그 탭의 주요 단추(#actions).
+// 신입 > 채용 시즌 화면의 머리(두 탭 공통): 위에 "← 채용 시즌 목록", 제목(시즌 이름)과 상태 · 시즌 단추, 탭 줄, 오른쪽에 그 탭의 주요 단추(#actions).
 // 서브 메뉴가 있는 화면의 모양(제목 아래 탭 줄, 아이콘 15)을 따른다.
-// [디자인 시안 2026-11-29] "견주어 볼 화면" 단추의 고른 표시를 그림자에서 가는 테두리로 바꿨다(그림자는 떠 있는 것에만). 동작과 데이터는 그대로다.
-import { computed } from 'vue'
+// 2026-12-03 사용자 지시: 면접 일정 탭 옆의 "현재 · 이전 · 방 배치 · 이전 · 달력" 고르기(2026-11-28에 넣은 비교용)를 지웠다. 달력은 면접 일정의 "달력" 보기로 옮겼다.
+// 2026-12-03 사용자 결정(채용 시즌): 제목을 "신입"에서 시즌 이름으로 바꾸고, 제목 옆에 상태 배지와 "마감" · "지우기"를 둔다(다시 열기는 없다. API 명세 10.4).
+//   마감한 시즌이면 탭 줄 아래에 "보기만 할 수 있습니다" 한 줄(왼쪽 세로선)을 둔다. 시즌은 NewGradPage.vue 가 provide 한다.
+// 마감일(마지막 면접일 + 3일) 다음 날 자동으로 마감되고, 마감 후 30일이 지나면 채용 시즌 목록에서 빠진다.
+//   마감 줄에 자동 마감인지(autoClosed), 아니면 마감한 때 · 사람(수정 칸)과 목록에 보이는 마지막 날을 적는다.
+import { inject } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { CalendarDays, Users } from 'lucide-vue-next'
+import { ArrowLeft, CalendarDays, Lock, Trash2, Users } from 'lucide-vue-next'
+import StatusBadge from '@/components/StatusBadge.vue'
+import { SEASON_STATUS } from '@/lib/labels.js'
+import { md, mdhm } from '@/lib/format.js'
 
 const props = defineProps({ tab: { type: String, required: true } })
-const router = useRouter()
 const route = useRoute()
-
-// 면접 일정 탭 옆의 "안 고르기"(2026-11-28 사용자 요청): 지금 화면과 이전에 만든 화면을 1안 · 2안처럼 골라 견주어 본다.
-// 고른 값은 주소의 ?plan= 에 둔다(ScheduleTab.vue 가 읽는다). 이전 화면은 비교용이라 고쳐도 저장되지 않는다(legacy/legacy-store.js)
-const PLANS = [
-  { key: '', label: '현재' },
-  { key: 'rooms', label: '이전 · 방 배치' },
-  { key: 'calendar', label: '이전 · 달력' },
-]
-const plan = computed(() => (PLANS.some((p) => p.key && p.key === route.query.plan) ? String(route.query.plan) : ''))
-const setPlan = (key) => router.replace({ query: { ...route.query, plan: key || undefined } })
+const router = useRouter()
+const { season, closed, ask } = inject('ngSeason')
 
 const TABS = [
   { key: 'applicants', label: '지원자 · 질문', icon: Users },
   { key: 'schedule', label: '면접 일정', icon: CalendarDays },
 ]
 const go = (key) => {
-  if (key !== props.tab) router.push({ name: 'newgrad', query: key === 'applicants' ? {} : { tab: key } })
+  if (key !== props.tab) router.push({ name: 'newgrad-season', params: route.params, query: key === 'applicants' ? {} : { tab: key } })
 }
 </script>
 
 <template>
-  <div class="flex flex-wrap items-end justify-between gap-3">
-    <div class="min-w-0">
-      <h1 class="h-page">신입</h1>
-      <p class="text-[0.9rem] text-sub">신입 지원자 정보를 올려 목록을 만들고, 면접 일정을 올립니다</p>
-      <nav class="mt-2 flex border-b border-line" aria-label="신입 하위 메뉴">
-        <button v-for="t in TABS" :key="t.key" type="button" class="tab" :class="{ 'tab-on': tab === t.key }" :aria-current="tab === t.key ? 'page' : undefined" @click="go(t.key)">
-          <component :is="t.icon" :size="15" />{{ t.label }}
-        </button>
-        <span v-if="tab === 'schedule'" class="mb-1.5 ml-2 flex items-center gap-0.5 self-end rounded-md bg-sunken p-0.5" role="radiogroup" aria-label="견주어 볼 화면">
-          <button v-for="p in PLANS" :key="p.key" type="button" role="radio" :aria-checked="plan === p.key" class="flex h-6 items-center whitespace-nowrap rounded border px-2 text-[0.78rem] font-semibold transition-colors" :class="plan === p.key ? 'border-line bg-surface text-ink' : 'border-transparent text-sub hover:text-ink'" @click="setPlan(p.key)">{{ p.label }}</button>
-        </span>
-      </nav>
+  <div class="space-y-3">
+    <button type="button" class="flex items-center gap-1.5 text-[0.9rem] font-semibold text-sub hover:text-ink" @click="router.push({ name: 'newgrad' })"><ArrowLeft :size="16" />채용 시즌 목록</button>
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h1 class="h-page">{{ season.name }}</h1>
+          <StatusBadge :map="SEASON_STATUS" :value="season.status" />
+          <span class="flex items-center gap-1">
+            <button v-if="!closed" type="button" class="btn btn-ghost btn-sm text-sub" title="이 채용 시즌을 마감합니다. 마감하면 보기만 할 수 있습니다" @click="ask('close')"><Lock :size="14" />마감</button>
+            <button type="button" class="btn btn-ghost btn-sm text-sub" title="이 채용 시즌과 그 아래의 지원자 · 면접 일정 · 질문을 지웁니다" @click="ask('remove')"><Trash2 :size="14" />지우기</button>
+          </span>
+        </div>
+        <p class="text-[0.9rem] text-sub">신입 지원자 정보를 올려 목록을 만들고, 면접 일정을 올립니다</p>
+        <nav class="mt-2 flex border-b border-line" aria-label="신입 하위 메뉴">
+          <button v-for="t in TABS" :key="t.key" type="button" class="tab" :class="{ 'tab-on': tab === t.key }" :aria-current="tab === t.key ? 'page' : undefined" @click="go(t.key)">
+            <component :is="t.icon" :size="15" />{{ t.label }}
+          </button>
+        </nav>
+      </div>
+      <slot name="actions" />
     </div>
-    <slot name="actions" />
+    <p v-if="closed" class="flex items-center gap-2 border-l-2 border-line pl-3.5 text-[0.88rem] text-sub" role="status">
+      <Lock :size="15" class="shrink-0 text-faint" />
+      <span>
+        마감한 채용 시즌입니다<template v-if="season.autoClosed">(마감일 다음 날 자동 마감)</template><template v-else-if="season.updatedBy">({{ mdhm(season.updatedAt) }} · {{ season.updatedBy }})</template>. 보기만 할 수 있습니다.
+        <template v-if="season.listUntil"> 채용 시즌 목록에는 {{ md(`${season.listUntil}T00:00:00`) }}까지 보이고, 그 뒤에는 빠집니다.</template>
+      </span>
+    </p>
   </div>
 </template>

@@ -39,9 +39,11 @@ src/
                      그 밖: ToggleSwitch, NumberStepper, NameChips, CardHead, FloatModePick, SystemStatusChip, SystemStatusPanel
   features/<기능>/   화면. 한 기능의 파일은 그 폴더 안에만 둔다
     auth/            LoginPage(개발용 로그인)
-    newgrad/         관리자 > 신입. NewGradPage(탭 둘) → ApplicantsTab(지원자 · 질문), ScheduleTab(면접 일정). 올리기 창 ExcelUploadDialog,
+    newgrad/         관리자 > 신입. SeasonListPage(채용 시즌 목록 · 만들기 창 SeasonCreateDialog) → NewGradPage(시즌 하나. 탭 둘)
+                     → ApplicantsTab(지원자 · 질문), ScheduleTab(면접 일정). 올리기 창 ExcelUploadDialog · ScheduleUploadDialog(일정 네 칸),
                      다시 만들기 창 RegenerateAllDialog, 엑셀 내려받기 QuestionExportDialog · ScheduleExportDialog, 조 고치기 GroupEditor,
-                     일정의 세 보기(목록은 ScheduleTab, 카드 ScheduleCards · ScheduleCardsFolded, 현황판 ScheduleBoard), legacy/(견주어 보려고 둔 이전 화면)
+                     일정의 보기(목록은 ScheduleTab, 카드 ScheduleCards · ScheduleCardsFolded, 현황판 ScheduleBoard, 달력 ScheduleCalendar),
+                     schedule-kind.js(조를 면접 종류 + 조 코드로 가리키는 열쇠와 이름)
     experienced/     관리자 > 경력. ExperiencedPage(탭 셋) → ApplicantsTab(지원자 · 질문), ScheduleTab(면접 일정), ReportTab(면접 평가) · ReportDialog
     agent/           관리자 > 에이전트 관리. AgentListPage(유형과 면접 종류) → AgentDetailPage(탭 셋: AgentPrepTab, AgentFollowUpTab, AgentReportTab), AgentHead,
                      QuestionTypeDialog(대상 조건 글 · 실제 지원자로 테스트), QuestionTypeAddDialog(새로 만들기 · 다른 면접 종류에서 가져오기), rule-text.js(대상 조건 글 검사), AgentKindDialog, CopySettingsCard

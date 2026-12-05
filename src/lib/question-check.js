@@ -35,7 +35,7 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
 
   // 만드는 중 · 추출 중이 끝나면 한 번씩 알린다
   const was = { question: false, extract: false }
-  const questionRunning = () => (summary.value?.running || 0) > 0 || !!detail.value?.interviews.some((x) => x.status === 'RUNNING')
+  const questionRunning = () => (summary.value?.running || 0) > 0 || !!detail.value?.interviews.some((x) => x.status === 'RUNNING' || x.status === 'RETRY')
   const extractRunning = () => (attachmentSummary.value?.running || 0) > 0 || !!detail.value?.attachments?.some((x) => x.status === 'RUNNING')
   usePolling(async () => {
     await refresh()

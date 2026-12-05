@@ -1,7 +1,7 @@
 <script setup>
 // 지원자 · 질문 탭의 오른쪽 카드 "면접 질문": 질문이 정상적으로 만들어졌는지의 요약과 설명. 신입 · 경력이 같이 쓴다.
 // 질문은 정해진 때에 도는 자동 작업이 한꺼번에 만든다(2026-11-27 사용자 결정). 이 화면에서는 결과를 보고 필요한 지원자만 다시 만든다.
-// summary: { total, ok, check, running, byStatus{ OK, SHORT, FALLBACK, FAILED, NONE, RUNNING, SKIPPED }, locked } | null (lastBatchAt · nextBatchAt 는 서버가 늘 null 로 준다. 쓰지 않는다)
+// summary: { total, ok, check, running, byStatus{ OK, SHORT, FALLBACK, FAILED, NONE, RUNNING, RETRY(신입), SKIPPED }, locked } | null (lastBatchAt · nextBatchAt 는 서버가 늘 null 로 준다. 쓰지 않는다)
 import { computed } from 'vue'
 import { CircleCheckBig, CircleOff, ListChecks, RefreshCw, TriangleAlert } from 'lucide-vue-next'
 import CardHead from '@/components/CardHead.vue'
@@ -27,7 +27,7 @@ const nightRows = computed(() => {
   ]
 })
 // 기록 상자: 결과마다 건수(지원자 × 면접 종류). 0건인 결과는 정상만 남기고 뺀다
-const rows = computed(() => ['OK', 'SHORT', 'FALLBACK', 'FAILED', 'NONE', 'RUNNING', 'SKIPPED'].map((k) => ({ key: k, label: labelOf(QUESTION_RESULT, k), count: props.summary?.byStatus[k] || 0 })).filter((x) => x.key === 'OK' || x.count))
+const rows = computed(() => ['OK', 'SHORT', 'FALLBACK', 'FAILED', 'NONE', 'RUNNING', 'RETRY', 'SKIPPED'].map((k) => ({ key: k, label: labelOf(QUESTION_RESULT, k), count: props.summary?.byStatus[k] || 0 })).filter((x) => x.key === 'OK' || x.count))
 </script>
 
 <template>

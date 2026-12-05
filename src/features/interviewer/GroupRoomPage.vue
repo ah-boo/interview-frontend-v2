@@ -15,6 +15,7 @@
 //     창에서 다른 지원자로 넘어가면 사전 리포트 탭이 먼저 나온다(2026-11-27 사용자 결정 "먼저 리포트를 확인하고 질문을 확인할 수 있도록").
 //   - 면접일이 지난 조(group.locked. 면접일 다음 날부터)는 볼 수만 있다(지금은 임시로 "면접 진행"만 열어 두었다. 아래 PAST_OPEN): "면접 진행"과 "질문 다시 만들기" · "처음 질문으로"가 없다(2026-11-27 사용자 결정 "면접일이 지나면 막아야").
 // 가져오지 않은 것: 내 메모, 진행 시간, 면접일 전에 시작하지 못하게 막는 것.
+// 2026-12-05: 조는 시즌 · 면접 종류 · 조 코드로 가린다(주소 /interviewer/new-grad/groups/{시즌}/{면접 종류}/{조}). 그 조의 면접 종류의 질문만 온다.
 // API는 명세에 없는 제안이다(api/index.js 의 myApi.newGradGroup · newGradGroupApplicant · regenerateNewGradQuestions · resetNewGradQuestions).
 // 2026-11-29 사용자 지시: 시안이 뺀 사전 리포트의 지원자 이름 줄을 되돌렸다(2026-11-27 결정 "신입 조 면접은 이름이 있어야 한다". 위쪽은 지원자를 고르는 탭이다).
 // [디자인 시안 2026-11-29] 지금 보는 지원자의 이름을 화면에서 가장 크게 두었다(지원자는 밑줄 탭으로 고른다). 사전 리포트와 질문은 카드 대신 세로선으로 나눈 두 칸이고, 질문 글을 조금 키우고 꼬리 질문은 왼쪽 세로선으로 묶었다. 본문의 주 단추는 한 번에 하나만 파랗다. 질문 창은 이름 크기와 표시 모양만 다듬었다. 동작과 데이터는 그대로다.
@@ -34,7 +35,7 @@ import { md } from '@/lib/format.js'
 import { openFloatWindow } from '@/lib/floatWindow.js'
 import { APPLICANT_TYPE, agentLabel, kindName, labelOf } from '@/lib/labels.js'
 
-const props = defineProps({ code: { type: String, required: true } })
+const props = defineProps({ season: { type: String, required: true }, kind: { type: String, required: true }, code: { type: String, required: true } })
 const route = useRoute()
 const router = useRouter()
 const ui = useUi()
@@ -47,12 +48,14 @@ const detailError = ref(false) // 고른 지원자의 사전 리포트와 질문
 const personas = ref([]) // 사용 중인 페르소나(질문 다시 만들기 팝업에서 고른다)
 const regenOpen = ref(false)
 const regenBusy = ref(false)
-const interviewType = ref('PERSONALITY')
+const interviewType = ref(props.kind)
 // 물었음 표시: 질문은 "접수번호:질문 id", 그 질문의 예상 꼬리 질문은 "접수번호:질문 id#번호" → true.
 // 이 브라우저 창에만 남긴다(sessionStorage. 2026-11-30 사용자 결정 "물었음이나 상태 체크가 필요해"): 새로 고치거나 목록에 다녀와도 남고, 창을 닫으면 사라진다.
 // 서버에는 저장하지 않는다(신입은 상태를 관리하지 않는다. 기록으로 남길지는 현업에 묻는다). 열쇠는 사번 · 조 · 면접일이다
 const asked = reactive({})
-const askedStore = () => `iv.asked.${auth.user?.employeeNo || ''}.${props.code}.${group.value?.date || ''}`
+// 조 이름: "인성 A1 조"
+const groupTitle = computed(() => `${String(group.value?.interviewTypeName || '').replace(/ 면접$/, '')} ${props.code} 조`.trim())
+const askedStore = () => `iv.asked.${auth.user?.employeeNo || ''}.${props.season}.${props.kind}.${props.code}.${group.value?.date || ''}`
 function restoreAsked() {
   Object.keys(asked).forEach((k) => delete asked[k])
   try {
@@ -82,7 +85,7 @@ const index = computed(() => applicants.value.findIndex((a) => a.applicantNo ===
 const current = computed(() => applicants.value[index.value] || null)
 // 지금 지원자의 유형 이름(읽어 온 내용이 지금 지원자의 것일 때만)
 const typeBadge = computed(() => (detail.value?.applicant.applicantNo === currentNo.value ? labelOf(APPLICANT_TYPE, detail.value.applicant.applicantType) : ''))
-const pick = (no) => no !== currentNo.value && router.replace({ name: 'group-room', params: { code: props.code }, query: { applicant: no } })
+const pick = (no) => no !== currentNo.value && router.replace({ name: 'group-room', params: { season: props.season, kind: props.kind, code: props.code }, query: { applicant: no } })
 
 // 지원자를 빠르게 넘기면 응답이 뒤바뀌어 올 수 있다. 마지막에 부른 요청의 답만 쓰고, 넘길 때 앞 지원자의 내용을 먼저 비운다
 let detailSeq = 0
@@ -94,7 +97,7 @@ async function loadDetail() {
   detailError.value = false
   loadingDetail.value = true
   try {
-    const d = await myApi.newGradGroupApplicant(props.code, no)
+    const d = await myApi.newGradGroupApplicant(props.season, props.kind, props.code, no)
     if (seq === detailSeq) detail.value = d
   } catch (e) {
     if (seq !== detailSeq) return
@@ -108,7 +111,7 @@ async function init() {
   group.value = null
   detail.value = null
   try {
-    group.value = await myApi.newGradGroup(props.code)
+    group.value = await myApi.newGradGroup(props.season, props.kind, props.code)
     restoreAsked()
     await loadDetail()
     // 페르소나 목록은 다시 만들기 팝업에서만 쓴다. 못 읽어도 화면은 그대로 쓴다
@@ -121,7 +124,7 @@ async function init() {
 }
 onMounted(init)
 // 주소의 조가 바뀌면(같은 화면에서 다른 조로) 처음부터 다시 읽는다
-watch(() => props.code, init)
+watch(() => `${props.season}:${props.kind}:${props.code}`, init)
 watch(currentNo, (no, old) => {
   if (group.value && no && no !== old) {
     // 질문 창이 떠 있으면 다른 지원자로 넘어갈 때 사전 리포트부터 보여 준다(리포트를 먼저 보고 질문을 본다. 2026-11-27 사용자 결정)
@@ -175,7 +178,7 @@ async function regenerate(payload) {
   const no = currentNo.value
   const oldKeys = askedKeys()
   try {
-    const d = await myApi.regenerateNewGradQuestions(props.code, no, { interviewType: interviewType.value, ...payload })
+    const d = await myApi.regenerateNewGradQuestions(props.season, props.kind, props.code, no, { interviewType: interviewType.value, ...payload })
     regenOpen.value = false
     // 기다리는 동안 다른 지원자로 넘어갔으면 지금 화면을 덮지 않는다(그 지원자로 돌아가면 다시 만든 질문이 보인다)
     if (no !== currentNo.value) return
@@ -196,7 +199,7 @@ async function resetQuestions() {
   const no = currentNo.value
   const oldKeys = askedKeys()
   try {
-    const d = await myApi.resetNewGradQuestions(props.code, no, interviewType.value)
+    const d = await myApi.resetNewGradQuestions(props.season, props.kind, props.code, no, interviewType.value)
     if (no !== currentNo.value) return
     detailSeq += 1
     detail.value = d
@@ -228,7 +231,7 @@ function floatShow(tab) {
 const floatNext = () => (floatTab.value === 'brief' ? floatShow('questions') : next())
 const floatPrev = () => (floatTab.value === 'questions' ? floatShow('brief') : prev())
 async function openFloat() {
-  const f = await openFloatWindow({ title: `${props.code} 조 면접 질문` })
+  const f = await openFloatWindow({ title: `${groupTitle.value} 면접 질문` })
   if (!f) {
     ui.toast('질문 창을 띄우지 못했습니다. 주소창에서 팝업 차단을 풀고 ‘면접 진행’을 다시 눌러 주세요.', 'bad')
     return
@@ -264,7 +267,7 @@ async function finish() {
     <template v-else>
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div class="flex min-w-0 flex-wrap items-baseline gap-x-3">
-          <h1 class="h-page">{{ group.groupCode }} 조 면접</h1>
+          <h1 class="h-page">{{ groupTitle }} 면접</h1>
           <p class="text-[0.9rem] tabular-nums text-sub">{{ dayLabel(group.date) }} · 면접위원 {{ group.interviewers.map((x) => x.name).join(', ') }}</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
@@ -329,7 +332,7 @@ async function finish() {
               <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sunken text-[0.9rem] font-bold tabular-nums text-sub">{{ current.order }}</span>
               <span class="min-w-0 flex-1">
                 <b class="block truncate text-[1.2rem] leading-tight tracking-tight">{{ current.name }}</b>
-                <span class="block truncate text-[0.8rem] tabular-nums text-faint">{{ group.groupCode }} 조 · {{ index + 1 }} / {{ applicants.length }} · {{ current.jobCategory }}</span>
+                <span class="block truncate text-[0.8rem] tabular-nums text-faint">{{ groupTitle }} · {{ index + 1 }} / {{ applicants.length }} · {{ current.jobCategory }}</span>
               </span>
               <span class="badge shrink-0" :class="float.alwaysOnTop ? 'tone-brand' : ''">{{ float.alwaysOnTop ? '항상 위' : '일반 창' }}</span>
             </div>

@@ -25,6 +25,13 @@ export const INTERVIEW_TYPE = {
   JOB: { label: '직무 면접' },
 }
 
+// 신입 채용 시즌의 상태(API 명세 10.4). 마감하면 보기만 한다
+export const SEASON_STATUS = {
+  READY: { label: '준비 중', tone: 'idle' },
+  OPEN: { label: '진행 중', tone: 'brand' },
+  CLOSED: { label: '마감', tone: 'neutral' },
+}
+
 // 질문 생성 결과(지원자 × 면접 종류. 명세에 없는 제안 값). 정상이 아닌 넷(개수 부족 · 대체 질문 · 실패 · 만들기 전)을 묶어 "확인 필요"라고 부른다.
 // NONE · SKIPPED 의 tone 'idle' 은 main.css 에 없는 이름이라 회색 점이 나온다(한 칸에서 점 있는 배지와 없는 배지를 섞지 않는다)
 export const QUESTION_RESULT = {
@@ -34,6 +41,7 @@ export const QUESTION_RESULT = {
   FAILED: { label: '실패', tone: 'bad' },
   NONE: { label: '만들기 전', tone: 'idle' },
   RUNNING: { label: '만드는 중', tone: 'brand' },
+  RETRY: { label: '다시 시도 예정', tone: 'warn' }, // 신입: 오류가 나서 다시 시도를 기다린다(API 명세 10.2)
   SKIPPED: { label: '만들지 않음', tone: 'idle' },
 }
 
