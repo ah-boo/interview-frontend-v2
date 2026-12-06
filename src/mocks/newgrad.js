@@ -234,8 +234,8 @@ export function scheduleApplicantRows(interviewType = 'PERSONALITY') {
 // 면접위원 60명: [사번, 이름, 부서, 녹스아이디]. 앞의 7명은 로그인할 수 있는 견본 사용자다
 // 직급은 넣지 않는다(2026-11-27 사용자 지시: 면접위원의 직급을 지운다). 고객 파일에 직급명 칸이 있어도 읽지 않는다
 const KNOWN_MEMBERS = [
-  ['E1002', '박준호', 'SW개발1그룹', 'junho.park'], ['E1003', '이하린', 'HW설계팀', 'harin.lee'], ['E1004', '최민재', 'AI연구소', 'minjae.choi'],
-  ['E1005', '정다인', 'SW개발2그룹', 'dain.jung'], ['E1006', '송우진', 'AI연구소', 'woojin.song'], ['E1007', '유채은', 'HW설계팀', 'chaeeun.yoo'],
+  ['E1002', '박준호', 'SW개발1팀', 'junho.park'], ['E1003', '이하린', 'HW설계팀', 'harin.lee'], ['E1004', '최민재', 'AI연구소', 'minjae.choi'],
+  ['E1005', '정유진', '경영지원팀', 'yujin.jung'], ['E1006', '한지후', '플랫폼개발팀', 'jihoo.han'], ['E1007', '유채은', 'HW설계팀', 'chaeeun.yoo'],
   ['E1008', '권지호', 'SW개발1그룹', 'jiho.kwon'],
 ]
 const DEPARTMENTS = ['공정개발팀', '회로설계팀', '설비기술팀', '품질보증팀', '패키지개발팀', 'SW개발1그룹', 'AI연구소', 'HW설계팀']

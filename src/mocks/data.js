@@ -1,14 +1,15 @@
 // 가상 데이터. 가져온 화면이 쓰는 것만 둔다. 모양은 개발팀 interview-frontend 의 mocks/data.js 와 맞춘다.
 
+// E1001~E1006 의 이름 · 부서는 백엔드 견본 사람 정보(resources/people/sample-people.tsv)와 같다(2026-12-06 점검 L5). E1007 · E1008 은 목업의 견본 일정에만 있다
 export const users = [
-  { id: 1, employeeNo: 'E1001', name: '김서연', department: 'People팀', role: 'ADMIN', jobCodes: ['SW', 'AI'] },
-  { id: 2, employeeNo: 'E1002', name: '박준호', department: 'SW개발1그룹', role: 'INTERVIEWER', jobCodes: ['SW'] },
-  { id: 3, employeeNo: 'E1003', name: '이하린', department: 'HW설계팀', role: 'INTERVIEWER', jobCodes: ['HW', 'AI'] },
-  { id: 4, employeeNo: 'E1004', name: '최민재', department: 'AI연구소', role: 'INTERVIEWER', jobCodes: ['AI', 'SW', 'HW'] },
-  { id: 5, employeeNo: 'E1005', name: '정다인', department: 'SW개발2그룹', role: 'INTERVIEWER', jobCodes: ['SW', 'HW'] },
-  { id: 6, employeeNo: 'E1006', name: '송우진', department: 'AI연구소', role: 'INTERVIEWER', jobCodes: ['AI'] },
-  { id: 7, employeeNo: 'E1007', name: '유채은', department: 'HW설계팀', role: 'INTERVIEWER', jobCodes: ['HW'] },
-  { id: 8, employeeNo: 'E1008', name: '권지호', department: 'SW개발1그룹', role: 'INTERVIEWER', jobCodes: ['SW', 'AI'] },
+  { id: 1, employeeNo: 'E1001', name: '김서연', department: 'People팀', role: 'ADMIN' },
+  { id: 2, employeeNo: 'E1002', name: '박준호', department: 'SW개발1팀', role: 'INTERVIEWER' },
+  { id: 3, employeeNo: 'E1003', name: '이하린', department: 'HW설계팀', role: 'INTERVIEWER' },
+  { id: 4, employeeNo: 'E1004', name: '최민재', department: 'AI연구소', role: 'INTERVIEWER' },
+  { id: 5, employeeNo: 'E1005', name: '정유진', department: '경영지원팀', role: 'INTERVIEWER' },
+  { id: 6, employeeNo: 'E1006', name: '한지후', department: '플랫폼개발팀', role: 'INTERVIEWER' },
+  { id: 7, employeeNo: 'E1007', name: '유채은', department: 'HW설계팀', role: 'INTERVIEWER' },
+  { id: 8, employeeNo: 'E1008', name: '권지호', department: 'SW개발1그룹', role: 'INTERVIEWER' },
 ]
 
 // ---- 에이전트 (API 명세에 아직 없는 제안) ----
@@ -126,9 +127,12 @@ export const departments = [
   { code: 'D1001', name: 'People팀' },
   { code: 'D2001', name: 'SW개발1그룹' },
   { code: 'D2002', name: 'SW개발2그룹' },
+  { code: 'D2003', name: 'SW개발1팀' },
+  { code: 'D2004', name: '플랫폼개발팀' },
   { code: 'D3001', name: 'HW설계팀' },
   { code: 'D4001', name: 'AI연구소' },
   { code: 'D5001', name: '공정개발팀' },
+  { code: 'D6001', name: '경영지원팀' },
 ]
 
 // ---- 페르소나 (API 명세 2.12) ----

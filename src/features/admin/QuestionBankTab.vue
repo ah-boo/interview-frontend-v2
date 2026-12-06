@@ -9,7 +9,7 @@
 //   - 면접 후 화면의 "은행에 담기"(POST /question-bank/from-question/:id)는 가져오지 않았다(4차 미팅: 좋은 질문 체크는 필수가 아니다. 면접 후 화면에는 리포트만 둔다).
 // [디자인 시안 2026-11-29] 표의 칸 순서를 질문 → 분야 · 분류 → 에이전트로 바꿔 질문 글이 같은 자리에서 시작하게 하고, 분야 · 분류를 한 줄로 붙여 줄 높이를 줄였다. 동작과 데이터는 그대로다.
 // 2026-11-29 사용자 지시: 목록을 읽지 못했으면 "등록된 질문이 없습니다" 대신 읽지 못했다는 것과 "다시 읽기"를 보여 준다.
-// agentId 는 명세에 없는 제안 값이다(api/index.js 의 miscApi).
+// 질문 은행 API 는 명세 9.5 다(agentId 로 에이전트를 고른다. api/index.js 의 miscApi). 질문 칸은 서버와 같은 1000자까지(2026-12-06 점검 L3).
 import { computed, onMounted, ref, watch } from 'vue'
 import { Library, Plus, Trash2 } from 'lucide-vue-next'
 import AdminHead from './AdminHead.vue'
@@ -205,7 +205,7 @@ async function remove() {
         </div>
         <div>
           <label class="label mb-1 block" for="bank-text">질문</label>
-          <textarea id="bank-text" v-model="form.text" rows="3" class="input" placeholder="예: 프로세스와 스레드의 차이를 설명해 주세요." />
+          <textarea id="bank-text" v-model="form.text" rows="3" class="input" maxlength="1000" placeholder="예: 프로세스와 스레드의 차이를 설명해 주세요." />
         </div>
       </div>
       <template #footer>

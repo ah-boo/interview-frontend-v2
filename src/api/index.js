@@ -185,7 +185,7 @@ export const modelApi = {
   get: () => http.get('/admin/models'), // { checkedAt, agentStatus, items[{ role, kind, model, impl, fake, status }] }
 }
 
-// 시스템 관리 > 질문 은행. agentId 는 명세에 없는 제안 값
+// 시스템 관리 > 질문 은행(API 명세 9.5). 에이전트는 agentId 로 고른다
 export const miscApi = {
   questionBank: (params) => http.get('/question-bank', params), // { q, agentId } → { items[{ …, jobName }] }
   bankFields: () => http.get('/question-bank/fields'), // 분야로 고를 수 있는 값 { items[{ code, name }] }(코드 그룹 QUESTION_BANK_FIELD. 명세 9.5)

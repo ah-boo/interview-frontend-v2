@@ -15,7 +15,7 @@ const router = useRouter()
 
 const presets = [
   { employeeNo: 'E1001', name: '김서연', hint: '관리자 · People팀' },
-  { employeeNo: 'E1002', name: '박준호', hint: '면접위원 · SW개발1그룹' },
+  { employeeNo: 'E1002', name: '박준호', hint: '면접위원 · SW개발1팀' },
   { employeeNo: 'E1003', name: '이하린', hint: '면접위원 · HW설계팀' },
   { employeeNo: 'E1009', name: '배성훈', hint: '면접위원 · 맡은 면접이 없는 견본' },
 ]

@@ -21,7 +21,9 @@ const db = {
   adminDepts: [],
   // 사용자. roleAt · roleBy: 역할을 정한 날과 정한 사람(시스템 관리 > 사용자와 권한)
   users: [
-    ...D.users.map((u) => ({ ...u, roleAt: '2026-11-02T09:00:00', roleBy: '김서연' })),
+    // 견본 면접위원(E1002~E1008)은 처음부터 면접위원 권한이 있다(2026-12-06 점검 L1). 실제 백엔드는 서버가 뜰 때 견본 일정을 넣어 권한 줄이 있는데,
+    // 목업은 견본 일정을 면접위원이 처음 로그인할 때 채워서 관리자로만 둘러보면 목록에 면접위원이 없었다. 일정이 채워지면 그 면접일로 다시 계산한다(syncGrants)
+    ...D.users.map((u) => ({ ...u, roleAt: '2026-11-02T09:00:00', roleBy: '김서연', ...(u.role === 'INTERVIEWER' ? { grant: { newGradLast: ymdAdd(todayYmd(), 2), experiencedLast: null }, grantAt: '2026-11-02T09:00:00' } : {}) })),
     // 지난 채용의 면접위원(견본). 마지막 면접일이 12일 전이라 권한 줄이 끝났다(끝난 줄은 지우므로 권한 줄이 없는 사람과 같다). 로그인하면 GRANT_NONE 으로 막힌다. 백엔드 견본 사람 정보에도 있다
     { id: 8009, employeeNo: 'E1009', name: '배성훈', department: '공정개발팀', role: 'INTERVIEWER', grant: { newGradLast: ymdAdd(todayYmd(), -12), experiencedLast: null } },
   ],
@@ -2540,7 +2542,7 @@ const routes = [
     }
   }],
 
-  // ---- 면접위원 화면: 내가 들어가는 면접(명세에 없는 제안). 로그인한 사람의 사번으로 거른다 ----
+  // ---- 면접위원 화면: 내가 들어가는 면접(API 명세 12장). 로그인한 사람의 사번으로 거른다(역할을 보지 않는다) ----
   // 신입: 내가 평가위원으로 들어 있는 평가위원조와 그 조의 지원자(순번대로)
   ['GET', '/me/new-grad/groups', () => {
     seedForInterviewer()
@@ -2894,7 +2896,7 @@ const routes = [
   }],
 
   ['GET', '/personas', () => ({ items: db.personas })],
-  // 페르소나 팝업의 "배지 색" 칸(명세에 없는 제안. 2026-12-04): 고를 수 있는 색과 새로 만들 때 미리 골라 둘 색
+  // 페르소나 팝업의 "배지 색" 칸(API 명세 2.12 의 badge-colors. 2026-12-04): 고를 수 있는 색과 새로 만들 때 미리 골라 둘 색
   ['GET', '/admin/personas/badge-colors', () => {
     adminOnly()
     return { items: badgeColors().map((c) => ({ code: c.code, name: c.name, light: c.extras[0], dark: c.extras[1] })), next: nextPersonaTone() }
@@ -2937,7 +2939,7 @@ const routes = [
     return p
   }],
 
-  // ---- 시스템 관리 > 사용자와 권한(명세에 없는 제안) ----
+  // ---- 시스템 관리 > 사용자와 권한(API 명세 8장) ----
   ['GET', '/admin/users', () => {
     adminOnly()
     syncGrants()
@@ -3029,7 +3031,7 @@ const routes = [
     const names = new Map(bankFieldCodes(true).map((c) => [c.code, c.name]))
     const live = db.bank.filter((x) => !x.deleted && (!params?.agentId || x.agentId === String(params.agentId)) && (!job || x.jobCode === job) && (!cat || x.category === cat) && (!q || x.text.includes(q)))
     // 먼저 넣은 순서(ID 가 날짜 + 번호라 ID 순)
-    return { items: live.sort((a, b) => (a.id < b.id ? -1 : 1)).map(({ deleted, ...x }) => ({ ...x, jobName: names.get(x.jobCode) || x.jobCode })) }
+    return { items: live.sort((a, b) => (a.id < b.id ? -1 : 1)).map(({ deleted: _deleted, ...x }) => ({ ...x, jobName: names.get(x.jobCode) || x.jobCode })) }
   }],
   // 질문 은행의 분야로 고를 수 있는 값: 코드 그룹 QUESTION_BANK_FIELD 의 쓰는 코드(명세 9.5)
   ['GET', '/question-bank/fields', () => ({ items: bankFieldCodes().map((c) => ({ code: c.code, name: c.name })) })],
