@@ -6,11 +6,12 @@ import { computed } from 'vue'
 import { CircleCheckBig, CircleOff, RefreshCw, ScanText, TriangleAlert } from 'lucide-vue-next'
 import CardHead from '@/components/CardHead.vue'
 import { mdhm } from '@/lib/format.js'
-import { EXTRACT_METHOD, EXTRACT_RESULT, labelOf } from '@/lib/labels.js'
+import { EXTRACT_METHOD, EXTRACT_RESULT, codeOrder, labelOf } from '@/lib/labels.js'
 
 const props = defineProps({ summary: { type: Object, default: null } })
 // 기록 상자: 결과마다 파일 수. 0개인 결과는 정상만 남기고 뺀다
-const rows = computed(() => ['OK', 'LOW', 'FAILED', 'RUNNING'].map((k) => ({ key: k, label: labelOf(EXTRACT_RESULT, k), count: props.summary?.byStatus[k] || 0 })).filter((x) => x.key === 'OK' || x.count))
+// 순서는 코드 표의 순서(2026-12-06)
+const rows = computed(() => codeOrder(EXTRACT_RESULT, ['OK', 'LOW', 'FAILED', 'RUNNING']).map((k) => ({ key: k, label: labelOf(EXTRACT_RESULT, k), count: props.summary?.byStatus[k] || 0 })).filter((x) => x.key === 'OK' || x.count))
 </script>
 
 <template>

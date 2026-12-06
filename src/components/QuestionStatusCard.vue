@@ -6,7 +6,7 @@ import { computed } from 'vue'
 import { CircleCheckBig, CircleOff, ListChecks, RefreshCw, TriangleAlert } from 'lucide-vue-next'
 import CardHead from '@/components/CardHead.vue'
 import { mdhm } from '@/lib/format.js'
-import { QUESTION_RESULT, labelOf } from '@/lib/labels.js'
+import { QUESTION_RESULT, codeOrder, labelOf } from '@/lib/labels.js'
 
 // night: 저녁 자동 생성의 상태(GET /admin/night-batch). 신입만 준다(경력은 가져올 때 바로 만들어 저녁 자동 생성이 없다). 주지 않으면 그 줄을 그리지 않는다
 const props = defineProps({ summary: { type: Object, default: null }, night: { type: Object, default: null }, nightFailed: { type: Boolean, default: false } })
@@ -27,7 +27,8 @@ const nightRows = computed(() => {
   ]
 })
 // 기록 상자: 결과마다 건수(지원자 × 면접 종류). 0건인 결과는 정상만 남기고 뺀다
-const rows = computed(() => ['OK', 'SHORT', 'FALLBACK', 'FAILED', 'NONE', 'RUNNING', 'RETRY', 'SKIPPED'].map((k) => ({ key: k, label: labelOf(QUESTION_RESULT, k), count: props.summary?.byStatus[k] || 0 })).filter((x) => x.key === 'OK' || x.count))
+// 순서는 코드 표의 순서(2026-12-06)
+const rows = computed(() => codeOrder(QUESTION_RESULT, ['OK', 'SHORT', 'FALLBACK', 'FAILED', 'NONE', 'RUNNING', 'RETRY', 'SKIPPED']).map((k) => ({ key: k, label: labelOf(QUESTION_RESULT, k), count: props.summary?.byStatus[k] || 0 })).filter((x) => x.key === 'OK' || x.count))
 </script>
 
 <template>

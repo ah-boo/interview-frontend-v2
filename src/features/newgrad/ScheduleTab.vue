@@ -26,6 +26,7 @@
 //   범위 "전체"로 다시 올리기 전에 묻던 창(지원자 목록의 유형별 수를 넘겼다)도 없앴다.
 // 2026-12-03 사용자 결정(채용 시즌): 이 탭은 고른 시즌의 면접 일정을 본다. 마감한 시즌이면 "일정 파일 올리기"가 꺼지고, 조는 면접일이 지난 조처럼 보기만 하며, 조가 없는 지원자를 조에 넣을 수 없다.
 import { computed, inject, onMounted, ref, watch } from 'vue'
+import { INTERVIEW_TYPE, labelOf } from '@/lib/labels.js'
 import { useRoute, useRouter } from 'vue-router'
 import { CalendarDays, Download, LayoutGrid, List, Lock, Table2, TriangleAlert, Upload, UserCheck, UserX, Users } from 'lucide-vue-next'
 import NewGradHead from './NewGradHead.vue'
@@ -76,18 +77,19 @@ const setView = (v) => router.replace({ query: { ...route.query, view: v === 'li
 
 // 면접 종류: 인성 면접 · 직무 면접(2026-12-03 사용자 결정. 둘로 고정). 조는 면접 종류마다 따로다
 // 고르기는 전체 · 인성 면접 · 직무 면접(같은 날 사용자 요청). 전체는 두 면접 종류를 함께 본다
-const KINDS = [{ code: 'PERSONALITY', name: '인성 면접' }, { code: 'JOB', name: '직무 면접' }]
-const TABS = [{ code: 'ALL', name: '전체' }, ...KINDS]
-const kind = computed(() => (TABS.some((k) => k.code === route.query.kind) ? String(route.query.kind) : 'ALL'))
+// 일정 파일의 두 칸(인성 · 직무. 값은 고정). 이름은 코드 그룹 NEW_GRAD_INTERVIEW_KIND 의 이름(2026-12-06)
+const KINDS = computed(() => ['PERSONALITY', 'JOB'].map((code) => ({ code, name: labelOf(INTERVIEW_TYPE, code) })))
+const TABS = computed(() => [{ code: 'ALL', name: '전체' }, ...KINDS.value])
+const kind = computed(() => (TABS.value.some((k) => k.code === route.query.kind) ? String(route.query.kind) : 'ALL'))
 const all = computed(() => kind.value === 'ALL')
-const kindName = computed(() => (all.value ? '인성 · 직무' : KINDS.find((k) => k.code === kind.value).name))
+const kindName = computed(() => (all.value ? '인성 · 직무' : KINDS.value.find((k) => k.code === kind.value).name))
 const kindText = computed(() => (all.value ? '면접' : kindName.value)) // 글 안에 넣는 이름: "인성 면접 일정", 전체는 "면접 일정"
 const setKind = (k) => router.replace({ query: { ...route.query, kind: k === 'ALL' ? undefined : k } })
 const groupCountOf = (k) => (data.value.kinds || []).filter((x) => k === 'ALL' || x.interviewType === k).reduce((n, x) => n + x.groups, 0)
 // 고른 면접 종류의 두 파일(전체면 네 파일)
 const kindFiles = computed(() => (files.value?.items || []).filter((t) => all.value || t.interviewType === kind.value))
 // 파일 둘 가운데 하나만 올린 면접 종류
-const halfKinds = computed(() => KINDS.filter((k) => kindFiles.value.filter((t) => t.interviewType === k.code && t.upload).length === 1))
+const halfKinds = computed(() => KINDS.value.filter((k) => kindFiles.value.filter((t) => t.interviewType === k.code && t.upload).length === 1))
 // 올리기 팝업의 칸 넷
 const slots = computed(() => (files.value?.items || []).map((t) => ({ key: `${t.interviewType}:${t.kind}`, interviewType: t.interviewType, kindName: t.interviewTypeName, fileName: t.name, file: t.kind, existing: t.upload })))
 

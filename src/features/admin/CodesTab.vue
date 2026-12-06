@@ -1,12 +1,15 @@
 <script setup>
 // 시스템 관리 > 코드 관리(API 명세 16장): 화면과 서버에 박혀 있던 값(고르는 목록)을 코드로 꺼내 한곳에서 관리한다.
 // 표는 둘이다. 코드 그룹과 그 아래의 코드. 왼쪽에서 그룹을 고르면 오른쪽에 그 그룹의 코드가 보인다. 코드마다 "추가 내용" 세 칸이 있다(무엇을 적는지는 그룹의 설명에 적는다).
-// 지금 코드에서 읽는 것은 "배지 색"(페르소나 이름 배지) 하나다. 다른 화면의 값은 아직 lib/labels.js 의 표를 쓴다.
+// 여기서 고친 이름 · 순서 · 사용 여부 · 배지 색은 다른 화면에 바로 보인다: 저장하면 화면이 쓰는 코드(GET /codes)를 다시 받는다(2026-12-06. 새 DB 구상 codes.md 0.1절).
+//   다른 관리자 · 면접위원의 화면에는 다음 로그인(또는 새로 고침) 때 보인다.
 // 규칙:
 //   - 관리자가 코드 그룹을 더한다. 어느 그룹에나 코드를 더하고 사용을 끈다. 그룹은 고치거나 지우지 않는다.
 //   - 그룹 코드와 코드 값은 관리자가 적고, 더한 뒤에는 바꾸지 않는다.
 //   - 코드는 지우지 않고 사용을 끈다. 이미 저장된 값의 이름이 계속 보여야 하기 때문이다.
-//   - 배지의 점 색(tone)은 이 화면에 보이지 않고 고치지도 않는다.
+//   - 배지 색: 코드 추가 · 고치기 팝업에서 고른다(상태 배지 색 STATUS_COLOR 그룹의 사용 중인 코드 + "점 없음"). 목록에는 열을 두지 않는다.
+//     상태 배지 색 그룹 자기 코드와 페르소나 이름 배지 색(BADGE_COLOR)의 코드에는 두지 않는다(색은 추가 내용에 있다).
+//   - "프로그램이 봄"인 그룹(programUsed Y)을 고르면 안내 한 줄을 보인다: 새로 더한 코드는 개발이 반영된 뒤에 쓰인다.
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ChevronDown, ChevronRight, ChevronUp, FolderPlus, ListTree, Plus } from 'lucide-vue-next'
@@ -18,6 +21,7 @@ import SearchBox from '@/components/SearchBox.vue'
 import ToggleSwitch from '@/components/ToggleSwitch.vue'
 import YnBadge from '@/components/YnBadge.vue'
 import { codeApi } from '@/api/index.js'
+import { loadCodes, toneName } from '@/stores/codes.js'
 import { BADGE_COLOR_GROUP, loadBadgeColors } from '@/lib/badge-colors.js'
 import { useUi } from '@/stores/ui.js'
 
@@ -71,6 +75,7 @@ async function run(job, done) {
   saving.value = true
   try {
     done?.(await job())
+    loadCodes() // 다른 화면이 새 이름 · 순서 · 배지 색을 쓰게 다시 받는다
   } catch (e) {
     ui.fail(e)
   } finally {
@@ -124,17 +129,27 @@ function move(i, step) {
   run(() => codeApi.orderCodes(sel.value.groupCode, codes), put)
 }
 
+// ---- 배지 색 ----
+const NO_TONE_GROUPS = ['STATUS_COLOR', 'BADGE_COLOR']
+const toneAllowed = computed(() => !!sel.value && !NO_TONE_GROUPS.includes(sel.value.groupCode))
+/** 고를 수 있는 배지 색: 상태 배지 색 그룹의 사용 중인 코드(순서대로). 지금 값은 꺼져 있어도 남긴다. 맨 앞은 점 없음 */
+const toneChoices = (keep) => [
+  { code: '', name: '점 없음' },
+  ...(groups.value.find((g) => g.groupCode === 'STATUS_COLOR')?.codes || []).filter((c) => c.enabled || c.code === keep).map((c) => ({ code: c.code, name: c.enabled ? c.name : `${c.name}(사용 안 함)` })),
+]
+const PROGRAM_NOTE = '이 그룹은 프로그램이 값을 보고 동작합니다. 새로 더한 코드는 개발이 반영된 뒤에 쓰입니다.'
+
 // ---- 코드 고치기 ----
-const editing = ref(null) // { code, name, description, extras[3], enabled, was }
-const openEdit = (c) => (editing.value = { code: c.code, name: c.name, description: c.description, extras: [...c.extras], enabled: c.enabled, was: c })
+const editing = ref(null) // { code, name, description, extras[3], enabled, tone, was }
+const openEdit = (c) => (editing.value = { code: c.code, name: c.name, description: c.description, extras: [...c.extras], enabled: c.enabled, tone: c.tone || '', was: c })
 const changed = computed(() => {
   const e = editing.value
-  return !!e && (e.name.trim() !== e.was.name || e.description.trim() !== e.was.description || e.enabled !== e.was.enabled || e.extras.some((v, i) => v.trim() !== e.was.extras[i]))
+  return !!e && (e.name.trim() !== e.was.name || e.description.trim() !== e.was.description || e.enabled !== e.was.enabled || e.tone !== (e.was.tone || '') || e.extras.some((v, i) => v.trim() !== e.was.extras[i]))
 })
 function saveEdit() {
   const e = editing.value
   run(
-    () => codeApi.updateCode(sel.value.groupCode, e.code, { name: e.name, description: e.description, extras: e.extras, ...(e.enabled !== e.was.enabled && { enabled: e.enabled }) }),
+    () => codeApi.updateCode(sel.value.groupCode, e.code, { name: e.name, description: e.description, extras: e.extras, ...(e.enabled !== e.was.enabled && { enabled: e.enabled }), ...(e.tone !== (e.was.tone || '') && { tone: e.tone || null }) }),
     (g) => {
       put(g)
       ui.toast(`${e.name.trim()} 코드를 저장했습니다.`, 'ok')
@@ -145,8 +160,8 @@ function saveEdit() {
 
 // ---- 코드 추가 ----
 const CODE_RE = /^[A-Z0-9][A-Z0-9_]{0,29}$/
-const adding = ref(null) // { name, code, description, extras[3] }
-const openAdd = () => (adding.value = { name: '', code: '', description: '', extras: ['', '', ''] })
+const adding = ref(null) // { name, code, description, extras[3], tone }
+const openAdd = () => (adding.value = { name: '', code: '', description: '', extras: ['', '', ''], tone: '' })
 const codeError = computed(() => {
   const code = adding.value?.code
   if (!code) return ''
@@ -157,7 +172,7 @@ const addReady = computed(() => !!adding.value && !!adding.value.name.trim() && 
 function add() {
   const a = adding.value
   run(
-    () => codeApi.addCode(sel.value.groupCode, a),
+    () => codeApi.addCode(sel.value.groupCode, { ...a, tone: toneAllowed.value && a.tone ? a.tone : null }),
     (g) => {
       put(g)
       ui.toast(`${a.name.trim()} 코드를 추가했습니다.`, 'ok')
@@ -220,6 +235,7 @@ function add() {
           <div class="min-w-0">
             <h2 class="h-sec flex items-center gap-2">{{ sel.name }}<span class="text-[0.82rem] font-medium tabular-nums text-faint">{{ sel.groupCode }}</span></h2>
             <p class="mt-0.5 text-[0.88rem] leading-snug" :class="sel.description ? 'text-sub' : 'text-faint'">{{ sel.description || '설명 없음' }}</p>
+            <p v-if="sel.programUsed === 'Y'" class="mt-1.5 border-l-2 border-warn pl-2.5 text-[0.84rem] leading-snug text-sub">{{ PROGRAM_NOTE }}</p>
           </div>
           <button class="btn btn-sm shrink-0" @click="openAdd"><Plus :size="15" />코드 추가</button>
         </header>
@@ -257,7 +273,7 @@ function add() {
               </tr>
             </tbody>
           </table>
-          <p class="border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">코드를 누르면 이름과 설명, 추가 내용, 사용 여부를 고칠 수 있습니다. 쓰지 않는 코드는 지우지 않고 사용을 끕니다. 사용을 끄면 새로 고를 수 없고, 이미 저장된 값의 이름은 그대로 보입니다.</p>
+          <p class="border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">코드를 누르면 이름과 설명, {{ toneAllowed ? '배지 색, ' : '' }}추가 내용, 사용 여부를 고칠 수 있습니다. 고친 이름 · 순서는 다른 화면에도 바로 보입니다. 쓰지 않는 코드는 지우지 않고 사용을 끕니다. 사용을 끄면 새로 고를 수 없고, 이미 저장된 값의 이름은 그대로 보입니다.</p>
         </template>
         <EmptyState v-else title="등록된 코드가 없습니다" hint="위의 코드 추가를 눌러 이 그룹의 코드를 넣어 주세요.">
           <template #icon><ListTree :size="22" /></template>
@@ -307,6 +323,16 @@ function add() {
           <label class="label mb-1 block" for="code-desc">설명</label>
           <textarea id="code-desc" v-model="editing.description" rows="2" class="input" maxlength="1000" placeholder="이 코드가 어떤 때 쓰이는지 적습니다" />
         </div>
+        <div v-if="toneAllowed">
+          <label class="label mb-1 block" for="code-tone">배지 색</label>
+          <div class="flex items-center gap-3">
+            <select id="code-tone" v-model="editing.tone" class="input w-[200px]">
+              <option v-for="t in toneChoices(editing.was.tone)" :key="t.code" :value="t.code">{{ t.name }}</option>
+            </select>
+            <span class="badge" :class="`tone-${toneName(editing.tone)}`" title="화면에 보이는 모양">{{ editing.name.trim() || editing.was.name }}</span>
+          </div>
+          <p class="mt-1 text-[0.82rem] leading-snug text-faint">상태 배지의 점 색입니다. 색은 코드 그룹 "상태 배지 색"에서 고릅니다. 점 없음이면 글자만 보입니다.</p>
+        </div>
         <div class="border-t border-line pt-3">
           <div class="grid grid-cols-[84px_minmax(0,1fr)] items-center gap-x-3 gap-y-2">
             <template v-for="i in EXTRA" :key="i">
@@ -337,6 +363,7 @@ function add() {
         <p class="font-semibold">{{ sel.name }}</p>
         <p class="text-[0.86rem] leading-snug text-sub">{{ sel.description || sel.groupCode }}</p>
       </div>
+      <p v-if="sel.programUsed === 'Y'" class="mt-3 border-l-2 border-warn pl-3 text-[0.86rem] leading-snug text-sub">{{ PROGRAM_NOTE }}</p>
       <div class="mt-4 space-y-3">
         <div>
           <label class="label mb-1 block" for="code-new-name">이름</label>
@@ -351,6 +378,16 @@ function add() {
         <div>
           <label class="label mb-1 block" for="code-new-desc">설명</label>
           <textarea id="code-new-desc" v-model="adding.description" rows="2" class="input" maxlength="1000" placeholder="이 코드가 어떤 때 쓰이는지 적습니다" />
+        </div>
+        <div v-if="toneAllowed">
+          <label class="label mb-1 block" for="code-new-tone">배지 색</label>
+          <div class="flex items-center gap-3">
+            <select id="code-new-tone" v-model="adding.tone" class="input w-[200px]">
+              <option v-for="t in toneChoices()" :key="t.code" :value="t.code">{{ t.name }}</option>
+            </select>
+            <span class="badge" :class="`tone-${toneName(adding.tone)}`" title="화면에 보이는 모양">{{ adding.name.trim() || '이름' }}</span>
+          </div>
+          <p class="mt-1 text-[0.82rem] leading-snug text-faint">상태 배지의 점 색입니다. 색은 코드 그룹 "상태 배지 색"에서 고릅니다. 점 없음이면 글자만 보입니다.</p>
         </div>
         <div class="border-t border-line pt-3">
           <div class="grid grid-cols-[84px_minmax(0,1fr)] items-center gap-x-3 gap-y-2">

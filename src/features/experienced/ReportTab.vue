@@ -22,7 +22,7 @@ import { experiencedApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
 import { usePolling } from '@/lib/poll.js'
 import { hm, mdhm } from '@/lib/format.js'
-import { APPLICANT_TYPE, kindName, MAIL_JOB, REPORT_JOB, REPORT_SKIP, REPORT_STATE, labelOf } from '@/lib/labels.js'
+import { APPLICANT_TYPE, kindName, MAIL_JOB, REPORT_JOB, REPORT_SKIP_REASON, REPORT_STATE, labelOf } from '@/lib/labels.js'
 
 
 const ui = useUi()
@@ -74,7 +74,8 @@ const reportNote = (r) => {
   if (r.status === 'RETRY') return `${hm(r.nextRetryAt)}에 다시 시도`
   if (r.status === 'RUNNING' && r.attempts > 1) return `${r.attempts}번째 시도`
   if (r.status === 'FAILED') return `${r.attempts}번 모두 실패`
-  if (r.status === 'SKIPPED') return REPORT_SKIP[r.skipReason]?.short || REPORT_SKIP.NO_AGENT.short
+  // 만들지 않은 까닭의 짧은 이름: 코드 그룹 REPORT_SKIP_REASON 의 이름(2026-12-06)
+  if (r.status === 'SKIPPED') return labelOf(REPORT_SKIP_REASON, r.skipReason, labelOf(REPORT_SKIP_REASON, 'NO_AGENT'))
   return ''
 }
 </script>

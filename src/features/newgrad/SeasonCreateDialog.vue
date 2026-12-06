@@ -2,6 +2,7 @@
 // 신입 > 채용 시즌 등록 팝업(2026-12-03 사용자 결정). 입력은 최소로: 연도와 상반기 · 하반기를 고르면 이름을 미리 채운다("2026년 하반기 신입 채용").
 // 이름은 고칠 수 있다(필수, 60자까지, 지우지 않은 시즌과 겹치면 안 된다). 등록하면 그 시즌 화면으로 바로 간다(부모가 한다).
 import { computed, ref, watch } from 'vue'
+import { RECRUITMENT_HALF, codeOptions, labelOf } from '@/lib/labels.js'
 import Modal from '@/components/Modal.vue'
 import { seasonApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
@@ -12,10 +13,11 @@ const ui = useUi()
 
 const thisYear = new Date().getFullYear()
 const YEARS = [thisYear - 1, thisYear, thisYear + 1]
-const HALVES = [{ value: 'H1', label: '상반기' }, { value: 'H2', label: '하반기' }]
+// 반기: 코드 표의 이름 · 순서 · 사용 여부를 따른다(2026-12-06 codes.md 0.1절). 값은 H1 · H2 로 고정(DB CHECK)
+const HALVES = computed(() => codeOptions(RECRUITMENT_HALF, { keys: ['H1', 'H2'] }))
 const year = ref(thisYear)
 const half = ref(new Date().getMonth() < 6 ? 'H1' : 'H2')
-const suggest = computed(() => `${year.value}년 ${HALVES.find((h) => h.value === half.value).label} 신입 채용`)
+const suggest = computed(() => `${year.value}년 ${labelOf(RECRUITMENT_HALF, half.value)} 신입 채용`)
 const name = ref(suggest.value)
 const touched = ref(false) // 이름을 직접 고쳤으면 연도 · 반기를 바꿔도 이름을 덮어쓰지 않는다
 watch(suggest, (v) => !touched.value && (name.value = v))

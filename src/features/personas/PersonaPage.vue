@@ -31,7 +31,8 @@ const dialog = ref(null) // { persona } 열려 있는 팝업. persona 가 없으
 const testing = ref(false) // 페르소나 테스트 팝업(2026-12-02 사용자 지시: 화면 아래 비교 카드를 단추로 여는 팝업으로)
 
 const enabled = computed(() => personas.value.filter((p) => p.enabled))
-const lengthOf = (v) => QUESTION_LENGTH[v]?.short || labelOf(QUESTION_LENGTH, v)
+// 질문 길이: 코드 표의 이름 그대로(2026-12-06. 전에는 목록용 짧은 이름을 따로 두었다)
+const lengthOf = (v) => labelOf(QUESTION_LENGTH, v)
 
 // 쓰이는 규칙(참고 목업의 다섯 줄. 둘째 줄만 우리 면접위원 화면의 흐름으로 바꿨다)
 const RULES = [
@@ -97,7 +98,7 @@ async function onSaved() {
           <thead>
             <tr class="border-b border-line">
               <th class="th whitespace-nowrap pl-4">페르소나</th>
-              <th class="th w-[90px] whitespace-nowrap">질문 길이</th>
+              <th class="th w-[190px] whitespace-nowrap">질문 길이</th>
               <th class="th w-[64px] whitespace-nowrap">사용</th>
               <th class="th w-[56px]" />
             </tr>

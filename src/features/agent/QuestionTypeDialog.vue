@@ -28,7 +28,7 @@ import SearchBox from '@/components/SearchBox.vue'
 import { FIELD_TYPE, appendSentence, checkRule, ruleStatus, token } from './rule-text.js'
 import { agentApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
-import { APPLICANT_TYPE, QUESTION_TARGET, RULE_STATUS, RULE_TEST, RULE_UNSURE, agentLabel, labelOf, toneOf } from '@/lib/labels.js'
+import { APPLICANT_TYPE, QUESTION_TARGET, RULE_STATUS, RULE_TEST, RULE_UNSURE, agentLabel, codeOrder, labelOf, toneOf } from '@/lib/labels.js'
 import { ymd } from '@/lib/format.js'
 import { useUnsavedGuard } from '@/lib/unsaved.js'
 
@@ -280,7 +280,7 @@ const withSummary = computed(() => step.value === 1 || step.value === 4 || (step
         <header class="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2.5">
           <h3 class="h-sec">질문 대상</h3>
           <div class="flex gap-2" role="group" aria-label="질문 대상">
-            <button v-for="v in ['RULE', 'ALL']" :key="v" type="button" class="btn btn-sm" :class="form.target === v ? 'border-ink bg-sunken' : 'text-sub'" :aria-pressed="form.target === v" @click="form.target = v">{{ labelOf(QUESTION_TARGET, v) }}</button>
+            <button v-for="v in codeOrder(QUESTION_TARGET, ['RULE', 'ALL'])" :key="v" type="button" class="btn btn-sm" :class="form.target === v ? 'border-ink bg-sunken' : 'text-sub'" :aria-pressed="form.target === v" @click="form.target = v">{{ labelOf(QUESTION_TARGET, v) }}</button>
           </div>
         </header>
         <div class="space-y-4 pt-3">
@@ -315,7 +315,7 @@ const withSummary = computed(() => step.value === 1 || step.value === 4 || (step
             <div>
               <p class="label mb-1">판단이 애매하면</p>
               <div class="flex gap-2" role="group" aria-label="판단이 애매하면">
-                <button v-for="v in ['SKIP', 'ASK']" :key="v" type="button" class="btn btn-sm" :class="form.unsure === v ? 'border-ink bg-sunken' : 'text-sub'" :aria-pressed="form.unsure === v" @click="form.unsure = v">{{ labelOf(RULE_UNSURE, v) }}</button>
+                <button v-for="v in codeOrder(RULE_UNSURE, ['SKIP', 'ASK'])" :key="v" type="button" class="btn btn-sm" :class="form.unsure === v ? 'border-ink bg-sunken' : 'text-sub'" :aria-pressed="form.unsure === v" @click="form.unsure = v">{{ labelOf(RULE_UNSURE, v) }}</button>
               </div>
               <p class="mt-1 text-[0.82rem] leading-snug text-faint">지원자 정보가 비어 있거나 기준에 걸칠 때 AI가 어떻게 할지 정합니다.</p>
             </div>

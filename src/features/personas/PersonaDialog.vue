@@ -18,7 +18,7 @@ import LoadFailed from '@/components/LoadFailed.vue'
 import ToggleSwitch from '@/components/ToggleSwitch.vue'
 import { personaApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
-import { QUESTION_LENGTH } from '@/lib/labels.js'
+import { QUESTION_LENGTH, codeOptions } from '@/lib/labels.js'
 import { badgeColorName, badgeStyle, toneVars } from '@/lib/badge-colors.js'
 import { useUnsavedGuard } from '@/lib/unsaved.js'
 import { PERSONA_EXAMPLES, PERSONA_PRESETS, personaSample, styleIsWeak } from './persona-examples.js'
@@ -72,7 +72,8 @@ async function loadColors() {
 onMounted(loadColors)
 const close = () => !busy.value && guard.ask(() => emit('close'))
 
-const LENGTHS = Object.entries(QUESTION_LENGTH).map(([value, v]) => ({ value, label: v.label }))
+// 질문 길이: 코드 표의 이름 · 순서 · 사용 여부를 따른다(2026-12-06 codes.md 0.1절). 지금 페르소나의 값은 꺼져 있어도 남긴다
+const LENGTHS = computed(() => codeOptions(QUESTION_LENGTH, { keys: ['SHORT', 'MEDIUM', 'LONG'], keep: props.persona?.questionLength }))
 const ok = computed(() => ['name', 'description', 'interviewStyle'].every((k) => form.value[k].trim()) && toneOk.value)
 const weak = computed(() => styleIsWeak(form.value.interviewStyle))
 

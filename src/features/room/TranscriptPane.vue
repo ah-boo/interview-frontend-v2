@@ -61,7 +61,7 @@ const other = (s) => (s === 'CANDIDATE' ? 'INTERVIEWER' : 'CANDIDATE')
             class="badge h-[22px] px-2 text-[0.76rem]"
             :class="`tone-${toneOf(SPEAKER, SPEAKER[t.speaker] ? t.speaker : 'UNKNOWN')}`"
             :disabled="readonly"
-            :title="readonly ? '' : `눌러서 ${SPEAKER[other(t.speaker)].label}(으)로 바꾸기 · ${SPEAKER_METHOD[t.items[0].speakerMethod] || ''}`"
+            :title="readonly ? '' : [`눌러서 ${labelOf(SPEAKER, other(t.speaker))}(으)로 바꾸기`, labelOf(SPEAKER_METHOD, t.items[0].speakerMethod, '')].filter(Boolean).join(' · ')"
             @click="t.items.forEach((u) => emit('fix-speaker', u, other(t.speaker)))"
           >
             {{ labelOf(SPEAKER, t.speaker, labelOf(SPEAKER, 'UNKNOWN')) }}

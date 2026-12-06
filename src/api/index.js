@@ -146,14 +146,15 @@ export const newGradApi = {
 }
 
 // 코드 관리(API 명세 16장). 그룹 하나의 코드 읽기는 로그인한 사용자 모두, 나머지는 ADMIN 전용
-//   CodeGroup: { groupCode, name, description, sortOrder, codes[Code] }
-//   Code: { code, name, description, extras[추가 내용 1 · 2 · 3], tone, sortOrder, enabled, updatedAt, updatedBy }
+//   CodeGroup: { groupCode, name, description, programUsed(Y · N. 프로그램이 값을 보고 동작하는 그룹인가), sortOrder, codes[Code] }
+//   Code: { code, name, description, extras[추가 내용 1 · 2 · 3], tone(배지 색: 상태 배지 색 STATUS_COLOR 의 코드 또는 null), sortOrder, enabled, updatedAt, updatedBy }
 export const codeApi = {
+  all: () => http.get('/codes'), // 화면이 읽는 코드 전체 { items[{ groupCode, codes[{ code, name, tone, sortOrder, enabled, extras(STATUS_COLOR 만) }] }] }. 로그인한 누구나(2026-12-06)
   codes: (groupCode) => http.get(`/code-groups/${groupCode}/codes`), // { items[Code] } 그 그룹의 코드(쓰지 않는 것 포함), 순서대로
   groups: () => http.get('/admin/code-groups'), // { items[CodeGroup] }
   addGroup: (body) => http.post('/admin/code-groups', body), // { groupCode(영문 대문자 · 숫자 · 밑줄. 더한 뒤에는 못 바꾼다), name, description } → 더한 CodeGroup(codes 는 빈 목록)
-  addCode: (groupCode, body) => http.post(`/admin/code-groups/${groupCode}/codes`, body), // { code(더한 뒤에는 못 바꾼다), name, description, extras[3] } → 고친 CodeGroup
-  updateCode: (groupCode, code, body) => http.patch(`/admin/code-groups/${groupCode}/codes/${encodeURIComponent(code)}`, body), // { name?, description?, extras?, enabled? } → 고친 CodeGroup
+  addCode: (groupCode, body) => http.post(`/admin/code-groups/${groupCode}/codes`, body), // { code(더한 뒤에는 못 바꾼다), name, description, extras[3], tone } → 고친 CodeGroup
+  updateCode: (groupCode, code, body) => http.patch(`/admin/code-groups/${groupCode}/codes/${encodeURIComponent(code)}`, body), // { name?, description?, extras?, enabled?, tone? } → 고친 CodeGroup
   orderCodes: (groupCode, codes) => http.put(`/admin/code-groups/${groupCode}/codes/order`, { codes }), // 코드 값을 새 순서대로 모두 → 고친 CodeGroup
 }
 

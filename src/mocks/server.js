@@ -160,6 +160,19 @@ const GROUP_CODE_RE = /^[A-Z][A-Z0-9_]{0,29}$/
 const CODE_RE = /^[A-Z0-9][A-Z0-9_]{0,29}$/
 const isRgb = (v) => !v || (/^\d{1,3}( +\d{1,3}){2}$/.test(v) && v.split(/ +/).every((n) => Number(n) <= 255))
 /** 추가 내용 세 칸: 늘 세 칸으로 맞춘다(쓰지 않는 칸은 빈 글). "배지 색" 그룹의 1 · 2 칸은 RGB 여야 한다 */
+/**
+ * 배지 색(API 명세 16.3): 상태 배지 색(STATUS_COLOR) 그룹의 사용 중인 코드, 또는 없음(null = 점 없이 글자만).
+ * 상태 배지 색 그룹 자기 코드와 페르소나 이름 배지 색(BADGE_COLOR)의 코드에는 두지 않는다. 지금 값 그대로면 그 색이 꺼져 있어도 부르지 않는다(PATCH 에서 거른다)
+ */
+const NO_TONE_GROUPS = ['STATUS_COLOR', 'BADGE_COLOR']
+function codeTone(g, raw) {
+  const tone = raw ? String(raw).trim() : null
+  if (!tone) return null
+  if (NO_TONE_GROUPS.includes(g.groupCode)) throw new ApiError(400, 'CODE_TONE_NOT_ALLOWED', '이 그룹의 코드에는 배지 색을 두지 않습니다.')
+  const ok = (db.codeGroups.find((x) => x.groupCode === 'STATUS_COLOR')?.codes || []).some((c) => c.code === tone && c.enabled)
+  if (!ok) throw new ApiError(400, 'CODE_TONE_INVALID', '쓸 수 없는 배지 색입니다.')
+  return tone
+}
 function codeExtras(g, raw) {
   const extras = [0, 1, 2].map((i) => String(raw?.[i] ?? '').trim())
   if (g.groupCode === 'BADGE_COLOR' && !(isRgb(extras[0]) && isRgb(extras[1]))) throw new ApiError(400, 'CODE_EXTRA_INVALID', '색은 0~255 의 수 셋을 빈칸으로 띄워 적어 주세요(예: 20 40 160).')
@@ -2779,6 +2792,17 @@ const routes = [
 
   // ---- 페르소나(API 명세 2.12). 개발팀 원본에서 뺀 것: 추천(recommended), 면접에서 고르기(PUT /interviews/:id/persona) ----
   // ---- 코드 관리(API 명세 16장). 그룹 하나의 코드 읽기는 로그인한 사용자 모두, 나머지는 관리자만 ----
+  // 화면이 읽는 코드 전체(API 명세 16장). 로그인한 사람이면 누구나 읽는다(면접위원 화면도 이름을 쓴다).
+  // 사용 중 · 사용 끔을 모두 준다(끈 코드도 이미 저장된 줄에서는 이름이 보여야 한다). 설명은 주지 않고, 추가 내용은 상태 배지 색(STATUS_COLOR) 그룹만 준다
+  ['GET', '/codes', () => {
+    me()
+    return {
+      items: db.codeGroups.map((g) => ({
+        groupCode: g.groupCode,
+        codes: g.codes.map((c) => ({ code: c.code, name: c.name, tone: c.tone || null, sortOrder: c.sortOrder, enabled: c.enabled, ...(g.groupCode === 'STATUS_COLOR' && { extras: [...c.extras] }) })),
+      })),
+    }
+  }],
   ['GET', '/code-groups/:groupCode/codes', ([groupCode]) => ({ items: clone(codeGroupOf(groupCode).codes) })],
   ['GET', '/admin/code-groups', () => {
     adminOnly()
@@ -2793,7 +2817,7 @@ const routes = [
     if (!name) throw new ApiError(400, 'CODE_GROUP_NAME_REQUIRED', '그룹 이름을 적어 주세요.')
     if (db.codeGroups.some((g) => g.groupCode === groupCode)) throw new ApiError(409, 'CODE_GROUP_CODE_TAKEN', '이미 있는 그룹 코드입니다.')
     if (db.codeGroups.some((g) => g.name === name)) throw new ApiError(409, 'CODE_GROUP_NAME_TAKEN', '같은 이름의 코드 그룹이 이미 있습니다.')
-    const g = { groupCode, name, description: String(body.description || '').trim(), sortOrder: db.codeGroups.length + 1, codes: [] }
+    const g = { groupCode, name, description: String(body.description || '').trim(), programUsed: 'N', sortOrder: db.codeGroups.length + 1, codes: [] }
     db.codeGroups.push(g)
     return clone(g)
   }],
@@ -2815,10 +2839,10 @@ const routes = [
     if (!CODE_RE.test(code)) throw new ApiError(400, 'CODE_INVALID', '코드 값은 영문 대문자나 숫자로 시작하고 영문 대문자 · 숫자 · 밑줄(_)만 쓸 수 있습니다.')
     if (g.codes.some((c) => c.code === code)) throw new ApiError(409, 'CODE_TAKEN', '같은 코드 값이 이 그룹에 이미 있습니다.')
     const name = codeName(g, body.name, null)
-    g.codes.push({ code, name, description: (body.description || '').trim(), extras: codeExtras(g, body.extras), tone: null, sortOrder: g.codes.length + 1, enabled: true, updatedAt: new Date().toISOString(), updatedBy: me().employeeNo })
+    g.codes.push({ code, name, description: (body.description || '').trim(), extras: codeExtras(g, body.extras), tone: codeTone(g, body.tone), sortOrder: g.codes.length + 1, enabled: true, updatedAt: new Date().toISOString(), updatedBy: me().employeeNo })
     return clone(g)
   }],
-  // 코드 고치기: { name?, description?, extras?, enabled? }. 코드 값은 바꾸지 못한다
+  // 코드 고치기: { name?, description?, extras?, enabled?, tone? }. 코드 값은 바꾸지 못한다. 배지 색은 지금 값과 다를 때만 확인한다
   ['PATCH', '/admin/code-groups/:groupCode/codes/:code', ([groupCode, code], { body }) => {
     adminOnly()
     const g = codeGroupOf(groupCode)
@@ -2827,6 +2851,7 @@ const routes = [
     if (body.name != null) c.name = codeName(g, body.name, c.code)
     if (body.description != null) c.description = (body.description || '').trim()
     if (body.extras != null) c.extras = codeExtras(g, body.extras)
+    if (body.tone !== undefined && (body.tone || null) !== (c.tone || null)) c.tone = codeTone(g, body.tone)
     if (body.enabled != null) c.enabled = !!body.enabled
     Object.assign(c, { updatedAt: new Date().toISOString(), updatedBy: me().employeeNo })
     return clone(g)
