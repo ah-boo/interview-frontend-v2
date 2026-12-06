@@ -126,6 +126,8 @@ export const newGradApi = {
   regenerateCheckQuestions: (startAt) => http.post(ng('/questions/regenerate-check'), startAt ? { startAt } : undefined), // 확인이 필요한 지원자 모두 → { applicants, sets, startAt }. startAt("HH:mm")을 주면 그 시각으로 예약한다
   regeneratePlan: () => http.get(ng('/questions/regenerate-plan')), // 예약한 "모두 다시 만들기"(시즌마다 하나) → { startAt, requestedAt, requestedBy, started }(없으면 모두 null)
   cancelRegeneratePlan: () => http.del(ng('/questions/regenerate-plan')),
+  // 시즌을 정해 읽는 예약(시즌 화면 밖에서 쓴다: 시스템 상태). 보고 있는 시즌(setNewGradSeason)과 상관없다
+  regeneratePlanOf: (seasonId) => http.get(`/new-grad/seasons/${seasonId}/questions/regenerate-plan`),
   // 면접 질문 엑셀 내려받기(정상으로 만들어진 질문만, 한 줄에 질문 하나). { date(없으면 전체), interviewTypes('PERSONALITY,JOB'), followUps('Y'|'N'), countOnly('Y' 면 줄 없이 수만) }
   // → { date, days[{ date, applicants }], applicants, questions, excluded{ check, running, other }, fileName, sheetName, columns, rows, widths }. 줄을 받아 화면에서 엑셀 파일로 만든다
   questionExport: (params) => http.get(ng('/questions/export'), params),

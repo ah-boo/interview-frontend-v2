@@ -16,7 +16,7 @@ import AdminHead from './AdminHead.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import LoadFailed from '@/components/LoadFailed.vue'
 import SystemStatusPanel from '@/components/SystemStatusPanel.vue'
-import { modelApi, newGradApi, systemApi } from '@/api/index.js'
+import { modelApi, newGradApi, seasonApi, systemApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
 import { usePolling } from '@/lib/poll.js'
 import { SYSTEM_STATUS } from '@/lib/labels.js'
@@ -43,13 +43,19 @@ usePolling(load, { interval: 10000 })
 
 // ---- 저녁 자동 생성: 이 칸을 읽지 못해도 나머지 화면은 그대로 보여 준다 ----
 const night = ref(null)
-const plan = ref(null) // 예약해 둔 "모두 다시 만들기". 없으면 startAt 이 null
+const plans = ref([]) // 예약해 둔 "모두 다시 만들기": 마감하지 않은 시즌마다 하나까지 [{ seasonId, seasonName, startAt, requestedBy }]
+// 예약은 시즌마다 있다. 이 화면은 시즌 화면이 아니므로 시즌 목록에서 마감하지 않은 시즌을 읽어 시즌마다 묻는다. 읽지 못한 시즌은 뺀다
+async function loadPlans() {
+  const seasons = ((await seasonApi.list()).items || []).filter((s) => s.status !== 'CLOSED')
+  const found = await Promise.all(seasons.map((s) => newGradApi.regeneratePlanOf(s.id).then((p) => (p?.startAt ? { seasonId: s.id, seasonName: s.name, ...p } : null), () => null)))
+  return found.filter(Boolean).sort((a, b) => String(a.startAt).localeCompare(String(b.startAt)))
+}
 const nightFailed = ref(false)
 async function loadNight() {
   try {
-    const [n, p] = await Promise.all([systemApi.nightBatch(), newGradApi.regeneratePlan().catch(() => null)])
+    const [n, p] = await Promise.all([systemApi.nightBatch(), loadPlans().catch(() => [])])
     night.value = n
-    plan.value = p
+    plans.value = p
     nightFailed.value = false
   } catch {
     nightFailed.value = true
@@ -194,9 +200,9 @@ const md = (iso) => {
                 <span v-if="night.window.running" class="ml-1.5 text-sub">만드는 중 {{ night.window.running }}건</span>
               </dd>
             </div>
-            <div v-if="plan?.startAt" class="flex items-baseline justify-between gap-3 py-2">
-              <dt class="text-[0.9rem] text-sub">예약한 다시 만들기</dt>
-              <dd class="text-[0.93rem] font-semibold tabular-nums">{{ mdhm(plan.startAt) }}부터<span v-if="plan.requestedBy" class="ml-1.5 font-normal text-faint">{{ plan.requestedBy }}</span></dd>
+            <div v-for="p in plans" :key="p.seasonId" class="flex items-baseline justify-between gap-3 py-2">
+              <dt class="min-w-0 truncate text-[0.9rem] text-sub" :title="p.seasonName">예약한 다시 만들기<span class="ml-1.5 text-faint">{{ p.seasonName }}</span></dt>
+              <dd class="shrink-0 text-[0.93rem] font-semibold tabular-nums">{{ mdhm(p.startAt) }}부터<span v-if="p.requestedBy" class="ml-1.5 font-normal text-faint">{{ p.requestedBy }}</span></dd>
             </div>
           </dl>
           <p v-if="nightState?.note" class="mt-1 border-l-2 pl-3 text-[0.84rem] leading-snug" :class="nightState.tone === 'warn' ? 'border-warn text-warn' : 'border-line text-sub'">{{ nightState.note }}</p>
