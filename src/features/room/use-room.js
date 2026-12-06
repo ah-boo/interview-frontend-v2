@@ -152,7 +152,8 @@ export function useRoom(interviewId) {
     // 아직 받아 적은 말이 없으면(실시간 기능을 쓰지 않는 면접 포함) 누른 순서가 남도록 지금까지의 가장 큰 값보다 하나 크게 둔다
     const latest = state.questions.reduce((m, x) => Math.max(m, x.askedAtSeq || 0), 0)
     q.askedAtSeq = asked ? lastSeq(state) || latest + 1 : null
-    if (asked) send({ type: 'question.asked', questionId: q.id })
+    // Agent 에는 마이크 단말(= 메인 면접위원)만 알린다: Agent 가 알리는 물었음은 메인의 표시로 남는다(API 명세 17.3). 듣기만 하는 단말의 표시는 아래 PATCH 로 내 것만 남는다
+    if (asked && audioOwner.value) send({ type: 'question.asked', questionId: q.id })
     await interviewApi.patchQuestion(q.id, { interviewId, asked, ...(asked ? { askedAtSeq: q.askedAtSeq } : {}) })
   }
   /** 추천된 꼬리 질문을 질문 목록에 올린다. method: CLICK(눌러서 · 숫자 키) | SPOKEN(말로 물어 저절로). 서버에 채택 방법을 함께 보낸다(API 명세 9.7) */

@@ -138,7 +138,7 @@ export class MockRoomSocket {
   send(msg) {
     if (msg.type === 'role') this.manualRole = msg.role
     if (msg.type === 'ping') this.emit({ type: 'pong' })
-    if (msg.type === 'question.asked') {
+    if (msg.type === 'question.asked' && !this.listenOnly) {
       const root = this.roots.find((x) => x.id === msg.questionId)
       if (root) this.currentRoot = root
     }

@@ -16,7 +16,9 @@ const YEARS = [thisYear - 1, thisYear, thisYear + 1]
 // 반기: 코드 표의 이름 · 순서 · 사용 여부를 따른다(2026-12-06 codes.md 0.1절). 값은 H1 · H2 로 고정(DB CHECK)
 const HALVES = computed(() => codeOptions(RECRUITMENT_HALF, { keys: ['H1', 'H2'] }))
 const year = ref(thisYear)
-const half = ref(new Date().getMonth() < 6 ? 'H1' : 'H2')
+// 처음 값은 지금 달의 반기. 그 반기의 사용을 껐으면 켜진 반기 가운데 첫째(API 명세 16장: 사용을 끈 코드는 고르는 칸에서 빠진다)
+const nowHalf = new Date().getMonth() < 6 ? 'H1' : 'H2'
+const half = ref(HALVES.value.some((h) => h.value === nowHalf) ? nowHalf : HALVES.value[0]?.value || nowHalf)
 const suggest = computed(() => `${year.value}년 ${labelOf(RECRUITMENT_HALF, half.value)} 신입 채용`)
 const name = ref(suggest.value)
 const touched = ref(false) // 이름을 직접 고쳤으면 연도 · 반기를 바꿔도 이름을 덮어쓰지 않는다
