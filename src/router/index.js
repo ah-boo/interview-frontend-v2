@@ -2,7 +2,7 @@ import { NavigationFailureType, createRouter, createWebHashHistory, createWebHis
 import { useAuth } from '@/stores/auth.js'
 
 // 화면을 더할 때: features/<기능>/<Page>.vue를 만들고 여기에 한 줄, components/AppShell.vue의 allNav에 한 줄.
-// meta.admin: 관리자만, meta.interviewer: 면접위원만. 실제 권한 검사는 백엔드가 한다.
+// meta.admin: 관리자만, meta.interviewer: 면접위원 화면(면접위원과, 면접위원 권한도 있는 관리자. auth.canInterview). 실제 권한 검사는 백엔드가 한다.
 // 주소에 이어져 있지 않던 화면 파일 셋(오늘 · 채용 시즌 목록 · 자리 화면)은 2026-11-27 사용자 지시로 지웠다. 필요하면 git 기록에서 되살린다.
 
 const routes = [
@@ -49,7 +49,7 @@ router.beforeEach((to) => {
   if (!to.meta.public && !auth.isLoggedIn) return { name: 'login', query: to.fullPath !== '/' ? { next: to.fullPath } : {} }
   if (to.name === 'login' && auth.isLoggedIn) return { name: auth.home }
   // 자기 역할의 화면이 아니면 처음 화면으로 보낸다
-  if ((to.meta.admin && !auth.isAdmin) || (to.meta.interviewer && auth.isAdmin)) return { name: auth.home }
+  if ((to.meta.admin && !auth.isAdmin) || (to.meta.interviewer && !auth.canInterview)) return { name: auth.home }
   return true
 })
 

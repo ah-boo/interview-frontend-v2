@@ -23,7 +23,7 @@ features/room/use-microphone.js ── public/audio/pcm16-worklet.js (16kHz PCM1
 
 ## 화면의 묶음
 
-로그인한 사람의 역할에 따라 메뉴가 다르다(`components/AppShell.vue`의 `allNav`). 라우트는 `router/index.js`에 있고, 관리자 화면은 `meta.admin`, 면접위원 화면은 `meta.interviewer`로 가른다(실제 권한 검사는 백엔드).
+로그인한 사람의 역할에 따라 메뉴가 다르다(`components/AppShell.vue`의 `allNav`). 라우트는 `router/index.js`에 있고, 관리자 화면은 `meta.admin`, 면접위원 화면은 `meta.interviewer`로 가른다(실제 권한 검사는 백엔드). 한 사람이 두 권한을 함께 가질 수 있어서, 관리자이면서 쓸 수 있는 면접위원 권한 줄이 있는 사람(User 의 `hasGrant`)은 면접위원 화면도 쓴다(`stores/auth.js` 의 `canInterview`. 메뉴에는 `내 신입` · `내 경력` 으로 나온다. 2026-12-06).
 
 | 역할 | 메뉴 | 폴더 | 화면 |
 | --- | --- | --- | --- |
