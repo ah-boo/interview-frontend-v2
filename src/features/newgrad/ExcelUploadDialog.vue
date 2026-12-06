@@ -13,10 +13,11 @@ import { computed, ref, watch } from 'vue'
 import { CircleCheckBig, FileSpreadsheet, FlaskConical, LoaderCircle, TriangleAlert, UploadCloud, X } from 'lucide-vue-next'
 import Modal from '@/components/Modal.vue'
 import { isMock } from '@/api/index.js'
+import { hm, md } from '@/lib/format.js'
 
 const props = defineProps({
   title: { type: String, required: true },
-  kinds: { type: Array, required: true }, // [{ key, name, keywords[], existing?: { fileName, rows, edits } }]. existing 은 이미 올린 파일(없으면 처음 올리는 것)
+  kinds: { type: Array, required: true }, // [{ key, name, keywords[], existing?: { uploadedAt, uploadedBy } }]. existing 은 이미 올린 파일(없으면 처음 올리는 것)
   hint: { type: String, default: '' }, // 끌어다 놓는 자리 아래의 한 줄
   notes: { type: Array, default: () => [] }, // 안내 글
   byFileType: Boolean, // 파일에 든 유형의 줄만 바뀐다(지원자 파일 · 일정 파일). 다시 올릴 때의 안내 글이 달라진다
@@ -55,6 +56,8 @@ const unknown = computed(() => picked.value.filter((x) => !x.kind).length)
 const doubled = computed(() => props.kinds.filter((k) => picked.value.filter((x) => x.kind === k.key).length > 1).map((k) => k.name))
 const missing = computed(() => props.kinds.filter((k) => !picked.value.some((x) => x.kind === k.key)).map((k) => k.name))
 // 이미 올린 정보를 다시 올리는 파일: 그 정보 전체가 새 파일로 바뀐다
+// 이미 올린 정보의 올린 때 · 사람(올린 기록 표가 없어 파일 이름 · 줄 수는 보여 주지 않는다. API 명세 10.2)
+const stamp = (u) => [`${md(u.uploadedAt)} ${hm(u.uploadedAt)}`, u.uploadedBy].filter(Boolean).join(' · ')
 const replacing = computed(() => props.kinds.filter((k) => k.existing && picked.value.some((x) => x.kind === k.key)))
 const agreed = ref(false)
 // 바뀌는 정보가 달라지면 확인을 다시 받는다
@@ -101,7 +104,7 @@ const close = () => !busy.value && emit('close')
       <div v-if="replacing.length" class="space-y-2 border-l-2 border-warn pl-3.5 text-[0.9rem] text-warn" role="alert">
         <p class="flex items-start gap-2 font-semibold"><TriangleAlert :size="16" class="mt-0.5 shrink-0" /><span v-if="byFileType">이미 올린 정보 {{ replacing.length }}개에서, 새 파일에 든 유형(공채 · 인턴 · 장학생)의 지원자 줄이 새 파일의 내용으로 바뀝니다. 그 유형인데 새 파일에 없는 지원자의 줄은 없어집니다. 새 파일에 없는 유형의 줄은 그대로입니다.</span><span v-else>이미 올린 정보 {{ replacing.length }}개가 새 파일의 내용으로 통째로 바뀝니다. 새 파일에 없는 줄은 없어집니다.</span></p>
         <ul class="space-y-0.5 pl-6 text-sub">
-          <li v-for="k in replacing" :key="k.key" class="tabular-nums">· <b>{{ k.name }}</b>: 지금 <template v-if="byFileType">모든 유형을 합쳐 </template>{{ k.existing.rows }}행<template v-if="k.existing.fileName">({{ k.existing.fileName }})</template><template v-if="k.existing.edits"> · <b>화면에서 고친 {{ k.existing.edits }}번이 사라집니다</b></template></li>
+          <li v-for="k in replacing" :key="k.key" class="tabular-nums">· <b>{{ k.name }}</b>: {{ stamp(k.existing) }} 올림</li>
         </ul>
         <label class="flex cursor-pointer items-center gap-2 pl-6 font-semibold text-ink">
           <input v-model="agreed" type="checkbox" class="h-4 w-4 accent-[rgb(var(--brand))]" />{{ byFileType ? '새 파일이 그 유형의 지원자 모두를 담고 있는 것을 확인했습니다' : '새 파일이 전체 내용을 담고 있는 것을 확인했습니다' }}

@@ -126,7 +126,6 @@ watch(kind, () => {
 // 네 칸 가운데 하나라도 올렸는가(올리기 단추를 강조할지)
 const uploadedAny = computed(() => (files.value?.items || []).some((t) => t.upload))
 // 올린 뒤 화면에서 고친 기록(고른 면접 종류의 두 파일 가운데 나중 것)
-const edited = computed(() => kindFiles.value.map((t) => t.upload).filter((u) => u?.edits).sort((a, b) => String(b.editedAt).localeCompare(String(a.editedAt)))[0] || null)
 // 면접일이 지난 조는 세지 않는다(고칠 수 없다. 현황판의 "확인할 것"과 같은 기준)
 const problems = computed(() => data.value.items.filter((g) => !g.locked && !isOk(g)).length)
 const unassigned = computed(() => data.value.unassigned || [])
@@ -290,15 +289,14 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
     <section class="card min-w-0">
       <!-- 올린 파일 한 줄 + 보기 바꾸기 -->
       <div v-if="files" class="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-b border-line px-4 py-2.5 text-[0.86rem]">
-        <span v-for="t in kindFiles" :key="`${t.interviewType}:${t.kind}`" class="whitespace-nowrap" :title="t.upload ? [t.upload.fileName, t.upload.uploadedBy].filter(Boolean).join(' · ') : ''">
+        <span v-for="t in kindFiles" :key="`${t.interviewType}:${t.kind}`" class="whitespace-nowrap">
           <span class="font-semibold" :class="t.upload ? '' : 'text-faint'">{{ t.interviewTypeName }} {{ t.name }} 파일</span>
-          <span v-if="t.upload" class="ml-1.5 tabular-nums text-sub">{{ t.upload.rows }}행 · {{ mdhm(t.upload.uploadedAt) }}</span>
+          <span v-if="t.upload" class="ml-1.5 tabular-nums text-sub">{{ [mdhm(t.upload.uploadedAt), t.upload.uploadedBy].filter(Boolean).join(' · ') }}</span>
           <span v-else class="ml-1.5 text-faint">올리지 않음</span>
         </span>
         <span v-if="data.grantedInterviewers" class="whitespace-nowrap" title="면접위원 파일(인성 · 직무)에 든 사람은 저절로 면접위원으로 추가되고 권한을 받습니다. 만료일은 각자 마지막 면접일 + 3일이고, 그다음 날 0시에 회수됩니다"><span class="font-semibold">면접위원 권한</span> <span class="tabular-nums text-sub">{{ data.grantedInterviewers }}명(인성 · 직무 합쳐) · 각자 마지막 면접일 + 3일까지</span></span>
         <span v-for="k in halfKinds" :key="k.code" class="flex items-center gap-1.5 text-warn"><TriangleAlert :size="15" />{{ k.name }} 파일 1개를 아직 올리지 않았습니다</span>
         <span v-if="data.summary?.unknownApplicants" class="flex items-center gap-1.5 text-warn"><TriangleAlert :size="15" />지원자 목록에 없는 접수번호 {{ data.summary.unknownApplicants }}명</span>
-        <span v-if="edited" class="whitespace-nowrap text-sub" title="일정 파일을 올린 뒤 이 화면에서 고친 횟수입니다"><span class="font-semibold">화면에서 고침</span> <span class="tabular-nums">{{ edited.edits }}번 · {{ mdhm(edited.editedAt) }} · {{ edited.editedBy }}</span></span>
         <!-- 보기 고르기도 밑줄 탭(2026-12-03 디자인 점검) -->
         <nav v-if="days.length" class="-mb-2.5 ml-auto flex self-end" role="tablist" aria-label="보기">
           <button v-for="v in VIEWS" :key="v.key" type="button" role="tab" :aria-selected="view === v.key" class="tab h-9" :class="{ 'tab-on': view === v.key }" @click="setView(v.key)"><component :is="v.icon" :size="14" />{{ v.label }}</button>

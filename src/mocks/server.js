@@ -36,7 +36,7 @@ const db = {
   // 신입: 테이블 이름 → { fileName, rows[], uploadedAt, uploadedBy }. 올리기 전에는 없다
   newGradTables: {},
   // 신입 면접 일정: APPLICANT | INTERVIEWER → { fileName, rows[], uploadedAt, uploadedBy }
-  // 신입 면접 일정 파일: "면접 종류:파일" → { fileName, rows, uploadedAt, uploadedBy, edits, editedAt, editedBy }. 면접 종류는 인성(PERSONALITY) · 직무(JOB),
+  // 신입 면접 일정 파일: "면접 종류:파일" → { fileName, rows, uploadedAt, uploadedBy }. 면접 종류는 인성(PERSONALITY) · 직무(JOB),
   // 파일은 지원자 일정(APPLICANT) · 면접위원(INTERVIEWER)이라 칸이 넷이다(2026-12-03 사용자 결정). 줄마다 interview_type 이 붙는다(올린 칸에서 정해진다)
   newGradSchedule: {},
   // 경력: 테이블 이름 → rows[]. 가져오기 전에는 비어 있다
@@ -236,9 +236,10 @@ function excelName(form) {
   if (!/\.xlsx?$/i.test(name)) throw new ApiError(400, 'NOT_EXCEL', '엑셀 파일(.xlsx)만 올릴 수 있습니다.')
   return name
 }
-// edits · editedAt · editedBy: 올린 뒤 화면(면접 일정 탭)에서 고친 횟수와 마지막으로 고친 때 · 사람
-// keptGroups: 일정 파일을 다시 올릴 때 면접일이 지나 그대로 둔 조 수(2026-12-04 DB 대조 점검 C-3, DB 3.31 kept_group_count)
-const uploadView = (u) => (u ? { fileName: u.fileName, rows: u.rows.length, uploadedAt: u.uploadedAt, uploadedBy: u.uploadedBy, edits: u.edits || 0, editedAt: u.editedAt || null, editedBy: u.editedBy || '', kept: u.kept || 0, keptGroups: u.keptGroups || 0 } : null)
+// 올린 기록(API 명세 10.2): 목록(GET)은 올린 때 · 사람만. 파일 이름 · 줄 수 · 그대로 둔 수는 올린 그때의 답(uploadResult)에만 준다.
+// 화면에서 고친 횟수는 남기지 않는다. 조를 고치면 그 줄을 새로 넣으므로 올린 때 · 사람이 고친 때 · 사람이 된다(백엔드와 같다)
+const uploadView = (u) => (u ? { uploadedAt: u.uploadedAt, uploadedBy: u.uploadedBy } : null)
+const uploadResult = (u) => ({ ...uploadView(u), fileName: u.fileName, rows: u.rows.length, kept: u.kept || 0 })
 const ngRows = (table) => db.newGradTables[table]?.rows || []
 // 신입의 유형 셋. 기본사항 파일의 유형 칸은 한글이나 코드로 적을 수 있고 코드로 맞춰 저장한다
 const NG_TYPES = ['OPEN', 'INTERN', 'SCHOLARSHIP']
@@ -956,8 +957,8 @@ function saveNgGroup(type, code, body) {
   if (applicants.some((no) => where.get(no) && where.get(no).groupCode !== code && where.get(no).locked)) throw new ApiError(409, 'SCHEDULE_LOCKED', '면접일이 지난 조의 지원자는 옮길 수 없습니다.')
 
   db.ngGroupMeta.set(slotKey(type, code), { date: g.date })
-  const stamp = { editedAt: new Date().toISOString(), editedBy: me().name }
-  const fileOf = (kind) => db.newGradSchedule[slotKey(type, kind)] || { fileName: '화면에서 만듦', rows: [], uploadedAt: stamp.editedAt, uploadedBy: stamp.editedBy }
+  const stamp = { uploadedAt: new Date().toISOString(), uploadedBy: me().name }
+  const fileOf = (kind) => db.newGradSchedule[slotKey(type, kind)] || { fileName: '화면에서 만듦', rows: [], ...stamp }
   // 면접위원 파일: 이 조의 줄을 새로 쓴다
   const mf = fileOf('INTERVIEWER')
   // 이 조에 있던 사람의 구분 칸(파일에서 읽은 값)은 그대로 둔다
@@ -969,7 +970,7 @@ function saveNgGroup(type, code, body) {
       return { no: 0, interview_type: type, group_code: code, member_no: i + 1, member_id: `${code}-${i + 1}`, category: keptCategory.get(p.employeeNo) || '', employee_no: p.employeeNo, name: p.name, birth_date: '', company: p.company || '삼성전자', department: p.department, last_logout: '', closed: 'N', knox_id: p.knoxId || '' }
     }),
   ].sort((x, y) => x.group_code.localeCompare(y.group_code, 'ko', { numeric: true }) || x.member_no - y.member_no).map((r, i) => ({ ...r, no: i + 1 }))
-  db.newGradSchedule[slotKey(type, 'INTERVIEWER')] = { ...mf, rows: memberRows, edits: (mf.edits || 0) + 1, ...stamp }
+  db.newGradSchedule[slotKey(type, 'INTERVIEWER')] = { ...mf, rows: memberRows, ...stamp }
   // 지원자 일정 파일: 이 조의 줄을 새로 쓰고, 다른 조에서 데려온 지원자는 그 조에서 뺀 뒤 그 조의 순번을 다시 매긴다
   const af = fileOf('APPLICANT')
   const moved = new Set(applicants)
@@ -987,7 +988,7 @@ function saveNgGroup(type, code, body) {
     return { no: 0, interview_type: type, name: p.name, applicant_no: no, division: p.applyDivision, job_category: p.jobCategory, major_field: p.majorField, group_code: code, order_no: i + 1, interview_date: g.date || '', half: halfOf.get(no) || '' }
   })
   const applicantRows = [...others, ...mine].sort((x, y) => String(x.interview_date || '9').localeCompare(String(y.interview_date || '9')) || x.group_code.localeCompare(y.group_code, 'ko', { numeric: true }) || x.order_no - y.order_no).map((r, i) => ({ ...r, no: i + 1 }))
-  db.newGradSchedule[slotKey(type, 'APPLICANT')] = { ...af, rows: applicantRows, edits: (af.edits || 0) + 1, ...stamp }
+  db.newGradSchedule[slotKey(type, 'APPLICANT')] = { ...af, rows: applicantRows, ...stamp }
 }
 
 /** 경력 지원자 정보(테이블 7개 + 면접 일정)를 견본으로 채우고 작업 견본을 다시 정한다. by: 가져온 사람 */
@@ -2100,7 +2101,7 @@ const routes = [
     const rows = partial ? [...others, ...kept.rows].sort((a, b) => a.applicant_no.localeCompare(b.applicant_no)) : kept.rows
     db.newGradTables[table] = { fileName, rows, uploadedAt: new Date().toISOString(), uploadedBy: me().name, kept: kept.kept }
     // applicantTypes: 파일에 들어 있던 유형. keptOtherRows: 파일에 없는 유형이라 그대로 둔 앞 줄 수
-    return { table, name: meta.name, ...uploadView(db.newGradTables[table]), applicantTypes: fileTypes, keptOtherRows: others.length }
+    return { table, name: meta.name, ...uploadResult(db.newGradTables[table]), applicantTypes: fileTypes, keptOtherRows: others.length }
   }],
   // ---- 채용 시즌(API 명세 10.4): 목록 · 등록 · 마감 · 지우기. 다시 열기는 없다 ----
   // 목록: 지우지 않은 시즌을 최근에 만든 것부터. 시즌마다 seasonSummary
@@ -2266,7 +2267,7 @@ const routes = [
     }
     db.ngScheduleRev += 1
     // applicantTypes: 파일에 들어 있던 유형. keptOtherRows: 파일에 없는 유형이라 그대로 둔 앞 줄 수
-    return { interviewType: type, interviewTypeName: ngKindName(type), kind, name: meta.name, ...uploadView(db.newGradSchedule[slot]), applicantTypes: applicantType ? [applicantType] : [...NG_TYPES], keptOtherRows: others.length }
+    return { interviewType: type, interviewTypeName: ngKindName(type), kind, name: meta.name, ...uploadResult(db.newGradSchedule[slot]), keptGroups: db.newGradSchedule[slot].keptGroups || 0, applicantTypes: applicantType ? [applicantType] : [...NG_TYPES], keptOtherRows: others.length }
   }],
   // 경력: 지원자 정보는 채용 시스템에서 API로 가져온다(엑셀을 올리지 않는다)
   ['GET', '/experienced/applicant-sync', () => {

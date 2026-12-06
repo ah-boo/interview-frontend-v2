@@ -14,7 +14,7 @@ import { isMock } from '@/api/index.js'
 import { hm, md } from '@/lib/format.js'
 
 const props = defineProps({
-  // 칸 넷: [{ key, interviewType, kindName(면접 종류 이름), fileName(파일 이름: 지원자 일정 · 면접위원), file: 'APPLICANT' | 'INTERVIEWER', existing: { fileName, rows, uploadedAt } | null }]
+  // 칸 넷: [{ key, interviewType, kindName(면접 종류 이름), fileName(파일 이름: 지원자 일정 · 면접위원), file: 'APPLICANT' | 'INTERVIEWER', existing: { uploadedAt, uploadedBy } | null }]
   slots: { type: Array, required: true },
   upload: { type: Function, required: true }, // (칸, File) → { rows }
 })
@@ -117,7 +117,7 @@ async function start() {
 }
 const failedCount = computed(() => (jobs.value || []).filter((j) => j.state === 'FAILED').length)
 const close = () => !busy.value && emit('close')
-const stamp = (u) => `${u.rows}행 · ${md(u.uploadedAt)} ${hm(u.uploadedAt)}`
+const stamp = (u) => [`${md(u.uploadedAt)} ${hm(u.uploadedAt)}`, u.uploadedBy].filter(Boolean).join(' · ') // 올린 때 · 사람만(API 명세 10.2)
 </script>
 
 <template>
@@ -156,7 +156,7 @@ const stamp = (u) => `${u.rows}행 · ${md(u.uploadedAt)} ${hm(u.uploadedAt)}`
                 <FileSpreadsheet :size="17" class="mt-0.5 shrink-0 text-brand" />
                 <span class="min-w-0 flex-1">
                   <span class="block truncate text-[0.92rem] font-semibold" :title="picked[s.key].name">{{ picked[s.key].name }}</span>
-                  <span v-if="s.existing" class="block text-[0.8rem] font-medium text-warn">지금 파일({{ s.existing.rows }}행)을 바꿉니다</span>
+                  <span v-if="s.existing" class="block text-[0.8rem] font-medium text-warn">지금 올린 파일을 바꿉니다</span>
                   <span v-else class="block text-[0.8rem] text-sub">새로 올립니다</span>
                 </span>
                 <button type="button" class="btn btn-ghost btn-icon btn-sm" :aria-label="`${k} ${c.name} 파일 빼기`" title="빼기" @click="dropSlot(s.key)"><X :size="15" /></button>
@@ -165,7 +165,7 @@ const stamp = (u) => `${u.rows}행 · ${md(u.uploadedAt)} ${hm(u.uploadedAt)}`
               <div v-else-if="s.existing" class="flex h-full min-h-[76px] items-start gap-2 rounded-md border border-line px-3 py-2.5">
                 <CircleCheckBig :size="16" class="mt-0.5 shrink-0 text-ok" />
                 <span class="min-w-0 flex-1">
-                  <span class="block truncate text-[0.9rem] font-medium" :title="s.existing.fileName || ''">{{ s.existing.fileName || `${s.existing.rows}행` }}</span>
+                  <span class="block truncate text-[0.9rem] font-medium">올린 파일</span>
                   <span class="block text-[0.8rem] tabular-nums text-faint">올림 · {{ stamp(s.existing) }}</span>
                 </span>
                 <button type="button" class="btn btn-sm shrink-0" @click="chooseFor(s.key)">바꾸기</button>

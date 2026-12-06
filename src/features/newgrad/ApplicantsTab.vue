@@ -313,7 +313,7 @@ const infoSummary = (a) => {
           <ul class="divide-y divide-line rounded-md bg-sunken text-[0.88rem]">
             <li v-for="t in files.items" :key="t.table" class="flex items-center justify-between gap-3 px-3 py-2">
               <span class="font-semibold" :class="t.upload ? '' : 'text-faint'">{{ t.name }}</span>
-              <span v-if="t.upload" class="min-w-0 truncate text-right tabular-nums text-sub" :title="[t.upload.fileName, t.upload.uploadedBy].filter(Boolean).join(' · ')">{{ t.upload.rows }}행 · {{ mdhm(t.upload.uploadedAt) }}</span>
+              <span v-if="t.upload" class="min-w-0 truncate text-right tabular-nums text-sub">{{ [mdhm(t.upload.uploadedAt), t.upload.uploadedBy].filter(Boolean).join(' · ') }}</span>
               <span v-else class="text-faint">올리지 않음</span>
             </li>
           </ul>
