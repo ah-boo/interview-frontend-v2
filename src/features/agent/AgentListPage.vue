@@ -27,10 +27,11 @@ const loaded = ref(false)
 const failed = ref(false) // 목록을 읽지 못했다
 const adding = ref(false)
 
-const TRACKS = [
+// 탭 이름은 코드 표에서 읽는다: 코드가 늦게 와도 바뀌도록 computed 로 둔다
+const TRACKS = computed(() => [
   { key: 'NEW_GRAD', label: labelOf(TRACK, 'NEW_GRAD'), icon: GraduationCap },
   { key: 'EXPERIENCED', label: labelOf(TRACK, 'EXPERIENCED'), icon: Briefcase },
-]
+])
 const track = computed(() => (route.query.track === 'EXPERIENCED' ? 'EXPERIENCED' : 'NEW_GRAD'))
 
 async function load() {

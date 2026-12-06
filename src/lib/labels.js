@@ -10,8 +10,8 @@
 //     코드 그룹에 없는 화면 값(INTERVIEW_STATUS · ROLE 등)은 이 파일의 이름 그대로다.
 import { codeOf, codeState, toneName } from '@/stores/codes.js'
 
-/** 표를 코드 그룹에 묶는다. tone: false 이면 이름만 코드에서 읽는다 */
-const code = (group, table, { tone = true } = {}) => Object.defineProperties(table, { $group: { value: group }, $tone: { value: tone } })
+/** 표를 코드 그룹에 묶는다. 이름 · 배지 색 · 순서를 그 그룹의 코드에서 읽는다 */
+const code = (group, table) => Object.defineProperty(table, '$group', { value: group })
 
 export const TRACK = code('TRACK', {
   NEW_GRAD: { label: '신입', tone: 'brand' },
@@ -57,7 +57,7 @@ export const QUESTION_RESULT = code('QUESTION_RESULT', {
   FAILED: { label: '실패', tone: 'bad' },
   NONE: { label: '만들기 전', tone: 'idle' },
   RUNNING: { label: '만드는 중', tone: 'brand' },
-  RETRY: { label: '다시 시도 예정', tone: 'warn' }, // 신입: 오류가 나서 다시 시도를 기다린다(API 명세 10.2)
+  RETRY: { label: '다시 시도 기다림', tone: 'warn' }, // 신입: 오류가 나서 다시 시도를 기다린다(API 명세 10.2)
   SKIPPED: { label: '만들지 않음', tone: 'idle' },
 })
 
@@ -179,8 +179,8 @@ export const GRANT_STATE = {
 }
 // 권한을 받은 곳(코드 그룹 GRANT_SOURCE. API 명세 8장)
 export const GRANT_SOURCE = code('GRANT_SOURCE', {
-  NEW_GRAD_SCHEDULE: { label: '신입 일정' },
-  EXPERIENCED_SCHEDULE: { label: '경력 일정' },
+  NEW_GRAD_SCHEDULE: { label: '신입 면접 일정' },
+  EXPERIENCED_SCHEDULE: { label: '경력 면접 일정' },
   MANUAL: { label: '관리자가 줌' },
 })
 
@@ -196,13 +196,13 @@ export const MODEL_ROLE = {
   'stt.live': { label: '면접 중 받아 적기', desc: '면접 중의 말을 글로 옮긴다' },
   'stt.post': { label: '면접 뒤 다시 받아 적기', desc: '면접이 끝나면 전체 음성을 다시 글로 옮긴다' },
 }
-// AI 리포트를 만들지 않는 까닭(서버의 skipReason). short 는 목록에 쓰는 짧은 글
+// AI 리포트를 만들지 않는 까닭(서버의 skipReason)을 풀어 쓴 안내 글. 목록의 짧은 이름은 REPORT_SKIP_REASON
 export const REPORT_SKIP = {
-  LIVE_OFF: { label: '이 면접의 에이전트는 면접 AI 사용 여부가 N이라 녹음을 하지 않습니다.', short: '면접 AI 사용 여부 N' },
-  AGENT_OFF: { label: '이 면접의 에이전트는 사용 여부가 N입니다.', short: '에이전트 사용 여부 N' },
-  NO_AGENT: { label: '이 지원자의 유형과 면접 종류에 맞는 에이전트가 없습니다.', short: '맞는 에이전트 없음' },
+  LIVE_OFF: { label: '이 면접의 에이전트는 면접 AI 사용 여부가 N이라 녹음을 하지 않습니다.' },
+  AGENT_OFF: { label: '이 면접의 에이전트는 사용 여부가 N입니다.' },
+  NO_AGENT: { label: '이 지원자의 유형과 면접 종류에 맞는 에이전트가 없습니다.' },
   // 백엔드가 주는 값: 메일을 보내는 기능이 아직 연결되지 않았다(리포트는 만들어진다)
-  MAIL_OFF: { label: '메일 발송 기능이 아직 연결되지 않았습니다.', short: '메일 기능 없음' },
+  MAIL_OFF: { label: '메일 발송 기능이 아직 연결되지 않았습니다.' },
 }
 // 목록에 쓰는 짧은 이름: 코드 그룹 REPORT_SKIP_REASON 의 이름(2026-12-06). MAIL_OFF 는 코드가 아니라 이 이름 그대로다
 export const REPORT_SKIP_REASON = code('REPORT_SKIP_REASON', {
@@ -211,12 +211,6 @@ export const REPORT_SKIP_REASON = code('REPORT_SKIP_REASON', {
   LIVE_OFF: { label: '면접 AI 사용 안 함' },
   MAIL_OFF: { label: '메일 기능 없음' },
 })
-// 질문 유형의 대상 조건을 잇는 방식. join 은 조건 사이에 적는 말
-export const CONDITION_MODE = {
-  AND: { label: '모두 만족', join: '그리고' },
-  OR: { label: '하나라도 만족', join: '또는' },
-}
-
 // 사용자 역할
 // tone 은 시스템 관리 > 사용자와 권한의 역할 배지 색이다(한 표에서 두 배지 모두 점이 있게 둘 다 색을 준다)
 export const ROLE = {
@@ -242,7 +236,7 @@ export function labelOf(map, key, fallback) {
 }
 /** 배지의 점 색(.tone-* 뒤의 이름): 코드 표를 받았으면 그 코드의 배지 색, 아니면 이 파일의 색. 없으면 'neutral'(점 없음) */
 export function toneOf(map, key) {
-  const c = map?.$group && map.$tone ? codeOf(map.$group, key) : null
+  const c = map?.$group ? codeOf(map.$group, key) : null
   if (c) return toneName(c.tone)
   return map?.[key]?.tone ?? 'neutral'
 }
@@ -298,4 +292,5 @@ export const RULE_TEST = code('JUDGMENT_RESULT', {
   HIT: { label: '해당', tone: 'ok' },
   MISS: { label: '해당 없음', tone: 'idle' },
   UNKNOWN: { label: '판단 불가', tone: 'warn' },
+  VALUE_MISMATCH: { label: '값 불일치', tone: 'bad' },
 })

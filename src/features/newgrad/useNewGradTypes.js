@@ -5,7 +5,8 @@ import { computed, onMounted, ref } from 'vue'
 import { codeApi } from '@/api/index.js'
 import { APPLICANT_TYPE, labelOf } from '@/lib/labels.js'
 
-const FIRST = ['OPEN', 'INTERN', 'SCHOLARSHIP'].map((code) => ({ code, name: labelOf(APPLICANT_TYPE, code) }))
+// 이름은 쓸 때마다 읽는다(코드 표가 늦게 와도 그 이름으로 바뀐다)
+const first = () => ['OPEN', 'INTERN', 'SCHOLARSHIP'].map((code) => ({ code, name: labelOf(APPLICANT_TYPE, code) }))
 
 export function useNewGradTypes() {
   const codes = ref(null) // 코드 그룹에서 읽은 신입 유형 [{ code, name }]. 아직이면 null
@@ -17,7 +18,7 @@ export function useNewGradTypes() {
       codes.value = null // 유형 이름을 못 읽어도 화면은 처음 값으로 그린다
     }
   })
-  const all = computed(() => (codes.value?.length ? codes.value : FIRST))
+  const all = computed(() => (codes.value?.length ? codes.value : first()))
   /** 고르는 칸 · 탭에 쓰는 신입 유형, 코드 그룹의 순서대로. 사용을 끈 유형은 뺀다(API 명세 16장) */
   const types = computed(() => all.value.filter((t) => t.enabled !== false))
   /** 유형 코드 → 화면 이름(사용을 끈 유형도 이미 저장된 줄에서는 이름이 보인다). 코드 그룹에 없으면 처음 값의 이름, 그것도 없으면 코드 그대로 */
