@@ -1720,7 +1720,7 @@ function agentUse(a) {
   const ids = a.enabled || a.everUsed ? (a.track === 'NEW_GRAD' ? ngRows('applicant').filter((r) => (r.applicant_type || 'OPEN') === a.applicantType).map((r) => r.applicant_no) : exRows('exp_applicant').filter((r) => r.applicant_type === a.applicantType).map((r) => r.applicant_id)) : []
   const people = ids.filter((id) => questionSetBase(a.track, id, a.applicantType, a.interviewType).questions.length > 0).length
   const ivs = a.track === 'EXPERIENCED' ? exRows('exp_interview').filter((r) => r.interview_type === a.interviewType && expApplicantRef(r.applicant_id).applicantType === a.applicantType) : []
-  const bank = db.bank.filter((x) => x.agentId === a.id).length
+  const bank = db.bank.filter((x) => x.agentId === a.id && !x.deleted).length
   return { applicants: people, interviews: ivs.length, bank, any: people + ivs.length + bank > 0 }
 }
 /** 쓰인 곳을 한 줄로(0인 것은 뺀다) */
@@ -2985,11 +2985,15 @@ const routes = [
     return { checkedAt: new Date().toISOString(), agentStatus: 'OK', items: D.aiModelRoles }
   }],
 
-  // ---- 시스템 관리 > 질문 은행. 질문마다 에이전트를 하나 가진다(agentId 는 제안 값) ----
+  // ---- 시스템 관리 > 질문 은행(명세 9.5). 질문마다 에이전트를 하나 가진다. 지운 질문(deleted)은 어디에도 보이지 않는다 ----
   ['GET', '/question-bank', (_, { params }) => {
     const q = String(params?.q || '').trim()
+    const job = String(params?.jobCode || '').trim()
+    const cat = String(params?.category || '').trim()
     const names = new Map(bankFieldCodes(true).map((c) => [c.code, c.name]))
-    return { items: db.bank.filter((x) => (!params?.agentId || x.agentId === String(params.agentId)) && (!q || x.text.includes(q))).map((x) => ({ ...x, jobName: x.jobCode ? names.get(x.jobCode) || x.jobCode : null })) }
+    const live = db.bank.filter((x) => !x.deleted && (!params?.agentId || x.agentId === String(params.agentId)) && (!job || x.jobCode === job) && (!cat || x.category === cat) && (!q || x.text.includes(q)))
+    // 먼저 넣은 순서(ID 가 날짜 + 번호라 ID 순)
+    return { items: live.sort((a, b) => (a.id < b.id ? -1 : 1)).map(({ deleted, ...x }) => ({ ...x, jobName: names.get(x.jobCode) || x.jobCode })) }
   }],
   // 질문 은행의 분야로 고를 수 있는 값: 코드 그룹 QUESTION_BANK_FIELD 의 쓰는 코드(명세 9.5)
   ['GET', '/question-bank/fields', () => ({ items: bankFieldCodes().map((c) => ({ code: c.code, name: c.name })) })],
@@ -3002,14 +3006,18 @@ const routes = [
     if (!text) throw new ApiError(400, 'BANK_TEXT', '질문을 적어 주세요.')
     if (!bankFieldCodes().some((c) => c.code === String(body.jobCode || '').trim())) throw new ApiError(400, 'BANK_FIELD', '분야를 골라 주세요.')
     if (String(body.category || '').trim().length > 50) throw new ApiError(400, 'BANK_CATEGORY', '분류는 50자까지 적을 수 있습니다.')
-    // interviewType 은 개발팀 명세의 값이다. 에이전트의 면접 종류를 그대로 넣는다
-    const item = { id: nextId(), jobCode: (body.jobCode || '').trim(), category: (body.category || '').trim(), agentId: a.id, interviewType: a.interviewType, text }
-    db.bank.unshift(item)
-    return item
+    if (db.bank.some((x) => !x.deleted && x.agentId === a.id && x.text === text)) throw new ApiError(409, 'BANK_QUESTION_EXISTS', '이 에이전트에 같은 질문이 이미 있습니다.')
+    const jobCode = String(body.jobCode).trim()
+    const item = { id: datedId('QBK'), agentId: a.id, jobCode, category: String(body.category || '').trim() || null, text }
+    db.bank.push(item)
+    return { ...item, jobName: bankFieldCodes(true).find((c) => c.code === jobCode)?.name || jobCode }
   }],
+  // 지움 표시한다. 없거나 이미 지운 질문은 404
   ['DELETE', '/question-bank/:id', ([id]) => {
     adminOnly()
-    db.bank = db.bank.filter((x) => x.id !== Number(id))
+    const item = db.bank.find((x) => x.id === id && !x.deleted)
+    if (!item) throw new ApiError(404, 'QUESTION_BANK_NOT_FOUND', '질문을 찾을 수 없습니다.')
+    item.deleted = true
     return null
   }],
 ]
