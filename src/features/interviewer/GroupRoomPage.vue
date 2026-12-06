@@ -14,7 +14,7 @@
 //   - "질문 창 띄우기"(2026-12-03 이 화면이 면접 전용이 되며 "면접 진행"에서 이름을 바꿈. 경력 면접 방과 같은 이름)를 누르면 질문과 꼬리 질문이 다른 화면 위에 늘 떠 있는 작은 창으로 뜬다
 //     Knox 화면을 보면서도 질문이 가려지지 않는다. 창 안에서도 지원자를 넘길 수 있다. 창에는 탭이 둘이다: 사전 리포트 / 질문(2026-11-28 사용자 지시).
 //     창에서 다른 지원자로 넘어가면 사전 리포트 탭이 먼저 나온다(2026-11-27 사용자 결정 "먼저 리포트를 확인하고 질문을 확인할 수 있도록").
-//   - 면접일이 지난 조(group.locked. 면접일 다음 날부터)는 볼 수만 있다(지금은 임시로 질문 창을 열어 두었다. 아래 PAST_OPEN).
+//   - 면접일이 지난 조(group.locked. 면접일 다음 날부터)는 볼 수만 있다: 질문 창을 띄우지 않고 이 화면에서 본다(2026-12-06 임시로 열어 두었던 것을 막음. 아래 PAST_OPEN).
 // 가져오지 않은 것: 내 메모, 진행 시간, 면접일 전에 시작하지 못하게 막는 것.
 // API 는 명세 12.1(api/index.js 의 myApi.newGradGroup · newGradGroupApplicant · newGradAsked · markNewGradAsked). 데이터 읽기는 조 준비와 같이 쓴다(useNewGradGroup.js).
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue'
@@ -91,9 +91,9 @@ function toggleFollow(q, i) {
 const touched = (no) => Object.keys(asked).some((k) => k.startsWith(`${no}:`) && asked[k])
 const regen = computed(() => interview.value?.regen || null)
 
-// [임시] 지난 조에서도 질문 창을 띄울 수 있게 열어 둔다(2026-11-28 사용자 지시: "우선은 지금은 지난 것도 볼 수 있게. 결과적으로는 막는 것이 맞다").
-// 질문 창은 보기만 하는 것이라 저장되는 것이 없다. 되돌릴 때는 이 값을 false 로 바꾼다.
-const PAST_OPEN = true
+// 지난 조에서는 질문 창을 띄우지 않는다(2026-11-28 사용자 결정 "결과적으로는 막는 것이 맞다". 그때는 임시로 열어 두었고 2026-12-06 에 막았다).
+// 사전 리포트와 질문은 이 화면에서 그대로 볼 수 있다. 다시 열어야 하면 이 값을 true 로 바꾼다.
+const PAST_OPEN = false
 const floatClosed = computed(() => closed.value && !PAST_OPEN)
 
 // ---- 질문 창(항상 위 창) ----
@@ -136,7 +136,7 @@ onBeforeUnmount(() => float.value?.win.close())
 onMounted(() => {
   const f = takeFloat()
   if (!f) return
-  if (floatClosed.value) f.win.close() // 질문 창을 열 수 없는 조(지난 조. 지금은 PAST_OPEN 으로 열어 둠)
+  if (floatClosed.value) f.win.close() // 질문 창을 열 수 없는 조(지난 조)
   else attachFloat(f)
 })
 

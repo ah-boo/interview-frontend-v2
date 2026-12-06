@@ -121,7 +121,9 @@ async function resetQuestions() {
 // 조 면접 입장: 고른 방식(항상 위 창 / 일반 창)으로 질문 창을 띄우고 조 면접 화면으로 간다(2026-12-03 사용자 지시 "조면접 입장을 누르면 체크한 방식으로 팝업을 띄여줘").
 // 창은 누른 이 자리에서 띄워야 브라우저가 막지 않으므로 여기서 띄워 조 면접 화면에 넘긴다(lib/floatWindow.js 의 handFloat).
 // 팝업이 막혀 띄우지 못해도 조 면접 화면으로는 간다(거기서 "질문 창 띄우기"를 다시 누를 수 있다).
+// 면접일이 지난 조는 질문 창을 띄우지 않고 들어간다(조 면접 화면에서 볼 수만 있다. 2026-12-06).
 async function enter() {
+  if (closed.value) return router.push({ name: 'group-room', params: params(), query: currentNo.value ? { applicant: currentNo.value } : {} })
   const f = await openFloatWindow({ title: `${props.code} 조 면접 질문` })
   if (f) handFloat(f)
   else ui.toast('질문 창을 띄우지 못했습니다. 주소창에서 팝업 차단을 풀고 조 면접 화면의 ‘질문 창 띄우기’를 눌러 주세요.', 'bad')
@@ -144,8 +146,8 @@ onBeforeUnmount(() => setTimeout(() => takeFloat()?.win.close(), 3000))
       <div class="flex flex-wrap items-center gap-2">
         <span v-if="closed" class="flex items-center gap-1.5 text-[0.9rem] font-semibold text-faint"><Lock :size="15" />면접일이 지나 질문을 다시 만들 수 없습니다</span>
         <!-- 질문 창 방식 고르기(조 면접 화면과 같은 단추. 목업에서만 보인다). 입장하면 고른 방식으로 질문 창이 뜬다 -->
-        <FloatModePick />
-        <button type="button" class="btn btn-primary" :disabled="!applicants.length" :title="current ? `질문 창을 띄우고 조 면접 화면으로 들어갑니다(${current.name} 지원자부터)` : ''" @click="enter"><DoorOpen :size="16" />조 면접 입장</button>
+        <FloatModePick v-if="!closed" />
+        <button type="button" class="btn" :class="closed ? '' : 'btn-primary'" :disabled="!applicants.length" :title="closed ? '면접일이 지나 볼 수만 있습니다. 질문 창은 띄우지 않습니다' : current ? `질문 창을 띄우고 조 면접 화면으로 들어갑니다(${current.name} 지원자부터)` : ''" @click="enter"><DoorOpen :size="16" />{{ closed ? '조 면접 보기' : '조 면접 입장' }}</button>
       </div>
     </div>
 
