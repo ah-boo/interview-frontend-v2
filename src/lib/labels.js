@@ -160,10 +160,11 @@ export const GRANT_STATE = {
   REVOKED: { label: '회수됨', tone: 'idle' },
   NONE: { label: '맡은 면접 없음', tone: 'idle' },
 }
-// 권한을 준 곳(면접위원이 들어온 일정)
+// 권한을 받은 곳(코드 그룹 GRANT_SOURCE. API 명세 8장)
 export const GRANT_SOURCE = {
-  NEW_GRAD: { label: '신입 일정' },
-  EXPERIENCED: { label: '경력 일정' },
+  NEW_GRAD_SCHEDULE: { label: '신입 일정' },
+  EXPERIENCED_SCHEDULE: { label: '경력 일정' },
+  MANUAL: { label: '관리자가 줌' },
 }
 
 // AI 모델의 종류와, 모델을 쓰는 작업의 묶음(시스템 관리 > AI 모델)

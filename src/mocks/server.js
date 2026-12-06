@@ -137,7 +137,7 @@ function grantView(u) {
   const g = u.grant
   if (!g) return { state: 'NONE', sources: [] }
   const left = ymdDiff(todayYmd(), g.expiresOn)
-  const sources = [g.newGradLast && 'NEW_GRAD', g.experiencedLast && 'EXPERIENCED'].filter(Boolean)
+  const sources = [g.newGradLast && 'NEW_GRAD_SCHEDULE', g.experiencedLast && 'EXPERIENCED_SCHEDULE'].filter(Boolean)
   return { ...g, sources, daysLeft: left, state: left < 0 ? 'REVOKED' : left <= GRANT_DAYS ? 'SOON' : 'ACTIVE' }
 }
 
