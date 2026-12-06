@@ -228,7 +228,7 @@ async function assign(a, key, el) {
   const groupCode = g.groupCode
   assigning.value = true
   try {
-    await newGradApi.saveScheduleGroup(g.interviewType, groupCode, { version: data.value.version, interviewers: g.interviewers.map((m) => ({ employeeNo: m.employeeNo })), applicants: [...g.applicants.map((x) => x.applicantNo), a.applicantNo] })
+    await newGradApi.saveScheduleGroup(g.interviewType, groupCode, { updatedAt: g.updatedAt, interviewers: g.interviewers.map((m) => ({ employeeNo: m.employeeNo })), applicants: [...g.applicants.map((x) => x.applicantNo), a.applicantNo] })
     await reload()
     ui.toast(`${a.name} 지원자를 ${g.interviewTypeName} ${groupCode} 조에 넣었습니다(${g.applicants.length + 1}번).`, 'ok')
   } catch (e) {
@@ -425,7 +425,7 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
               </div>
 
               <!-- 고칠 수 있는 조: 그 자리에서 바로 고친다 -->
-              <GroupEditor v-if="!group.locked && !closed" :interview-type="group.interviewType" :group="group" :unassigned="unassignedOf(group.interviewType)" :after-save="saved" :version="data.version" :refresh="reload" />
+              <GroupEditor v-if="!group.locked && !closed" :interview-type="group.interviewType" :group="group" :unassigned="unassignedOf(group.interviewType)" :after-save="saved" :groups="(data.items || []).filter((x) => x.interviewType === group.interviewType)" :refresh="reload" />
 
               <!-- 면접일이 지난 조: 보기만 -->
               <template v-else>

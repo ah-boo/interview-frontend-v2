@@ -65,7 +65,9 @@ const db = {
   extractJobs: new Map(),
   // 신입 평가위원조의 면접일: "면접 종류:조" → { date }. 화면에서 조를 고칠 때 적어 둔다(지원자를 모두 빼도 조의 날짜가 남게)
   ngGroupMeta: new Map(),
-  ngScheduleRev: 1, // 면접 일정의 버전: 조를 고치거나 일정 파일을 올릴 때마다 오른다
+  // 신입 평가위원조의 수정일 · 고친 사람: "면접 종류:조" → { at, by }. 조를 고치면 그 조와 지원자를 데려온 조, 일정 파일을 올리면 그 파일에 든 조가 바뀐다.
+  // 화면이 조를 고칠 때 이 값을 보내 그 사이에 다른 사람이 고쳤는지 본다(API 명세 10장. 2026-12-06 version 을 없앰)
+  ngGroupStamp: new Map(),
   ngRegenPlan: null, // 시각을 정해 예약한 "확인 필요 모두 다시 만들기" { startAt, requestedAt, requestedBy }
   // 신입 채용 시즌(API 명세 10.4). 신입의 지원자 · 면접 일정 · 면접위원 매칭 · 질문은 모두 시즌 아래에 있다.
   // { id(글자. NGR…), name, year, half(H1 상반기 · H2 하반기), status(READY 준비 중 · OPEN 진행 중 · CLOSED 마감), autoClosed, closedOn(마감한 날), isDeleted, deletedAt, deletedBy, createdAt, createdBy, updatedAt, updatedBy }
@@ -882,6 +884,18 @@ function ngKindOf(type) {
   if (!NG_KINDS.some((k) => k.code === type)) throw new ApiError(400, 'INTERVIEW_TYPE_INVALID', '면접 종류(인성 면접 · 직무 면접)를 골라 주세요.')
   return type
 }
+/**
+ * 조의 수정일 · 고친 사람. 처음 읽을 때 그 면접 종류의 일정 파일을 올린 때 가운데 늦은 쪽으로 정해 둔다.
+ * 그 뒤로는 그 조를 고치거나(saveNgGroup) 그 조가 든 일정 파일을 올릴 때만 바뀐다(실제 서버의 조 수정일과 같다)
+ */
+function ngGroupStampOf(type, code) {
+  const key = slotKey(type, code)
+  if (!db.ngGroupStamp.has(key)) {
+    const ups = NG.SCHEDULE_FILES.map((t) => db.newGradSchedule[slotKey(type, t.key)]).filter(Boolean).map((u) => ({ at: u.uploadedAt, by: u.uploadedBy }))
+    db.ngGroupStamp.set(key, ups.sort((x, y) => String(y.at).localeCompare(String(x.at)))[0] || { at: null, by: null })
+  }
+  return db.ngGroupStamp.get(key)
+}
 /** 평가위원조 목록. type 을 주면 그 면접 종류의 조만, 없으면 인성 → 직무 순서로 모두 */
 function scheduleGroups(type) {
   if (!type) return NG_KINDS.flatMap((k) => scheduleGroups(k.code))
@@ -896,6 +910,7 @@ function scheduleGroups(type) {
     const m = mems.filter((r) => r.group_code === code).sort((x, y) => x.member_no - y.member_no)
     const meta = db.ngGroupMeta.get(slotKey(type, code))
     const date = a[0]?.interview_date || meta?.date || null
+    const st = ngGroupStampOf(type, code)
     return {
       // 시간(오전 · 오후)은 조가 아니라 지원자마다의 값이라 조에 붙이지 않는다. 화면에 내지 않는다(2026-11-27 사용자 지시)
       interviewType: type, interviewTypeName: ngKindName(type), groupCode: code, date,
@@ -903,6 +918,8 @@ function scheduleGroups(type) {
       locked: !!date && date < todayYmd(),
       applicants: a.map((r) => ({ order: r.order_no, applicantNo: r.applicant_no, name: r.name, applyDivision: r.division, jobCategory: r.job_category, majorField: r.major_field, known: known.has(r.applicant_no) })),
       interviewers: m.map((r) => ({ memberNo: r.member_no, employeeNo: r.employee_no, name: r.name, company: r.company, department: r.department, knoxId: r.knox_id })),
+      // 조의 수정일 · 고친 사람. 조를 고칠 때 이 값을 보낸다
+      updatedAt: st.at, updatedBy: st.by,
     }
   }).sort((x, y) => String(x.date || '9').localeCompare(String(y.date || '9')) || x.groupCode.localeCompare(y.groupCode, 'ko', { numeric: true }))
 }
@@ -933,7 +950,7 @@ function ngUnassignedByKind(type) {
   return ngRows('applicant').map((r) => ({ row: r, kinds: kinds.filter((k) => !inGroup.get(k).has(r.applicant_no)) })).filter((x) => x.kinds.length)
 }
 /**
- * 조 하나의 면접위원과 지원자를 바꾼다. body: { interviewers: [{ employeeNo }], applicants: [접수번호](순번대로) }
+ * 조 하나의 면접위원과 지원자를 바꾼다. body: { updatedAt, sourceUpdatedAt: { 조: 수정일 }, interviewers: [{ employeeNo }], applicants: [접수번호](순번대로) }
  * - 면접일이 지난 조는 고칠 수 없다(오늘의 조는 된다). 지난 조에 있는 지원자를 데려올 수도 없다.
  * - 위원장 · 위원 구분은 없다(2026-11-27 사용자 지시). 파일의 구분 칸은 있던 값을 그대로 두고, 화면에서 넣은 사람은 빈칸이다.
  * - 올린 두 파일의 줄을 고친다(다시 내려받으면 고친 내용이 나온다). 파일을 다시 올리면 새 파일의 내용으로 바뀐다.
@@ -943,8 +960,10 @@ function saveNgGroup(type, code, body) {
   const g = groups.find((x) => x.groupCode === code)
   if (!g) throw new ApiError(404, 'GROUP_NOT_FOUND', '조를 찾을 수 없습니다.')
   if (g.locked) throw new ApiError(409, 'SCHEDULE_LOCKED', '면접일이 지난 조는 고칠 수 없습니다.')
-  // 화면이 읽은 버전이 지금과 다르면(그 사이에 다른 사람이 고쳤다) 받지 않는다
-  if (body.version && String(body.version) !== String(db.ngScheduleRev)) throw new ApiError(409, 'SCHEDULE_CHANGED', '다른 사람이 먼저 면접 일정을 고쳤습니다. 화면을 새로 읽었으니 내용을 확인한 뒤 다시 고쳐 주세요.')
+  // 화면이 읽은 조의 수정일이 지금과 다르면(그 사이에 다른 사람이 고쳤다) 받지 않는다. 다른 조에서 지원자를 데려오면 그 조의 수정일도 본다
+  const changed = () => new ApiError(409, 'SCHEDULE_CHANGED', '다른 사람이 먼저 고쳤습니다. 다시 읽어 주세요.')
+  const check = body.updatedAt !== undefined
+  if (check && String(body.updatedAt || '') !== String(g.updatedAt || '')) throw changed()
   const members = Array.isArray(body.interviewers) ? body.interviewers : []
   const applicants = Array.isArray(body.applicants) ? body.applicants.map(String) : []
   if (new Set(members.map((m) => m.employeeNo)).size !== members.length) throw new ApiError(400, 'VALIDATION', '같은 면접위원이 두 번 들어 있습니다.')
@@ -955,6 +974,10 @@ function saveNgGroup(type, code, body) {
   if (applicants.some((no) => !applicantPool.has(no))) throw new ApiError(400, 'APPLICANT_NOT_FOUND', '찾을 수 없는 지원자가 있습니다.')
   const where = new Map(groups.flatMap((x) => x.applicants.map((a) => [a.applicantNo, x])))
   if (applicants.some((no) => where.get(no) && where.get(no).groupCode !== code && where.get(no).locked)) throw new ApiError(409, 'SCHEDULE_LOCKED', '면접일이 지난 조의 지원자는 옮길 수 없습니다.')
+  // 지원자를 데려오는 조: 화면이 보낸 그 조의 수정일(sourceUpdatedAt: { 조: 수정일 })과 지금이 다르면 받지 않는다
+  const sources = [...new Set(applicants.map((no) => where.get(no)).filter((x) => x && x.groupCode !== code))]
+  const sent = body.sourceUpdatedAt || {}
+  if (check && sources.some((x) => String(sent[x.groupCode] || '') !== String(x.updatedAt || ''))) throw changed()
 
   db.ngGroupMeta.set(slotKey(type, code), { date: g.date })
   const stamp = { uploadedAt: new Date().toISOString(), uploadedBy: me().name }
@@ -989,6 +1012,8 @@ function saveNgGroup(type, code, body) {
   })
   const applicantRows = [...others, ...mine].sort((x, y) => String(x.interview_date || '9').localeCompare(String(y.interview_date || '9')) || x.group_code.localeCompare(y.group_code, 'ko', { numeric: true }) || x.order_no - y.order_no).map((r, i) => ({ ...r, no: i + 1 }))
   db.newGradSchedule[slotKey(type, 'APPLICANT')] = { ...af, rows: applicantRows, ...stamp }
+  // 이 조와 지원자를 데려온 조의 수정일 · 고친 사람을 바꾼다
+  ;[code, ...sources.map((x) => x.groupCode)].forEach((c) => db.ngGroupStamp.set(slotKey(type, c), { at: stamp.uploadedAt, by: stamp.uploadedBy }))
 }
 
 /** 경력 지원자 정보(테이블 7개 + 면접 일정)를 견본으로 채우고 작업 견본을 다시 정한다. by: 가져온 사람 */
@@ -1029,9 +1054,9 @@ function expSync(by) {
 // ---- 신입 채용 시즌(2026-12-03 사용자 결정) ----
 // 목업은 시즌마다 신입 데이터를 따로 들고, 요청이 온 시즌의 것을 db 에 펼쳐서(activateSeason) 지금까지의 신입 코드를 그대로 쓴다.
 // 실제로는 모든 신입 표에 시즌 번호(recruitment_id)가 있고 요청의 시즌 번호로 거른다(DB 설계 3.40).
-const NG_SEASON_KEYS = ['newGradTables', 'newGradSchedule', 'ngGroupMeta', 'ngScheduleRev', 'ngRegenPlan', 'ngMyQuestions', 'ngAsked']
+const NG_SEASON_KEYS = ['newGradTables', 'newGradSchedule', 'ngGroupMeta', 'ngGroupStamp', 'ngRegenPlan', 'ngMyQuestions', 'ngAsked']
 const NG_SEASON_MAPS = ['questionJobs', 'frozenQuestions'] // 경력과 함께 쓰는 기록. NEW_GRAD: 로 시작하는 것만 시즌을 따라간다
-const freshSeasonData = () => ({ newGradTables: {}, newGradSchedule: {}, ngGroupMeta: new Map(), ngScheduleRev: 1, ngRegenPlan: null, ngMyQuestions: new Map(), ngAsked: new Map(), maps: {} })
+const freshSeasonData = () => ({ newGradTables: {}, newGradSchedule: {}, ngGroupMeta: new Map(), ngGroupStamp: new Map(), ngRegenPlan: null, ngMyQuestions: new Map(), ngAsked: new Map(), maps: {} })
 /** 그 시즌의 데이터를 db 에 펼친다(앞의 시즌 것은 따로 넣어 둔다) */
 function activateSeason(id) {
   if (id == null || db.ngActive === id) return
@@ -2265,7 +2290,9 @@ const routes = [
       if (applicantType) new Set(fresh.map((r) => r.group_code)).forEach((code) => db.ngGroupMeta.delete(slotKey(type, code)))
       else [...db.ngGroupMeta.keys()].filter((k) => k.startsWith(`${type}:`) && !keepCodes.has(k.slice(type.length + 1))).forEach((k) => db.ngGroupMeta.delete(k))
     }
-    db.ngScheduleRev += 1
+    // 새 파일에 든 조(그대로 둔 지난 조는 빼고)의 수정일 · 고친 사람을 바꾼다
+    const upStamp = { at: db.newGradSchedule[slot].uploadedAt, by: db.newGradSchedule[slot].uploadedBy }
+    new Set(fresh.map((r) => r.group_code)).forEach((c) => db.ngGroupStamp.set(slotKey(type, c), upStamp))
     // applicantTypes: 파일에 들어 있던 유형. keptOtherRows: 파일에 없는 유형이라 그대로 둔 앞 줄 수
     return { interviewType: type, interviewTypeName: ngKindName(type), kind, name: meta.name, ...uploadResult(db.newGradSchedule[slot]), keptGroups: db.newGradSchedule[slot].keptGroups || 0, applicantTypes: applicantType ? [applicantType] : [...NG_TYPES], keptOtherRows: others.length }
   }],
@@ -2400,7 +2427,6 @@ const routes = [
       // 면접위원 권한을 받은 사람: 두 면접 종류를 합쳐 사번마다 한 번
       grantedInterviewers: new Set(scheduleGroups().flatMap((g) => g.interviewers.map((m) => m.employeeNo))).size,
       items,
-      version: String(db.ngScheduleRev),
       // 조가 없는 지원자: 지원자 목록에는 있는데 어느 조에도 들어 있지 않다(2026-11-27 사용자 요청: 따로 보이게)
       // missingKinds: 그 사람이 조가 없는 면접 종류(전체 보기에서는 인성 · 직무 가운데 하나나 둘. 하나만 볼 때는 그 면접 종류)
       unassigned: noGroup.map(({ row: r, kinds }) => ({ applicantNo: r.applicant_no, name: r.name, applyDivision: r.apply_division, jobCategory: r.job_category, majorField: r.major_field, missingKinds: kinds.map((k) => ({ interviewType: k, name: ngKindName(k) })) })),
@@ -2442,7 +2468,6 @@ const routes = [
     const t = ngKindOf(type)
     const c = decodeURIComponent(code)
     saveNgGroup(t, c, body || {})
-    db.ngScheduleRev += 1
     return scheduleGroups(t).find((g) => g.groupCode === c)
   }],
   // 엑셀 내려받기: 올리는 양식과 같은 열로 준다. date 를 주면 그 면접일의 조만. 목업은 줄을 주고 화면이 엑셀 파일로 만든다

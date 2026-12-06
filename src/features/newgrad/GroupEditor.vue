@@ -23,7 +23,7 @@ const props = defineProps({
   group: { type: Object, required: true },
   unassigned: { type: Array, default: () => [] }, // 조가 없는 지원자
   afterSave: { type: Function, required: true }, // (알림 글) → 부모가 조를 다시 읽는다. 다 읽을 때까지 기다린다
-  version: { type: String, default: '' }, // 부모가 읽은 일정의 버전. 저장할 때 실어 보낸다(그 사이에 다른 사람이 고쳤으면 서버가 받지 않는다)
+  groups: { type: Array, default: () => [] }, // 같은 면접 종류의 조들(부모가 읽은 것). 다른 조에서 지원자를 데려올 때 그 조의 수정일을 함께 보낸다
   refresh: { type: Function, default: null }, // 다른 사람이 먼저 고쳐 저장이 거절됐을 때 부모가 일정을 다시 읽는다
 })
 const ui = useUi()
@@ -43,7 +43,9 @@ async function save(members, applicants, message) {
   if (busy.value) return
   busy.value = true
   try {
-    await newGradApi.saveScheduleGroup(props.interviewType, code.value, { version: props.version, interviewers: members.map((employeeNo) => ({ employeeNo })), applicants })
+    // 동시에 고치기(API 명세 10장): 이 조의 수정일과, 지원자를 데려오는 조마다 그 조의 수정일을 보낸다. 그 사이에 바뀌었으면 서버가 받지 않는다
+    const sourceUpdatedAt = Object.fromEntries(props.groups.filter((x) => x.groupCode !== code.value && x.applicants.some((a) => applicants.includes(a.applicantNo))).map((x) => [x.groupCode, x.updatedAt]))
+    await newGradApi.saveScheduleGroup(props.interviewType, code.value, { updatedAt: props.group.updatedAt, sourceUpdatedAt, interviewers: members.map((employeeNo) => ({ employeeNo })), applicants })
     await props.afterSave(message)
   } catch (e) {
     ui.fail(e)
