@@ -784,7 +784,8 @@ function expRoomById(id) {
 function roomView(r) {
   const room = expRoomOf(r)
   const s = expRoomState(r, Date.now())
-  return { id: room.id, interviewId: r.interview_id, status: s.status, startedAt: iso(s.startedAt), endedAt: iso(s.endedAt), endedBy: s.status === 'ENDED' ? s.by : '' }
+  return { id: room.id, interviewId: r.interview_id, status: s.status, startedAt: iso(s.startedAt), startedBy: s.status === 'CREATED' ? null : room.startedBy || null,
+    endedAt: iso(s.endedAt), endedBy: s.status === 'ENDED' ? s.by || null : null }
 }
 /**
  * 면접 방의 질문 목록(개발팀 API 명세의 Question 모양). 준비된 질문은 내가 다시 만든 질문이 있으면 그것을 준다.
@@ -2724,7 +2725,7 @@ const routes = [
   ['GET', '/interviews/:id/my-memo', ([id]) => db.expMemo.get(myPersonaKey(myExpInterview(id))) || { memo: '', savedAt: null }],
   ['PUT', '/interviews/:id/my-memo', ([id], { body }) => {
     const key = myPersonaKey(myExpInterview(id))
-    db.expMemo.set(key, { memo: String(body?.memo ?? '').slice(0, 4000), savedAt: new Date().toISOString() })
+    db.expMemo.set(key, { memo: String(body?.memo ?? ''), savedAt: new Date().toISOString() })
     return db.expMemo.get(key)
   }],
 

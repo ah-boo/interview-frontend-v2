@@ -24,7 +24,7 @@ export const interviewApi = {
 
 // 경력 면접 방(API 명세 17장 · 3장). id 는 방 ERM…
 export const roomApi = {
-  open: (interviewId) => http.post(`/interviews/${interviewId}/room`), // { id, interviewId, status(CREATED · LIVE · ENDED), startedAt, endedAt, endedBy }
+  open: (interviewId) => http.post(`/interviews/${interviewId}/room`), // { id, interviewId, status(CREATED · LIVE · ENDED), startedAt, startedBy, endedAt, endedBy } (시작 · 끝낸 사람은 이름)
   get: (id) => http.get(`/rooms/${id}`),
   start: (id) => http.post(`/rooms/${id}/start`), // 면접일이 아니면 409 INTERVIEW_NOT_TODAY
   end: (id) => http.post(`/rooms/${id}/end`),
