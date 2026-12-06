@@ -130,7 +130,7 @@ export function groupTurns(utterances) {
  * 발화 기록을 같이 보기 때문에 같은 질문을 나중에 다시 물어도 앞서 붙은 가지의 자리는 바뀌지 않는다.
  *
  * 가지는 { key, kind: 'question'|'suggestion', q?, f?, spoken?, children } 이고 children 에 다시 가지가 들어간다.
- * @returns {{ nodes: Array<{ q, children: Array }>, loose: Array, currentId: number|null }} currentId 는 방금 물은 질문이 있는 줄기
+ * @returns {{ nodes: Array<{ q, children: Array }>, loose: Array, currentId: string|null }} currentId 는 방금 물은 질문이 있는 줄기
  */
 export function questionTree(questions, followUps, utterances = []) {
   const visible = questions.filter((q) => !q.hidden)

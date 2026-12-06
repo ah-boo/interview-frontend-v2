@@ -773,7 +773,7 @@ const EXP_FOLLOWUP_MAX = 2 // 질문 하나에 실시간 꼬리 질문을 자동
 /** 그 면접의 방. 없으면 만든다 */
 function expRoomOf(r) {
   if (!db.expRooms.has(r.interview_id)) {
-    db.expRooms.set(r.interview_id, { id: datedId('ERM'), interviewId: r.interview_id, startedAt: null, endedAt: null, startedBy: '', endedBy: '', audioBy: '', asked: new Map(), revealed: new Map(), adopted: new Map(), utterances: [], followUps: [] })
+    db.expRooms.set(r.interview_id, { id: datedId('ERM'), interviewId: r.interview_id, createdAt: new Date().toISOString(), startedAt: null, endedAt: null, startedBy: '', endedBy: '', audioBy: '', asked: new Map(), revealed: new Map(), adopted: new Map(), utterances: [], followUps: [] })
   }
   return db.expRooms.get(r.interview_id)
 }
@@ -786,8 +786,9 @@ function expRoomById(id) {
 function roomView(r) {
   const room = expRoomOf(r)
   const s = expRoomState(r, Date.now())
-  return { id: room.id, interviewId: r.interview_id, status: s.status, startedAt: iso(s.startedAt), startedBy: s.status === 'CREATED' ? null : room.startedBy || null,
-    endedAt: iso(s.endedAt), endedBy: s.status === 'ENDED' ? s.by || null : null }
+  // API 명세 17.1 의 Room. 보정 전사(refined)는 목업에 없어 늘 false
+  return { id: room.id, interviewId: r.interview_id, status: s.status, createdAt: room.createdAt, startedAt: iso(s.startedAt), startedBy: s.status === 'CREATED' ? null : room.startedBy || null,
+    endedAt: iso(s.endedAt), endedBy: s.status === 'ENDED' ? s.by || null : null, lastSeq: lastUtteranceSeq(room), refined: false }
 }
 /**
  * 면접 방의 질문 목록(개발팀 API 명세의 Question 모양). 준비된 질문은 내가 다시 만든 질문이 있으면 그것을 준다.
@@ -859,7 +860,7 @@ function expReportBasis(r) {
     expQuestionsFor(r, v.employee_no).questions.forEach((q) => {
       const key = `q${q.id.split('-')[1]}`
       all.add(key)
-      if (mine?.get(`${r.interview_id}.${key}`)?.asked) askedAny.add(key)
+      if (mine?.get(expQid(r, key))?.asked) askedAny.add(key) // 물었음 표시의 열쇠는 질문 ID(EQI)다
     })
     ;(room?.adopted.get(v.employee_no) || []).forEach((q) => {
       all.add(`a:${q.text}`)
@@ -2683,15 +2684,18 @@ const routes = [
     const s = expRoomState(r, Date.now())
     if (s.status === 'ENDED') throw new ApiError(409, 'ROOM_ALREADY_ENDED', '이미 끝난 면접입니다.')
     if (r.interview_date !== todayYmd()) throw new ApiError(409, 'INTERVIEW_NOT_TODAY', '면접일에만 면접을 시작할 수 있습니다.')
-    if (s.status !== 'LIVE') Object.assign(room, { startedAt: Date.now(), startedBy: me().name })
+    // 누가 이미 시작을 눌렀으면 받지 않는다. 면접 시각이 되어 견본이 저절로 진행 중이 된 것(expRoomState)은 누른 사람이 없으므로 받는다
+    if (room.startedAt) throw new ApiError(409, 'ROOM_ALREADY_LIVE', '이미 진행 중인 방입니다.')
+    Object.assign(room, { startedAt: Date.now(), startedBy: me().name })
     return roomView(r)
   }],
   // 면접 종료: 끝낸 때부터 AI 리포트를 만들기 시작한다(자동 작업)
   ['POST', '/rooms/:id/end', ([id]) => {
     const { room, r } = expRoomById(id)
     const s = expRoomState(r, Date.now())
-    if (s.status === 'CREATED') throw new ApiError(409, 'ROOM_NOT_STARTED', '시작하지 않은 면접은 종료할 수 없습니다.')
-    if (s.status === 'LIVE') Object.assign(room, { startedAt: s.startedAt, endedAt: Date.now(), endedBy: me().name })
+    if (s.status === 'ENDED') throw new ApiError(409, 'ROOM_ALREADY_ENDED', '이미 종료된 방입니다.')
+    if (s.status === 'CREATED') throw new ApiError(409, 'ROOM_NOT_LIVE', '시작하지 않은 방입니다.')
+    Object.assign(room, { startedAt: s.startedAt, endedAt: Date.now(), endedBy: me().name })
     return roomView(r)
   }],
   // 실시간 연결의 입장권. 면접 AI를 쓰지 않는 면접은 연결하지 않는다
@@ -2708,7 +2712,11 @@ const routes = [
   }],
   ['GET', '/rooms/:id/utterances', ([id], { params }) => ({ items: expRoomById(id).room.utterances.filter((u) => u.seq > Number(params?.afterSeq || 0)) })],
   // 추천은 모두가 같이 본다. used(채택했는가)는 면접위원마다 다르다
-  ['GET', '/rooms/:id/follow-ups', ([id]) => ({ items: expRoomById(id).room.followUps.map(({ usedBy, ...f }) => ({ ...f, used: (usedBy || []).includes(me().employeeNo) })) })],
+  // used · questionId 는 나의 채택이다(API 명세 17.1): 채택했으면 질문 목록에 나오는 id(PREPARED 는 그 예상 꼬리 질문의 EQI, ANSWER 는 추천 자체의 EFR), 아니면 null
+  ['GET', '/rooms/:id/follow-ups', ([id]) => ({ items: expRoomById(id).room.followUps.map(({ usedBy, questionId, ...f }) => {
+    const used = (usedBy || []).includes(me().employeeNo)
+    return { ...f, used, questionId: used ? questionId || f.id : null }
+  }) })],
   // 추천된 꼬리 질문을 채택한다(누른 면접위원의 목록에만): 미리 만든 예상 꼬리 질문이면 그 질문을 보이게 하고, 답변에서 만든 것이면 질문 목록에 새로 올린다
   // 보내는 값(선택) { method: CLICK | SPOKEN }(API 명세 9.7). 없으면 CLICK, 다른 값이면 400
   ['POST', '/follow-ups/:id/use', ([id], { body }) => {
@@ -2739,7 +2747,7 @@ const routes = [
     if (typeof body?.asked === 'boolean') markExpAsked(expRoomOf(r), me().employeeNo, id, body.asked, body.askedAtSeq ?? undefined)
     return expRoomQuestions(r).find((x) => x.id === id)
   }],
-  // 면접 방의 내 메모(명세에 없는 제안. 개발팀 원본은 내 평가에 함께 저장했는데 평가 기능을 뺐다). 나만 본다
+  // 면접 방의 내 메모(API 명세 8장). 나만 본다. 자르지 않는다
   ['GET', '/interviews/:id/my-memo', ([id]) => db.expMemo.get(myPersonaKey(myExpInterview(id))) || { memo: '', savedAt: null }],
   ['PUT', '/interviews/:id/my-memo', ([id], { body }) => {
     const key = myPersonaKey(myExpInterview(id))
