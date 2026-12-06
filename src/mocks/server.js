@@ -22,7 +22,7 @@ const db = {
   // 사용자. roleAt · roleBy: 역할을 정한 날과 정한 사람(시스템 관리 > 사용자와 권한)
   users: [
     ...D.users.map((u) => ({ ...u, roleAt: '2026-11-02T09:00:00', roleBy: '김서연' })),
-    // 지난 채용의 면접위원(견본). 마지막 면접일이 12일 전이라 권한 줄이 끝났다. 로그인하면 GRANT_NONE 으로 막힌다
+    // 지난 채용의 면접위원(견본). 마지막 면접일이 12일 전이라 권한 줄이 끝났다(끝난 줄은 지우므로 권한 줄이 없는 사람과 같다). 로그인하면 GRANT_NONE 으로 막힌다. 백엔드 견본 사람 정보에도 있다
     { id: 8009, employeeNo: 'E1009', name: '배성훈', department: '공정개발팀', role: 'INTERVIEWER', grant: { newGradLast: ymdAdd(todayYmd(), -12), experiencedLast: null } },
   ],
   personas: clone(D.personas),
