@@ -50,6 +50,9 @@ const db = {
   expMyQuestions: new Map(), // 경력 면접 전에 면접위원이 다시 만든 질문: "면접ID:사번" → { personaId, reasons, note, at, round }
   // 신입 조 면접: "조:접수번호:면접 종류:사번" → 그 면접위원이 질문을 다시 만든 기록 { personaId, reasons[], note, at, round }
   ngMyQuestions: new Map(),
+  // "처음 질문으로" 돌아가기 전까지 다시 만든 횟수(같은 키). 다시 만든 묶음은 지우지 않고 지난 묶음으로 남으므로 다음에 다시 만들면 이어서 센다(API 명세 12.1 · 12.2. 2026-12-07)
+  ngMyRounds: new Map(),
+  expMyRounds: new Map(),
   ngAsked: new Map(), // 신입 조 면접의 내 물었음 표시: '면접 종류:조:사번' → { 접수번호: { 열쇠: true } }
   // 경력 면접 방: 면접 id → { id, interviewId, startedAt, endedAt, startedBy, endedBy, audioBy(마이크를 맡은 면접위원의 사번 = 메인 면접위원),
   //   asked(사번 → 질문 id → { asked, askedAtSeq }), revealed(사번 → 추천해서 보이게 된 예상 꼬리 질문 id), adopted(사번 → [채택한 꼬리 질문]), utterances[], followUps[{ …, usedBy[사번] }] }
@@ -1110,9 +1113,9 @@ function expSync(by) {
 // ---- 신입 채용 시즌(2026-12-03 사용자 결정) ----
 // 목업은 시즌마다 신입 데이터를 따로 들고, 요청이 온 시즌의 것을 db 에 펼쳐서(activateSeason) 지금까지의 신입 코드를 그대로 쓴다.
 // 실제로는 모든 신입 표에 시즌 번호(recruitment_id)가 있고 요청의 시즌 번호로 거른다(DB 설계 3.40).
-const NG_SEASON_KEYS = ['newGradTables', 'newGradSchedule', 'ngGroupMeta', 'ngGroupStamp', 'ngRegenPlan', 'ngMyQuestions', 'ngAsked']
+const NG_SEASON_KEYS = ['newGradTables', 'newGradSchedule', 'ngGroupMeta', 'ngGroupStamp', 'ngRegenPlan', 'ngMyQuestions', 'ngMyRounds', 'ngAsked']
 const NG_SEASON_MAPS = ['questionJobs', 'frozenQuestions'] // 경력과 함께 쓰는 기록. NEW_GRAD: 로 시작하는 것만 시즌을 따라간다
-const freshSeasonData = () => ({ newGradTables: {}, newGradSchedule: {}, ngGroupMeta: new Map(), ngGroupStamp: new Map(), ngRegenPlan: null, ngMyQuestions: new Map(), ngAsked: new Map(), maps: {} })
+const freshSeasonData = () => ({ newGradTables: {}, newGradSchedule: {}, ngGroupMeta: new Map(), ngGroupStamp: new Map(), ngRegenPlan: null, ngMyQuestions: new Map(), ngMyRounds: new Map(), ngAsked: new Map(), maps: {} })
 /** 그 시즌의 데이터를 db 에 펼친다(앞의 시즌 것은 따로 넣어 둔다) */
 function activateSeason(id) {
   if (id == null || db.ngActive === id) return
@@ -2583,7 +2586,7 @@ const routes = [
       await wait(1200)
       const key = ngMyQuestionKey(g, no, kind)
       const prev = db.ngMyQuestions.get(key)
-      const round = (prev?.round || 0) + 1
+      const round = (prev?.round || db.ngMyRounds.get(key) || 0) + 1
       const a = db.agents.find((x) => x.track === 'NEW_GRAD' && x.applicantType === view.applicant.applicantType && x.interviewType === kind)
       const shownTexts = new Set(it.questions.map((q) => q.text))
       // 지금 보이는 질문과 글이 같은 것은 빼고 고른다(모두 같으면 그대로 쓴다)
@@ -2611,16 +2614,18 @@ const routes = [
     const note = txt(body.note).slice(0, 200)
     await wait(1200) // AI가 다시 만드는 시간 흉내
     const key = ngMyQuestionKey(g, no, kind)
-    db.ngMyQuestions.set(key, { personaId, reasons, note, at: new Date().toISOString(), round: (db.ngMyQuestions.get(key)?.round || 0) + 1 })
+    db.ngMyQuestions.set(key, { personaId, reasons, note, at: new Date().toISOString(), round: (db.ngMyQuestions.get(key)?.round || db.ngMyRounds.get(key) || 0) + 1 })
     delete ngAskedOf(type, g)[no] // 앞에 보이던 질문에 한 내 물었음 표시를 지운다
     return ngApplicantView(type, g, no)
   }],
-  // 다시 만든 것을 버리고 처음 질문으로 돌아간다
+  // 다시 만든 것을 내려놓고 처음 질문으로 돌아간다(다시 만든 횟수는 남겨 다음에 이어서 센다)
   ['POST', '/me/new-grad/groups/:type/:code/applicants/:no/questions/reset', ([type, code, no], { body }) => {
     const g = decodeURIComponent(code)
     ngApplicantView(type, g, no)
     if (myGroup(type, g).locked) throw new ApiError(409, 'GROUP_CLOSED', '면접일이 지난 조에서는 질문을 바꿀 수 없습니다.')
-    db.ngMyQuestions.delete(ngMyQuestionKey(g, no, body.interviewType))
+    const key = ngMyQuestionKey(g, no, body.interviewType)
+    if (db.ngMyQuestions.has(key)) db.ngMyRounds.set(key, db.ngMyQuestions.get(key).round)
+    db.ngMyQuestions.delete(key)
     delete ngAskedOf(type, g)[no]
     return ngApplicantView(type, g, no)
   }],
@@ -2678,7 +2683,7 @@ const routes = [
       const { mineQ, persona, questions } = expQuestionsFor(r, me().employeeNo)
       if (ids.some((k) => !questions.some((q) => String(q.id) === k))) throw new ApiError(409, 'QUESTION_CHANGED', '질문이 바뀌었습니다. 화면을 새로 읽어 주세요.')
       await wait(1200)
-      const round = (mineQ?.round || 0) + 1
+      const round = (mineQ?.round || db.expMyRounds.get(myPersonaKey(r)) || 0) + 1
       const shown = new Set(questions.map((q) => q.baseText))
       const sample = sampleQuestions(a, Number(String(r.applicant_id).slice(-4)) + 53 + round * 3, false, prepSetting(a))
       const pool = sample.some((q) => !shown.has(q.text)) ? sample.filter((q) => !shown.has(q.text)) : sample
@@ -2699,14 +2704,16 @@ const routes = [
     const note = txt(body?.note).slice(0, 200)
     await wait(1200) // AI가 다시 만드는 시간 흉내
     const key = myPersonaKey(r)
-    db.expMyQuestions.set(key, { personaId, reasons, note, at: new Date().toISOString(), round: (db.expMyQuestions.get(key)?.round || 0) + 1 })
+    db.expMyQuestions.set(key, { personaId, reasons, note, at: new Date().toISOString(), round: (db.expMyQuestions.get(key)?.round || db.expMyRounds.get(key) || 0) + 1 })
     return myExpInterviewView(r)
   }],
-  // 다시 만든 것을 버리고 처음 질문으로 돌아간다
+  // 다시 만든 것을 내려놓고 처음 질문으로 돌아간다(다시 만든 횟수는 남겨 다음에 이어서 센다)
   ['POST', '/me/experienced/interviews/:id/questions/reset', ([id]) => {
     const r = myExpInterview(id)
     if (expIvStatus(r, Date.now()) !== 'SCHEDULED') throw new ApiError(409, 'REGEN_LOCKED', '면접이 시작된 뒤에는 질문을 바꿀 수 없습니다.')
-    db.expMyQuestions.delete(myPersonaKey(r))
+    const key = myPersonaKey(r)
+    if (db.expMyQuestions.has(key)) db.expMyRounds.set(key, db.expMyQuestions.get(key).round)
+    db.expMyQuestions.delete(key)
     return myExpInterviewView(r)
   }],
   // 끝난 면접에 내 평가를 적는다. 보낸 항목만 바꾸고, 글을 다 지운 항목은 지운다. 지금 리포트 항목에 없는 itemId 는 버린다
