@@ -16,7 +16,7 @@ export const authApi = {
 export const interviewApi = {
   // 경력 면접 방의 내 질문(API 명세 17장의 Question). 준비된 질문 · 예상 꼬리 질문 · 채택한 꼬리 질문이 한 목록이다
   questions: (id) => http.get(`/interviews/${id}/questions`),
-  patchQuestion: (questionId, body) => http.patch(`/questions/${encodeURIComponent(questionId)}`, body), // { asked, askedAtSeq? } 내 물었음만
+  patchQuestion: (questionId, body) => http.patch(`/questions/${encodeURIComponent(questionId)}`, body), // { interviewId(꼭. 면접 키 EIV), asked, askedAtSeq? } 내 물었음만
   // 면접 방의 내 메모(명세에 없는 제안. 개발팀 원본은 내 평가(my-evaluation)에 함께 저장했다)
   myMemo: (id) => http.get(`/interviews/${id}/my-memo`), // { memo, savedAt }
   saveMyMemo: (id, memo) => http.put(`/interviews/${id}/my-memo`, { memo }),

@@ -153,7 +153,7 @@ export function useRoom(interviewId) {
     const latest = state.questions.reduce((m, x) => Math.max(m, x.askedAtSeq || 0), 0)
     q.askedAtSeq = asked ? lastSeq(state) || latest + 1 : null
     if (asked) send({ type: 'question.asked', questionId: q.id })
-    await interviewApi.patchQuestion(q.id, { asked })
+    await interviewApi.patchQuestion(q.id, { interviewId, asked, ...(asked ? { askedAtSeq: q.askedAtSeq } : {}) })
   }
   /** 추천된 꼬리 질문을 질문 목록에 올린다. method: CLICK(눌러서 · 숫자 키) | SPOKEN(말로 물어 저절로). 서버에 채택 방법을 함께 보낸다(API 명세 9.7) */
   async function adoptFollowUp(item, method = 'CLICK') {

@@ -55,7 +55,6 @@ const db = {
   // 면접위원이 면접 방을 열 때 만든다. 방이 없는 면접은 면접 시간으로 상태를 정한다(견본)
   expRooms: new Map(),
   expQids: new Map(), // 면접 키.자리 → 방의 질문 ID(EQI. API 명세 17장)
-  expQidOwner: new Map(), // 방의 질문 ID → 면접 키
   // 경력 면접 방의 내 메모: "면접 id:사번" → { memo, savedAt }
   expMemo: new Map(),
   expEvaluations: new Map(), // 경력 면접 후 내 평가: "면접ID:사번" → { results: Map(리포트 항목 id → { name, result }), savedAt }
@@ -817,21 +816,14 @@ function expRoomQuestions(r, employeeNo = me().employeeNo) {
   ;(room?.adopted.get(employeeNo) || []).forEach((q) => out.push({ ...q, ...st(q.id) }))
   return out
 }
-/** 면접 방의 질문 ID(API 명세 17장의 EQI). 같은 면접 · 같은 자리의 질문은 늘 같은 ID 다. 거꾸로 찾을 수 있게 면접 키도 남긴다 */
+/** 면접 방의 질문 ID(API 명세 17장의 EQI). 같은 면접 · 같은 자리의 질문은 늘 같은 ID 다 */
 function expQid(r, key) {
   const k = `${r.interview_id}.${key}`
   if (!db.expQids.has(k)) {
     const id = datedId('EQI')
     db.expQids.set(k, id)
-    db.expQidOwner.set(id, r.interview_id)
   }
   return db.expQids.get(k)
-}
-/** 질문 ID(EQI · 채택한 답변 추천의 EFR)의 면접 키. 모르는 ID 면 null */
-function expInterviewOfQuestion(id) {
-  if (db.expQidOwner.has(id)) return db.expQidOwner.get(id)
-  for (const room of db.expRooms.values()) if (room.followUps.some((f) => f.id === id)) return room.interviewId
-  return null
 }
 const lastUtteranceSeq = (room) => room.utterances.reduce((m, u) => Math.max(m, u.seq), 0)
 /** 그 면접위원(사번)의 질문을 물었음으로 표시한다. atSeq 를 주지 않으면 지금까지 받아 적은 마지막 말(없으면 누른 순서) */
@@ -2711,10 +2703,10 @@ const routes = [
     throw new ApiError(404, 'FOLLOW_UP_NOT_FOUND', '꼬리 질문을 찾을 수 없습니다.')
   }],
   ['GET', '/interviews/:id/questions', ([id]) => ({ items: expRoomQuestions(myExpInterview(id)) })],
-  // 물었음 표시(내 것만). 질문 ID(EQI · EFR)로 그 면접을 찾는다
+  // 물었음 표시(내 것만). 면접 키(interviewId)를 꼭 보낸다. 그 면접의 내 질문 목록에 없는 ID(EQI · EFR)면 404
   ['PATCH', '/questions/:id', ([id], { body }) => {
-    const key = expInterviewOfQuestion(id)
-    if (!key) throw new ApiError(404, 'QUESTION_NOT_FOUND', '질문을 찾을 수 없습니다.')
+    const key = typeof body?.interviewId === 'string' ? body.interviewId.trim() : ''
+    if (!key) throw new ApiError(400, 'VALIDATION', '면접(interviewId)을 보내 주세요.')
     const r = myExpInterview(key)
     const q = expRoomQuestions(r).find((x) => x.id === id)
     if (!q) throw new ApiError(404, 'QUESTION_NOT_FOUND', '질문을 찾을 수 없습니다.')
