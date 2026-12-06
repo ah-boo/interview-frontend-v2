@@ -22,8 +22,8 @@ const db = {
   // 사용자. roleAt · roleBy: 역할을 정한 날과 정한 사람(시스템 관리 > 사용자와 권한)
   users: [
     ...D.users.map((u) => ({ ...u, roleAt: '2026-11-02T09:00:00', roleBy: '김서연' })),
-    // 지난 채용의 면접위원(견본). 마지막 면접일이 12일 전이라 권한이 회수됐다. 로그인하면 막힌다
-    { id: 8009, employeeNo: 'E1009', name: '배성훈', department: '공정개발팀', role: 'INTERVIEWER', jobCodes: [], roleAt: '2026-11-02T09:00:00', roleBy: '면접 일정', grant: (() => { const last = ymdAdd(todayYmd(), -12); return { newGradLast: last, experiencedLast: null, lastDate: last, expiresOn: ymdAdd(last, 3) } })() },
+    // 지난 채용의 면접위원(견본). 마지막 면접일이 12일 전이라 권한 줄이 끝났다. 로그인하면 GRANT_NONE 으로 막힌다
+    { id: 8009, employeeNo: 'E1009', name: '배성훈', department: '공정개발팀', role: 'INTERVIEWER', jobCodes: [], roleAt: '2026-11-02T09:00:00', roleBy: '면접 일정', grant: { newGradLast: ymdAdd(todayYmd(), -12), experiencedLast: null } },
   ],
   personas: clone(D.personas),
   codeGroups: clone(codeGroups), // 코드 관리: 코드 그룹 → codes[코드]
@@ -97,9 +97,12 @@ function ymdAdd(ymd, n) {
   d.setDate(d.getDate() + n)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
-const ymdDot = (ymd) => { const d = new Date(`${ymd}T00:00:00`); return `${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')} (${'일월화수목금토'[d.getDay()]})` }
 const ymdDiff = (a, b) => Math.round((new Date(`${b}T00:00:00`) - new Date(`${a}T00:00:00`)) / 86400000)
-/** 지금 일정(신입 · 경력)에 든 면접위원에게 권한을 주고 만료일을 맞춘다. 사용자로 없으면 더한다 */
+/**
+ * 지금 일정(신입 · 경력)에 든 면접위원의 권한 줄을 맞춘다. 사용자로 없으면 더한다(API 명세 8.3. 2026-12-06 권한 표).
+ * u.grant 의 newGradLast · experiencedLast 가 받은 곳별 줄이다(만료일 = 마지막 면접일 + 3일). 줄이 있으면 다시 계산하고,
+ * 없으면 아직 끝나지 않은 일정으로만 만든다. 일정에서 빠진 곳의 줄은 그대로 둔다(끝난 줄은 grantView 가 빼고 본다)
+ */
 function syncGrants() {
   const found = new Map() // 사번 → { name, department, NEW_GRAD: 마지막 날, EXPERIENCED: 마지막 날 }
   const put = (no, name, department, track, date) => {
@@ -118,11 +121,11 @@ function syncGrants() {
       u = { id: nextId(), employeeNo: no, name: g.name, department: g.department, role: 'INTERVIEWER', jobCodes: [], roleAt: new Date().toISOString(), roleBy: '면접 일정' }
       db.users.push(u)
     }
-    const last = [g.NEW_GRAD, g.EXPERIENCED].filter(Boolean).sort().pop()
-    u.grant = { newGradLast: g.NEW_GRAD || null, experiencedLast: g.EXPERIENCED || null, lastDate: last, expiresOn: ymdAdd(last, GRANT_DAYS) }
+    const prev = u.grant || {}
+    const pick = (had, date) => (date && (had || ymdAdd(date, GRANT_DAYS) >= todayYmd()) ? date : had || null)
+    u.grant = { newGradLast: pick(prev.newGradLast, g.NEW_GRAD), experiencedLast: pick(prev.experiencedLast, g.EXPERIENCED) }
   })
 }
-/** 면접위원의 권한(관리자는 null). state: ACTIVE | SOON(만료일까지 3일 안) | REVOKED(만료일이 지남) | NONE(맡은 면접 없음) */
 // ---- 부서로 받은 관리자 권한(API 명세 8장. 2026-12-06) ----
 // u.role 은 개인으로 받은 역할이다. 실제 역할은 roleOf: 개인이나 부서로 관리자 권한이 있으면 관리자
 const deptByName = (name) => db.adminDepts.find((d) => d.name === name)
@@ -133,13 +136,22 @@ const deptMembers = (name) => db.users.filter((u) => u.department === name).leng
 const adminCount = (skip = {}) => db.users.filter((u) => (u.role === 'ADMIN' && u.id !== skip.id) || db.adminDepts.some((d) => d.name === u.department && d.code !== skip.code)).length
 const deptView = (d) => ({ kind: 'DEPARTMENT', id: `D:${d.code}`, code: d.code, name: d.name, department: d.name, role: 'ADMIN', memberCount: deptMembers(d.name), roleAt: d.at, roleBy: d.by, me: me().department === d.name })
 
+/**
+ * 면접위원의 권한(관리자는 null). 끝난 줄(만료일이 지난 곳)은 빼고 본다(서버는 끝난 줄을 지운다. 회수됨은 없앴다).
+ * state: ACTIVE | SOON(만료일까지 3일 안) | NONE(쓸 수 있는 줄이 없다)
+ */
 function grantView(u) {
   if (roleOf(u) !== 'INTERVIEWER') return null
-  const g = u.grant
-  if (!g) return { state: 'NONE', sources: [] }
-  const left = ymdDiff(todayYmd(), g.expiresOn)
-  const sources = [g.newGradLast && 'NEW_GRAD_SCHEDULE', g.experiencedLast && 'EXPERIENCED_SCHEDULE'].filter(Boolean)
-  return { ...g, sources, daysLeft: left, state: left < 0 ? 'REVOKED' : left <= GRANT_DAYS ? 'SOON' : 'ACTIVE' }
+  const g = u.grant || {}
+  const live = (last) => (last && ymdAdd(last, GRANT_DAYS) >= todayYmd() ? last : null)
+  const newGradLast = live(g.newGradLast)
+  const experiencedLast = live(g.experiencedLast)
+  const lastDate = [newGradLast, experiencedLast].filter(Boolean).sort().pop()
+  if (!lastDate) return { sources: [], state: 'NONE' }
+  const expiresOn = ymdAdd(lastDate, GRANT_DAYS)
+  const left = ymdDiff(todayYmd(), expiresOn)
+  const sources = [newGradLast && 'NEW_GRAD_SCHEDULE', experiencedLast && 'EXPERIENCED_SCHEDULE'].filter(Boolean)
+  return { newGradLast, experiencedLast, lastDate, expiresOn, sources, daysLeft: left, state: left <= GRANT_DAYS ? 'SOON' : 'ACTIVE' }
 }
 
 // ---- 코드 관리(API 명세 16장) ----
@@ -1872,14 +1884,12 @@ const routes = [
     const user = db.users.find((u) => u.employeeNo === String(body.employeeNo || '').trim().toUpperCase())
     if (!user) throw new ApiError(401, 'UNAUTHORIZED', '등록되지 않은 사번입니다.')
     if (roleOf(user) === 'INTERVIEWER') {
-      // 권한이 이미 회수된 사람은 견본을 채우기 전에 막는다(막힌 로그인이 데이터를 바꾸지 않게)
-      const g0 = grantView(user)
-      if (g0.state === 'REVOKED') throw new ApiError(403, 'GRANT_EXPIRED', `면접위원 권한이 ${ymdDot(g0.expiresOn)}에 끝났습니다. 관리자에게 문의해 주세요.`)
+      // 권한 줄이 모두 끝난 사람은 견본을 채우기 전에 막는다(막힌 로그인이 데이터를 바꾸지 않게)
+      if (user.grant && grantView(user).state === 'NONE') throw new ApiError(403, 'GRANT_NONE', '맡은 면접이 없어 면접위원 권한이 없습니다. 면접 일정에 들어가면 권한이 생깁니다.')
       // 목업: 면접위원이 처음 로그인하면 견본 일정을 채운다(seedForInterviewer). 그 일정으로 권한을 계산한다
       seedForInterviewer()
       syncGrants()
       const g = grantView(user)
-      if (g.state === 'REVOKED') throw new ApiError(403, 'GRANT_EXPIRED', `면접위원 권한이 ${ymdDot(g.expiresOn)}에 끝났습니다. 관리자에게 문의해 주세요.`)
       if (g.state === 'NONE') throw new ApiError(403, 'GRANT_NONE', '맡은 면접이 없어 면접위원 권한이 없습니다. 면접 일정에 들어가면 권한이 생깁니다.')
     }
     db.me = user

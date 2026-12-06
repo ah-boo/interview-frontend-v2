@@ -7,7 +7,7 @@
 //   - "면접관" → "면접위원"(2026-11-25 결정).
 //   - "앞으로 맡은 면접" 열을 뺐다. 대신 "권한 기간"(면접 일정에서 계산한 만료일과 마지막 면접일)을 보여 주고, 맡은 면접이 남은 면접위원을 관리자로 바꾸려 하면 경고한다.
 //   - 역할 설명 글을 새 목업의 메뉴에 맞췄다(평가를 뺐다).
-// [디자인 시안 2026-11-29] 위쪽 큰 숫자 넷을 작은 한 줄로 낮추고 이름 옆의 머리글자 네모를 뺐다(목록이 주인공). 회수된 사람은 이름을 흐리게, 창 안의 경고와 찾은 사람은 색 면 대신 왼쪽 세로선이다. 동작과 데이터는 그대로다.
+// [디자인 시안 2026-11-29] 위쪽 큰 숫자 넷을 작은 한 줄로 낮추고 이름 옆의 머리글자 네모를 뺐다(목록이 주인공). 회수된 사람은 이름을 흐리게, 창 안의 경고와 찾은 사람은 색 면 대신 왼쪽 세로선이다. 동작과 데이터는 그대로다. (2026-12-06 회수됨을 없애 흐리게 하기도 뺐다)
 // 2026-11-29 사용자 지시: 목록을 읽지 못했으면 "등록된 사용자가 없습니다" 대신 읽지 못했다는 것과 "다시 읽기"를 보여 준다(위쪽 숫자도 0명으로 적지 않는다).
 // API는 명세에 없는 제안이다(api/index.js 의 adminApi).
 // 2026-12-06(API 명세 8장. 목업과 같다): "관리자 추가"에서 사람 / 부서를 고른다. 부서는 목록 맨 앞에 한 줄(부서 이름 + "부서")로 보이고, 누르면 "빼기".
@@ -38,8 +38,8 @@ const SIZE = 20
 const page = ref(0)
 watch([q, role], () => (page.value = 0))
 
-// 회수됨: 권한이 끝난 면접위원. 면접위원 탭에는 권한이 있는 사람(사용 중 · 곧 만료 · 맡은 면접 없음)만 보인다
-const ROLE_TABS = [{ value: '', label: '전체' }, { value: 'INTERVIEWER', label: labelOf(ROLE, 'INTERVIEWER') }, { value: 'ADMIN', label: labelOf(ROLE, 'ADMIN') }, { value: 'REVOKED', label: labelOf(GRANT_STATE, 'REVOKED') }]
+// 회수됨 탭은 없앴다(2026-12-06 권한 표: 기한이 지난 권한 줄은 지우므로 그 사람은 맡은 면접 없음으로 보인다)
+const ROLE_TABS = [{ value: '', label: '전체' }, { value: 'INTERVIEWER', label: labelOf(ROLE, 'INTERVIEWER') }, { value: 'ADMIN', label: labelOf(ROLE, 'ADMIN') }]
 // 역할 카드: 그 역할이 무엇을 쓰는지 한 줄로 적는다
 const ROLE_OPTS = [
   { key: 'INTERVIEWER', desc: '맡은 면접의 지원자와 질문을 보고 면접을 진행합니다.' },
@@ -73,14 +73,11 @@ const countState = (...s) => users.value.filter((u) => s.includes(stateOf(u))).l
 const stats = computed(() => [
   { label: '권한이 있는 면접위원', value: countState('ACTIVE', 'SOON'), unit: '명' },
   { label: '3일 안에 만료', value: countState('SOON'), unit: '명', tone: countState('SOON') ? 'text-warn' : '' },
-  { label: '회수됨', value: countState('REVOKED'), unit: '명' },
   { label: '관리자', value: users.value.filter((u) => !isDept(u) && u.role === 'ADMIN').length, unit: '명' },
   ...(deptCount.value ? [{ label: '관리자 부서', value: deptCount.value, unit: '곳' }] : []),
 ])
 const inTab = (u) => {
   if (!role.value) return true
-  if (role.value === 'REVOKED') return stateOf(u) === 'REVOKED'
-  if (role.value === 'INTERVIEWER') return u.role === 'INTERVIEWER' && stateOf(u) !== 'REVOKED'
   return u.role === role.value
 }
 const items = computed(() => {
@@ -97,7 +94,6 @@ const sourceText = (g) => (g?.sources || []).map((s) => labelOf(GRANT_SOURCE, s)
 // 권한 기간 칸의 한 줄
 const grantLine = (g) => {
   if (g.state === 'NONE') return '면접 일정에 들어가면 권한이 생깁니다'
-  if (g.state === 'REVOKED') return `${day(g.expiresOn)}에 회수 · 마지막 면접 ${day(g.lastDate)}`
   return `${day(g.expiresOn)}까지 · 마지막 면접 ${day(g.lastDate)}`
 }
 
@@ -251,14 +247,14 @@ async function create() {
               <td class="td whitespace-nowrap text-[0.88rem] text-faint" :title="`${date(u.roleAt)} · ${u.roleBy}`">기한 없음</td>
             </template>
             <template v-else>
-            <td class="td pl-4" :class="stateOf(u) === 'REVOKED' ? 'opacity-60' : ''">
+            <td class="td pl-4">
               <span class="block whitespace-nowrap font-semibold">{{ u.name }}<span v-if="u.me" class="ml-1.5 rounded border border-line px-1 text-[0.76rem] font-semibold text-faint">나</span></span>
               <span class="block whitespace-nowrap text-[0.84rem] tabular-nums text-faint">{{ u.employeeNo }}<template v-if="byDept(u)"> · 부서로 받은 관리자</template><template v-else-if="sourceText(u.grant)"> · {{ sourceText(u.grant) }}</template></span>
             </td>
             <td class="td whitespace-nowrap text-sub">{{ u.department }}</td>
             <td class="td whitespace-nowrap"><StatusBadge :map="ROLE" :value="u.role" /></td>
             <td class="td whitespace-nowrap text-[0.88rem] tabular-nums">
-              <span v-if="u.grant" class="flex items-center gap-2"><StatusBadge :map="GRANT_STATE" :value="u.grant.state" /><span :class="u.grant.state === 'REVOKED' || u.grant.state === 'NONE' ? 'text-faint' : 'text-sub'">{{ grantLine(u.grant) }}</span></span>
+              <span v-if="u.grant" class="flex items-center gap-2"><StatusBadge :map="GRANT_STATE" :value="u.grant.state" /><span :class="u.grant.state === 'NONE' ? 'text-faint' : 'text-sub'">{{ grantLine(u.grant) }}</span></span>
               <span v-else class="text-faint" :title="`${date(u.roleAt)} · ${u.roleBy}`">기한 없음</span>
             </td>
             </template>

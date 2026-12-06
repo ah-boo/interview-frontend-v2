@@ -170,11 +170,11 @@ export const SYSTEM_STATUS = {
 }
 
 // 면접위원 권한의 상태(명세에 없는 제안 값. 2026-11-27 사용자 결정: 면접 일정에 들어오면 저절로 주고, 마지막 면접일 + 3일이 만료일)
-// ACTIVE: 쓰는 중 / SOON: 만료일까지 3일 안(마지막 면접일이 지났거나 오늘) / REVOKED: 만료일이 지나 거둠 / NONE: 맡은 면접이 없어 받은 적이 없다
+// ACTIVE: 쓰는 중 / SOON: 만료일까지 3일 안(마지막 면접일이 지났거나 오늘) / NONE: 쓸 수 있는 권한이 없다(받은 적이 없거나 기한이 지났다)
+// 회수됨(REVOKED)은 없앴다(2026-12-06 권한 표: 기한이 지난 권한 줄은 지운다)
 export const GRANT_STATE = {
   ACTIVE: { label: '사용 중', tone: 'ok' },
   SOON: { label: '곧 만료', tone: 'warn' },
-  REVOKED: { label: '회수됨', tone: 'idle' },
   NONE: { label: '맡은 면접 없음', tone: 'idle' },
 }
 // 권한을 받은 곳(코드 그룹 GRANT_SOURCE. API 명세 8장)
