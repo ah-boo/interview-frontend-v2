@@ -12,14 +12,15 @@ export function useNewGradTypes() {
   onMounted(async () => {
     try {
       const { items } = await codeApi.codes('APPLICANT_TYPE')
-      codes.value = items.filter((c) => c.extras?.[0] === 'NEW_GRAD').map((c) => ({ code: c.code, name: c.name || c.code }))
+      codes.value = items.filter((c) => c.extras?.[0] === 'NEW_GRAD').map((c) => ({ code: c.code, name: c.name || c.code, enabled: c.enabled !== false }))
     } catch {
       codes.value = null // 유형 이름을 못 읽어도 화면은 처음 값으로 그린다
     }
   })
-  /** 신입 유형, 코드 그룹의 순서대로 */
-  const types = computed(() => (codes.value?.length ? codes.value : FIRST))
-  /** 유형 코드 → 화면 이름. 코드 그룹에 없으면 처음 값의 이름, 그것도 없으면 코드 그대로 */
-  const typeName = (code) => types.value.find((t) => t.code === code)?.name || labelOf(APPLICANT_TYPE, code)
+  const all = computed(() => (codes.value?.length ? codes.value : FIRST))
+  /** 고르는 칸 · 탭에 쓰는 신입 유형, 코드 그룹의 순서대로. 사용을 끈 유형은 뺀다(API 명세 16장) */
+  const types = computed(() => all.value.filter((t) => t.enabled !== false))
+  /** 유형 코드 → 화면 이름(사용을 끈 유형도 이미 저장된 줄에서는 이름이 보인다). 코드 그룹에 없으면 처음 값의 이름, 그것도 없으면 코드 그대로 */
+  const typeName = (code) => all.value.find((t) => t.code === code)?.name || labelOf(APPLICANT_TYPE, code)
   return { types, typeName }
 }

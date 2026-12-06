@@ -745,6 +745,8 @@ function myExpInterviewView(r) {
   const mine = r.interviewers.findIndex((v) => v.employee_no === me().employeeNo)
   return {
     ...row, agent: body.agent,
+    // 날짜 규칙으로 지금 면접을 시작할 수 있는가(면접일에만. POST /rooms/:id/start 의 INTERVIEW_NOT_TODAY 와 같은 규칙)
+    startableToday: r.interview_date === todayYmd(),
     brief: expBrief(r.applicant_id),
     // 지금 질문에 쓰인 페르소나(다시 만들 때 고른 것, 아니면 에이전트의 기본 페르소나). 면접 방의 제목 줄에 보인다
     myPersona: persona ? { id: persona.id, name: persona.name, tone: persona.tone } : null,

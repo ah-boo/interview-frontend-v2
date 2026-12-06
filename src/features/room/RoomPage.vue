@@ -54,7 +54,9 @@ const talkOpen = ref(false)
 // 면접 AI를 쓰지 않는 면접인가(녹음, 받아 적기, 실시간 꼬리 질문 추천, 면접 뒤 AI 리포트가 없다)
 const locked = computed(() => !(it.value?.agent?.enabled && it.value?.agent?.liveEnabled))
 // 면접은 면접일에만 시작할 수 있다(날짜만 본다). 방에 들어오는 것은 언제나 된다
-const today = computed(() => isToday(it.value?.scheduledAt))
+// 날짜 규칙으로 지금 시작할 수 있는가: 서버가 알려 준다(startableToday. API 명세 12장). 서버의 설정과 화면이 어긋나지 않게 날짜를 따로 계산하지 않는다.
+// 값을 주지 않는 서버(앞 판)에서만 면접일인지로 본다
+const today = computed(() => it.value?.startableToday ?? isToday(it.value?.scheduledAt))
 // Agent 의 audio.retention 을 KEEP 으로 바꾸면 이 값도 true 로 맞춘다(안내 문구가 달라진다)
 const keepsAudio = import.meta.env.VITE_AUDIO_KEEP === 'true'
 const canPip = typeof window !== 'undefined' && 'documentPictureInPicture' in window

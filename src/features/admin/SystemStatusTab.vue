@@ -44,16 +44,20 @@ usePolling(load, { interval: 10000 })
 // ---- 저녁 자동 생성: 이 칸을 읽지 못해도 나머지 화면은 그대로 보여 준다 ----
 const night = ref(null)
 const plans = ref([]) // 예약해 둔 "모두 다시 만들기": 마감하지 않은 시즌마다 하나까지 [{ seasonId, seasonName, startAt, requestedBy }]
-// 예약은 시즌마다 있다. 이 화면은 시즌 화면이 아니므로 시즌 목록에서 마감하지 않은 시즌을 읽어 시즌마다 묻는다. 읽지 못한 시즌은 뺀다
+const plansFailed = ref(false) // 시즌 목록이나 어느 시즌의 예약을 읽지 못했다("예약 없음"과 가른다)
+// 예약은 시즌마다 있다. 이 화면은 시즌 화면이 아니므로 시즌 목록에서 마감하지 않은 시즌을 읽어 시즌마다 묻는다.
+// 읽지 못한 시즌은 빼고, 하나라도 읽지 못했으면 그렇다고 알린다
 async function loadPlans() {
-  const seasons = ((await seasonApi.list()).items || []).filter((s) => s.status !== 'CLOSED')
-  const found = await Promise.all(seasons.map((s) => newGradApi.regeneratePlanOf(s.id).then((p) => (p?.startAt ? { seasonId: s.id, seasonName: s.name, ...p } : null), () => null)))
+  let failed = false
+  const seasons = await seasonApi.list().then((r) => (r.items || []).filter((s) => s.status !== 'CLOSED'), () => ((failed = true), []))
+  const found = await Promise.all(seasons.map((s) => newGradApi.regeneratePlanOf(s.id).then((p) => (p?.startAt ? { seasonId: s.id, seasonName: s.name, ...p } : null), () => ((failed = true), null))))
+  plansFailed.value = failed
   return found.filter(Boolean).sort((a, b) => String(a.startAt).localeCompare(String(b.startAt)))
 }
 const nightFailed = ref(false)
 async function loadNight() {
   try {
-    const [n, p] = await Promise.all([systemApi.nightBatch(), loadPlans().catch(() => [])])
+    const [n, p] = await Promise.all([systemApi.nightBatch(), loadPlans()])
     night.value = n
     plans.value = p
     nightFailed.value = false
@@ -199,6 +203,10 @@ const md = (iso) => {
                 <span v-if="night.window.failed" class="ml-1.5 font-semibold text-bad">실패 {{ night.window.failed }}건</span>
                 <span v-if="night.window.running" class="ml-1.5 text-sub">만드는 중 {{ night.window.running }}건</span>
               </dd>
+            </div>
+            <div v-if="plansFailed" class="flex items-baseline justify-between gap-3 py-2" role="status">
+              <dt class="text-[0.9rem] text-sub">예약한 다시 만들기</dt>
+              <dd class="text-[0.88rem] text-sub">일부를 읽지 못했습니다. 잠시 뒤에 다시 읽습니다.</dd>
             </div>
             <div v-for="p in plans" :key="p.seasonId" class="flex items-baseline justify-between gap-3 py-2">
               <dt class="min-w-0 truncate text-[0.9rem] text-sub" :title="p.seasonName">예약한 다시 만들기<span class="ml-1.5 text-faint">{{ p.seasonName }}</span></dt>
