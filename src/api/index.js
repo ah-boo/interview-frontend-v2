@@ -174,7 +174,8 @@ export const adminApi = {
   users: () => http.get('/admin/users'),
   lookupUser: (employeeNo) => http.get('/admin/users/lookup', { employeeNo }), // 인사 정보에서 사번으로 찾기
   addUser: (body) => http.post('/admin/users', body), // { employeeNo, role } 또는 { departmentCode, role }(부서에 관리자 권한 주기. API 명세 8장. 2026-12-06)
-  setRole: (id, role) => http.patch(`/admin/users/${id}`, { role }),
+  // 역할 바꾸기 = 개인 관리자 권한 주기 · 빼기. 사람은 사번으로 가리킨다(2026-12-06). 응답의 listed: 바꾼 뒤에도 목록에 나오는가
+  setRole: (employeeNo, role) => http.patch(`/admin/users/${encodeURIComponent(employeeNo)}`, { role }),
   departments: (q) => http.get('/admin/departments', { q }), // 관리자 추가 > 부서 찾기 { items[{ code, name, memberCount, admin }] }
   removeDepartment: (code) => http.del(`/admin/departments/${code}`), // 관리자 부서 빼기(그 부서의 관리자 권한을 뺀다)
 }

@@ -23,7 +23,7 @@ const db = {
   users: [
     ...D.users.map((u) => ({ ...u, roleAt: '2026-11-02T09:00:00', roleBy: '김서연' })),
     // 지난 채용의 면접위원(견본). 마지막 면접일이 12일 전이라 권한 줄이 끝났다. 로그인하면 GRANT_NONE 으로 막힌다
-    { id: 8009, employeeNo: 'E1009', name: '배성훈', department: '공정개발팀', role: 'INTERVIEWER', jobCodes: [], roleAt: '2026-11-02T09:00:00', roleBy: '면접 일정', grant: { newGradLast: ymdAdd(todayYmd(), -12), experiencedLast: null } },
+    { id: 8009, employeeNo: 'E1009', name: '배성훈', department: '공정개발팀', role: 'INTERVIEWER', grant: { newGradLast: ymdAdd(todayYmd(), -12), experiencedLast: null } },
   ],
   personas: clone(D.personas),
   codeGroups: clone(codeGroups), // 코드 관리: 코드 그룹 → codes[코드]
@@ -118,12 +118,13 @@ function syncGrants() {
   found.forEach((g, no) => {
     let u = db.users.find((x) => x.employeeNo === no)
     if (!u) {
-      u = { id: nextId(), employeeNo: no, name: g.name, department: g.department, role: 'INTERVIEWER', jobCodes: [], roleAt: new Date().toISOString(), roleBy: '면접 일정' }
+      u = { id: nextId(), employeeNo: no, name: g.name, department: g.department, role: 'INTERVIEWER' }
       db.users.push(u)
     }
     const prev = u.grant || {}
     const pick = (had, date) => (date && (had || ymdAdd(date, GRANT_DAYS) >= todayYmd()) ? date : had || null)
     u.grant = { newGradLast: pick(prev.newGradLast, g.NEW_GRAD), experiencedLast: pick(prev.experiencedLast, g.EXPERIENCED) }
+    if (!liveGrant({ grant: prev }) && liveGrant(u)) u.grantAt = new Date().toISOString() // 면접위원 줄을 넣은 때(roleAt)
   })
 }
 // ---- 부서로 받은 관리자 권한(API 명세 8장. 2026-12-06) ----
@@ -132,26 +133,37 @@ const deptByName = (name) => db.adminDepts.find((d) => d.name === name)
 const roleOf = (u) => (u.role === 'ADMIN' || deptByName(u.department) ? 'ADMIN' : u.role)
 const adminVia = (u) => (u.role === 'ADMIN' ? 'PERSON' : deptByName(u.department) ? 'DEPARTMENT' : null)
 const deptMembers = (name) => db.users.filter((u) => u.department === name).length
-/** 관리자 수(부서로 받은 사람도 센다). skip.id: 그 사람의 개인 권한을 뺀다면, skip.code: 그 부서 줄을 뺀다면 */
-const adminCount = (skip = {}) => db.users.filter((u) => (u.role === 'ADMIN' && u.id !== skip.id) || db.adminDepts.some((d) => d.name === u.department && d.code !== skip.code)).length
-const deptView = (d) => ({ kind: 'DEPARTMENT', id: `D:${d.code}`, code: d.code, name: d.name, department: d.name, role: 'ADMIN', memberCount: deptMembers(d.name), roleAt: d.at, roleBy: d.by, me: me().department === d.name })
+/** 관리자 수(부서로 받은 사람도 센다). skip.employeeNo: 그 사람의 개인 권한을 뺀다면, skip.code: 그 부서 줄을 뺀다면 */
+const adminCount = (skip = {}) => db.users.filter((u) => (u.role === 'ADMIN' && u.employeeNo !== skip.employeeNo) || db.adminDepts.some((d) => d.name === u.department && d.code !== skip.code)).length
+const deptView = (d) => ({ kind: 'DEPARTMENT', code: d.code, name: d.name, department: d.name, role: 'ADMIN', memberCount: deptMembers(d.name), roleAt: d.at, roleBy: d.by, me: me().department === d.name })
 
 /**
- * 면접위원의 권한(관리자는 null). 끝난 줄(만료일이 지난 곳)은 빼고 본다(서버는 끝난 줄을 지운다. 회수됨은 없앴다).
- * state: ACTIVE | SOON(만료일까지 3일 안) | NONE(쓸 수 있는 줄이 없다)
+ * 쓸 수 있는 면접위원 권한(역할과 상관없이). 끝난 줄(만료일이 지난 곳)은 빼고 본다(서버는 끝난 줄을 지운다). 줄이 없으면 null.
+ * 받은 곳마다 만료일이 따로다(newGradExpiresOn · experiencedExpiresOn. API 명세 8.2. 2026-12-06). state: ACTIVE | SOON(만료일까지 3일 안)
  */
-function grantView(u) {
-  if (roleOf(u) !== 'INTERVIEWER') return null
+function liveGrant(u) {
   const g = u.grant || {}
   const live = (last) => (last && ymdAdd(last, GRANT_DAYS) >= todayYmd() ? last : null)
   const newGradLast = live(g.newGradLast)
   const experiencedLast = live(g.experiencedLast)
   const lastDate = [newGradLast, experiencedLast].filter(Boolean).sort().pop()
-  if (!lastDate) return { sources: [], state: 'NONE' }
+  if (!lastDate) return null
   const expiresOn = ymdAdd(lastDate, GRANT_DAYS)
   const left = ymdDiff(todayYmd(), expiresOn)
   const sources = [newGradLast && 'NEW_GRAD_SCHEDULE', experiencedLast && 'EXPERIENCED_SCHEDULE'].filter(Boolean)
-  return { newGradLast, experiencedLast, lastDate, expiresOn, sources, daysLeft: left, state: left <= GRANT_DAYS ? 'SOON' : 'ACTIVE' }
+  const exp = (last) => (last ? ymdAdd(last, GRANT_DAYS) : null)
+  return { newGradLast, experiencedLast, newGradExpiresOn: exp(newGradLast), experiencedExpiresOn: exp(experiencedLast), lastDate, expiresOn, sources, daysLeft: left, state: left <= GRANT_DAYS ? 'SOON' : 'ACTIVE' }
+}
+/** 응답의 grant: 관리자는 null, 줄이 없는 면접위원은 NONE(목록에는 나오지 않는다) */
+const grantView = (u) => (roleOf(u) !== 'INTERVIEWER' ? null : liveGrant(u) || { sources: [], state: 'NONE' })
+/** 사용자 목록에 사람으로 나오는가: 개인 관리자 줄이나 쓸 수 있는 면접위원 줄이 있다(API 명세 8.3. 2026-12-06) */
+const userListed = (u) => u.role === 'ADMIN' || !!liveGrant(u)
+
+/** 관리자 추가 전: 이미 목록에 있는 사람이면 409(관리자 · 면접위원으로 나눠 말한다. API 명세 8.3) */
+function notListedYet(no) {
+  const u = db.users.find((x) => x.employeeNo === no)
+  if (!u || !userListed(u)) return
+  throw new ApiError(409, 'USER_EXISTS', u.role === 'ADMIN' ? '이미 관리자입니다.' : '이미 목록에 있는 면접위원입니다. 목록에서 눌러 관리자로 바꿔 주세요.')
 }
 
 // ---- 코드 관리(API 명세 16장) ----
@@ -254,7 +266,14 @@ function maxLen(v, n, subject) {
   if (String(v ?? '').trim().length > n) throw new ApiError(400, 'TEXT_TOO_LONG', `${subject} ${n.toLocaleString()}자까지 적을 수 있습니다.`)
 }
 /** 사용자 목록의 한 줄. me: 지금 로그인한 본인인가 */
-const userView = (u) => ({ kind: 'USER', id: u.id, employeeNo: u.employeeNo, name: u.name, department: u.department, role: roleOf(u), adminVia: adminVia(u), roleAt: u.roleAt, roleBy: u.roleBy, grant: grantView(u), me: u.id === me().id })
+// 사람은 사번으로 가리킨다(2026-12-06. 숫자 id · jobCodes 를 뺐다). roleAt · roleBy: 지금 역할을 준 권한 줄의 등록일 · 등록한 사람(서버가 넣은 면접위원 줄이면 null)
+function roleBasis(u) {
+  if (u.role === 'ADMIN') return { roleAt: u.roleAt || null, roleBy: u.roleBy || null }
+  const d = deptByName(u.department)
+  if (d) return { roleAt: d.at, roleBy: d.by }
+  return { roleAt: u.grantAt || null, roleBy: null }
+}
+const userView = (u) => ({ kind: 'USER', employeeNo: u.employeeNo, name: u.name, department: u.department, role: roleOf(u), adminVia: adminVia(u), hasGrant: !!liveGrant(u), ...roleBasis(u), grant: grantView(u), me: u.employeeNo === me().employeeNo })
 // ---- 신입 ----
 /** 올린 파일(목업은 내용을 읽지 않는다)에서 이름만 꺼내고 엑셀인지 본다 */
 function excelName(form) {
@@ -1893,13 +1912,14 @@ const routes = [
       if (g.state === 'NONE') throw new ApiError(403, 'GRANT_NONE', '맡은 면접이 없어 면접위원 권한이 없습니다. 면접 일정에 들어가면 권한이 생깁니다.')
     }
     db.me = user
-    return { accessToken: `mock.${user.id}`, refreshToken: `mock-r.${user.id}`, expiresIn: 1800, user: { ...user, role: roleOf(user), adminVia: adminVia(user), grant: grantView(user) } }
+    const { me: _self, ...view } = userView(user) // 로그인 응답의 user 는 User 에서 me 를 뺀 것(API 명세 2.1)
+    return { accessToken: `mock.${user.id}`, refreshToken: `mock-r.${user.id}`, expiresIn: 1800, user: view }
   }],
   ['POST', '/auth/logout', () => {
     db.me = null
     return null
   }],
-  ['GET', '/me', () => me()],
+  ['GET', '/me', () => { const { me: _self, ...view } = userView(me()); return view }], // User 에서 me 를 뺀 것(API 명세 2.1)
 
   // ---- 에이전트(API 명세 7장). 모두 관리자만 ----
   ['GET', '/agents', () => {
@@ -2921,10 +2941,10 @@ const routes = [
   ['GET', '/admin/users', () => {
     adminOnly()
     syncGrants()
-    // 관리자 부서 먼저(부서 이름 순), 그다음 관리자, 면접위원은 이름 순
+    // 관리자 부서 먼저(부서 이름 순), 그다음 관리자, 면접위원은 이름 순. 사람은 권한 줄(개인 관리자 · 면접위원)이 있는 사람만
     const order = (u) => (roleOf(u) === 'ADMIN' ? 0 : 1)
     const depts = [...db.adminDepts].sort((a, b) => a.name.localeCompare(b.name, 'ko')).map(deptView)
-    return { items: [...depts, ...[...db.users].sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name, 'ko')).map(userView)] }
+    return { items: [...depts, ...db.users.filter(userListed).sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name, 'ko')).map(userView)] }
   }],
   // 관리자 추가 > 부서 찾기: 부서 이름 · 코드로(8개까지. API 명세 8장)
   ['GET', '/admin/departments', (_, { params }) => {
@@ -2946,7 +2966,7 @@ const routes = [
   ['GET', '/admin/users/lookup', (_, { params }) => {
     adminOnly()
     const no = String(params?.employeeNo || '').trim().toUpperCase()
-    if (db.users.some((u) => u.employeeNo === no)) throw new ApiError(409, 'USER_EXISTS', '이미 등록된 사용자입니다.')
+    notListedYet(no)
     const p = D.hrDirectory.find((x) => x.employeeNo === no)
     if (!p) throw new ApiError(404, 'HR_NOT_FOUND', '인사 정보에서 찾을 수 없는 사번입니다.')
     return p
@@ -2964,29 +2984,35 @@ const routes = [
       return deptView(row)
     }
     const no = String(body.employeeNo || '').trim().toUpperCase()
-    if (db.users.some((u) => u.employeeNo === no)) throw new ApiError(409, 'USER_EXISTS', '이미 등록된 사용자입니다.')
-    const p = D.hrDirectory.find((x) => x.employeeNo === no)
+    notListedYet(no)
+    const p = D.hrDirectory.find((x) => x.employeeNo === no) || db.users.find((x) => x.employeeNo === no)
     if (!p) throw new ApiError(404, 'HR_NOT_FOUND', '인사 정보에서 찾을 수 없는 사번입니다.')
     if (body.role !== 'ADMIN') throw new ApiError(400, 'ROLE_INVALID', '면접위원은 면접 일정이 들어오면 저절로 추가됩니다. 여기서는 관리자만 추가합니다.')
     if (deptByName(p.department)) throw new ApiError(409, 'ALREADY_ADMIN', `부서(${p.department})로 이미 관리자 권한이 있습니다.`)
-    const u = { id: nextId(), ...p, role: body.role, jobCodes: [], roleAt: new Date().toISOString(), roleBy: me().name }
-    db.users.push(u)
+    // 관리자 추가 = 개인 관리자 줄을 넣는다. 사용자로 이미 있던 사람(권한 줄이 끝나 목록에서 빠진 사람)은 그 줄에 붙인다
+    const at = { role: 'ADMIN', roleAt: new Date().toISOString(), roleBy: me().name }
+    let u = db.users.find((x) => x.employeeNo === p.employeeNo)
+    if (u) Object.assign(u, at)
+    else db.users.push((u = { id: nextId(), employeeNo: p.employeeNo, name: p.name, department: p.department, ...at }))
     return userView(u)
   }],
-  ['PATCH', '/admin/users/:id', ([id], { body }) => {
+  // 역할 바꾸기 = 개인 관리자 줄 주기 · 빼기. 경로는 사번(2026-12-06). 응답에 listed(바꾼 뒤에도 목록에 나오는가)
+  ['PATCH', '/admin/users/:employeeNo', ([employeeNo], { body }) => {
     adminOnly()
-    const u = db.users.find((x) => x.id === Number(id))
+    const no = decodeURIComponent(employeeNo).trim().toUpperCase()
+    const u = db.users.find((x) => x.employeeNo === no && userListed(x))
     if (!u) throw new ApiError(404, 'USER_NOT_FOUND', '사용자를 찾을 수 없습니다.')
     if (!['ADMIN', 'INTERVIEWER'].includes(body.role)) throw new ApiError(400, 'ROLE_INVALID', '역할을 골라 주세요.')
-    if (u.id === me().id) throw new ApiError(409, 'SELF_ROLE', '내 역할은 스스로 바꿀 수 없습니다. 다른 관리자에게 요청해 주세요.')
+    if (u.employeeNo === me().employeeNo) throw new ApiError(409, 'SELF_ROLE', '내 역할은 스스로 바꿀 수 없습니다. 다른 관리자에게 요청해 주세요.')
     // 부서로 받은 관리자 권한은 여기서 바꾸지 않는다
     if (adminVia(u) === 'DEPARTMENT') {
       if (body.role === 'ADMIN') throw new ApiError(409, 'ALREADY_ADMIN', `부서(${u.department})로 이미 관리자 권한이 있습니다.`)
       throw new ApiError(409, 'DEPT_ADMIN', `부서(${u.department})로 받은 관리자 권한입니다. 목록에서 그 부서 줄을 빼 주세요.`)
     }
-    if (u.role === 'ADMIN' && body.role !== 'ADMIN' && !adminCount({ id: u.id })) throw new ApiError(409, 'LAST_ADMIN', '관리자가 한 명은 있어야 합니다.')
-    Object.assign(u, { role: body.role, roleAt: new Date().toISOString(), roleBy: me().name })
-    return userView(u)
+    if (u.role === 'ADMIN' && body.role !== 'ADMIN' && !adminCount({ employeeNo: u.employeeNo })) throw new ApiError(409, 'LAST_ADMIN', '관리자가 한 명은 있어야 합니다.')
+    if (body.role === 'ADMIN' && u.role !== 'ADMIN') Object.assign(u, { role: 'ADMIN', roleAt: new Date().toISOString(), roleBy: me().name })
+    if (body.role === 'INTERVIEWER') Object.assign(u, { role: 'INTERVIEWER', roleAt: null, roleBy: null })
+    return { ...userView(u), listed: userListed(u) }
   }],
 
   // ---- 시스템 관리 > AI 모델(보기 전용. API 명세 13장, 제안) ----

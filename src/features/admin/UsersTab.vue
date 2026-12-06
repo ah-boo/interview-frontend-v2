@@ -10,6 +10,8 @@
 // [디자인 시안 2026-11-29] 위쪽 큰 숫자 넷을 작은 한 줄로 낮추고 이름 옆의 머리글자 네모를 뺐다(목록이 주인공). 회수된 사람은 이름을 흐리게, 창 안의 경고와 찾은 사람은 색 면 대신 왼쪽 세로선이다. 동작과 데이터는 그대로다. (2026-12-06 회수됨을 없애 흐리게 하기도 뺐다)
 // 2026-11-29 사용자 지시: 목록을 읽지 못했으면 "등록된 사용자가 없습니다" 대신 읽지 못했다는 것과 "다시 읽기"를 보여 준다(위쪽 숫자도 0명으로 적지 않는다).
 // API는 명세에 없는 제안이다(api/index.js 의 adminApi).
+// 2026-12-06 권한 표(API 명세 8장. 목업과 같다): 목록의 사람은 권한 줄(개인 관리자 · 면접위원)이 있는 사람이고 사번으로 가리킨다.
+//   역할 바꾸기 = 관리자 권한을 주고 빼는 일: "면접위원"을 고르면 그 사람의 관리자 줄을 지운다. 면접 일정에 들어 있으면 면접위원으로 남고, 아니면 목록에서 빠진다.
 // 2026-12-06(API 명세 8장. 목업과 같다): "관리자 추가"에서 사람 / 부서를 고른다. 부서는 목록 맨 앞에 한 줄(부서 이름 + "부서")로 보이고, 누르면 "빼기".
 //   그 부서에 든 사람은 모두 관리자다(adminVia: DEPARTMENT). 부서로 받은 사람은 개인 화면에서 바꾸지 않는다. 부서는 아직 견본이다(인사 정보 연동 전).
 import { computed, onMounted, ref, watch } from 'vue'
@@ -40,9 +42,9 @@ watch([q, role], () => (page.value = 0))
 
 // 회수됨 탭은 없앴다(2026-12-06 권한 표: 기한이 지난 권한 줄은 지우므로 그 사람은 맡은 면접 없음으로 보인다)
 const ROLE_TABS = [{ value: '', label: '전체' }, { value: 'INTERVIEWER', label: labelOf(ROLE, 'INTERVIEWER') }, { value: 'ADMIN', label: labelOf(ROLE, 'ADMIN') }]
-// 역할 카드: 그 역할이 무엇을 쓰는지 한 줄로 적는다
+// 역할 카드: 고르면 무엇이 되는지 한 줄로 적는다. 면접위원 = 관리자 권한을 뺀다(면접위원 권한은 면접 일정으로만 생긴다)
 const ROLE_OPTS = [
-  { key: 'INTERVIEWER', desc: '맡은 면접의 지원자와 질문을 보고 면접을 진행합니다.' },
+  { key: 'INTERVIEWER', desc: '관리자 권한을 뺍니다. 면접 일정에 들어 있으면 맡은 면접의 지원자와 질문을 보고 면접을 진행합니다.' },
   { key: 'ADMIN', desc: '신입, 경력, 에이전트 관리(질문 준비, 꼬리 질문 추천, 리포트 작성), 페르소나, 시스템 관리를 씁니다.' },
 ]
 
@@ -76,10 +78,7 @@ const stats = computed(() => [
   { label: '관리자', value: users.value.filter((u) => !isDept(u) && u.role === 'ADMIN').length, unit: '명' },
   ...(deptCount.value ? [{ label: '관리자 부서', value: deptCount.value, unit: '곳' }] : []),
 ])
-const inTab = (u) => {
-  if (!role.value) return true
-  return u.role === role.value
-}
+const inTab = (u) => !role.value || u.role === role.value
 const items = computed(() => {
   const k = q.value.trim().toLowerCase()
   return users.value.filter((u) => inTab(u) && (!k || [u.name, u.employeeNo, u.department, u.code].some((x) => (x || '').toLowerCase().includes(k))))
@@ -92,12 +91,15 @@ const day = mdOf
 const hasUpcoming = (u) => u.role === 'INTERVIEWER' && !!u.grant?.lastDate && u.grant.lastDate >= todayYmd()
 const sourceText = (g) => (g?.sources || []).map((s) => labelOf(GRANT_SOURCE, s)).join(' · ')
 // 권한 기간 칸의 한 줄
-const grantLine = (g) => {
-  if (g.state === 'NONE') return '면접 일정에 들어가면 권한이 생깁니다'
-  return `${day(g.expiresOn)}까지 · 마지막 면접 ${day(g.lastDate)}`
-}
+const grantLine = (g) => `${day(g.expiresOn)}까지 · 마지막 면접 ${day(g.lastDate)}`
+// 받은 곳마다의 기한(역할 바꾸기 창. API 명세 8.2 newGradExpiresOn · experiencedExpiresOn)
+const sourceLines = (g) => [
+  g?.newGradExpiresOn && `${labelOf(GRANT_SOURCE, 'NEW_GRAD_SCHEDULE')} ${day(g.newGradExpiresOn)}까지`,
+  g?.experiencedExpiresOn && `${labelOf(GRANT_SOURCE, 'EXPERIENCED_SCHEDULE')} ${day(g.experiencedExpiresOn)}까지`,
+].filter(Boolean).join(' · ')
+const rowKey = (u) => (isDept(u) ? `D:${u.code}` : u.employeeNo)
 
-// ---- 역할 바꾸기. 관리자 부서 줄은 따로 연다 ----
+// ---- 역할 바꾸기(관리자 권한 주기 · 빼기). 관리자 부서 줄은 따로 연다 ----
 const editing = ref(null) // { user, role }
 const editingDept = ref(null) // 관리자 부서 줄
 const saving = ref(false)
@@ -109,9 +111,10 @@ async function saveRole() {
   if (user.me || byDept(user) || next === user.role || saving.value) return
   saving.value = true
   try {
-    await adminApi.setRole(user.id, next)
+    const r = await adminApi.setRole(user.employeeNo, next)
     await load()
-    ui.toast(`${user.name}님의 역할을 ${roleWord(next)} 바꿨습니다.`, 'ok')
+    if (next === 'ADMIN') ui.toast(`${user.name}님을 ${roleWord(next)} 바꿨습니다.`, 'ok')
+    else ui.toast(r.listed ? `${user.name}님의 관리자 권한을 뺐습니다. 면접 일정에 들어 있어 면접위원으로 남습니다.` : `${user.name}님의 관리자 권한을 뺐습니다. 맡은 면접이 없어 목록에서 빠졌습니다.`, 'ok')
     editing.value = null
   } catch (e) {
     ui.fail(e)
@@ -235,7 +238,7 @@ async function create() {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="u in paged" :key="u.id" class="row-line cursor-pointer" tabindex="0" :title="isDept(u) ? '눌러서 부서의 관리자 권한 보기' : '눌러서 역할 바꾸기'" @click="openRow(u)" @keydown.enter="openRow(u)">
+          <tr v-for="u in paged" :key="rowKey(u)" class="row-line cursor-pointer" tabindex="0" :title="isDept(u) ? '눌러서 부서의 관리자 권한 보기' : '눌러서 역할 바꾸기'" @click="openRow(u)" @keydown.enter="openRow(u)">
             <!-- 관리자 부서: 부서 한 줄(부서 이름 + "부서"). 그 부서에 든 사람은 모두 관리자다 -->
             <template v-if="isDept(u)">
               <td class="td pl-4">
@@ -254,7 +257,7 @@ async function create() {
             <td class="td whitespace-nowrap text-sub">{{ u.department }}</td>
             <td class="td whitespace-nowrap"><StatusBadge :map="ROLE" :value="u.role" /></td>
             <td class="td whitespace-nowrap text-[0.88rem] tabular-nums">
-              <span v-if="u.grant" class="flex items-center gap-2"><StatusBadge :map="GRANT_STATE" :value="u.grant.state" /><span :class="u.grant.state === 'NONE' ? 'text-faint' : 'text-sub'">{{ grantLine(u.grant) }}</span></span>
+              <span v-if="u.grant" class="flex items-center gap-2"><StatusBadge :map="GRANT_STATE" :value="u.grant.state" /><span class="text-sub">{{ grantLine(u.grant) }}</span></span>
               <span v-else class="text-faint" :title="`${date(u.roleAt)} · ${u.roleBy}`">기한 없음</span>
             </td>
             </template>
@@ -263,7 +266,7 @@ async function create() {
         </tbody>
       </table>
       <Pager v-if="!failed && items.length" v-model:page="page" :size="SIZE" :total="items.length" unit="명" />
-      <p v-if="!failed && items.length" class="border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">면접위원은 신입 일정 파일이나 경력 채용 시스템의 면접 일정에 들어오면 저절로 추가되고 권한을 받습니다. 권한은 맡은 마지막 면접일 3일 뒤까지이고, 그다음 날 0시에 회수됩니다. 일정이 바뀌면 만료일을 다시 계산합니다. 관리자는 사람이나 부서로 주고, 기한이 없습니다. 사용자를 누르면 역할을 바꿀 수 있습니다.</p>
+      <p v-if="!failed && items.length" class="border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">면접위원은 신입 일정 파일이나 경력 채용 시스템의 면접 일정에 들어오면 저절로 추가되고 권한을 받습니다. 권한은 맡은 마지막 면접일 3일 뒤까지이고, 그다음 날 0시에 회수되어 목록에서 빠집니다. 일정이 바뀌면 만료일을 다시 계산합니다. 관리자는 사람이나 부서로 주고, 기한이 없습니다. 사용자를 누르면 역할을 바꿀 수 있습니다.</p>
       <template v-else-if="!failed && loaded">
         <EmptyState v-if="users.length" title="찾는 사용자가 없습니다" hint="검색어나 역할을 바꿔 보세요.">
           <template #icon><Users :size="22" /></template>
@@ -283,6 +286,7 @@ async function create() {
       <p v-if="hasUpcoming(editing.user) && editing.role === 'ADMIN'" class="mt-3 flex items-start gap-2 border-l-2 border-warn pl-3.5 text-[0.88rem] leading-snug text-warn"><TriangleAlert :size="16" class="mt-0.5 shrink-0" />이 면접위원은 {{ day(editing.user.grant.lastDate) }}까지 맡은 면접이 있습니다. 관리자로 바꾸면 면접위원 화면을 쓸 수 없어 그 면접을 진행할 수 없습니다. 면접 일정에서 먼저 다른 면접위원으로 바꿔 주세요.</p>
       <p v-if="editing.user.me" class="mt-3 flex items-start gap-2 border-l-2 border-warn pl-3.5 text-[0.88rem] leading-snug text-warn"><TriangleAlert :size="16" class="mt-0.5 shrink-0" />내 역할은 스스로 바꿀 수 없습니다. 다른 관리자에게 요청해 주세요.</p>
       <p v-else-if="byDept(editing.user)" class="mt-3 flex items-start gap-2 border-l-2 border-warn pl-3.5 text-[0.88rem] leading-snug text-warn"><TriangleAlert :size="16" class="mt-0.5 shrink-0" />{{ editing.user.department }} 부서로 받은 관리자 권한입니다. 여기서 바꿀 수 없습니다. 빼려면 목록에서 {{ editing.user.department }} 부서 줄을 빼 주세요.</p>
+      <p v-else-if="editing.user.role === 'ADMIN' && editing.role === 'INTERVIEWER' && !editing.user.hasGrant" class="mt-3 flex items-start gap-2 border-l-2 border-warn pl-3.5 text-[0.88rem] leading-snug text-warn"><TriangleAlert :size="16" class="mt-0.5 shrink-0" />이 사람은 맡은 면접이 없습니다. 관리자 권한을 빼면 사용자 목록에서 빠지고, 다음에 면접 일정에 들어가면 다시 나옵니다.</p>
       <p class="label mb-1 mt-4">역할</p>
       <div class="space-y-2" role="radiogroup" aria-label="역할">
         <button v-for="o in ROLE_OPTS" :key="o.key" type="button" role="radio" :aria-checked="editing.role === o.key" :disabled="editing.user.me || byDept(editing.user)" class="block w-full rounded-md border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60" :class="editing.role === o.key ? 'border-brand bg-brand-soft/40' : 'border-line hover:bg-sunken'" @click="editing.role = o.key">
@@ -290,8 +294,8 @@ async function create() {
           <span class="block text-[0.86rem] leading-snug text-sub">{{ o.desc }}</span>
         </button>
       </div>
-      <p v-if="editing.user.grant && editing.user.grant.state !== 'NONE'" class="mt-3 flex items-center gap-2 border-t border-line pt-3 text-[0.88rem]"><span class="label">권한 기간</span><StatusBadge :map="GRANT_STATE" :value="editing.user.grant.state" /><span class="tabular-nums text-sub">{{ grantLine(editing.user.grant) }}</span></p>
-      <p class="mt-3 text-[0.82rem] leading-snug text-faint">바꾼 역할은 그 사용자가 다음에 로그인할 때부터 적용됩니다. 한 사람은 역할을 하나만 가집니다. 면접위원의 권한 기간은 면접 일정으로 정해지고 여기서 고칠 수 없습니다. 관리자로 바꾸면 기한이 없어집니다.</p>
+      <p v-if="editing.user.grant && editing.user.grant.state !== 'NONE'" class="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3 text-[0.88rem]"><span class="label">권한 기간</span><StatusBadge :map="GRANT_STATE" :value="editing.user.grant.state" /><span class="tabular-nums text-sub">{{ grantLine(editing.user.grant) }}</span><span v-if="editing.user.grant.sources.length > 1" class="w-full tabular-nums text-faint">{{ sourceLines(editing.user.grant) }}</span></p>
+      <p class="mt-3 text-[0.82rem] leading-snug text-faint">바꾼 역할은 그 사용자가 다음에 로그인할 때부터 적용됩니다. 여기서는 관리자 권한을 주고 뺍니다. 면접위원 권한은 면접 일정으로만 생기고, 권한 기간도 여기서 고칠 수 없습니다. 관리자이면서 면접 일정에 든 사람은 관리자로 보이고 기한이 없습니다.</p>
       <template #footer>
         <button class="btn" :disabled="saving" @click="editing = null">취소</button>
         <button class="btn btn-primary" :disabled="editing.user.me || byDept(editing.user) || editing.role === editing.user.role || saving" @click="saveRole">{{ saving ? '저장하는 중…' : '저장' }}</button>
