@@ -647,6 +647,13 @@ function myExpInterview(id) {
   if (!r) throw new ApiError(404, 'MY_INTERVIEW_NOT_FOUND', '내가 면접위원인 면접이 아닙니다.')
   return r
 }
+/** 면접 방 · 방 질문 목록 · 꼬리 질문 채택에서 쓰는 면접(API 명세 17장): 없는 면접은 404 INTERVIEW_NOT_FOUND, 면접위원이 아니면 403 */
+function roomExpInterview(id) {
+  const r = exRows('exp_interview').find((x) => x.interview_id === id)
+  if (!r) throw new ApiError(404, 'INTERVIEW_NOT_FOUND', '면접을 찾을 수 없습니다.')
+  if (!r.interviewers.some((v) => v.employee_no === me().employeeNo)) throw new ApiError(403, 'FORBIDDEN', '이 면접의 면접위원이 아닙니다.')
+  return r
+}
 const ym = (d) => String(d || '').slice(0, 7)
 const monthsBetween = (a, b) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7))
 /**
@@ -796,7 +803,7 @@ function expRoomOf(r) {
 function expRoomById(id) {
   const room = [...db.expRooms.values()].find((x) => x.id === String(id))
   if (!room) throw new ApiError(404, 'ROOM_NOT_FOUND', '면접 방을 찾을 수 없습니다.')
-  return { room, r: myExpInterview(room.interviewId) }
+  return { room, r: roomExpInterview(room.interviewId) }
 }
 function roomView(r) {
   const room = expRoomOf(r)
@@ -1884,10 +1891,7 @@ const routes = [
   }],
   ['GET', '/me', () => me()],
 
-  // 채용 시즌 목록. summary 는 명세에 아직 없는 제안 값(docs/dev-reference-v2.md 7절)
-
-
-  // ---- 에이전트(명세에 아직 없는 제안). 모두 관리자만 ----
+  // ---- 에이전트(API 명세 7장). 모두 관리자만 ----
   ['GET', '/agents', () => {
     adminOnly()
     return { items: db.agents.map(agentView) }
@@ -2691,7 +2695,7 @@ const routes = [
 
   // ---- 경력 면접 방(경로와 이름은 개발팀 API 명세 그대로). 내가 면접위원인 면접만 ----
   // 방 열기: 없으면 만든다
-  ['POST', '/interviews/:id/room', ([id]) => roomView(myExpInterview(id))],
+  ['POST', '/interviews/:id/room', ([id]) => roomView(roomExpInterview(id))],
   ['GET', '/rooms/:id', ([id]) => roomView(expRoomById(id).r)],
   // 면접 시작: 면접일에만 된다(날짜만 본다)
   ['POST', '/rooms/:id/start', ([id]) => {
@@ -2739,7 +2743,7 @@ const routes = [
     for (const room of db.expRooms.values()) {
       const fu = room.followUps.find((x) => x.id === String(id))
       if (!fu) continue
-      const r = myExpInterview(room.interviewId)
+      const r = roomExpInterview(room.interviewId)
       const no = me().employeeNo
       fu.usedBy = [...new Set([...(fu.usedBy || []), no])]
       if (fu.questionId) {
@@ -2751,7 +2755,7 @@ const routes = [
     }
     throw new ApiError(404, 'FOLLOW_UP_NOT_FOUND', '꼬리 질문을 찾을 수 없습니다.')
   }],
-  ['GET', '/interviews/:id/questions', ([id]) => ({ items: expRoomQuestions(myExpInterview(id)) })],
+  ['GET', '/interviews/:id/questions', ([id]) => ({ items: expRoomQuestions(roomExpInterview(id)) })],
   // 물었음 표시(내 것만). 면접 키(interviewId)를 꼭 보낸다. 그 면접의 내 질문 목록에 없는 ID(EQI · EFR)면 404
   ['PATCH', '/questions/:id', ([id], { body }) => {
     const key = typeof body?.interviewId === 'string' ? body.interviewId.trim() : ''
