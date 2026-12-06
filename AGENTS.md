@@ -29,8 +29,8 @@ DSInterview(면접 지원 서비스)의 화면(면접관·관리자용). 세 레
 src/
   api/http.js        fetch 한 곳(토큰, 401 처리, 가짜 서버 전환). 화면에서 호출에 직접 쓰지 않는다(`isMock`만 가져다 쓴다)
   api/index.js       엔드포인트 함수(경로 문자열은 여기에만). 기능별 묶음: authApi, agentApi, experiencedApi, newGradApi, personaApi, adminApi, modelApi, myApi, systemApi, interviewApi, roomApi 등
-  mocks/             가짜 백엔드(server.js), 가짜 Agent 소켓(socket.js), 견본 데이터(data.js, newgrad.js, experienced.js, question-types.js, applicant-sources.js: 대상 조건에서 고르는 지원자 정보와 항목)
-  stores/            pinia: auth(로그인한 사람, 처음 화면), ui(테마, 알림)
+  mocks/             가짜 백엔드(server.js), 가짜 Agent 소켓(socket.js), 견본 데이터(data.js, newgrad.js, experienced.js, question-types.js, applicant-sources.js: 대상 조건에서 고르는 지원자 정보와 항목, codes.js: 코드 그룹과 코드의 처음 값)
+  stores/            pinia: auth(로그인한 사람, 처음 화면), ui(테마, 알림). codes.js 는 pinia 가 아닌 reactive(코드 관리의 코드 전체. 로그인한 뒤 한 번 GET /codes 로 받아 lib/labels.js 에 이름 · 순서 · 배지 색을 준다)
   lib/               labels.js(열거형→한국어·색), format.js(날짜·시각), poll.js(기다리며 다시 읽기), question-check.js(지원자 · 질문 탭의 질문 확인. 신입 · 경력이 같이 쓴다),
                      unsaved.js(저장하지 않은 변경 지키기), floatWindow.js(질문 창), xlsx-lite.js(엑셀 파일 만들기)
   components/        여러 화면이 같이 쓰는 것. 틀: AppShell, Modal. 상태 표시: StatusBadge, TrackBadge, YnBadge, EmptyState, LoadFailed(읽기 실패), Toasts.
@@ -49,7 +49,7 @@ src/
     agent/           관리자 > 에이전트 관리. AgentListPage(유형과 면접 종류) → AgentDetailPage(탭 셋: AgentPrepTab, AgentFollowUpTab, AgentReportTab), AgentHead,
                      QuestionTypeDialog(대상 조건 글 · 실제 지원자로 테스트), QuestionTypeAddDialog(새로 만들기 · 다른 면접 종류에서 가져오기), rule-text.js(대상 조건 글 검사), AgentKindDialog, CopySettingsCard
     personas/        관리자 > 페르소나. PersonaPage(목록) · PersonaDialog(추가 · 수정) · PersonaCompare(테스트) · persona-examples.js
-    admin/           관리자 > 시스템 관리. AdminPage(탭 넷) → UsersTab, ModelsTab, SystemStatusTab, QuestionBankTab
+    admin/           관리자 > 시스템 관리. AdminPage(탭 다섯) → UsersTab, ModelsTab, SystemStatusTab, QuestionBankTab, CodesTab(코드 관리). 머리 AdminHead
     interviewer/     면접위원. NewGradPage(내 조) → GroupPrepPage(조 준비) → GroupRoomPage(조 면접). ExperiencedPage(내 면접) → PrepPage(면접 전) → ReviewPage(면접 후).
                      RegenBand · RegenerateDialog(내 질문 다시 만들기), InterviewHead
     room/            면접위원 > 경력 > 면접 방(면접 중). RoomPage, QuestionTreePane, TranscriptPane, use-room.js, room-state.js, room-socket.js, use-microphone.js

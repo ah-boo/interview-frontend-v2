@@ -35,7 +35,7 @@ export const roomApi = {
   useFollowUp: (followUpId, method = 'CLICK') => http.post(`/follow-ups/${followUpId}/use`, { method }),
 }
 
-// 에이전트(구분 · 유형 · 면접 종류마다 하나). API 명세에 아직 없는 제안이다(docs/dev-reference-v2.md 15절).
+// 에이전트(구분 · 유형 · 면접 종류마다 하나). API 명세 7장(제안. 세 레포 합의 전).
 export const agentApi = {
   // 에이전트 = 면접 종류 하나(구분 · 유형 · 면접 종류). 유형 하나에 면접 종류 여러 개(1대N. 2026-11-27).
   // 줄마다 { id, track, applicantType, interviewType(면접 종류 코드), name(이름), order, liveEnabled, enabled, everUsed, questionTypes[], maxQuestions(최대 질문 수), maxFollowUps(예상 꼬리 질문 수), followUpCount(실시간 꼬리 질문을 한 번에 추천하는 수), reportItemCount(리포트 항목 수), use{ applicants, interviews, reports, any }, last(유형의 마지막 면접 종류인가) }
@@ -81,7 +81,7 @@ const fileForm = (fields, file) => {
   form.append('file', file)
   return form
 }
-// 경력: 지원자 정보와 면접 정보를 채용 시스템에서 API로 가져온다(모두 명세에 없는 제안)
+// 경력: 지원자 정보와 면접 정보를 채용 시스템에서 API로 가져온다(API 명세 11장. 제안, 세 레포 합의 전)
 export const experiencedApi = {
   applicantSync: () => http.get('/experienced/applicant-sync'), // { items[{ table, name, rows }], lastSync{ importId, at, by, applicants, added, existing, untyped, attachments, interviews, scheduleAlerts, kept }, applicantCount, results[{ applicantId, name, result(NEW · EXISTS), applicantType }], lastFailure, running }
   runApplicantSync: () => http.post('/experienced/applicant-sync'), // 지금 불러온다(새 지원자만 받고 면접 일정은 갱신한다). 끝나면 위와 같은 모양. 불러오는 중이면 409 IMPORT_RUNNING
@@ -169,7 +169,7 @@ export const personaApi = {
   remove: (id) => http.del(`/admin/personas/${id}`), // 면접위원이 이 페르소나로 만든 질문이 있으면 409 PERSONA_IN_USE(2026-12-04 DB 대조 점검 C-5). 끄기는 언제나 된다(이미 만든 질문은 그대로)
 }
 
-// 시스템 관리 > 사용자와 권한(명세에 없는 제안). ADMIN 전용
+// 시스템 관리 > 사용자와 권한(API 명세 8장. 제안, 세 레포 합의 전). ADMIN 전용
 export const adminApi = {
   users: () => http.get('/admin/users'),
   lookupUser: (employeeNo) => http.get('/admin/users/lookup', { employeeNo }), // 인사 정보에서 사번으로 찾기
@@ -192,7 +192,7 @@ export const miscApi = {
   removeBankQuestion: (id) => http.del(`/question-bank/${id}`),
 }
 
-// 면접위원 화면: 내가 들어가는 면접(명세에 없는 제안). 서버가 로그인한 사람으로 거른다
+// 면접위원 화면: 내가 들어가는 면접(API 명세 12장. 제안, 세 레포 합의 전). 서버가 로그인한 사람으로 거른다
 export const myApi = {
   // 진행 중인 채용 시즌의 조만 온다. 조는 시즌 · 면접 종류 · 조 코드로 가린다(API 명세 12.1)
   newGradGroups: () => http.get('/me/new-grad/groups'), // { items[{ seasonId, seasonName, interviewType, interviewTypeName, groupCode, date, interviewers, applicants }] }
