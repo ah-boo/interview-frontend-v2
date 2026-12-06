@@ -72,7 +72,7 @@ function buildScript(roots, who) {
 
 export class MockRoomSocket {
   constructor(roomId, url = '') {
-    this.roomId = Number(roomId)
+    this.roomId = roomId // 받은 모양 그대로(지금은 숫자, 새 DB 구상에서는 글자 ERM…)
     this.wantsAudio = /[?&]audio=1/.test(url) // 이 단말이 마이크를 보내려 하는가(입장권을 받을 때 정했다)
     this.onmessage = () => {}
     this.onclose = () => {}

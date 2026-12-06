@@ -12,23 +12,17 @@ export const authApi = {
   me: () => http.get('/me'),
 }
 
-// 채용 시즌 = API 명세의 채용(Recruitment). 지금 쓰는 화면은 없다(채용 시즌 목록을 지웠다). 개발팀 원본과 맞추려고 둔다.
-export const recruitmentApi = {
-  list: (track) => http.get('/recruitments', { track }),
-}
-
+// 경력 면접(API 명세 17장). id 는 면접 키(EIV…), 질문 id 는 EQI…(채택한 답변 추천은 EFR…)
 export const interviewApi = {
-  list: (params) => http.get('/interviews', params),
-  // 경력 면접 방의 질문(API 명세의 Question). 준비된 질문 · 예상 꼬리 질문 · 채택한 꼬리 질문이 한 목록이다
+  // 경력 면접 방의 내 질문(API 명세 17장의 Question). 준비된 질문 · 예상 꼬리 질문 · 채택한 꼬리 질문이 한 목록이다
   questions: (id) => http.get(`/interviews/${id}/questions`),
-  addQuestion: (id, body) => http.post(`/interviews/${id}/questions`, body), // { text, category }
-  patchQuestion: (questionId, body) => http.patch(`/questions/${encodeURIComponent(questionId)}`, body), // { asked }
+  patchQuestion: (questionId, body) => http.patch(`/questions/${encodeURIComponent(questionId)}`, body), // { asked, askedAtSeq? } 내 물었음만
   // 면접 방의 내 메모(명세에 없는 제안. 개발팀 원본은 내 평가(my-evaluation)에 함께 저장했다)
   myMemo: (id) => http.get(`/interviews/${id}/my-memo`), // { memo, savedAt }
   saveMyMemo: (id, memo) => http.put(`/interviews/${id}/my-memo`, { memo }),
 }
 
-// 면접 방(API 명세 2.7 · 3장). 경로와 이름은 개발팀 원본과 같다
+// 경력 면접 방(API 명세 17장 · 3장). id 는 방 ERM…
 export const roomApi = {
   open: (interviewId) => http.post(`/interviews/${interviewId}/room`), // { id, interviewId, status(CREATED · LIVE · ENDED), startedAt, endedAt, endedBy }
   get: (id) => http.get(`/rooms/${id}`),

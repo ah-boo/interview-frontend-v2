@@ -1,7 +1,6 @@
 // 모의 백엔드. src/api/http.js가 VITE_API_MODE=mock일 때 여기를 부른다.
 // 경로와 응답 모양은 API 명세와 같게 유지한다. 엔드포인트를 더하면 routes 배열에 한 줄을 더한다.
 // 개발팀 interview-frontend 의 mocks/server.js 와 같은 구조다. 목업에는 가져온 화면이 쓰는 경로만 둔다.
-// 예외: /recruitments · /interviews · /me 와 그 견본(db.recruitments · candidates · interviews)은 지금 부르는 화면이 없지만 명세에 있는 경로라 남겨 두었다.
 import { ApiError } from '@/api/http.js'
 import * as D from './data.js'
 import { questionTypeSeeds } from './question-types.js'
@@ -30,9 +29,6 @@ const db = {
   codeGroups: clone(codeGroups), // 코드 관리: 코드 그룹 → codes[코드]
   aiModels: { tasks: clone(D.aiModelTasks), history: [] },
   bank: clone(D.questionBank),
-  recruitments: clone(D.recruitments),
-  candidates: clone(D.candidates),
-  interviews: clone(D.interviews),
   agents: clone(D.agents),
   agentPrep: new Map(), // 에이전트 id → { ban, banAt, banBy, items[질문 유형, 우선순위 순] }
   agentFollowUp: new Map(), // 에이전트 id → 꼬리 질문 지침
@@ -58,6 +54,8 @@ const db = {
   //   물었음 · 채택한 꼬리 질문은 면접위원마다 따로다(2026-11-27 사용자 결정). 받아 적은 대화와 꼬리 질문 추천은 모두가 같이 본다
   // 면접위원이 면접 방을 열 때 만든다. 방이 없는 면접은 면접 시간으로 상태를 정한다(견본)
   expRooms: new Map(),
+  expQids: new Map(), // 면접 키.자리 → 방의 질문 ID(EQI. API 명세 17장)
+  expQidOwner: new Map(), // 방의 질문 ID → 면접 키
   // 경력 면접 방의 내 메모: "면접 id:사번" → { memo, savedAt }
   expMemo: new Map(),
   expEvaluations: new Map(), // 경력 면접 후 내 평가: "면접ID:사번" → { results: Map(리포트 항목 id → { name, result }), savedAt }
@@ -195,7 +193,6 @@ function me() {
   db.me = u
   return u
 }
-const cand = (id) => db.candidates.find((c) => c.id === Number(id))
 
 // ---- 페르소나 · 사용자 ----
 /** 관리자가 적는 페르소나의 글 항목만 골라 다듬는다(2026-12-02 참고 목업의 칸으로 바꿈. 색(tone)은 personaTone 으로 따로 검사한다) */
@@ -232,27 +229,6 @@ function maxLen(v, n, subject) {
 }
 /** 사용자 목록의 한 줄. me: 지금 로그인한 본인인가 */
 const userView = (u) => ({ kind: 'USER', id: u.id, employeeNo: u.employeeNo, name: u.name, department: u.department, role: roleOf(u), adminVia: adminVia(u), roleAt: u.roleAt, roleBy: u.roleBy, grant: grantView(u), me: u.id === me().id })
-const userRef = (id, matchedBy = 'JD') => {
-  const u = D.users.find((x) => x.id === id)
-  return { id: u.id, name: u.name, matchedBy }
-}
-
-function interviewView(it) {
-  const c = cand(it.candidateId)
-  return {
-    id: it.id,
-    candidate: { id: c.id, name: c.name, applicantNo: c.applicantNo, jobTitle: c.jobTitle },
-    track: c.track, type: it.type, seq: it.seq, mode: it.mode, status: it.status,
-    scheduledAt: it.scheduledAt, durationMinutes: it.durationMinutes,
-    // 면접 AI를 쓰는지는 구분이 아니라 에이전트가 정한다(예전에는 신입은 쓰지 않는다고 박아 두었다)
-    liveEnabled: db.agents.some((a) => a.track === c.track && a.enabled && a.liveEnabled),
-    interviewers: it.interviewerIds.map((id) => userRef(id)),
-    briefingStatus: it.briefingStatus,
-    reportStatus: c.track === 'NEW_GRAD' ? null : it.reportStatus,
-    reportBasis: it.reportBasis,
-  }
-}
-
 // ---- 신입 ----
 /** 올린 파일(목업은 내용을 읽지 않는다)에서 이름만 꺼내고 엑셀인지 본다 */
 function excelName(form) {
@@ -795,13 +771,13 @@ const EXP_FOLLOWUP_MAX = 2 // 질문 하나에 실시간 꼬리 질문을 자동
 /** 그 면접의 방. 없으면 만든다 */
 function expRoomOf(r) {
   if (!db.expRooms.has(r.interview_id)) {
-    db.expRooms.set(r.interview_id, { id: nextId(), interviewId: r.interview_id, startedAt: null, endedAt: null, startedBy: '', endedBy: '', audioBy: '', asked: new Map(), revealed: new Map(), adopted: new Map(), utterances: [], followUps: [] })
+    db.expRooms.set(r.interview_id, { id: datedId('ERM'), interviewId: r.interview_id, startedAt: null, endedAt: null, startedBy: '', endedBy: '', audioBy: '', asked: new Map(), revealed: new Map(), adopted: new Map(), utterances: [], followUps: [] })
   }
   return db.expRooms.get(r.interview_id)
 }
 /** 방 번호로 찾는다(내가 면접위원인 면접의 방만) */
 function expRoomById(id) {
-  const room = [...db.expRooms.values()].find((x) => x.id === Number(id))
+  const room = [...db.expRooms.values()].find((x) => x.id === String(id))
   if (!room) throw new ApiError(404, 'ROOM_NOT_FOUND', '면접 방을 찾을 수 없습니다.')
   return { room, r: myExpInterview(room.interviewId) }
 }
@@ -830,15 +806,31 @@ function expRoomQuestions(r, employeeNo = me().employeeNo) {
   const st = (id) => asked?.get(id) || { asked: false, askedAtSeq: null }
   const out = []
   expQuestionsFor(r, employeeNo).questions.forEach((q) => {
-    const id = `${r.interview_id}.q${q.id.split('-')[1]}`
+    const id = expQid(r, `q${q.id.split('-')[1]}`)
     out.push({ id, interviewId: r.interview_id, source: 'QUESTION_TYPE', category: q.typeName, intent: q.basis.length ? `참고한 지원자 정보: ${q.basis.join(', ')}` : '', text: q.text, orderNo: q.order, fallback: q.fallback, expected: false, hidden: false, parentQuestionId: null, ...st(id) })
     q.followUps.forEach((text, i) => {
-      const fid = `${id}.f${i + 1}`
+      const fid = expQid(r, `q${q.id.split('-')[1]}.f${i + 1}`)
       out.push({ id: fid, interviewId: r.interview_id, source: 'FOLLOW_UP', category: '예상 꼬리 질문', intent: '', text, orderNo: i + 1, fallback: false, expected: true, hidden: live && !revealed?.has(fid), parentQuestionId: id, ...st(fid) })
     })
   })
   ;(room?.adopted.get(employeeNo) || []).forEach((q) => out.push({ ...q, ...st(q.id) }))
   return out
+}
+/** 면접 방의 질문 ID(API 명세 17장의 EQI). 같은 면접 · 같은 자리의 질문은 늘 같은 ID 다. 거꾸로 찾을 수 있게 면접 키도 남긴다 */
+function expQid(r, key) {
+  const k = `${r.interview_id}.${key}`
+  if (!db.expQids.has(k)) {
+    const id = datedId('EQI')
+    db.expQids.set(k, id)
+    db.expQidOwner.set(id, r.interview_id)
+  }
+  return db.expQids.get(k)
+}
+/** 질문 ID(EQI · 채택한 답변 추천의 EFR)의 면접 키. 모르는 ID 면 null */
+function expInterviewOfQuestion(id) {
+  if (db.expQidOwner.has(id)) return db.expQidOwner.get(id)
+  for (const room of db.expRooms.values()) if (room.followUps.some((f) => f.id === id)) return room.interviewId
+  return null
 }
 const lastUtteranceSeq = (room) => room.utterances.reduce((m, u) => Math.max(m, u.seq), 0)
 /** 그 면접위원(사번)의 질문을 물었음으로 표시한다. atSeq 를 주지 않으면 지금까지 받아 적은 마지막 말(없으면 누른 순서) */
@@ -848,11 +840,12 @@ function markExpAsked(room, employeeNo, questionId, asked, atSeq) {
   const latest = [...mine.values()].reduce((m, x) => Math.max(m, x.askedAtSeq || 0), 0)
   return mine.set(questionId, { asked: true, askedAtSeq: atSeq ?? (lastUtteranceSeq(room) || latest + 1) })
 }
-/** 채택한 꼬리 질문을 그 면접위원의 질문 목록에 올린다(다른 면접위원의 목록에는 올라가지 않는다) */
-function addExpQuestion(r, text, employeeNo = me().employeeNo) {
+/** 채택한 답변 추천을 그 면접위원의 질문 목록에 올린다(다른 면접위원의 목록에는 올라가지 않는다). 질문 ID 는 그 추천의 ID(EFR) 다 */
+function addExpQuestion(r, fu, employeeNo = me().employeeNo) {
   const room = expRoomOf(r)
   const list = perPerson(room.adopted, employeeNo, () => [])
-  const q = { id: `${r.interview_id}.a${employeeNo}-${list.length + 1}`, interviewId: r.interview_id, source: 'FOLLOW_UP', category: '꼬리 질문', intent: '', text, orderNo: list.length + 1, fallback: false, expected: false, hidden: false, parentQuestionId: null }
+  const text = fu.text
+  const q = { id: fu.id, interviewId: r.interview_id, source: 'FOLLOW_UP', category: '꼬리 질문', intent: '', text, orderNo: list.length + 1, fallback: false, expected: false, hidden: false, parentQuestionId: null }
   list.push(q)
   return { ...q, asked: false, askedAtSeq: null }
 }
@@ -1857,15 +1850,7 @@ const routes = [
   ['GET', '/me', () => me()],
 
   // 채용 시즌 목록. summary 는 명세에 아직 없는 제안 값(docs/dev-reference-v2.md 7절)
-  ['GET', '/recruitments', (_, { params }) => ({ items: db.recruitments.filter((r) => !params?.track || r.track === params.track) })],
 
-  ['GET', '/interviews', (_, { params }) => {
-    let rows = db.interviews
-    if (params?.mine === true || params?.mine === 'true') rows = rows.filter((i) => i.interviewerIds.includes(me().id))
-    if (params?.status) rows = rows.filter((i) => i.status === params.status)
-    if (params?.recruitmentId) rows = rows.filter((i) => cand(i.candidateId).recruitmentId === Number(params.recruitmentId))
-    return paged(rows.map(interviewView), params)
-  }],
 
   // ---- 에이전트(명세에 아직 없는 제안). 모두 관리자만 ----
   ['GET', '/agents', () => {
@@ -2677,7 +2662,7 @@ const routes = [
   ['POST', '/rooms/:id/start', ([id]) => {
     const { room, r } = expRoomById(id)
     const s = expRoomState(r, Date.now())
-    if (s.status === 'ENDED') throw new ApiError(409, 'ROOM_ENDED', '이미 끝난 면접입니다.')
+    if (s.status === 'ENDED') throw new ApiError(409, 'ROOM_ALREADY_ENDED', '이미 끝난 면접입니다.')
     if (r.interview_date !== todayYmd()) throw new ApiError(409, 'INTERVIEW_NOT_TODAY', '면접일에만 면접을 시작할 수 있습니다.')
     if (s.status !== 'LIVE') Object.assign(room, { startedAt: Date.now(), startedBy: me().name })
     return roomView(r)
@@ -2697,7 +2682,7 @@ const routes = [
     // 진행 중인 방에 다른 사람이 이미 마이크를 맡았으면 바꾸지 않는다(실제 Agent 는 두 번째 마이크 단말을 4409 로 닫는다. 목업은 소켓이 AUDIO_ALREADY_CONNECTED 를 알린다)
     const a = expAgentOf(r)
     if (!a || !a.enabled || !a.liveEnabled) throw new ApiError(409, 'LIVE_DISABLED', '실시간 기능을 쓰지 않는 면접입니다.')
-    if (expRoomState(r, Date.now()).status === 'ENDED') throw new ApiError(409, 'ROOM_ENDED', '이미 끝난 면접입니다.')
+    if (expRoomState(r, Date.now()).status === 'ENDED') throw new ApiError(409, 'ROOM_ALREADY_ENDED', '이미 끝난 면접입니다.')
     if (body?.audio && (!room.audioBy || room.audioBy === me().employeeNo || expRoomState(r, Date.now()).status !== 'LIVE')) room.audioBy = me().employeeNo
     // 목업: 이 단말이 마이크를 보내려 하는지 가짜 소켓에 알린다(실제 Agent 는 입장권으로 안다)
     return { ticket: 'mock-ticket', agentWsUrl: `mock://rooms/${room.id}?audio=${body?.audio ? 1 : 0}`, expiresIn: 300 }
@@ -2710,7 +2695,7 @@ const routes = [
   ['POST', '/follow-ups/:id/use', ([id], { body }) => {
     if (!['CLICK', 'SPOKEN'].includes(body?.method ?? 'CLICK')) throw new ApiError(400, 'VALIDATION_FAILED', '채택 방법(CLICK · SPOKEN)을 확인해 주세요.')
     for (const room of db.expRooms.values()) {
-      const fu = room.followUps.find((x) => String(x.id) === String(id))
+      const fu = room.followUps.find((x) => x.id === String(id))
       if (!fu) continue
       const r = myExpInterview(room.interviewId)
       const no = me().employeeNo
@@ -2719,23 +2704,20 @@ const routes = [
         perPerson(room.revealed, no, () => new Set()).add(fu.questionId)
         return expRoomQuestions(r).find((q) => q.id === fu.questionId)
       }
-      const q = (room.adopted.get(no) || []).find((x) => x.text === fu.text) || addExpQuestion(r, fu.text)
+      const q = (room.adopted.get(no) || []).find((x) => x.id === fu.id) || addExpQuestion(r, fu)
       return expRoomQuestions(r).find((x) => x.id === q.id)
     }
     throw new ApiError(404, 'FOLLOW_UP_NOT_FOUND', '꼬리 질문을 찾을 수 없습니다.')
   }],
   ['GET', '/interviews/:id/questions', ([id]) => ({ items: expRoomQuestions(myExpInterview(id)) })],
-  ['POST', '/interviews/:id/questions', ([id], { body }) => {
-    const text = txt(body?.text)
-    if (!text) throw new ApiError(400, 'VALIDATION', '질문을 적어 주세요.')
-    return addExpQuestion(myExpInterview(id), text)
-  }],
-  // 물었음 표시(내 것만). 질문 id 의 앞부분이 면접 id 다
+  // 물었음 표시(내 것만). 질문 ID(EQI · EFR)로 그 면접을 찾는다
   ['PATCH', '/questions/:id', ([id], { body }) => {
-    const r = myExpInterview(String(id).split('.')[0])
+    const key = expInterviewOfQuestion(id)
+    if (!key) throw new ApiError(404, 'QUESTION_NOT_FOUND', '질문을 찾을 수 없습니다.')
+    const r = myExpInterview(key)
     const q = expRoomQuestions(r).find((x) => x.id === id)
     if (!q) throw new ApiError(404, 'QUESTION_NOT_FOUND', '질문을 찾을 수 없습니다.')
-    if (typeof body?.asked === 'boolean') markExpAsked(expRoomOf(r), me().employeeNo, id, body.asked)
+    if (typeof body?.asked === 'boolean') markExpAsked(expRoomOf(r), me().employeeNo, id, body.asked, body.askedAtSeq ?? undefined)
     return expRoomQuestions(r).find((x) => x.id === id)
   }],
   // 면접 방의 내 메모(명세에 없는 제안. 개발팀 원본은 내 평가에 함께 저장했는데 평가 기능을 뺐다). 나만 본다
@@ -3011,7 +2993,7 @@ export const mockStore = {
   /** items: [{ id(화면이 쓰는 id), text, rationale, origin('PREPARED' 미리 만든 질문 | 'ANSWER' 답변에서 만듦), questionId(미리 만든 예상 꼬리 질문의 id) }] */
   saveFollowUps(roomId, basedOnSeq, items) {
     const list = expRoomById(roomId).room.followUps
-    items.forEach((x) => list.push({ id: nextId(), clientId: x.id, basedOnSeq, text: x.text, rationale: x.rationale, origin: x.origin, questionId: x.questionId || null, usedBy: [], createdAt: new Date().toISOString() }))
+    items.forEach((x) => list.push({ id: datedId('EFR'), clientId: x.id, basedOnSeq, text: x.text, rationale: x.rationale, origin: x.origin, questionId: x.questionId || null, usedBy: [], createdAt: new Date().toISOString() }))
   },
   /** 받아 적은 대화에서 찾은 질문: 메인 면접위원(마이크를 맡은 사람)의 목록에만 표시한다 */
   markAsked(roomId, questionId, atSeq) {

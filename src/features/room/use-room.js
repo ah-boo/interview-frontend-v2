@@ -161,13 +161,10 @@ export function useRoom(interviewId) {
     item.used = true
     let q = null
     try {
+      // 실시간 연결의 추천 id(clientId)로 서버에 저장된 추천(EFR…)을 찾아 채택한다
       const saved = (await roomApi.followUps(room.value.id)).items.find((f) => String(f.clientId ?? f.id) === String(item.id))
-      if (saved) q = await roomApi.useFollowUp(saved.id, method)
-    } catch {
-      q = null
-    }
-    try {
-      q ||= await interviewApi.addQuestion(interviewId, { text: item.text, category: '꼬리 질문' })
+      if (!saved) throw new Error('저장된 꼬리 질문 추천을 찾지 못했습니다. 잠시 뒤에 다시 눌러 주세요.')
+      q = await roomApi.useFollowUp(saved.id, method)
     } catch (e) {
       item.used = false // 올리지 못했으면 다시 누를 수 있게 되돌린다
       throw e

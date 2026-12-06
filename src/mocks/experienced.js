@@ -221,6 +221,9 @@ const NG_DEMO_OFFSETS = [-1, 4]
 const plusHour = (hm) => `${String(Number(hm.slice(0, 2)) + 1).padStart(2, '0')}${hm.slice(2)}`
 const interviewer = (name, no, dept) => ({ employee_no: no, name, dept_name: dept, knox_id: `iv${no.slice(1)}` })
 
+/** 면접 키(API 명세 17장): EIV + 날짜 8자리 + 번호 8자리. 견본은 지원자 순번과 면접 종류로 번호를 정한다(직무 짝수, 인성 홀수) */
+const expInterviewKey = (i, type) => `EIV20261201${String((i + 1) * 2 + (type === 'JOB' ? 0 : 1)).padStart(8, '0')}`
+
 function interviewRows() {
   const scheduled = PEOPLE.filter((p) => p.i % 15 !== 14)
   const demoAt = demoSlot()
@@ -228,7 +231,7 @@ function interviewRows() {
   const hitsDemo = (date, slot) => date === demoAt.date && minOf(SLOTS[slot]) < demoAt.end && minOf(SLOTS[slot]) + 60 > demoAt.start
   const dp = PEOPLE[DEMO_APPLICANT]
   const demoRow = {
-    interview_id: `IV-${String(dp.i + 1).padStart(4, '0')}-J`, applicant_id: dp.id, interview_type: 'JOB',
+    interview_id: expInterviewKey(dp.i, 'JOB'), applicant_id: dp.id, interview_type: 'JOB',
     interview_date: demoAt.date, start_time: hmOf(demoAt.start), end_time: hmOf(demoAt.end), room_name: 'A동 304호',
     interviewers: DEMO_SEATS.map((x) => ({ employee_no: x.who[0], name: x.who[1], dept_name: x.who[2], knox_id: x.who[3] })),
   }
@@ -238,7 +241,7 @@ function interviewRows() {
     const date = bizDay(DAY_OFFSETS[di])
     const deptIdx = DEPARTMENTS.indexOf(p.dept)
     const row = (type, slot, room, interviewers) => ({
-      interview_id: `IV-${String(p.i + 1).padStart(4, '0')}-${type === 'JOB' ? 'J' : 'P'}`, applicant_id: p.id, interview_type: type,
+      interview_id: expInterviewKey(p.i, type), applicant_id: p.id, interview_type: type,
       interview_date: date, start_time: SLOTS[slot], end_time: plusHour(SLOTS[slot]), room_name: room, interviewers,
     })
     return [
