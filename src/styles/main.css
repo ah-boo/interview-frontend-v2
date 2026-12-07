@@ -131,5 +131,8 @@
   .th { @apply px-3 py-2 text-left text-[0.78rem] font-semibold text-faint; }
   .td { @apply px-3 py-2.5 align-middle text-[0.93rem]; }
 
+  /* 설명 보기(2026-12-07): 화면에 깔린 긴 안내문에 help-note 를 붙이면 접어 두었다가, 위쪽 줄의 "설명 보기"나 ? 키로 편다(stores/ui.js 의 help).
+     값이 들어가는 글, 입력 칸 바로 아래의 설명, 팝업 안의 글에는 붙이지 않는다. */
+  html:not(.help-on) .help-note { display: none; }
   .kbd { @apply inline-flex h-5 min-w-5 items-center justify-center rounded border border-line bg-sunken px-1 text-[0.76rem] font-semibold text-sub; }
 }

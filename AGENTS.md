@@ -30,13 +30,13 @@ src/
   api/http.js        fetch 한 곳(토큰, 401 처리, 가짜 서버 전환). 화면에서 호출에 직접 쓰지 않는다(`isMock`만 가져다 쓴다)
   api/index.js       엔드포인트 함수(경로 문자열은 여기에만). 기능별 묶음: authApi, agentApi, experiencedApi, newGradApi, personaApi, adminApi, modelApi, myApi, systemApi, interviewApi, roomApi 등
   mocks/             가짜 백엔드(server.js), 가짜 Agent 소켓(socket.js), 견본 데이터(data.js, newgrad.js, experienced.js, question-types.js, applicant-sources.js: 대상 조건에서 고르는 지원자 정보와 항목, codes.js: 코드 그룹과 코드의 처음 값)
-  stores/            pinia: auth(로그인한 사람, 처음 화면), ui(테마, 알림). codes.js 는 pinia 가 아닌 reactive(코드 관리의 코드 전체. 로그인한 뒤 한 번 GET /codes 로 받아 lib/labels.js 에 이름 · 순서 · 배지 색을 준다)
+  stores/            pinia: auth(로그인한 사람, 처음 화면), ui(테마, 알림, 설명 보기, 빠른 이동 창). codes.js 는 pinia 가 아닌 reactive(코드 관리의 코드 전체. 로그인한 뒤 한 번 GET /codes 로 받아 lib/labels.js 에 이름 · 순서 · 배지 색을 준다)
   lib/               labels.js(열거형→한국어·색), format.js(날짜·시각), poll.js(기다리며 다시 읽기), question-check.js(지원자 · 질문 탭의 질문 확인. 신입 · 경력이 같이 쓴다),
                      unsaved.js(저장하지 않은 변경 지키기), floatWindow.js(질문 창), xlsx-lite.js(엑셀 파일 만들기), badge-colors.js(코드 관리의 배지 색), badge-colors.js(코드 관리의 배지 색)
   components/        여러 화면이 같이 쓰는 것. 틀: AppShell, Modal. 상태 표시: StatusBadge, TrackBadge, YnBadge, EmptyState, LoadFailed(읽기 실패), Toasts.
                      묻는 창: ConfirmDialog(되돌릴 수 없는 일), UnsavedDialog(저장하지 않은 변경). 목록 도구: SearchBox, FilterTabs, Pager, StatStrip.
                      지원자: BriefCard(사전 리포트), ApplicantQuestionDialog(지원자 팝업), PreparedQuestionList, QuestionResultBadges, QuestionStatusCard, AttachmentBadge, AttachmentList, AiReportView.
-                     그 밖: ToggleSwitch, NumberStepper, NameChips, CardHead, FloatModePick, SystemStatusChip, SystemStatusPanel
+                     그 밖: ToggleSwitch, NumberStepper, NameChips, CardHead, FloatModePick, SystemStatusChip, SystemStatusPanel, QuickNav(빠른 이동 창과 단축키 Ctrl+K · ?), QuickNavButtons(위쪽 줄의 단추 둘)
   features/<기능>/   화면. 한 기능의 파일은 그 폴더 안에만 둔다
     auth/            LoginPage(개발용 로그인)
     newgrad/         관리자 > 신입. SeasonListPage(채용 시즌 목록 · 만들기 창 SeasonCreateDialog) → NewGradPage(시즌 하나. 탭 둘)
