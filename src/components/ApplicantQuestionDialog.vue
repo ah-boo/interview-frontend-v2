@@ -156,7 +156,8 @@ function regenerate() {
           <span v-if="set.status === 'RETRY'" class="flex items-center gap-1.5 text-warn"><RefreshCw :size="14" />오류가 나서 다시 시도합니다<template v-if="set.nextRetryAt">({{ mdhm(set.nextRetryAt) }}<template v-if="set.maxAttempts"> · {{ set.attempts }} / {{ set.maxAttempts }}번 시도</template>)</template>. 끝나면 저절로 바뀝니다.</span>
           <span v-else-if="running" class="flex items-center gap-1.5 text-sub"><RefreshCw :size="14" class="animate-spin text-brand" />질문을 만드는 중입니다. 끝나면 저절로 바뀝니다.</span>
           <template v-else>
-            <span v-if="set.reason" class="min-w-0" :class="set.status === 'FAILED' ? 'text-bad' : 'text-sub'">{{ set.reason }}</span>
+            <!-- "만들기 전"의 까닭은 아래 빈 자리 안내가 말한다(같은 말을 두 번 적지 않는다) -->
+            <span v-if="set.reason && set.status !== 'NONE'" class="min-w-0" :class="set.status === 'FAILED' ? 'text-bad' : 'text-sub'">{{ set.reason }}</span>
             <span v-if="set.showingPrevious" class="text-sub">앞서 만든 질문을 보여 줍니다.</span>
             <span v-if="meta" class="tabular-nums text-faint">{{ meta }}</span>
           </template>

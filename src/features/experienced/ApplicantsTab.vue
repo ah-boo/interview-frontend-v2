@@ -30,7 +30,7 @@ import ApplicantQuestionDialog from '@/components/ApplicantQuestionDialog.vue'
 import AttachmentBadge from '@/components/AttachmentBadge.vue'
 import AttachmentStatusCard from './AttachmentStatusCard.vue'
 import { experiencedApi } from '@/api/index.js'
-import { useQuestionCheck } from '@/lib/question-check.js'
+import { neverMade, useQuestionCheck } from '@/lib/question-check.js'
 import { usePolling } from '@/lib/poll.js'
 import { useUi } from '@/stores/ui.js'
 import { md, mdhm } from '@/lib/format.js'
@@ -252,7 +252,7 @@ const infoSummary = (a) => {
                 <td class="td"><AttachmentBadge :info="a.attachments" /></td>
                 <td class="td">
                   <QuestionResultBadges :items="a.questions" />
-                  <button v-if="a.questionState === 'CHECK'" type="button" class="btn btn-sm mt-1 h-7 px-2 text-[0.82rem]" :disabled="busy" :title="`${reasonOf(a)} 눌러서 확인이 필요한 면접 종류의 질문을 다시 만듭니다`" @click.stop="regenerateRow(a)"><RefreshCw :size="13" />다시 만들기</button>
+                  <button v-if="a.questionState === 'CHECK'" type="button" class="btn btn-sm mt-1 h-7 px-2 text-[0.82rem]" :disabled="busy" :title="neverMade(a) ? '눌러서 이 지원자의 질문과 사전 리포트를 만듭니다' : `${reasonOf(a)} 눌러서 확인이 필요한 면접 종류의 질문을 다시 만듭니다`" @click.stop="regenerateRow(a)"><RefreshCw :size="13" />{{ neverMade(a) ? '질문 만들기' : '다시 만들기' }}</button>
                 </td>
                 <td class="td text-faint"><ChevronRight :size="17" /></td>
               </tr>

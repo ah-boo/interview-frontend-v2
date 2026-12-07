@@ -28,7 +28,7 @@ import QuestionStatusCard from '@/components/QuestionStatusCard.vue'
 import ApplicantQuestionDialog from '@/components/ApplicantQuestionDialog.vue'
 import RegenerateAllDialog from './RegenerateAllDialog.vue'
 import { newGradApi, systemApi } from '@/api/index.js'
-import { useQuestionCheck } from '@/lib/question-check.js'
+import { allNeverMade, neverMade, useQuestionCheck } from '@/lib/question-check.js'
 import { useUi } from '@/stores/ui.js'
 import { md, mdhm } from '@/lib/format.js'
 import { useNewGradTypes } from './useNewGradTypes.js'
@@ -170,6 +170,8 @@ const stats = computed(() => [
 ])
 // 확인이 필요한 면접 종류의 까닭(첫 번째 것)
 const reasonOf = (a) => a.questions.find((x) => x.check)?.reason || ''
+// 한 번도 만든 적이 없는 것뿐이면 "다시 만들기"가 아니라 "만들기"다(2026-12-07 사용자 지시: 막 올린 지원자에게 "다시"는 말이 맞지 않는다)
+const fresh = computed(() => allNeverMade(summary.value))
 // 정보 가운데 줄이 있는 것의 수와 없는 것의 이름
 const infoSummary = (a) => {
   const all = infoOf(a)
@@ -183,7 +185,7 @@ const infoSummary = (a) => {
     <NewGradHead tab="applicants">
       <template #actions>
         <div class="flex flex-wrap items-center justify-end gap-2">
-        <button v-if="summary?.check && !closed" type="button" class="btn" :disabled="busy" title="질문이 정상적으로 만들어지지 않은 지원자 모두의 질문을 다시 만듭니다. 지금 바로 만들지, 시각을 정할지 고릅니다" @click="regenOpen = true"><RefreshCw :size="16" />질문 {{ summary.check }}명 다시 만들기</button>
+        <button v-if="summary?.check && !closed" type="button" class="btn" :disabled="busy" :title="`${fresh ? '아직 질문을 만들지 않은 지원자 모두의 질문을 만듭니다' : '질문이 정상적으로 만들어지지 않은 지원자 모두의 질문을 다시 만듭니다'}. 지금 바로 만들지, 시각을 정할지 고릅니다`" @click="regenOpen = true"><RefreshCw :size="16" />질문 {{ summary.check }}명 {{ fresh ? '만들기' : '다시 만들기' }}</button>
         <button v-if="total" type="button" class="btn" :disabled="!okSets" :title="okSets ? '정상적으로 만들어진 면접 질문을 엑셀 파일로 받습니다' : '정상적으로 만들어진 질문이 없습니다'" @click="exportOpen = true"><Download :size="16" />질문 엑셀 내려받기</button>
         <button class="btn" :class="{ 'btn-primary': loaded && !failed && !total && !closed }" :disabled="!files || failed || closed" :title="closed ? '마감한 채용 시즌입니다. 보기만 할 수 있습니다' : ''" @click="openUpload"><Upload :size="16" />지원자 파일 올리기</button>
         </div>
@@ -274,8 +276,9 @@ const infoSummary = (a) => {
                 <td class="td">
                   <QuestionResultBadges :items="a.questions" />
                   <span v-if="a.questionState === 'CHECK'" class="mt-1 flex items-start gap-2">
-                    <button v-if="!closed" type="button" class="btn btn-sm h-7 shrink-0 px-2 text-[0.82rem]" :disabled="busy" :title="`${reasonOf(a)} 눌러서 확인이 필요한 면접 종류의 질문을 다시 만듭니다`" @click.stop="regenerateRow(a)"><RefreshCw :size="13" />다시 만들기</button>
-                    <span v-if="reasonOf(a)" class="min-w-0 pt-1 text-[0.82rem] leading-snug text-sub">{{ reasonOf(a) }}</span>
+                    <button v-if="!closed" type="button" class="btn btn-sm h-7 shrink-0 px-2 text-[0.82rem]" :disabled="busy" :title="neverMade(a) ? '눌러서 이 지원자의 질문과 사전 리포트를 만듭니다' : `${reasonOf(a)} 눌러서 확인이 필요한 면접 종류의 질문을 다시 만듭니다`" @click.stop="regenerateRow(a)"><RefreshCw :size="13" />{{ neverMade(a) ? '질문 만들기' : '다시 만들기' }}</button>
+                    <!-- "만들기 전"은 배지가 이미 말한다. 까닭을 또 적으면 좁은 칸에서 줄이 여러 번 꺾여 줄이 높아진다 -->
+                    <span v-if="reasonOf(a) && !neverMade(a)" class="min-w-0 pt-1 text-[0.82rem] leading-snug text-sub">{{ reasonOf(a) }}</span>
                   </span>
                 </td>
                 <td class="td text-faint"><ChevronRight :size="17" /></td>
@@ -338,7 +341,7 @@ const infoSummary = (a) => {
     />
 
     <QuestionExportDialog v-if="exportOpen" @close="exportOpen = false" />
-    <RegenerateAllDialog v-if="regenOpen" :count="summary?.check || 0" :submit="regenerateAll" @close="regenOpen = false" />
+    <RegenerateAllDialog v-if="regenOpen" :count="summary?.check || 0" :fresh="fresh" :submit="regenerateAll" @close="regenOpen = false" />
 
     <ApplicantQuestionDialog
       v-if="openId"

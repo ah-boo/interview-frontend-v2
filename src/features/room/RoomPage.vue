@@ -5,6 +5,7 @@
 // [디자인 시안 2026-11-29] 위쪽 줄의 "연결됨"을 흐린 글자로 낮추고(끊겼을 때만 주황), 마이크 단추에 이름(aria-label)을 붙였다. 동작과 데이터는 그대로다.
 // 2026-11-29 사용자 지시: (1) 질문 창의 머리에서 말하는 사람을 손으로 바꾸면 배지에 밀려 지원자 이름이 거의 안 보였다. 이름 칸에 최소 폭을 주고 "…의 말로 기록 중"은 아래 줄로 내렸다.
 //   (2) 마이크가 꺼졌을 때 위쪽 줄에 색만 있고 글자가 없었다. 꺼져 있으면 "마이크 꺼짐"이라고 적는다(받아 적기가 멈춘 것을 놓치지 않게).
+// 2026-12-04 사용자 요청: 화상 면접에서 지원자 목소리를 이 노트북에서 나는 소리로 받는다(use-pc-sound.js). 시작 전 덮개의 "화상 면접입니다", 위쪽 줄의 "지원자 소리" 단추.
 // 그 면접의 에이전트가 면접 AI를 쓰지 않으면(면접 AI 사용 여부 N) 마이크와 Agent 연결 없이 "질문 화면"으로만 쓴다(locked).
 //
 // 가져온 곳: 개발팀 interview-frontend 의 features/room/RoomPage.vue(11/18 회의를 반영한 배치)와 기존 목업(interview-mockup-2026-w53.html)의 면접 방.
@@ -18,7 +19,7 @@
 //   - 질문 창 안에 탭(질문 / 사전 리포트)을 두었다(신입 조 면접의 질문 창과 같게).
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowLeft, AudioLines, FileText, ListChecks, ListTree, Lock, Mic, MicOff, NotebookPen, PanelRightClose, PanelRightOpen, PictureInPicture2, Play, Square, TriangleAlert, Wifi, WifiOff } from 'lucide-vue-next'
+import { ArrowLeft, AudioLines, FileText, ListChecks, ListTree, Lock, Mic, MicOff, MonitorSpeaker, NotebookPen, PanelRightClose, PanelRightOpen, PictureInPicture2, Play, Square, TriangleAlert, Wifi, WifiOff } from 'lucide-vue-next'
 import Modal from '@/components/Modal.vue'
 import TranscriptPane from './TranscriptPane.vue'
 import QuestionTreePane from './QuestionTreePane.vue'
@@ -27,6 +28,7 @@ import FloatModePick from '@/components/FloatModePick.vue'
 import { useRoom } from './use-room.js'
 import { statusNotice } from './room-state.js'
 import { useMicrophone } from './use-microphone.js'
+import { usePcSound } from './use-pc-sound.js'
 import { interviewApi, myApi, roomApi } from '@/api/index.js'
 import { isMock } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
@@ -64,6 +66,9 @@ const canPip = typeof window !== 'undefined' && 'documentPictureInPicture' in wi
 const { state, room, connection, audioOwner, audioFree, takeOverAudio, load, connect, disconnect, sendAudio, send, setRole, fixSpeaker, toggleAsked, adoptFollowUp } = useRoom(props.id)
 // 목업(가짜 데이터로 도는 빌드)은 마이크를 요청하지 않고 소리 막대만 움직인다
 const mic = useMicrophone((pcm) => sendAudio(pcm), { simulate: isMock })
+// 화상 면접: 지원자 목소리를 이 노트북에서 나는 소리(화상 회의 소리)로 받아 마이크와 같은 갈래에 섞는다
+const pc = usePcSound(mic, { simulate: isMock })
+const wantPc = ref(false) // 시작 전 덮개에서 "화상 면접입니다"를 골랐다: 시작한 뒤 소리 공유를 켜라고 알린다
 
 // 접힌 대화 대신 가운데 아래에 한 줄로 보여 줄 "방금 들은 말"
 const lastHeard = computed(() => {
@@ -141,6 +146,12 @@ async function takeOver() {
   }
 }
 
+/** 지원자 소리(이 노트북에서 나는 소리)를 켜거나 끈다. 공유 창은 누른 바로 그 자리에서만 뜨므로 단추에서 바로 부른다 */
+async function togglePc() {
+  if (pc.active.value) return pc.stop()
+  if (await pc.start()) ui.toast('지원자 소리를 받기 시작했습니다. 화상 회의에서 소리가 나면 막대가 움직입니다.', 'ok')
+}
+
 async function start() {
   if (starting.value) return
   starting.value = true
@@ -180,6 +191,7 @@ async function end() {
   confirmEnd.value = false
   phase.value = 'ending'
   mic.stop()
+  pc.stop()
   await closeFloat()
   await flushMemo()
   try {
@@ -198,6 +210,7 @@ usePolling(async () => {
   phase.value = 'ending'
   ui.toast(r.endedBy ? `${r.endedBy} 면접위원이 면접을 종료했습니다. 면접 후 화면으로 넘어갑니다.` : '면접 시간이 끝나 면접이 종료됐습니다. 면접 후 화면으로 넘어갑니다.')
   mic.stop()
+  pc.stop()
   await closeFloat()
   await flushMemo()
   disconnect()
@@ -273,6 +286,7 @@ function onKey(e) {
 const notice = computed(() => {
   if (locked.value) return ''
   if (mic.error.value) return mic.error.value
+  if (pc.error.value) return pc.error.value
   if (connection.value === 'reconnecting') return '서버와 연결이 끊겼습니다. 다시 연결하는 중입니다. 메모는 계속 쓸 수 있습니다.'
   const model = statusNotice(state.status)
   if (model) return model
@@ -359,6 +373,22 @@ async function closeFloat() {
             <span class="flex items-center gap-1 text-[0.8rem]" :class="connection === 'open' ? 'text-faint' : 'font-semibold text-warn'">
               <Wifi v-if="connection === 'open'" :size="15" /><WifiOff v-else :size="15" />{{ connection === 'open' ? '연결됨' : '연결 중' }}
             </span>
+            <!-- 화상 면접: 지원자 목소리를 이 노트북에서 나는 소리로 받는다. 켜져 있으면 그 소리의 크기를 막대로 보여 준다 -->
+            <button
+              v-if="audioOwner && pc.supported"
+              type="button"
+              class="btn btn-sm gap-2"
+              :aria-pressed="pc.active.value"
+              :aria-label="pc.active.value ? '지원자 소리 받는 중. 누르면 끕니다' : '지원자 소리 꺼짐. 화상 면접이면 눌러서 켭니다'"
+              :title="pc.active.value ? '이 노트북에서 나는 소리(화상 회의)를 지원자 목소리로 받는 중입니다. 누르면 끕니다' : '화상 면접: 이 노트북에서 나는 소리(화상 회의)를 지원자 목소리로 받습니다'"
+              @click="togglePc"
+            >
+              <MonitorSpeaker :size="15" />
+              <span v-if="pc.active.value" class="flex h-3.5 w-8 items-end gap-[2px]" aria-hidden="true">
+                <span v-for="n in 6" :key="n" class="w-1 rounded-sm transition-[height,background-color]" :class="pc.level.value * 6 >= n ? 'bg-ok' : 'bg-line'" :style="{ height: `${30 + n * 11}%` }" />
+              </span>
+              <span v-else class="font-semibold">지원자 소리 켜기</span>
+            </button>
             <button
               v-if="audioOwner"
               type="button"
@@ -387,6 +417,12 @@ async function closeFloat() {
     <p v-if="live && !locked && audioFree" class="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-warn-soft px-4 py-1.5 text-[0.88rem] font-medium text-warn" role="status">
       <MicOff :size="15" />지금 마이크를 맡은 면접위원이 없습니다. 대화를 받아 적으려면 한 사람이 마이크를 이어 받아 주세요.
       <button type="button" class="btn btn-sm ml-2" @click="takeOver"><Mic :size="14" />이 노트북의 마이크로 이어 받기</button>
+    </p>
+    <!-- 화상 면접이라고 골랐는데 지원자 소리가 아직 꺼져 있다 -->
+    <p v-if="live && !locked && audioOwner && wantPc && !pc.active.value" class="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-brand-soft/60 px-4 py-1.5 text-[0.88rem] font-medium text-brand-ink" role="status">
+      <MonitorSpeaker :size="15" />지원자 목소리를 받으려면 소리 공유를 켜 주세요. 공유 창에서 ‘전체 화면’을 고르고 소리 공유 스위치를 켭니다.
+      <button type="button" class="btn btn-sm ml-2" @click="togglePc">소리 공유 켜기</button>
+      <button type="button" class="btn btn-ghost btn-sm" @click="wantPc = false">쓰지 않기</button>
     </p>
     <!-- 진행 중인 방에 늦게 들어왔을 때 -->
     <p v-if="live && lateHint && !float" class="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-brand-soft/60 px-4 py-1.5 text-[0.88rem] font-medium text-brand-ink" role="status">
@@ -530,6 +566,10 @@ async function closeFloat() {
               <label class="mx-auto flex w-fit cursor-pointer items-center gap-2 text-[0.9rem] font-medium">
                 <input v-model="audioOwner" type="checkbox" class="h-4 w-4 accent-[rgb(var(--brand))]" />이 노트북의 마이크를 사용
               </label>
+              <label v-if="audioOwner && pc.supported" class="mx-auto flex w-fit cursor-pointer items-center gap-2 text-[0.9rem] font-medium">
+                <input v-model="wantPc" type="checkbox" class="h-4 w-4 accent-[rgb(var(--brand))]" />화상 면접입니다 (지원자 목소리를 이 노트북에서 나는 소리로 받기)
+              </label>
+              <p v-if="audioOwner && wantPc" class="text-[0.84rem] leading-snug text-faint">시작한 뒤 위쪽의 ‘소리 공유 켜기’를 눌러 공유 창에서 ‘전체 화면’을 고르고 소리 공유 스위치를 켭니다. 화면 그림은 쓰지 않으며 지원자에게 보이지 않습니다.</p>
               <p v-if="!audioOwner" class="text-[0.84rem] text-faint">다른 면접위원의 노트북이 마이크를 맡습니다. 이 화면에서는 대화와 꼬리 질문 추천을 함께 보고, 내 질문의 물었음은 눌러서 표시합니다(말로 물어 저절로 표시되는 것은 마이크를 맡은 면접위원의 목록뿐입니다).</p>
             </template>
             <p class="rounded-md bg-sunken px-3 py-2 text-[0.84rem] leading-snug text-sub">

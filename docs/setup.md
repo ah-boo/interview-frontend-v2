@@ -53,6 +53,7 @@ npm ci
 
 - 브라우저의 마이크 권한이 필요하다. `localhost`와 HTTPS에서만 동작한다(사내 배포는 HTTPS여야 한다).
 - Chrome·Edge 기준으로 만들었다.
+- 화상 면접의 지원자 소리(`features/room/use-pc-sound.js`)는 브라우저의 소리 공유(`getDisplayMedia`)를 쓴다. 윈도우의 Chrome·Edge에서 "전체 화면 + 소리 공유"를 고르는 것을 기준으로 만들었다. 가짜 데이터 화면(`npm run dev`)은 공유 창을 띄우지 않고 막대만 움직이므로, 실제 소리는 `npm run dev:api`로 확인한다.
 
 ## 배포할 때 웹 서버가 해 줘야 하는 것
 

@@ -15,6 +15,7 @@ api/index.js ── api/http.js ──┬─ fetch → 백엔드 /api/v1        
 features/room/use-room.js ── room-socket.js ──┬─ WebSocket → Agent /ws/v1/rooms/{id}
                                               └─ mocks/socket.js (대본 재생)
 features/room/use-microphone.js ── public/audio/pcm16-worklet.js (16kHz PCM16)
+features/room/use-pc-sound.js ── use-microphone.js 의 mixIn (화상 면접: 노트북에서 나는 소리를 같은 갈래에 섞는다)
 ```
 
 - 화면은 `api/index.js`의 함수만 부른다. 주소·토큰·오류 모양은 `http.js` 한 곳에서 처리한다.

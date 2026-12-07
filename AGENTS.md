@@ -52,12 +52,12 @@ src/
     admin/           관리자 > 시스템 관리. AdminPage(탭 다섯 + 제안 하나) → UsersTab, ModelsTab, SystemStatusTab, QuestionBankTab, CodesTab(코드 관리). SystemOverviewTab 은 AI 모델과 시스템 상태를 합친 안(제안. 비교하려고 옆에 둔 탭). 머리 AdminHead
     interviewer/     면접위원. NewGradPage(내 조) → GroupPrepPage(조 준비) → GroupRoomPage(조 면접). ExperiencedPage(내 면접) → PrepPage(면접 전) → ReviewPage(면접 후).
                      RegenBand · RegenerateDialog(내 질문 다시 만들기), InterviewHead, useNewGradGroup.js(조 읽기), useNewGradGroup.js(조 읽기)
-    room/            면접위원 > 경력 > 면접 방(면접 중). RoomPage, QuestionTreePane, TranscriptPane, use-room.js, room-state.js, room-socket.js, use-microphone.js
+    room/            면접위원 > 경력 > 면접 방(면접 중). RoomPage, QuestionTreePane, TranscriptPane, use-room.js, room-state.js, room-socket.js, use-microphone.js, use-pc-sound.js(화상 면접의 지원자 소리)
   router/index.js    라우트 표
   styles/main.css    색 토큰(CSS 변수)과 공용 클래스(.btn .card .badge .input .tab …)
   styles/refresh.css 모양 다듬기(2026-12-07). main.css 뒤에 읽혀 그 위에 덮어쓴다: 상자 줄이기, 조용한 배지, 왼쪽 세로선, 글자 여섯 단계, 작은 마감. main.js 의 import 한 줄을 지우면 전 모양으로 돌아간다
-public/audio/pcm16-worklet.js   마이크 → 16kHz PCM16 (AudioWorklet)
-scripts/check-docs.mjs          문서에 적힌 파일 이름이 실제로 있는지 본다
+  public/audio/pcm16-worklet.js   마이크(+ 화상 면접의 지원자 소리) → 16kHz PCM16 (AudioWorklet)
+  scripts/check-docs.mjs          문서에 적힌 파일 이름이 실제로 있는지 본다
 docs/                문서. docs/contract/api-contract.md가 API 명세 복사본
 ```
 
