@@ -10,6 +10,7 @@ import Modal from '@/components/Modal.vue'
 
 const props = defineProps({
   count: { type: Number, required: true }, // 확인이 필요한 지원자 수
+  fresh: Boolean, // 모두 한 번도 만든 적이 없다("다시"를 빼고 적는다)
   submit: { type: Function, required: true }, // (startAt | '') => Promise. '' 이면 지금 바로
 })
 const emit = defineEmits(['close'])
@@ -40,9 +41,9 @@ async function go() {
 </script>
 
 <template>
-  <Modal :title="`질문 ${count}명 다시 만들기`" @close="emit('close')">
+  <Modal :title="`질문 ${count}명 ${fresh ? '만들기' : '다시 만들기'}`" @close="emit('close')">
     <div class="space-y-3">
-      <p class="text-[0.93rem] text-sub">질문이 정상적으로 만들어지지 않은 지원자 {{ count }}명의 질문과 사전 리포트를 다시 만듭니다. 지금 바로 만들까요?</p>
+      <p class="text-[0.93rem] text-sub">{{ fresh ? `아직 질문을 만들지 않은 지원자 ${count}명의 질문과 사전 리포트를 만듭니다.` : `질문이 정상적으로 만들어지지 않은 지원자 ${count}명의 질문과 사전 리포트를 다시 만듭니다.` }} 지금 바로 만들까요?</p>
       <div class="space-y-1.5" role="radiogroup" aria-label="만드는 때">
         <label class="flex cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2.5" :class="mode === 'NOW' ? 'border-brand bg-brand-soft/40' : 'border-line'">
           <input v-model="mode" type="radio" value="NOW" class="h-4 w-4 accent-[rgb(var(--brand))]" :disabled="busy" />

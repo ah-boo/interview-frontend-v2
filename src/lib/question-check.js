@@ -14,6 +14,11 @@ import { mdhm } from '@/lib/format.js'
  * list: 목록 응답 ref({ items, total, questionSummary }), loadList: 목록을 다시 읽는 함수, idOf: 줄 → 지원자 번호,
  * api: { detail(id), regenerate(id, interviewType?), regenerateCheck(), reextract?(id, seq?), reextractCheck?() } — 탭이 api/index.js 의 함수를 넘긴다
  */
+/** 이 지원자는 확인이 필요한 면접 종류가 모두 "만들기 전"이다(한 번도 만든 적이 없다). 그때는 "다시 만들기"가 아니라 "질문 만들기"라고 적는다 */
+export const neverMade = (a) => a.questions.filter((x) => x.check).every((x) => x.status === 'NONE')
+/** 요약에서: 확인이 필요한 것이 모두 "만들기 전"이다(개수 부족 · 대체 질문 · 실패가 없다) */
+export const allNeverMade = (summary) => !!summary?.byStatus?.NONE && !['SHORT', 'FALLBACK', 'FAILED'].some((k) => summary.byStatus[k])
+
 export function useQuestionCheck({ list, loadList, idOf, api }) {
   const ui = useUi()
   const summary = computed(() => list.value.questionSummary || null)
@@ -40,7 +45,7 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
     await refresh()
     const q = questionRunning()
     const x = extractRunning()
-    if (was.question && !q) ui.toast(summary.value?.check ? `질문과 사전 리포트를 다시 만들었습니다. 확인이 필요한 지원자가 ${summary.value.check}명 남았습니다.` : '질문과 사전 리포트를 다시 만들었습니다. 모든 지원자의 질문이 정상입니다.', 'ok')
+    if (was.question && !q) ui.toast(summary.value?.check ? `질문과 사전 리포트를 만들었습니다. 확인이 필요한 지원자가 ${summary.value.check}명 남았습니다.` : '질문과 사전 리포트를 만들었습니다. 모든 지원자의 질문이 정상입니다.', 'ok')
     if (was.extract && !x) ui.toast(attachmentSummary.value?.check ? `첨부파일을 다시 추출했습니다. 확인이 필요한 지원자가 ${attachmentSummary.value.check}명 남았습니다.` : '첨부파일을 다시 추출했습니다. 모든 첨부파일이 정상입니다.', 'ok')
     was.question = q
     was.extract = x
@@ -65,7 +70,7 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
   /** 줄의 "다시 만들기": 그 지원자의 확인이 필요한 면접 종류 모두 */
   const regenerateRow = (a) => run(async () => {
     await api.regenerate(idOf(a))
-    ui.toast(`${a.name} 지원자의 질문과 사전 리포트를 다시 만들기 시작했습니다.`)
+    ui.toast(`${a.name} 지원자의 질문과 사전 리포트를 ${neverMade(a) ? '' : '다시 '}만들기 시작했습니다.`)
   })
   /** 팝업의 "질문 다시 만들기": 보고 있는 면접 종류(정상이어도). 배열로 주면 그 면접 종류들을 차례로 접수한다(처음 만들 때 질문이 없는 다른 면접 종류도 같이) */
   const regenerateOne = (interviewType) => run(async () => {
@@ -91,9 +96,10 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
   /** 제목 줄의 "질문 n명 다시 만들기"(확인이 필요한 지원자 모두) */
   // startAt("HH:mm". 신입만): 주면 지금 만들지 않고 그 시각으로 예약한다. 실패하면 던진다(창이 닫히지 않게)
   const regenerateCheck = (startAt) => run(async () => {
+    const again = allNeverMade(summary.value) ? '' : '다시 '
     const r = await api.regenerateCheck(typeof startAt === 'string' ? startAt : '')
-    if (r.startAt) ui.toast(`확인이 필요한 지원자 ${r.applicants}명의 질문 ${r.sets}건을 ${mdhm(r.startAt)}부터 다시 만들도록 예약했습니다.`, 'ok')
-    else ui.toast(`확인이 필요한 지원자 ${r.applicants}명의 질문 ${r.sets}건과 사전 리포트를 차례로 다시 만들기 시작했습니다.`)
+    if (r.startAt) ui.toast(`확인이 필요한 지원자 ${r.applicants}명의 질문 ${r.sets}건을 ${mdhm(r.startAt)}부터 ${again}만들도록 예약했습니다.`, 'ok')
+    else ui.toast(`확인이 필요한 지원자 ${r.applicants}명의 질문 ${r.sets}건과 사전 리포트를 차례로 ${again}만들기 시작했습니다.`)
   }, typeof startAt === 'string' && startAt ? 'none' : 'question', true)
 
   /** 팝업의 "다시 추출": 그 파일 하나(정상이어도) */
