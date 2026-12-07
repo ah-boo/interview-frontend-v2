@@ -157,7 +157,7 @@ function added(a) {
             </template>
           </div>
         </article>
-        <p class="mt-3 max-w-[70ch] text-[0.8rem] leading-snug text-faint">면접 종류 이름을 누르면 설정 화면으로, 칸을 누르면 그 탭으로 바로 갑니다. 지원자의 질문은 그 유형에서 사용 여부가 Y인 면접 종류마다 만듭니다.</p>
+        <p class="help-note mt-3 max-w-[70ch] text-[0.8rem] leading-snug text-faint">면접 종류 이름을 누르면 설정 화면으로, 칸을 누르면 그 탭으로 바로 갑니다. 지원자의 질문은 그 유형에서 사용 여부가 Y인 면접 종류마다 만듭니다.</p>
       </section>
     </div>
     <section v-else-if="failed" class="card"><LoadFailed title="에이전트 목록을 불러오지 못했습니다" @retry="load" /></section>

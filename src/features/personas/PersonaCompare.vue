@@ -56,7 +56,7 @@ const rows = computed(() => props.personas.map((p) => ({ p, s: personaSample(p, 
         </article>
       </div>
       <p v-else class="text-[0.86rem] text-faint">사용 중인 페르소나가 없어 테스트할 것이 없습니다.</p>
-      <p class="text-[0.78rem] leading-snug text-faint">질문은 질문 유형 기준으로 먼저 만들고, 면접위원이 질문을 다시 만들 때 페르소나를 고르면 그 질문을 묻는 방식만 바뀝니다. 예시 질문은 직접 작성한 것이고, 실제 서비스에서는 AI가 바꾼 질문이 질문 유형의 의도와 맞는지 한 번 더 검사합니다.</p>
+      <p class="help-note text-[0.78rem] leading-snug text-faint">질문은 질문 유형 기준으로 먼저 만들고, 면접위원이 질문을 다시 만들 때 페르소나를 고르면 그 질문을 묻는 방식만 바뀝니다. 예시 질문은 직접 작성한 것이고, 실제 서비스에서는 AI가 바꾼 질문이 질문 유형의 의도와 맞는지 한 번 더 검사합니다.</p>
     </div>
     <template #footer>
       <button type="button" class="btn" @click="emit('close')">닫기</button>

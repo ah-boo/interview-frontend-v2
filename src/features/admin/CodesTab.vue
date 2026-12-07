@@ -273,7 +273,7 @@ function add() {
               </tr>
             </tbody>
           </table>
-          <p class="border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">코드를 누르면 이름과 설명, {{ toneAllowed ? '배지 색, ' : '' }}추가 내용, 사용 여부를 고칠 수 있습니다. 고친 이름 · 순서는 다른 화면에도 바로 보입니다. 쓰지 않는 코드는 지우지 않고 사용을 끕니다. 사용을 끄면 새로 고를 수 없고, 이미 저장된 값의 이름은 그대로 보입니다.</p>
+          <p class="help-note border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">코드를 누르면 이름과 설명, {{ toneAllowed ? '배지 색, ' : '' }}추가 내용, 사용 여부를 고칠 수 있습니다. 고친 이름 · 순서는 다른 화면에도 바로 보입니다. 쓰지 않는 코드는 지우지 않고 사용을 끕니다. 사용을 끄면 새로 고를 수 없고, 이미 저장된 값의 이름은 그대로 보입니다.</p>
         </template>
         <EmptyState v-else title="등록된 코드가 없습니다" hint="위의 코드 추가를 눌러 이 그룹의 코드를 넣어 주세요.">
           <template #icon><ListTree :size="22" /></template>

@@ -244,7 +244,7 @@ const go = (it) => router.push({ name: ended(it) ? 'review' : it.status === 'IN_
             <button v-if="past.length > 4" type="button" class="btn btn-ghost btn-sm mt-1 w-full justify-center" @click="pastOpen = !pastOpen">
               {{ pastOpen ? '접기' : `${past.length}건 모두 보기` }}
             </button>
-            <p class="px-2 pt-3 text-[0.8rem] leading-snug text-faint">배지는 그 면접의 AI 리포트가 만들어졌는지를 보여 줍니다. 만들어지면 메일로도 받습니다. ‘시작하지 않음’은 면접일이 지났지만 면접 방을 열지 않은 면접입니다.</p>
+            <p class="help-note px-2 pt-3 text-[0.8rem] leading-snug text-faint">배지는 그 면접의 AI 리포트가 만들어졌는지를 보여 줍니다. 만들어지면 메일로도 받습니다. ‘시작하지 않음’은 면접일이 지났지만 면접 방을 열지 않은 면접입니다.</p>
           </section>
         </div>
       </div>

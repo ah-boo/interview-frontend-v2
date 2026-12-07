@@ -183,7 +183,7 @@ const openPrep = (x, applicantNo) => router.push({ name: 'group-prep', params: p
               <template #icon><Users :size="22" /></template>
             </EmptyState>
           </template>
-          <p class="border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">탭에서 조를 고르면 그 조의 지원자만 순번대로 보입니다. ‘조 준비’나 지원자를 누르면 사전 리포트와 질문을 미리 보고, 그 화면의 ‘조 면접 입장’으로 조 면접을 엽니다. 신입 면접은 조 단위로 진행하고, 평가는 이 시스템에 입력하지 않습니다.</p>
+          <p class="help-note border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">탭에서 조를 고르면 그 조의 지원자만 순번대로 보입니다. ‘조 준비’나 지원자를 누르면 사전 리포트와 질문을 미리 보고, 그 화면의 ‘조 면접 입장’으로 조 면접을 엽니다. 신입 면접은 조 단위로 진행하고, 평가는 이 시스템에 입력하지 않습니다.</p>
         </section>
 
         <!-- 내 면접일: 면접일마다 한 줄, 그날의 조를 모두 적는다. 고른 날은 왼쪽 세로선으로 표시한다 -->
@@ -210,7 +210,7 @@ const openPrep = (x, applicantNo) => router.push({ name: 'group-prep', params: p
               </button>
             </li>
           </ul>
-          <p class="border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">관리자가 올린 면접 일정 파일에서 내 사번이 들어 있는 조를 면접일마다 묶었습니다. 지난 면접일은 흐리게 보입니다.</p>
+          <p class="help-note border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">관리자가 올린 면접 일정 파일에서 내 사번이 들어 있는 조를 면접일마다 묶었습니다. 지난 면접일은 흐리게 보입니다.</p>
         </section>
       </div>
     </template>

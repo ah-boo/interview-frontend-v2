@@ -266,7 +266,7 @@ async function create() {
         </tbody>
       </table>
       <Pager v-if="!failed && items.length" v-model:page="page" :size="SIZE" :total="items.length" unit="명" />
-      <p v-if="!failed && items.length" class="border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">면접위원은 신입 일정 파일이나 경력 채용 시스템의 면접 일정에 들어오면 저절로 추가되고 권한을 받습니다. 권한은 맡은 마지막 면접일 3일 뒤까지이고, 그다음 날 0시에 회수되어 목록에서 빠집니다. 일정이 바뀌면 만료일을 다시 계산합니다. 관리자는 사람이나 부서로 주고, 기한이 없습니다. 사용자를 누르면 역할을 바꿀 수 있습니다.</p>
+      <p v-if="!failed && items.length" class="help-note border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">면접위원은 신입 일정 파일이나 경력 채용 시스템의 면접 일정에 들어오면 저절로 추가되고 권한을 받습니다. 권한은 맡은 마지막 면접일 3일 뒤까지이고, 그다음 날 0시에 회수되어 목록에서 빠집니다. 일정이 바뀌면 만료일을 다시 계산합니다. 관리자는 사람이나 부서로 주고, 기한이 없습니다. 사용자를 누르면 역할을 바꿀 수 있습니다.</p>
       <template v-else-if="!failed && loaded">
         <EmptyState v-if="users.length" title="찾는 사용자가 없습니다" hint="검색어나 역할을 바꿔 보세요.">
           <template #icon><Users :size="22" /></template>

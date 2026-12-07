@@ -203,7 +203,7 @@ const TEXT = { warn: 'text-warn', bad: 'text-bad' }
                 </div>
               </li>
             </ul>
-            <p class="border-t border-line px-4 py-2 text-[0.8rem] text-faint">조를 누르면 그 조의 지원자가 순번대로 나옵니다. 이 보기에서는 고치지 않습니다.</p>
+            <p class="help-note border-t border-line px-4 py-2 text-[0.8rem] text-faint">조를 누르면 그 조의 지원자가 순번대로 나옵니다. 이 보기에서는 고치지 않습니다.</p>
           </template>
         </section>
 
