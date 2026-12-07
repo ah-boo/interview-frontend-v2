@@ -10,7 +10,7 @@ description: 화면에서 백엔드 API를 새로 부르거나 기존 호출을 
 
 ## 순서
 1. **API 명세 확인**: 경로, 메서드, 요청·응답 필드 이름(camelCase), 열거형 값을 API 명세에서 그대로 읽는다.
-2. **`src/api/index.js`**: 알맞은 묶음(`candidateApi`, `interviewApi`, `roomApi`, `miscApi` …)에 함수 한 줄.
+2. **`src/api/index.js`**: 알맞은 묶음(`newGradApi`, `experiencedApi`, `myApi`, `roomApi`, `miscApi` …)에 함수 한 줄.
    ```js
    notes: (id) => http.get(`/interviews/${id}/notes`),
    saveNote: (id, body) => http.put(`/interviews/${id}/notes`, body),

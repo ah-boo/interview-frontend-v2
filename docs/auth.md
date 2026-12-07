@@ -19,5 +19,5 @@
 
 ## 권한
 
-- `auth.isAdmin`(`role === 'ADMIN'`)으로 업로드·자동 매칭·면접 등록·질문 은행 편집 버튼을 가린다. 면접 후 화면의 "은행에 담기"는 없앴다(API 명세 2.9).
+- 역할로 메뉴와 주소를 가른다(`components/AppShell.vue`, `router/index.js`): 관리자 화면은 `auth.isAdmin`(`role === 'ADMIN'`), 면접위원 화면은 `auth.canInterview`(면접위원이거나, 면접위원 권한도 있는 관리자).
 - 화면에서 가리는 것은 편의일 뿐이다. 실제 권한 검사는 백엔드가 한다.

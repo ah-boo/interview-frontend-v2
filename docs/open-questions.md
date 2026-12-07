@@ -14,7 +14,7 @@
 | 신입 면접 일정의 카드 보기 | - | 1안(지원자 명단을 편 카드)과 2안(접은 카드)을 나란히 두었다 | 하나로 정해지면 `features/newgrad/ScheduleCards.vue`와 `ScheduleCardsFolded.vue` 가운데 하나를 지우고 `ScheduleTab.vue`의 고르는 단추를 뺀다 |
 | 신입 질문을 밤에 만들기 | 66 | 지원자 파일을 올려도 바로 만들지 않는다. 화면에는 "질문 n명 다시 만들기"(지금 바로 · 시각을 정해)와 예약 표시가 있다 | `features/newgrad/RegenerateAllDialog.vue`, `ApplicantsTab.vue`의 예약 줄, `features/admin/SystemStatusTab.vue`의 "저녁 자동 생성" |
 | 경력 리포트 메일 | 59 | 메일이 갔는지를 보기만 한다(백엔드에서 메일은 꺼져 있다) | `features/experienced/ReportTab.vue`, `ReportDialog.vue`, `features/interviewer/ReviewPage.vue` |
-| 면접위원이 볼 수 있는 범위 | 67 | 백엔드가 배정되지 않은 면접을 403 으로 막는다. 면접위원 화면은 자기 것만 부른다 | 화면 변경은 답에 따라. 지금은 `features/interviewer/`의 화면들이 `myApi`만 쓴다 |
+| 면접위원이 볼 수 있는 범위 | 67 | 백엔드가 배정되지 않은 면접을 막는다(내 면접은 404 `MY_INTERVIEW_NOT_FOUND`, 면접 방은 403). 면접위원 화면은 자기 것만 부른다 | 화면 변경은 답에 따라. 지금은 `features/interviewer/`의 화면들이 면접 데이터를 `myApi`로만 읽는다(페르소나 목록만 `personaApi`) |
 | 실시간 기능을 쓰는가 | - | 신입 · 경력이 아니라 그 면접의 에이전트(면접 AI 사용 여부)로 정한다. 쓰지 않으면 면접 방을 마이크와 Agent 연결 없이 질문 화면으로만 쓴다 | `features/room/RoomPage.vue`의 `locked`, 에이전트 관리의 스위치는 `features/agent/AgentHead.vue` |
 | 녹음 보관 | - | 저장하지 않는다(안내 문구도 그렇게 적혀 있다) | 보관으로 바뀌면 `features/room/RoomPage.vue`의 `VITE_AUDIO_KEEP` |
 | AI 모델 | - | 보기만 한다(역할마다 지금 쓰는 모델) | 화면에서 바꾸게 하려면 API 부터 정한다. `features/admin/ModelsTab.vue` |
