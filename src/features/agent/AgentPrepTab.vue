@@ -270,7 +270,7 @@ async function removeType() {
           <EmptyState v-else title="아직 질문 유형이 없습니다" hint="질문 유형 추가를 눌러 이 에이전트의 첫 질문 유형을 만들어 주세요.">
             <template #icon><ListChecks :size="22" /></template>
           </EmptyState>
-          <p class="border-t border-line px-2 py-2.5 text-[0.8rem] leading-snug text-faint">스위치를 켠 질문 유형으로만 질문을 만듭니다. 지원자마다 대상 조건에 해당하는 질문 유형을 위에서부터 골라 질문을 만들고, 해당하지 않는 질문 유형은 건너뜁니다. 순서와 스위치는 오른쪽 위 ‘저장’을 눌러야 저장되고, 저장한 뒤에 만드는 질문부터 적용됩니다. 삭제는 한 번 묻고 바로 지웁니다.</p>
+          <p class="help-note border-t border-line px-2 py-2.5 text-[0.8rem] leading-snug text-faint">스위치를 켠 질문 유형으로만 질문을 만듭니다. 지원자마다 대상 조건에 해당하는 질문 유형을 위에서부터 골라 질문을 만들고, 해당하지 않는 질문 유형은 건너뜁니다. 순서와 스위치는 오른쪽 위 ‘저장’을 눌러야 저장되고, 저장한 뒤에 만드는 질문부터 적용됩니다. 삭제는 한 번 묻고 바로 지웁니다.</p>
         </section>
 
         <div class="space-y-7">

@@ -93,7 +93,7 @@ const fakeCount = computed(() => items.value.filter((m) => m.fake).length)
           </tbody>
         </table>
 
-        <p class="flex gap-2 border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">
+        <p class="help-note flex gap-2 border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">
           <Info :size="14" class="mt-0.5 shrink-0" />
           <span>보기 전용입니다. 모델은 Agent 의 설정 파일에서 정하고, Agent 를 다시 띄워야 바뀝니다.</span>
         </p>

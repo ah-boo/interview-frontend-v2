@@ -177,7 +177,7 @@ const md = (iso) => {
             </tr>
           </tbody>
         </table>
-        <p class="pt-2.5 text-[0.8rem] leading-snug text-faint">대기가 쌓이면 ‘지금 요청하면 기다리는 시간’이 늘어납니다. 면접위원에게는 위쪽 줄의 상태 단추로 연결 상태와 기다리는 시간이 보입니다.</p>
+        <p class="help-note pt-2.5 text-[0.8rem] leading-snug text-faint">대기가 쌓이면 ‘지금 요청하면 기다리는 시간’이 늘어납니다. 면접위원에게는 위쪽 줄의 상태 단추로 연결 상태와 기다리는 시간이 보입니다.</p>
       </section>
       <!-- 저녁 자동 생성: 신입의 질문을 밤에 만드는 일의 상태 -->
       <section v-if="night || nightFailed">
@@ -214,7 +214,7 @@ const md = (iso) => {
             </div>
           </dl>
           <p v-if="nightState?.note" class="mt-1 border-l-2 pl-3 text-[0.84rem] leading-snug" :class="nightState.tone === 'warn' ? 'border-warn text-warn' : 'border-line text-sub'">{{ nightState.note }}</p>
-          <p class="pt-2.5 text-[0.8rem] leading-snug text-faint">{{ mdhm(night.window.from) }} ~ {{ mdhm(night.window.to) }}에 접수된 사전 리포트 작업을 센 것입니다(그 시간에 화면에서 누른 것과 경력의 것도 들어갑니다). 실패한 것은 밤에 다시 만들지 않으니 신입 > 지원자 · 질문에서 다시 만들어 주세요. 1분마다 다시 읽습니다.</p>
+          <p class="help-note pt-2.5 text-[0.8rem] leading-snug text-faint">{{ mdhm(night.window.from) }} ~ {{ mdhm(night.window.to) }}에 접수된 사전 리포트 작업을 센 것입니다(그 시간에 화면에서 누른 것과 경력의 것도 들어갑니다). 실패한 것은 밤에 다시 만들지 않으니 신입 > 지원자 · 질문에서 다시 만들어 주세요. 1분마다 다시 읽습니다.</p>
         </template>
       </section>
       </div>

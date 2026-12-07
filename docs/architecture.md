@@ -25,6 +25,8 @@ features/room/use-microphone.js ── public/audio/pcm16-worklet.js (16kHz PCM1
 
 로그인한 사람의 역할에 따라 메뉴가 다르다(`components/AppShell.vue`의 `allNav`). 라우트는 `router/index.js`에 있고, 관리자 화면은 `meta.admin`, 면접위원 화면은 `meta.interviewer`로 가른다(실제 권한 검사는 백엔드). 한 사람이 두 권한을 함께 가질 수 있어서, 관리자이면서 쓸 수 있는 면접위원 권한 줄이 있는 사람(User 의 `hasGrant`)은 면접위원 화면도 쓴다(`stores/auth.js` 의 `canInterview`. 메뉴에는 `내 신입` · `내 경력` 으로 나온다. 2026-12-06).
 
+어느 화면에서나 `Ctrl+K`(맥은 `⌘K`)로 빠른 이동 창을 열어 메뉴와 지금 화면의 탭으로 가고, `?` 키로 화면의 긴 안내문(`.help-note`)을 펴고 접는다(`components/QuickNav.vue`, 위쪽 줄의 단추는 `components/QuickNavButtons.vue`). 빠른 이동 창의 목록은 화면에 그려진 왼쪽 메뉴와 본문 `<nav>` 의 탭 단추에서 읽으므로 메뉴나 탭을 더해도 따로 고칠 것이 없다.
+
 | 역할 | 메뉴 | 폴더 | 화면 |
 | --- | --- | --- | --- |
 | 관리자 | 신입 | `features/newgrad/` | 채용 시즌 목록(`SeasonListPage.vue`) → 시즌 하나(`NewGradPage.vue`. 주소 `/new-grad/seasons/{시즌 ID}`). 탭 둘: 지원자 · 질문(`ApplicantsTab.vue`), 면접 일정(`ScheduleTab.vue`. 인성 · 직무 면접마다 조가 따로) |

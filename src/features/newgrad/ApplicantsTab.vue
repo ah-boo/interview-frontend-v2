@@ -296,7 +296,7 @@ const infoSummary = (a) => {
             <button type="button" class="btn" :disabled="closed" @click="openUpload"><Upload :size="16" />지원자 파일 올리기</button>
           </EmptyState>
         </template>
-        <p v-if="!failed && list.items.length" class="border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">기본사항 파일에 있는 지원자가 목록에 나옵니다. ‘올라온 정보’는 나머지 일곱 파일 가운데 그 지원자의 줄이 있는 파일의 수입니다(마우스를 올리면 줄 수가 보입니다). ‘질문’은 면접 종류마다 만들어진 질문의 수이고, 지원자를 누르면 사전 리포트와 질문이 보입니다.</p>
+        <p v-if="!failed && list.items.length" class="help-note border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">기본사항 파일에 있는 지원자가 목록에 나옵니다. ‘올라온 정보’는 나머지 일곱 파일 가운데 그 지원자의 줄이 있는 파일의 수입니다(마우스를 올리면 줄 수가 보입니다). ‘질문’은 면접 종류마다 만들어진 질문의 수이고, 지원자를 누르면 사전 리포트와 질문이 보입니다.</p>
       </section>
 
       <div class="flex flex-col gap-4">
@@ -309,7 +309,7 @@ const infoSummary = (a) => {
             <template v-else-if="uploadedCount"><TriangleAlert :size="17" class="text-warn" />파일 {{ files.items.length - uploadedCount }}개를 아직 올리지 않았습니다</template>
             <template v-else><CircleOff :size="17" class="text-faint" />아직 올린 파일이 없습니다</template>
           </p>
-          <p class="text-[0.86rem] leading-relaxed text-sub">신입 지원자 정보는 엑셀 파일 8개로 받습니다. 파일 하나가 정보 하나입니다. 지원자는 접수번호로 찾습니다.</p>
+          <p class="help-note text-[0.86rem] leading-relaxed text-sub">신입 지원자 정보는 엑셀 파일 8개로 받습니다. 파일 하나가 정보 하나입니다. 지원자는 접수번호로 찾습니다.</p>
           <ul class="divide-y divide-line rounded-md bg-sunken text-[0.88rem]">
             <li v-for="t in files.items" :key="t.table" class="flex items-center justify-between gap-3 px-3 py-2">
               <span class="font-semibold" :class="t.upload ? '' : 'text-faint'">{{ t.name }}</span>
@@ -319,7 +319,7 @@ const infoSummary = (a) => {
           </ul>
           <p v-if="baseMissing" class="flex items-start gap-2 text-[0.84rem] leading-snug text-warn"><TriangleAlert :size="15" class="mt-0.5 shrink-0" />기본사항 파일이 없어 지원자가 목록에 나오지 않습니다. 기본사항을 올려 주세요.</p>
           <p v-else-if="files.orphanRows" class="flex items-start gap-2 text-[0.84rem] leading-snug text-warn"><TriangleAlert :size="15" class="mt-0.5 shrink-0" />기본사항에 없는 접수번호의 줄이 {{ files.orphanRows }}개 있습니다. 그 줄은 어느 지원자에게도 붙지 않습니다.</p>
-          <p class="text-[0.78rem] leading-snug text-faint">같은 정보의 파일을 다시 올리면 파일에 든 유형(공채 · 인턴 · 장학생)의 지원자 줄이 새 파일의 내용으로 바뀝니다. 파일에 없는 유형의 줄과 다른 정보는 그대로입니다.</p>
+          <p class="help-note text-[0.78rem] leading-snug text-faint">같은 정보의 파일을 다시 올리면 파일에 든 유형(공채 · 인턴 · 장학생)의 지원자 줄이 새 파일의 내용으로 바뀝니다. 파일에 없는 유형의 줄과 다른 정보는 그대로입니다.</p>
         </div>
       </section>
       </div>

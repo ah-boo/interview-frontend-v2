@@ -251,7 +251,7 @@ onBeforeUnmount(() => setTimeout(() => takeFloat()?.win.close(), 3000))
                 </li>
               </ol>
               </template>
-              <p class="flex gap-2 border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">
+              <p class="help-note flex gap-2 border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">
                 <Info :size="14" class="mt-0.5 shrink-0" />
                 <span>면접 전에 지원자마다 사전 리포트와 질문을 읽어 두는 화면입니다. 마음에 들지 않는 질문은 골라 다시 만들고, ‘질문 다시 만들기’로 이 지원자의 질문을 모두 새로 만들 수 있습니다. 다시 만든 질문은 내 화면에만 보이고, 같은 조의 다른 면접위원은 각자 자기 질문을 봅니다. 질문을 ‘물었음’으로 표시하거나 질문 창을 띄우는 것은 ‘조 면접 입장’ 뒤의 조 면접 화면에서 합니다.</span>
               </p>

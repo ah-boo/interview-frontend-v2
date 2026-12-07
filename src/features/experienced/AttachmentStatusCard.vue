@@ -24,7 +24,7 @@ const rows = computed(() => codeOrder(EXTRACT_RESULT, ['OK', 'LOW', 'FAILED', 'R
         <template v-else-if="summary.check"><TriangleAlert :size="17" class="text-bad" />확인이 필요한 지원자가 {{ summary.check }}명 있습니다</template>
         <template v-else><CircleCheckBig :size="17" class="text-ok" />모든 첨부파일의 글자를 추출했습니다</template>
       </p>
-      <p class="text-[0.86rem] leading-relaxed text-sub">첨부파일은 원본(워드 · PPT · PDF · 이미지)으로 들어옵니다. 지원자 정보를 가져오면 시스템이 첨부파일의 글자를 뽑고, 그 글로 사전 리포트와 질문을 차례로 만듭니다. 지원자를 누르면 뽑힌 글을 읽어 보고, 잘못 뽑혔으면 다시 추출할 수 있습니다.</p>
+      <p class="help-note text-[0.86rem] leading-relaxed text-sub">첨부파일은 원본(워드 · PPT · PDF · 이미지)으로 들어옵니다. 지원자 정보를 가져오면 시스템이 첨부파일의 글자를 뽑고, 그 글로 사전 리포트와 질문을 차례로 만듭니다. 지원자를 누르면 뽑힌 글을 읽어 보고, 잘못 뽑혔으면 다시 추출할 수 있습니다.</p>
       <ul v-if="summary?.total" class="divide-y divide-line rounded-md bg-sunken text-[0.88rem]">
         <li v-for="x in rows" :key="x.key" class="flex items-center justify-between gap-3 px-3 py-2">
           <span class="font-semibold">{{ x.label }}</span><span class="tabular-nums text-sub">{{ x.count.toLocaleString() }}개</span>
@@ -32,7 +32,7 @@ const rows = computed(() => codeOrder(EXTRACT_RESULT, ['OK', 'LOW', 'FAILED', 'R
       </ul>
       <p v-if="summary?.total" class="text-[0.86rem] tabular-nums text-sub">{{ labelOf(EXTRACT_METHOD, 'TEXT') }} {{ summary.byMethod.TEXT }}개 · {{ labelOf(EXTRACT_METHOD, 'OCR') }} {{ summary.byMethod.OCR }}개<template v-if="summary.lastExtractAt"> · 추출 {{ mdhm(summary.lastExtractAt) }}</template></p>
       <p v-if="summary?.locked" class="text-[0.86rem] tabular-nums text-sub">면접일이 지나 잠긴 지원자 {{ summary.locked }}명<template v-if="summary.lockedIssues"> · 그 가운데 잘못 추출된 채 남은 지원자 {{ summary.lockedIssues }}명</template></p>
-      <p class="text-[0.78rem] leading-snug text-faint">워드 · PPT · PDF는 글자를 그대로 뽑고(텍스트 추출), 이미지와 스캔한 PDF는 그림 속 글자를 읽어 냅니다(OCR). 글자 적음 · 실패를 묶어 ‘확인 필요’라고 부릅니다. 다시 추출이 끝나면 사전 리포트와 질문을 스스로 다시 만듭니다(면접일이 오늘이거나 지난 면접 종류의 질문과 면접위원이 다시 만든 질문은 그대로 둡니다). 면접일이 지난 지원자의 첨부파일은 다시 추출할 수 없고 ‘확인 필요’에 세지 않습니다.</p>
+      <p class="help-note text-[0.78rem] leading-snug text-faint">워드 · PPT · PDF는 글자를 그대로 뽑고(텍스트 추출), 이미지와 스캔한 PDF는 그림 속 글자를 읽어 냅니다(OCR). 글자 적음 · 실패를 묶어 ‘확인 필요’라고 부릅니다. 다시 추출이 끝나면 사전 리포트와 질문을 스스로 다시 만듭니다(면접일이 오늘이거나 지난 면접 종류의 질문과 면접위원이 다시 만든 질문은 그대로 둡니다). 면접일이 지난 지원자의 첨부파일은 다시 추출할 수 없고 ‘확인 필요’에 세지 않습니다.</p>
     </div>
   </section>
 </template>

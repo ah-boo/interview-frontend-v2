@@ -164,7 +164,7 @@ async function remove() {
           </tr>
         </tbody>
       </table>
-      <p v-if="!failed && rows.length" class="border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">면접 중에 면접위원이 여기 있는 질문을 말하면 알아봅니다. 에이전트의 질문 유형으로 만드는 질문과는 따로 관리합니다.</p>
+      <p v-if="!failed && rows.length" class="help-note border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">면접 중에 면접위원이 여기 있는 질문을 말하면 알아봅니다. 에이전트의 질문 유형으로 만드는 질문과는 따로 관리합니다.</p>
       <template v-else-if="!failed && loaded">
         <EmptyState v-if="filtered" title="찾는 질문이 없습니다" hint="검색어나 에이전트를 바꿔 보세요.">
           <template #icon><Library :size="22" /></template>

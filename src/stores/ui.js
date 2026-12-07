@@ -21,6 +21,10 @@ export const useUi = defineStore('ui', {
   state: () => ({
     theme: read('iv.theme', 'light'),
     toasts: [],
+    // 설명 보기(2026-12-07): 화면의 긴 안내문(.help-note)을 펴 두었는지. 처음에는 접혀 있다
+    help: read('iv.help', '') === '1',
+    // 빠른 이동 창이 열렸는지(components/QuickNav.vue)
+    quickNav: false,
   }),
   actions: {
     applyTheme() {
@@ -30,6 +34,14 @@ export const useUi = defineStore('ui', {
       this.theme = this.theme === 'dark' ? 'light' : 'dark'
       write('iv.theme', this.theme)
       this.applyTheme()
+    },
+    applyHelp() {
+      document.documentElement.classList.toggle('help-on', this.help)
+    },
+    toggleHelp() {
+      this.help = !this.help
+      write('iv.help', this.help ? '1' : '')
+      this.applyHelp()
     },
     toast(message, tone = 'neutral') {
       const id = Date.now() + Math.random()

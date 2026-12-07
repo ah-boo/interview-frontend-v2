@@ -216,7 +216,7 @@ const typeLabel = (t) => (t ? labelOf(APPLICANT_TYPE, t) : '유형 없음')
             </tbody>
           </table>
           <Pager v-if="(data?.matched || 0) > SIZE" v-model:page="page" :size="SIZE" :total="data.matched" unit="건" />
-          <p class="border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">면접 일정은 채용 시스템에 등록된 그대로 보여 줍니다. 이 화면에서는 고칠 수 없습니다. 끝난 면접은 흐리게 보이고, AI 리포트와 메일 발송은 AI 리포트 탭에서 봅니다.</p>
+          <p class="help-note border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">면접 일정은 채용 시스템에 등록된 그대로 보여 줍니다. 이 화면에서는 고칠 수 없습니다. 끝난 면접은 흐리게 보이고, AI 리포트와 메일 발송은 AI 리포트 탭에서 봅니다.</p>
         </template>
         <template v-else-if="data">
           <EmptyState v-if="!synced" title="가져온 면접 일정이 없습니다" hint="지원자 · 질문 탭에서 지원자 정보를 가져오면 면접 일정이 함께 들어옵니다.">
@@ -240,7 +240,7 @@ const typeLabel = (t) => (t ? labelOf(APPLICANT_TYPE, t) : '유형 없음')
               <template v-if="synced"><CircleCheckBig :size="17" class="text-ok" />지원자 {{ data.applicantCount - data.unscheduled.length }}명의 면접 일정을 가져왔습니다</template>
               <template v-else><CircleOff :size="17" class="text-faint" />아직 가져온 적이 없습니다</template>
             </p>
-            <p class="text-[0.86rem] leading-relaxed text-sub">경력은 지원자 정보를 가져올 때 채용 시스템에 등록된 면접 일정(면접일, 시간, 장소, 면접위원)도 함께 가져옵니다. 일정을 바꾸려면 채용 시스템에서 고친 뒤 지원자 · 질문 탭에서 다시 가져옵니다. 면접일이 지났거나 면접 방에서 시작한 일정은 다시 가져와도 바뀌지 않습니다.</p>
+            <p class="help-note text-[0.86rem] leading-relaxed text-sub">경력은 지원자 정보를 가져올 때 채용 시스템에 등록된 면접 일정(면접일, 시간, 장소, 면접위원)도 함께 가져옵니다. 일정을 바꾸려면 채용 시스템에서 고친 뒤 지원자 · 질문 탭에서 다시 가져옵니다. 면접일이 지났거나 면접 방에서 시작한 일정은 다시 가져와도 바뀌지 않습니다.</p>
             <ul v-if="synced" class="divide-y divide-line rounded-md bg-sunken text-[0.88rem]">
               <li v-for="t in data.byType" :key="t.interviewType" class="flex items-center justify-between gap-3 px-3 py-2">
                 <span class="font-semibold">{{ kindName(t.interviewType, t.interviewTypeName) }}</span>
@@ -251,7 +251,7 @@ const typeLabel = (t) => (t ? labelOf(APPLICANT_TYPE, t) : '유형 없음')
             <p v-if="synced && alerts" class="flex items-start gap-2 text-[0.84rem] leading-snug text-bad"><TriangleAlert :size="15" class="mt-0.5 shrink-0" />면접 종류에 맞추지 못한 일정이 {{ alerts }}건 있습니다(마지막으로 가져온 때 기준). 그 일정은 면접이 만들어지지 않아 면접위원에게 보이지 않고 질문도 만들지 않습니다.</p>
             <p v-if="synced && data.interviewerCount" class="flex items-start gap-2 text-[0.86rem] leading-snug text-sub"><ShieldCheck :size="15" class="mt-0.5 shrink-0 text-ok" />면접위원 {{ data.interviewerCount }}명에게 권한을 주었습니다. 만료일은 각자 마지막 면접일 + 3일입니다.</p>
             <p v-if="synced" class="text-[0.86rem] tabular-nums text-sub">마지막으로 가져온 때 {{ mdhm(data.lastSync.at) }} · {{ data.lastSync.by }}</p>
-            <p class="text-[0.78rem] leading-snug text-faint">면접의 상태(예정 · 진행 중 · 완료)는 면접위원이 면접 방에서 시작하고 종료한 대로 바뀝니다. 시간이 지났는데 시작하지 않은 면접은 ‘지남 · 열리지 않음’으로 표시합니다.</p>
+            <p class="help-note text-[0.78rem] leading-snug text-faint">면접의 상태(예정 · 진행 중 · 완료)는 면접위원이 면접 방에서 시작하고 종료한 대로 바뀝니다. 시간이 지났는데 시작하지 않은 면접은 ‘지남 · 열리지 않음’으로 표시합니다.</p>
           </div>
         </section>
 
@@ -268,7 +268,7 @@ const typeLabel = (t) => (t ? labelOf(APPLICANT_TYPE, t) : '유형 없음')
               <button type="button" class="font-semibold text-brand hover:underline" :aria-expanded="unscheduledOpen" @click="unscheduledOpen = !unscheduledOpen">{{ unscheduledOpen ? '접기' : '모두 보기' }}</button>
             </li>
           </ul>
-          <p class="border-t border-line px-4 py-2.5 text-[0.78rem] leading-snug text-faint">채용 시스템에 면접 일정이 아직 등록되지 않은 지원자입니다. 등록한 뒤 지원자 정보를 다시 가져와 주세요.</p>
+          <p class="help-note border-t border-line px-4 py-2.5 text-[0.78rem] leading-snug text-faint">채용 시스템에 면접 일정이 아직 등록되지 않은 지원자입니다. 등록한 뒤 지원자 정보를 다시 가져와 주세요.</p>
         </section>
       </div>
     </div>

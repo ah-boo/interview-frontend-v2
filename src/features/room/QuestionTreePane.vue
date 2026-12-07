@@ -152,7 +152,7 @@ watch(
       <p v-else-if="!shown.length" class="px-4 py-8 text-center text-[0.9rem] text-sub">준비한 질문을 모두 물었습니다.</p>
     </div>
 
-    <p v-if="!readonly" class="shrink-0 border-t border-line px-4 py-2 text-[0.78rem] leading-snug text-faint">
+    <p v-if="!readonly" class="help-note shrink-0 border-t border-line px-4 py-2 text-[0.78rem] leading-snug text-faint">
       <template v-if="locked">질문을 누르면 ‘물었음’으로 표시합니다.<template v-if="roots.some((n) => n.branches.length)"> 가지는 면접 전에 만든 예상 꼬리 질문입니다.</template></template>
       <template v-else>
         질문은 어느 순서로 물어도 됩니다. 답변이 끝나면 미리 만든 꼬리 질문과 답변에서 만든 꼬리 질문 가운데 맞는 것을 {{ pick }}개까지 그 질문 아래에 추천합니다.
