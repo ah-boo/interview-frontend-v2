@@ -196,6 +196,15 @@ export const MODEL_ROLE = {
   'stt.live': { label: '면접 중 받아 적기', desc: '면접 중의 말을 글로 옮긴다' },
   'stt.post': { label: '면접 뒤 다시 받아 적기', desc: '면접이 끝나면 전체 음성을 다시 글로 옮긴다' },
 }
+// 시스템 상태(합친 안. features/admin/SystemOverviewTab.vue)에서 쓰는 이름: 모델 자리의 이름(slot), 언제 쓰는가(when), 그 모델을 부르는 일 모두(uses).
+// 2026-12-07 사용자 지시 "쓰는 곳을 모두 표기": Agent 의 graphs/runner.py · speaker/chain.py · live/ 에서 센 것이다. 부르는 일이 늘면 여기에도 더한다.
+// 넣지 않은 것: 평가 채점(Agent 에 기능은 있으나 화면에서 쓰는지 확인하지 못했다), 임베딩(지금 설정은 쓰지 않음이고 /health 가 내려 주지 않는다)
+export const MODEL_SLOT = {
+  'llm.fast': { label: '빠른 LLM', when: '면접 중의 작업', uses: ['받아 적은 문장 다듬기', '화자 구분', '면접 중 꼬리 질문 추천', '꼬리 질문 테스트'] },
+  'llm.quality': { label: '품질 LLM', when: '면접 전 · 후의 작업', uses: ['사전 리포트', '기본 질문 만들기', '예상 꼬리 질문', 'AI 리포트', '질문 유형의 대상 조건 테스트'] },
+  'stt.live': { label: '실시간 음성 인식', when: '면접 중의 작업', uses: ['면접 중 받아 적기'] },
+  'stt.post': { label: '면접 뒤 음성 인식', when: '면접이 끝난 뒤의 작업', uses: ['전체 음성 다시 받아 적기'] },
+}
 // AI 리포트를 만들지 않는 까닭(서버의 skipReason)을 풀어 쓴 안내 글. 목록의 짧은 이름은 REPORT_SKIP_REASON
 export const REPORT_SKIP = {
   LIVE_OFF: { label: '이 면접의 에이전트는 면접 AI 사용 여부가 N이라 녹음을 하지 않습니다.' },

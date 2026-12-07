@@ -8,11 +8,12 @@ import { useRoute } from 'vue-router'
 import UsersTab from './UsersTab.vue'
 import ModelsTab from './ModelsTab.vue'
 import SystemStatusTab from './SystemStatusTab.vue'
+import SystemOverviewTab from './SystemOverviewTab.vue'
 import QuestionBankTab from './QuestionBankTab.vue'
 import CodesTab from './CodesTab.vue'
 
 const route = useRoute()
-const TAB = { users: UsersTab, models: ModelsTab, system: SystemStatusTab, bank: QuestionBankTab, codes: CodesTab }
+const TAB = { users: UsersTab, models: ModelsTab, system: SystemStatusTab, overview: SystemOverviewTab, bank: QuestionBankTab, codes: CodesTab }
 const tab = computed(() => (Object.hasOwn(TAB, route.query.tab) ? String(route.query.tab) : 'users'))
 </script>
 

@@ -12,6 +12,8 @@ const TABS = [
   { key: 'users', label: '사용자와 권한', icon: ShieldCheck },
   { key: 'models', label: 'AI 모델', icon: Cpu },
   { key: 'system', label: '시스템 상태', icon: HeartPulse },
+  // 제안(2026-12-07): 'AI 모델'과 '시스템 상태'를 합친 안. 비교하려고 옆에 둔다. 정해지면 위의 두 탭과 하나로 정리한다
+  { key: 'overview', label: '시스템 상태(합친 안)', icon: HeartPulse },
   { key: 'bank', label: '질문 은행', icon: Library },
   { key: 'codes', label: '코드 관리', icon: ListTree },
 ]

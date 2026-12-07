@@ -49,7 +49,7 @@ src/
     agent/           관리자 > 에이전트 관리. AgentListPage(유형과 면접 종류) → AgentDetailPage(탭 셋: AgentPrepTab, AgentFollowUpTab, AgentReportTab), AgentHead,
                      QuestionTypeDialog(대상 조건 글 · 실제 지원자로 테스트), QuestionTypeAddDialog(새로 만들기 · 다른 면접 종류에서 가져오기), rule-text.js(대상 조건 글 검사), AgentKindDialog, CopySettingsCard
     personas/        관리자 > 페르소나. PersonaPage(목록) · PersonaDialog(추가 · 수정) · PersonaCompare(테스트) · persona-examples.js
-    admin/           관리자 > 시스템 관리. AdminPage(탭 다섯) → UsersTab, ModelsTab, SystemStatusTab, QuestionBankTab, CodesTab(코드 관리). 머리 AdminHead
+    admin/           관리자 > 시스템 관리. AdminPage(탭 다섯 + 제안 하나) → UsersTab, ModelsTab, SystemStatusTab, QuestionBankTab, CodesTab(코드 관리). SystemOverviewTab 은 AI 모델과 시스템 상태를 합친 안(제안. 비교하려고 옆에 둔 탭). 머리 AdminHead
     interviewer/     면접위원. NewGradPage(내 조) → GroupPrepPage(조 준비) → GroupRoomPage(조 면접). ExperiencedPage(내 면접) → PrepPage(면접 전) → ReviewPage(면접 후).
                      RegenBand · RegenerateDialog(내 질문 다시 만들기), InterviewHead, useNewGradGroup.js(조 읽기), useNewGradGroup.js(조 읽기)
     room/            면접위원 > 경력 > 면접 방(면접 중). RoomPage, QuestionTreePane, TranscriptPane, use-room.js, room-state.js, room-socket.js, use-microphone.js
