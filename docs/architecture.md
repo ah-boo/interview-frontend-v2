@@ -78,7 +78,7 @@ features/room/use-microphone.js ── public/audio/pcm16-worklet.js (16kHz PCM1
 | 화면 추가 | `features/<기능>/`, `router/index.js`, (메뉴) `components/AppShell.vue` |
 | API 추가·변경 | `docs/contract/api-contract.md`, `api/index.js`, `mocks/server.js` |
 | 열거형 값 추가 | `lib/labels.js` |
-| 색·글자 크기 | `styles/main.css`의 `:root` / `.dark` 변수 |
+| 색·글자 크기 | `styles/main.css`의 `:root` / `.dark` 변수. 글자 크기의 여섯 단계와 다듬은 모양은 `styles/refresh.css` |
 | 실시간 이벤트 추가 | `features/room/room-state.js`, `mocks/socket.js` |
 | 꼬리 질문이 어느 질문 아래에 붙는지 | `features/room/room-state.js`의 `questionTree` |
 | 탭이 있는 화면에 탭 추가 | 그 화면의 머리(`features/newgrad/NewGradHead.vue`, `features/experienced/ExperiencedHead.vue`, `features/admin/AdminHead.vue`, `features/agent/AgentHead.vue`)와 그 화면의 Page 파일 |
