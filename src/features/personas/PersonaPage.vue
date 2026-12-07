@@ -127,7 +127,7 @@ async function onSaved() {
         <EmptyState v-else-if="loaded" title="페르소나가 없습니다" hint="첫 페르소나를 만들어 보세요. 페르소나 추가에서 견본을 골라 시작할 수 있습니다.">
           <template #icon><Drama :size="22" /></template>
         </EmptyState>
-        <p v-if="personas.length" class="border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">편집을 누르면 칸을 고치고 미리보기로 바뀐 질문을 확인할 수 있습니다. 삭제는 편집 창에서 합니다.</p>
+        <p v-if="personas.length" class="help-note border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">편집을 누르면 칸을 고치고 미리보기로 바뀐 질문을 확인할 수 있습니다. 삭제는 편집 창에서 합니다.</p>
       </section>
 
       <section>
@@ -135,7 +135,7 @@ async function onSaved() {
           <h2 class="h-sec">페르소나는 이렇게 쓰입니다</h2>
         </header>
         <div class="space-y-3 pt-3">
-          <p class="max-w-[70ch] text-[0.86rem] leading-relaxed text-sub">페르소나는 면접 전에 만든 질문을 바꿀 때 쓰는 규칙입니다.</p>
+          <p class="help-note max-w-[70ch] text-[0.86rem] leading-relaxed text-sub">페르소나는 면접 전에 만든 질문을 바꿀 때 쓰는 규칙입니다.</p>
           <ul class="max-w-[70ch] divide-y divide-line text-[0.88rem]">
             <li v-for="(r, i) in RULES" :key="i" class="flex gap-2 py-2 leading-snug">
               <span class="w-4 shrink-0 tabular-nums text-faint">{{ i + 1 }}</span><span>{{ r }}</span>

@@ -41,7 +41,7 @@ const rows = computed(() => codeOrder(QUESTION_RESULT, ['OK', 'SHORT', 'FALLBACK
         <template v-else-if="summary.check"><TriangleAlert :size="17" class="text-bad" />확인이 필요한 지원자가 {{ summary.check }}명 있습니다</template>
         <template v-else><CircleCheckBig :size="17" class="text-ok" />모든 지원자의 질문이 정상입니다</template>
       </p>
-      <p class="text-[0.86rem] leading-relaxed text-sub">면접 질문은 정해진 때에 시스템이 한꺼번에 만듭니다. 이 화면에서는 지원자마다 질문이 제대로 만들어졌는지 보고, 필요한 지원자만 다시 만듭니다. 질문을 다시 만들면 사전 리포트도 함께 다시 만듭니다. 지원자를 누르면 사전 리포트와 만들어진 질문을 볼 수 있습니다.</p>
+      <p class="help-note text-[0.86rem] leading-relaxed text-sub">면접 질문은 정해진 때에 시스템이 한꺼번에 만듭니다. 이 화면에서는 지원자마다 질문이 제대로 만들어졌는지 보고, 필요한 지원자만 다시 만듭니다. 질문을 다시 만들면 사전 리포트도 함께 다시 만듭니다. 지원자를 누르면 사전 리포트와 만들어진 질문을 볼 수 있습니다.</p>
       <ul v-if="summary?.total" class="divide-y divide-line rounded-md bg-sunken text-[0.88rem]">
         <li v-for="x in rows" :key="x.key" class="flex items-center justify-between gap-3 px-3 py-2">
           <span class="font-semibold">{{ x.label }}</span><span class="tabular-nums text-sub">{{ x.count.toLocaleString() }}건</span>
@@ -54,7 +54,7 @@ const rows = computed(() => codeOrder(QUESTION_RESULT, ['OK', 'SHORT', 'FALLBACK
         </div>
       </dl>
       <p v-else-if="summary?.total && nightFailed" class="text-[0.86rem] text-sub" role="alert">밤 자동 생성의 상태를 읽지 못했습니다.</p>
-      <p class="text-[0.78rem] leading-snug text-faint">건수는 지원자 한 명 × 면접 종류 하나를 1건으로 셉니다(면접 종류는 유형마다 에이전트 관리에서 정합니다). 개수 부족 · 대체 질문 · 실패 · 만들기 전을 묶어 ‘확인 필요’라고 부릅니다. 면접일부터는 질문이 잠겨 다시 만들 수 없습니다.</p>
+      <p class="help-note text-[0.78rem] leading-snug text-faint">건수는 지원자 한 명 × 면접 종류 하나를 1건으로 셉니다(면접 종류는 유형마다 에이전트 관리에서 정합니다). 개수 부족 · 대체 질문 · 실패 · 만들기 전을 묶어 ‘확인 필요’라고 부릅니다. 면접일부터는 질문이 잠겨 다시 만들 수 없습니다.</p>
     </div>
   </section>
 </template>

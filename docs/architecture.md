@@ -26,13 +26,15 @@ features/room/use-pc-sound.js ── use-microphone.js 의 mixIn (화상 면접:
 
 로그인한 사람의 역할에 따라 메뉴가 다르다(`components/AppShell.vue`의 `allNav`). 라우트는 `router/index.js`에 있고, 관리자 화면은 `meta.admin`, 면접위원 화면은 `meta.interviewer`로 가른다(실제 권한 검사는 백엔드). 한 사람이 두 권한을 함께 가질 수 있어서, 관리자이면서 쓸 수 있는 면접위원 권한 줄이 있는 사람(User 의 `hasGrant`)은 면접위원 화면도 쓴다(`stores/auth.js` 의 `canInterview`. 메뉴에는 `내 신입` · `내 경력` 으로 나온다. 2026-12-06).
 
+어느 화면에서나 `Ctrl+K`(맥은 `⌘K`)로 빠른 이동 창을 열어 메뉴와 지금 화면의 탭으로 가고, `?` 키로 화면의 긴 안내문(`.help-note`)을 펴고 접는다(`components/QuickNav.vue`, 위쪽 줄의 단추는 `components/QuickNavButtons.vue`). 빠른 이동 창의 목록은 화면에 그려진 왼쪽 메뉴와 본문 `<nav>` 의 탭 단추에서 읽으므로 메뉴나 탭을 더해도 따로 고칠 것이 없다.
+
 | 역할 | 메뉴 | 폴더 | 화면 |
 | --- | --- | --- | --- |
 | 관리자 | 신입 | `features/newgrad/` | 채용 시즌 목록(`SeasonListPage.vue`) → 시즌 하나(`NewGradPage.vue`. 주소 `/new-grad/seasons/{시즌 ID}`). 탭 둘: 지원자 · 질문(`ApplicantsTab.vue`), 면접 일정(`ScheduleTab.vue`. 인성 · 직무 면접마다 조가 따로) |
 | 관리자 | 경력 | `features/experienced/` | 탭 셋: 지원자 · 질문, 면접 일정(`ScheduleTab.vue`. 처음에는 오늘, 오늘 면접이 없으면 다음 면접일. 일정은 100건씩 쪽으로 받는다. 2026-12-07), 면접 평가(`ReportTab.vue`) |
 | 관리자 | 에이전트 관리 | `features/agent/` | 유형과 면접 종류(`AgentListPage.vue`) → 면접 종류 하나(`AgentDetailPage.vue`: 질문 준비, 꼬리 질문 추천, 리포트 작성) |
 | 관리자 | 페르소나 | `features/personas/` | `PersonaPage.vue`(목록), `PersonaDialog.vue`(추가 · 수정, 배지 색), `PersonaCompare.vue`(테스트), `persona-examples.js`(견본 틀 · 예시 질문) |
-| 관리자 | 시스템 관리 | `features/admin/` | 탭 다섯: 사용자와 권한, AI 모델, 시스템 상태, 질문 은행, 코드 관리 |
+| 관리자 | 시스템 관리 | `features/admin/` | 탭 다섯: 사용자와 권한, AI 모델, 시스템 상태, 질문 은행, 코드 관리. 여기에 제안 탭 '시스템 상태(합친 안)'(`SystemOverviewTab.vue`: AI 모델과 시스템 상태를 한 화면에. 비교용)이 하나 더 있다 |
 | 면접위원 | 신입 | `features/interviewer/` | 내 조(`NewGradPage.vue`) → 조 준비(`GroupPrepPage.vue`. 질문 다시 만들기) → 조 면접(`GroupRoomPage.vue`. 물었음 표시 · 질문 창). 조 읽기는 `useNewGradGroup.js`. 물었음 표시는 서버에 둔다(면접위원마다 따로) |
 | 면접위원 | 경력 | `features/interviewer/`, `features/room/` | 내 면접(`ExperiencedPage.vue`) → 면접 전(`PrepPage.vue`) → 면접 방(`room/RoomPage.vue`) → 면접 후(`ReviewPage.vue`) |
 
@@ -79,7 +81,7 @@ features/room/use-pc-sound.js ── use-microphone.js 의 mixIn (화상 면접:
 | 화면 추가 | `features/<기능>/`, `router/index.js`, (메뉴) `components/AppShell.vue` |
 | API 추가·변경 | `docs/contract/api-contract.md`, `api/index.js`, `mocks/server.js` |
 | 열거형 값 추가 | `lib/labels.js` |
-| 색·글자 크기 | `styles/main.css`의 `:root` / `.dark` 변수 |
+| 색·글자 크기 | `styles/main.css`의 `:root` / `.dark` 변수. 글자 크기의 여섯 단계와 다듬은 모양은 `styles/refresh.css` |
 | 실시간 이벤트 추가 | `features/room/room-state.js`, `mocks/socket.js` |
 | 꼬리 질문이 어느 질문 아래에 붙는지 | `features/room/room-state.js`의 `questionTree` |
 | 탭이 있는 화면에 탭 추가 | 그 화면의 머리(`features/newgrad/NewGradHead.vue`, `features/experienced/ExperiencedHead.vue`, `features/admin/AdminHead.vue`, `features/agent/AgentHead.vue`)와 그 화면의 Page 파일 |

@@ -157,7 +157,7 @@ const reportNote = (r) => {
             </tbody>
           </table>
           <Pager v-model:page="page" :size="SIZE" :total="list.total" unit="건" />
-          <p class="border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">끝난 면접이 한 줄씩 나옵니다(가장 최근에 끝난 면접이 위). 줄을 누르면 리포트 내용과 면접위원별 메일 발송을 볼 수 있습니다.</p>
+          <p class="help-note border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">끝난 면접이 한 줄씩 나옵니다(가장 최근에 끝난 면접이 위). 줄을 누르면 리포트 내용과 면접위원별 메일 발송을 볼 수 있습니다.</p>
         </template>
         <template v-else-if="list">
           <EmptyState v-if="filtered" title="찾는 면접이 없습니다" hint="이름이나 지원자ID, 상태를 다시 확인해 주세요.">
@@ -183,13 +183,13 @@ const reportNote = (r) => {
             <template v-else-if="c.ended"><CircleOff :size="17" class="text-faint" />끝난 면접 {{ c.ended }}건은 리포트를 만들지 않는 면접입니다</template>
             <template v-else><CircleOff :size="17" class="text-faint" />아직 끝난 면접이 없습니다</template>
           </p>
-          <p class="text-[0.86rem] leading-relaxed text-sub">면접이 끝나면 시스템이 AI 리포트를 만듭니다. 메일은 면접 전체 음성을 다시 받아 적은 뒤, 그 내용으로 정리한 리포트를 그 면접의 면접위원에게 보냅니다. 이 화면에서 따로 누를 것은 없습니다.</p>
+          <p class="help-note text-[0.86rem] leading-relaxed text-sub">면접이 끝나면 시스템이 AI 리포트를 만듭니다. 메일은 면접 전체 음성을 다시 받아 적은 뒤, 그 내용으로 정리한 리포트를 그 면접의 면접위원에게 보냅니다. 이 화면에서 따로 누를 것은 없습니다.</p>
           <ol class="divide-y divide-line rounded-md bg-sunken text-[0.88rem]">
             <li class="flex gap-2.5 px-3 py-2"><b class="tabular-nums text-faint">1</b><span><b class="font-semibold">면접 종료</b><span class="block text-sub">면접위원이 면접 방에서 면접을 종료하면 끝난 면접이 됩니다. 면접 시간이 지나도 종료하지 않으면 끝나지 않습니다.</span></span></li>
             <li class="flex gap-2.5 px-3 py-2"><b class="tabular-nums text-faint">2</b><span><b class="font-semibold">AI 리포트 만들기</b><span class="block text-sub">그 면접의 에이전트가 정한 리포트 항목으로 만듭니다.</span></span></li>
             <li class="flex gap-2.5 px-3 py-2"><b class="tabular-nums text-faint">3</b><span><b class="font-semibold">면접위원에게 메일 보내기</b><span class="block text-sub">음성을 다시 받아 적어 정리한 리포트를 면접위원마다 한 통씩 보냅니다.</span></span></li>
           </ol>
-          <p class="text-[0.78rem] leading-snug text-faint">만들기나 보내기에 실패하면 시스템이 자동으로 다시 시도합니다. 세 번 모두 실패하면 ‘확인 필요’로 남습니다. 점수나 합격 여부는 이 시스템에 입력하지 않습니다.</p>
+          <p class="help-note text-[0.78rem] leading-snug text-faint">만들기나 보내기에 실패하면 시스템이 자동으로 다시 시도합니다. 세 번 모두 실패하면 ‘확인 필요’로 남습니다. 점수나 합격 여부는 이 시스템에 입력하지 않습니다.</p>
         </div>
       </section>
     </div>

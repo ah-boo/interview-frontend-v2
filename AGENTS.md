@@ -30,13 +30,13 @@ src/
   api/http.js        fetch 한 곳(토큰, 401 처리, 가짜 서버 전환). 화면에서 호출에 직접 쓰지 않는다(`isMock`만 가져다 쓴다)
   api/index.js       엔드포인트 함수(경로 문자열은 여기에만). 기능별 묶음: authApi, agentApi, experiencedApi, newGradApi, personaApi, adminApi, modelApi, myApi, systemApi, interviewApi, roomApi 등
   mocks/             가짜 백엔드(server.js), 가짜 Agent 소켓(socket.js), 견본 데이터(data.js, newgrad.js, experienced.js, question-types.js, applicant-sources.js: 대상 조건에서 고르는 지원자 정보와 항목, codes.js: 코드 그룹과 코드의 처음 값)
-  stores/            pinia: auth(로그인한 사람, 처음 화면), ui(테마, 알림). codes.js 는 pinia 가 아닌 reactive(코드 관리의 코드 전체. 로그인한 뒤 한 번 GET /codes 로 받아 lib/labels.js 에 이름 · 순서 · 배지 색을 준다)
+  stores/            pinia: auth(로그인한 사람, 처음 화면), ui(테마, 알림, 설명 보기, 빠른 이동 창). codes.js 는 pinia 가 아닌 reactive(코드 관리의 코드 전체. 로그인한 뒤 한 번 GET /codes 로 받아 lib/labels.js 에 이름 · 순서 · 배지 색을 준다)
   lib/               labels.js(열거형→한국어·색), format.js(날짜·시각), poll.js(기다리며 다시 읽기), question-check.js(지원자 · 질문 탭의 질문 확인. 신입 · 경력이 같이 쓴다),
                      unsaved.js(저장하지 않은 변경 지키기), floatWindow.js(질문 창), xlsx-lite.js(엑셀 파일 만들기), badge-colors.js(코드 관리의 배지 색), badge-colors.js(코드 관리의 배지 색)
   components/        여러 화면이 같이 쓰는 것. 틀: AppShell, Modal. 상태 표시: StatusBadge, TrackBadge, YnBadge, EmptyState, LoadFailed(읽기 실패), Toasts.
                      묻는 창: ConfirmDialog(되돌릴 수 없는 일), UnsavedDialog(저장하지 않은 변경). 목록 도구: SearchBox, FilterTabs, Pager, StatStrip.
                      지원자: BriefCard(사전 리포트), ApplicantQuestionDialog(지원자 팝업), PreparedQuestionList, QuestionResultBadges, QuestionStatusCard, AttachmentBadge, AttachmentList, AiReportView.
-                     그 밖: ToggleSwitch, NumberStepper, NameChips, CardHead, FloatModePick, SystemStatusChip, SystemStatusPanel
+                     그 밖: ToggleSwitch, NumberStepper, NameChips, CardHead, FloatModePick, SystemStatusChip, SystemStatusPanel, QuickNav(빠른 이동 창과 단축키 Ctrl+K · ?), QuickNavButtons(위쪽 줄의 단추 둘)
   features/<기능>/   화면. 한 기능의 파일은 그 폴더 안에만 둔다
     auth/            LoginPage(개발용 로그인)
     newgrad/         관리자 > 신입. SeasonListPage(채용 시즌 목록 · 만들기 창 SeasonCreateDialog) → NewGradPage(시즌 하나. 탭 둘)
@@ -49,14 +49,15 @@ src/
     agent/           관리자 > 에이전트 관리. AgentListPage(유형과 면접 종류) → AgentDetailPage(탭 셋: AgentPrepTab, AgentFollowUpTab, AgentReportTab), AgentHead,
                      QuestionTypeDialog(대상 조건 글 · 실제 지원자로 테스트), QuestionTypeAddDialog(새로 만들기 · 다른 면접 종류에서 가져오기), rule-text.js(대상 조건 글 검사), AgentKindDialog, CopySettingsCard
     personas/        관리자 > 페르소나. PersonaPage(목록) · PersonaDialog(추가 · 수정) · PersonaCompare(테스트) · persona-examples.js
-    admin/           관리자 > 시스템 관리. AdminPage(탭 다섯) → UsersTab, ModelsTab, SystemStatusTab, QuestionBankTab, CodesTab(코드 관리). 머리 AdminHead
+    admin/           관리자 > 시스템 관리. AdminPage(탭 다섯 + 제안 하나) → UsersTab, ModelsTab, SystemStatusTab, QuestionBankTab, CodesTab(코드 관리). SystemOverviewTab 은 AI 모델과 시스템 상태를 합친 안(제안. 비교하려고 옆에 둔 탭). 머리 AdminHead
     interviewer/     면접위원. NewGradPage(내 조) → GroupPrepPage(조 준비) → GroupRoomPage(조 면접). ExperiencedPage(내 면접) → PrepPage(면접 전) → ReviewPage(면접 후).
                      RegenBand · RegenerateDialog(내 질문 다시 만들기), InterviewHead, useNewGradGroup.js(조 읽기), useNewGradGroup.js(조 읽기)
     room/            면접위원 > 경력 > 면접 방(면접 중). RoomPage, QuestionTreePane, TranscriptPane, use-room.js, room-state.js, room-socket.js, use-microphone.js, use-pc-sound.js(화상 면접의 지원자 소리)
   router/index.js    라우트 표
   styles/main.css    색 토큰(CSS 변수)과 공용 클래스(.btn .card .badge .input .tab …)
-public/audio/pcm16-worklet.js   마이크(+ 화상 면접의 지원자 소리) → 16kHz PCM16 (AudioWorklet)
-scripts/check-docs.mjs          문서에 적힌 파일 이름이 실제로 있는지 본다
+  styles/refresh.css 모양 다듬기(2026-12-07). main.css 뒤에 읽혀 그 위에 덮어쓴다: 상자 줄이기, 조용한 배지, 왼쪽 세로선, 글자 여섯 단계, 작은 마감. main.js 의 import 한 줄을 지우면 전 모양으로 돌아간다
+  public/audio/pcm16-worklet.js   마이크(+ 화상 면접의 지원자 소리) → 16kHz PCM16 (AudioWorklet)
+  scripts/check-docs.mjs          문서에 적힌 파일 이름이 실제로 있는지 본다
 docs/                문서. docs/contract/api-contract.md가 API 명세 복사본
 ```
 

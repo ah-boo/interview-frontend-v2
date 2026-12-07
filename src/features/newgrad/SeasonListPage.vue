@@ -127,7 +127,7 @@ function created(s) {
         <template #icon><CalendarRange :size="22" /></template>
         <button type="button" class="btn btn-primary" @click="creating = true"><Plus :size="16" />채용 시즌 등록</button>
       </EmptyState>
-      <p v-if="items.length" class="border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">진행 중인 시즌을 여러 개 둘 수 있습니다. 시즌은 마감일(마지막 면접일의 3일 뒤) 다음 날 자동으로 마감되고, 마감한 시즌은 보기만 할 수 있습니다. 마감 후 30일이 지난 시즌과 지운 시즌은 이 목록에 나오지 않습니다.</p>
+      <p v-if="items.length" class="help-note border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">진행 중인 시즌을 여러 개 둘 수 있습니다. 시즌은 마감일(마지막 면접일의 3일 뒤) 다음 날 자동으로 마감되고, 마감한 시즌은 보기만 할 수 있습니다. 마감 후 30일이 지난 시즌과 지운 시즌은 이 목록에 나오지 않습니다.</p>
     </section>
 
     <SeasonCreateDialog v-if="creating" :names="items.map((s) => s.name)" @created="created" @close="creating = false" />

@@ -272,7 +272,7 @@ const infoSummary = (a) => {
             <button type="button" class="btn btn-primary" :disabled="importing" @click="runSync"><RefreshCw :size="16" :class="{ 'animate-spin': importing }" />{{ importing ? '가져오는 중…' : '지원자 정보 가져오기' }}</button>
           </EmptyState>
         </template>
-        <p v-if="!failed && list.items.length" class="border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">‘지원자 기본’에 있는 지원자가 목록에 나옵니다. ‘가져온 정보’는 학력 · 근무 · 연구 · 어학 · 자격 · 활동 · 첨부 여섯 가지 가운데 그 지원자의 줄이 있는 정보의 수입니다(마우스를 올리면 줄 수가 보입니다). 대표 경력은 근무경력 가운데 대표경력으로 표시된 줄입니다. ‘첨부파일’은 글자를 추출한 첨부파일의 수이고, 잘못 추출된 파일이 있으면 ‘확인 n’으로 나옵니다. ‘질문’은 면접 종류마다 만들어진 질문의 수이고, 지원자를 누르면 사전 리포트와 질문, 첨부파일에서 추출된 글이 보입니다.</p>
+        <p v-if="!failed && list.items.length" class="help-note border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">‘지원자 기본’에 있는 지원자가 목록에 나옵니다. ‘가져온 정보’는 학력 · 근무 · 연구 · 어학 · 자격 · 활동 · 첨부 여섯 가지 가운데 그 지원자의 줄이 있는 정보의 수입니다(마우스를 올리면 줄 수가 보입니다). 대표 경력은 근무경력 가운데 대표경력으로 표시된 줄입니다. ‘첨부파일’은 글자를 추출한 첨부파일의 수이고, 잘못 추출된 파일이 있으면 ‘확인 n’으로 나옵니다. ‘질문’은 면접 종류마다 만들어진 질문의 수이고, 지원자를 누르면 사전 리포트와 질문, 첨부파일에서 추출된 글이 보입니다.</p>
       </section>
 
       <div class="flex flex-col gap-4">
@@ -288,7 +288,7 @@ const infoSummary = (a) => {
           </p>
           <!-- 가장 최근의 가져오기가 실패했다: 아무것도 바뀌지 않았다(서버가 모두 되돌린다) -->
           <p v-if="sync.lastFailure && !importing" class="flex items-start gap-2 border-l-2 border-bad pl-3 text-[0.86rem] leading-snug text-bad"><TriangleAlert :size="15" class="mt-0.5 shrink-0" /><span>{{ mdhm(sync.lastFailure.at) }}의 가져오기({{ sync.lastFailure.by }})가 실패했습니다: {{ sync.lastFailure.reason }} 바뀐 것은 없습니다. 다시 가져와 주세요.</span></p>
-          <p class="text-[0.86rem] leading-relaxed text-sub">경력 지원자 정보는 엑셀로 올리지 않고 채용 시스템에서 가져옵니다. 면접 일정도 함께 들어옵니다. 지원자는 지원자ID로 찾습니다.</p>
+          <p class="help-note text-[0.86rem] leading-relaxed text-sub">경력 지원자 정보는 엑셀로 올리지 않고 채용 시스템에서 가져옵니다. 면접 일정도 함께 들어옵니다. 지원자는 지원자ID로 찾습니다.</p>
           <ul class="divide-y divide-line rounded-md bg-sunken text-[0.88rem]">
             <li v-for="t in sync.items" :key="t.table" class="flex items-center justify-between gap-3 px-3 py-2">
               <span class="font-semibold" :class="sync.lastSync ? '' : 'text-faint'">{{ t.name }}</span>
@@ -314,7 +314,7 @@ const infoSummary = (a) => {
           <!-- 지금 목록의 유형 없음 · 30일이 지나 숨긴 지원자(명세 11.2. 2026-12-06) -->
           <p v-if="sync.untypedCount" class="flex items-start gap-2 border-l-2 border-warn pl-3 text-[0.86rem] leading-snug text-warn"><TriangleAlert :size="15" class="mt-0.5 shrink-0" /><span>유형을 정할 수 없는 지원자 {{ sync.untypedCount }}명이 있습니다. 질문과 사전 리포트를 만들지 않습니다. 목록의 유형에서 ‘유형 없음’으로 볼 수 있습니다.</span></p>
           <p v-if="sync.hiddenCount" class="text-[0.84rem] leading-snug text-sub">마지막 면접일에서 30일이 지난 지원자 {{ sync.hiddenCount }}명은 목록에서 뺐습니다(지우지는 않았습니다).</p>
-          <p class="text-[0.78rem] leading-snug text-faint">가져올 때 새 지원자만 받습니다. 이미 있는 지원자의 정보와 첨부파일은 다시 받지 않아, 채용 시스템에서 나중에 고친 내용은 들어오지 않습니다. 면접 일정은 가져올 때마다 갱신하고, 면접일이 지났거나 시작한 일정은 그대로 둡니다. 이 화면에서는 지원자 정보를 고치지 않습니다.</p>
+          <p class="help-note text-[0.78rem] leading-snug text-faint">가져올 때 새 지원자만 받습니다. 이미 있는 지원자의 정보와 첨부파일은 다시 받지 않아, 채용 시스템에서 나중에 고친 내용은 들어오지 않습니다. 면접 일정은 가져올 때마다 갱신하고, 면접일이 지났거나 시작한 일정은 그대로 둡니다. 이 화면에서는 지원자 정보를 고치지 않습니다.</p>
         </div>
       </section>
       </div>

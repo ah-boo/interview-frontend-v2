@@ -1,0 +1,112 @@
+/*
+ * 모양 다듬기 (2026-12-07 사용자 요청. 공통 문서 레포 32번 "새 목업에 덧붙인 것"의 3장을 옮김. 로그인 화면은 옮기지 않았다).
+ *
+ * 이 파일은 main.css 뒤에 읽혀 그 위에 덮어쓴다(main.js 의 import 순서). 화면 파일(.vue)과 main.css 는 고치지 않았다.
+ * main.js 의 import 한 줄을 지우면 다듬기 전 모양으로 돌아간다.
+ *
+ * shortcut: 화면 파일을 고치지 않으려고, 이미 붙어 있는 클래스 조합(예: main p.border-l-2.pl-3.5)으로 대상을 고른다.
+ * 그 조합을 바꾸면 여기 규칙이 걸리지 않는다. 모양이 자리 잡으면 구역마다 main.css 의 공용 클래스와 화면 파일로 옮기고 이 파일을 지운다.
+ *
+ * 구역: 1 상자 줄이기 / 2 조용하게, 문제만 눈에 띄게 / 3 왼쪽 세로선 / 4 글자 크기 / 5 작은 마감
+ */
+
+/* ===== 1. 상자 줄이기: 표와 목록을 상자에 넣지 않고 가는 가로선과 여백으로만 나눈다 ===== */
+/* 본문(main) 안의 묶음에만 건다. 떠 있는 창(모달, .shadow-pop)은 상자 그대로 둔다 */
+main .card:not(.shadow-pop) { border-width: 0; border-radius: 0; background-color: transparent; }
+
+/* 표가 든 목록: 글은 페이지 제목과 같은 선에서 시작하고, 올림 표시는 그보다 조금 넓게 깔린다 */
+main .card:not(.shadow-pop):has(> table),
+main .card:not(.shadow-pop):has(> div > table) { margin-inline: -0.5rem; }
+main .card:not(.shadow-pop):has(> table) > div:first-child { border-bottom-width: 0; padding: 0.25rem 0.5rem 0.75rem; }
+main .card:not(.shadow-pop):not(:has(> table)) > div.border-b:first-child { border-bottom-width: 0; padding-inline: 0; }
+main .card:not(.shadow-pop):has(> table) > div:last-child { border-top-width: 0; padding: 0.75rem 0.5rem 0; }
+main .card:not(.shadow-pop) table { border-collapse: separate; border-spacing: 0; }
+main .card:not(.shadow-pop) .th { padding: 0.5rem 0.75rem 0.5rem 0.5rem; font-weight: 500; border-bottom: 1px solid rgb(var(--line)); }
+main .card:not(.shadow-pop) .td { padding: 0.75rem 0.75rem 0.75rem 0.5rem; border-bottom: 1px solid rgb(var(--line) / 0.7); }
+main .card:not(.shadow-pop) tbody tr:last-child .td { border-bottom-color: transparent; }
+main .card:not(.shadow-pop) tbody tr.row-line,
+main .card:not(.shadow-pop) thead tr { border-width: 0; }
+/* 줄에 마우스를 올리면 옅은 면과 둥근 모서리 */
+main .card:not(.shadow-pop) tbody tr:hover .td { background-color: rgb(var(--sunken) / 0.7); }
+main .card:not(.shadow-pop) tbody tr .td:first-child { border-top-left-radius: 0.375rem; border-bottom-left-radius: 0.375rem; }
+main .card:not(.shadow-pop) tbody tr .td:last-child { border-top-right-radius: 0.375rem; border-bottom-right-radius: 0.375rem; }
+
+/* 머리글이 있는 묶음: 상자 대신 제목 아래 선 하나 */
+main .card:not(.shadow-pop) > header { padding-inline: 0; padding-top: 0; border-bottom: 1px solid rgb(var(--line)); }
+main .card:not(.shadow-pop) > header + div { padding-inline: 0; }
+
+/* 목록 위의 찾기 · 고르기 칸: 테두리 대신 옅은 면. 누르면 테두리가 생긴다 */
+main .card:not(.shadow-pop) > div.border-b:first-child .input { border-color: transparent; background-color: rgb(var(--sunken)); }
+main .card:not(.shadow-pop) > div.border-b:first-child .input:focus { border-color: rgb(var(--brand)); background-color: rgb(var(--surface)); }
+
+/* 에이전트 관리: 면접 종류 아래의 누르는 칸도 상자 없이. 칸 사이만 세로선으로 나눈다 */
+article > .grid.gap-px.rounded-lg.border { border-width: 0; border-radius: 0; background-color: transparent; gap: 0; overflow: visible; margin-inline: -0.75rem; }
+article > .grid.gap-px.rounded-lg.border > * { border-radius: 0.375rem; }
+article > .grid.gap-px.rounded-lg.border > * + * { border-left: 1px solid rgb(var(--line)); border-top-left-radius: 0; border-bottom-left-radius: 0; }
+
+/* 떠 있는 창: 상자 그대로. 모서리를 조금 더 둥글게, 그림자는 넓고 옅게 */
+.card.shadow-pop { border-radius: 0.75rem; box-shadow: 0 24px 48px -12px rgb(15 23 42 / 0.22), 0 0 0 1px rgb(15 23 42 / 0.06); }
+
+/* ===== 2. 평소에는 조용하게, 문제만 눈에 띄게 ===== */
+/* 배지: 표 안의 정상은 점과 글자만, 문제 · 주의 · 진행 중은 테두리 없이 옅은 색 면과 굵은 글자 */
+.badge { border-radius: 0.375rem; font-weight: 500; }
+main td .badge.tone-ok { border-color: transparent; background-color: transparent; padding-left: 0; color: rgb(var(--sub)); }
+.badge.tone-bad,
+.badge.tone-warn,
+.badge.tone-live { border-color: transparent; background-color: rgb(var(--tone) / 0.1); color: rgb(var(--tone)); font-weight: 600; }
+
+/* 위쪽 줄의 상태 표시: 테두리 없이 회색의 둥근 알약 */
+header .badge,
+header .badge.tone-warn { border-radius: 9999px; border-color: transparent; background-color: rgb(var(--sunken)); color: rgb(var(--sub)); font-weight: 500; }
+
+/* 왼쪽 메뉴: 고른 메뉴는 테두리 상자 대신 옅은 파란 면 */
+aside a.bg-surface.text-brand { background-color: rgb(var(--brand-soft)); box-shadow: none; }
+aside a { transition: background-color 0.15s var(--ease-out), color 0.15s var(--ease-out); }
+
+/* 표: 머리글은 작고 옅게, 보조 글은 한 단계 물러나게 */
+main .th { letter-spacing: 0.01em; color: rgb(var(--faint)); }
+
+/* ===== 3. 왼쪽 세로선은 "문제 있는 줄"(표) 하나에만 쓴다 ===== */
+/* 알림 문장: 세로선 대신 옅은 면 */
+main p.border-l-2.pl-3\.5 { border-left-width: 0; border-radius: 0.5rem; background-color: rgb(var(--sunken) / 0.7); padding: 0.5rem 0.75rem; }
+/* 숫자 요약: 세로선을 빼고 숫자만 */
+main div.border-l-2.pl-3\.5 { border-left-width: 0; padding-left: 0; }
+/* 고른 항목(에이전트 관리의 유형): 세로선 대신 옅은 파란 면과 둥근 모서리 */
+main button.border-l-2.pl-3\.5 { border-left-width: 0; border-bottom-width: 0; border-radius: 0.375rem; padding-left: 0.75rem; margin-bottom: 2px; }
+main button.border-l-2.border-l-brand { background-color: rgb(var(--brand-soft)); }
+
+/* ===== 4. 글자 크기: 화면에 쓰인 여러 크기를 12 · 13 · 14 · 16 · 18 · 24px 여섯 단계로 모은다 (기본 글자 15px 기준) ===== */
+.text-\[0\.76rem\], .text-\[0\.78rem\], .text-\[0\.8rem\], .text-\[0\.82rem\], .text-\[0\.84rem\] { font-size: 0.8rem; }
+.text-\[0\.86rem\], .text-\[0\.87rem\], .text-\[0\.88rem\], .text-\[0\.9rem\], .text-\[0\.92rem\] { font-size: 0.8667rem; }
+.text-\[0\.93rem\], .text-\[0\.95rem\], .text-\[0\.97rem\], .text-\[0\.98rem\], .text-\[1\.02rem\] { font-size: 0.9333rem; }
+.text-\[1rem\], .text-\[1\.05rem\], .text-\[1\.08rem\], .text-\[1\.1rem\], .text-\[1\.15rem\] { font-size: 1.0667rem; }
+.text-\[1\.2rem\], .text-\[1\.25rem\] { font-size: 1.2rem; }
+.text-\[1\.4rem\], .text-\[1\.45rem\], .text-\[1\.5rem\], .text-\[1\.6rem\], .text-\[1\.7rem\], .text-\[1\.75rem\] { font-size: 1.6rem; }
+/* 공용 클래스(main.css 에서 @apply 로 크기를 받는 것)도 같은 단계로 */
+.td, .input, .btn, .tab { font-size: 0.9333rem; }
+.btn-sm { font-size: 0.8667rem; }
+main .th, .label, .badge, .kbd { font-size: 0.8rem; }
+.h-sec { font-size: 0.9333rem; }
+.h-page { font-size: 1.6rem; letter-spacing: -0.024em; }
+/* 표 안의 보조 글은 한 단계 작게 */
+main .td .text-faint { font-size: 0.8rem; }
+/* 왼쪽 메뉴 글자는 "에이전트 관리"가 한 줄에 들어가게 원래 크기로 */
+aside a.text-\[0\.76rem\] { font-size: 0.76rem; }
+
+/* ===== 5. 작은 마감 ===== */
+body { text-rendering: optimizeLegibility; }
+::selection { background-color: rgb(var(--brand) / 0.16); }
+* { scrollbar-width: thin; scrollbar-color: rgb(var(--line)) transparent; }
+/* 페이지 위아래 여백을 조금 넓힌다 */
+main > div.mx-auto { padding-top: 1.75rem; padding-bottom: 2.5rem; }
+/* 버튼: 아주 얕은 그림자. 주 버튼만 한 단계 더 */
+.btn:not(.btn-ghost) { box-shadow: 0 1px 1px rgb(15 23 42 / 0.04); }
+.btn-primary:not(:disabled) { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 1px 2px rgb(var(--brand) / 0.32); }
+.btn-primary:not(:disabled):hover { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 2px 6px rgb(var(--brand) / 0.34); }
+/* 누를 수 있는 줄 끝의 화살표: 평소에는 옅게, 올리면 진해지고 조금 움직인다 */
+main tbody tr .td { transition: background-color 0.12s var(--ease-out); }
+main tbody tr.cursor-pointer .td:last-child svg { opacity: 0.3; transition: opacity 0.15s var(--ease-out), transform 0.15s var(--ease-out); }
+main tbody tr.cursor-pointer:hover .td:last-child svg { opacity: 1; transform: translateX(2px); }
+@media (prefers-reduced-motion: reduce) {
+  main tbody tr.cursor-pointer:hover .td:last-child svg { transform: none; }
+}

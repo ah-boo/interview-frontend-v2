@@ -295,7 +295,7 @@ async function finish() {
                     </ul>
                   </li>
                 </ol>
-                <p class="flex gap-2 border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">
+                <p class="help-note flex gap-2 border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">
                   <Info :size="14" class="mt-0.5 shrink-0" />
                   <span>물은 질문은 앞의 체크박스를 체크합니다(줄을 눌러도 됩니다. 다시 누르면 풀립니다). 예상 꼬리 질문을 체크하면 위 질문도 함께 체크됩니다. 질문을 다시 만들려면 조 면접을 마치고 조 준비 화면에서 합니다. 표시는 서버에 저장되고 나에게만 보입니다(같은 조의 다른 면접위원에게는 보이지 않습니다).</span>
                 </p>

@@ -5,6 +5,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { GraduationCap, Briefcase, Bot, Drama, LayoutGrid, Moon, Sun, LogOut, FlaskConical } from 'lucide-vue-next'
 import SystemStatusChip from './SystemStatusChip.vue'
+import QuickNavButtons from './QuickNavButtons.vue'
 import { useAuth } from '@/stores/auth.js'
 import { useUi } from '@/stores/ui.js'
 import { isMock } from '@/api/index.js'
@@ -74,6 +75,7 @@ async function logout() {
     <div class="flex min-w-0 flex-1 flex-col">
       <header class="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-5">
         <span class="text-[1rem] font-extrabold tracking-[-0.02em]">DS<span class="text-brand">Interview</span></span>
+        <QuickNavButtons />
         <span class="h-4 w-px bg-line" />
         <slot name="title" />
         <div class="ml-auto flex items-center gap-3">
