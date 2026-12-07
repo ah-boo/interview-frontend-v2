@@ -52,10 +52,10 @@ src/
     admin/           관리자 > 시스템 관리. AdminPage(탭 다섯) → UsersTab, ModelsTab, SystemStatusTab, QuestionBankTab, CodesTab(코드 관리). 머리 AdminHead
     interviewer/     면접위원. NewGradPage(내 조) → GroupPrepPage(조 준비) → GroupRoomPage(조 면접). ExperiencedPage(내 면접) → PrepPage(면접 전) → ReviewPage(면접 후).
                      RegenBand · RegenerateDialog(내 질문 다시 만들기), InterviewHead, useNewGradGroup.js(조 읽기), useNewGradGroup.js(조 읽기)
-    room/            면접위원 > 경력 > 면접 방(면접 중). RoomPage, QuestionTreePane, TranscriptPane, use-room.js, room-state.js, room-socket.js, use-microphone.js
+    room/            면접위원 > 경력 > 면접 방(면접 중). RoomPage, QuestionTreePane, TranscriptPane, use-room.js, room-state.js, room-socket.js, use-microphone.js, use-pc-sound.js(화상 면접의 지원자 소리)
   router/index.js    라우트 표
   styles/main.css    색 토큰(CSS 변수)과 공용 클래스(.btn .card .badge .input .tab …)
-public/audio/pcm16-worklet.js   마이크 → 16kHz PCM16 (AudioWorklet)
+public/audio/pcm16-worklet.js   마이크(+ 화상 면접의 지원자 소리) → 16kHz PCM16 (AudioWorklet)
 scripts/check-docs.mjs          문서에 적힌 파일 이름이 실제로 있는지 본다
 docs/                문서. docs/contract/api-contract.md가 API 명세 복사본
 ```

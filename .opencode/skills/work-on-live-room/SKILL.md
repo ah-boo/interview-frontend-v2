@@ -10,7 +10,7 @@ description: 면접 중 화면(질문과 꼬리질문 나무, 지원자 요약·
 - `docs/contract/api-contract.md` 3장 (WebSocket 메시지)
 
 ## 구조 요약
-`RoomPage.vue`(틀·단축키·실시간 기능 잠금) → `use-room.js`(데이터·소켓·재연결) → `room-state.js`(이벤트를 상태로, 질문과 꼬리질문을 나무로 묶는 `questionTree`. 순수 함수) / `use-microphone.js`(마이크 → PCM16) / 칸 컴포넌트.
+`RoomPage.vue`(틀·단축키·실시간 기능 잠금) → `use-room.js`(데이터·소켓·재연결) → `room-state.js`(이벤트를 상태로, 질문과 꼬리질문을 나무로 묶는 `questionTree`. 순수 함수) / `use-microphone.js`(마이크 → PCM16) / `use-pc-sound.js`(화상 면접의 지원자 소리를 마이크와 같은 갈래에 섞는다) / 칸 컴포넌트.
 
 배치는 하나다:
 
