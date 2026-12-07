@@ -38,7 +38,7 @@ import { APPLICANT_TYPE, codeOptions, labelOf } from '@/lib/labels.js'
 
 
 const ui = useUi()
-const sync = ref(null) // { items[{ table, name, rows }], lastSync, applicantCount, results[{ applicantId, name, result, applicantType }], lastFailure, running }
+const sync = ref(null) // { items[{ table, name, rows }], lastSync, applicantCount, results[{ applicantId, name, result, applicantType }](새로 받은 지원자만), lastFailure, running }
 const list = ref({ items: [], total: 0 })
 const loaded = ref(false)
 const failed = ref(false) // 가져온 정보나 지원자 목록을 읽지 못했다
@@ -71,8 +71,9 @@ async function loadList() {
 const checkCount = computed(() => list.value.checkCount || 0)
 async function reload() {
   try {
-    sync.value = await experiencedApi.applicantSync()
-    await loadList()
+    // 2026-12-07: 가져온 정보와 지원자 목록을 차례로가 아니라 함께 읽는다
+    const [s] = await Promise.all([experiencedApi.applicantSync(), loadList()])
+    sync.value = s
     failed.value = false
   } catch (e) {
     failed.value = true
@@ -126,6 +127,9 @@ async function runSync() {
 usePolling(reload, { interval: 3000, when: () => !!sync.value?.running && !syncing.value })
 // 마지막 가져오기에서 새로 받은 지원자(오른쪽 카드에 적는다)
 const newcomers = computed(() => (sync.value?.results || []).filter((x) => x.result === 'NEW'))
+// 2026-12-07: 명단은 펼쳤을 때만 그리고, 처음 50명까지만 적는다(많으면 느리다)
+const NEWCOMERS_MAX = 50
+const newcomersOpen = ref(false)
 const typeLabel = (t) => (t ? labelOf(APPLICANT_TYPE, t) : '유형 없음')
 
 const educationOf = (a) => (a.finalEducation ? `${a.finalEducation.level}${a.finalEducation.integratedPhd ? '(석박사통합)' : ''} · ${a.finalEducation.majorName}` : '')
@@ -299,10 +303,11 @@ const infoSummary = (a) => {
             <p class="tabular-nums text-sub">새 첨부파일 {{ sync.lastSync.attachments }}개 · 면접 일정 {{ sync.lastSync.interviews }}건<template v-if="sync.lastSync.kept"> · 면접일이 지나 일정을 그대로 둔 지원자 {{ sync.lastSync.kept }}명</template></p>
             <p v-if="sync.lastSync.untyped" class="flex items-start gap-2 leading-snug text-warn"><TriangleAlert :size="15" class="mt-0.5 shrink-0" />새로 받은 지원자 가운데 {{ sync.lastSync.untyped }}명은 유형을 정하지 못했습니다. 그 지원자의 질문과 사전 리포트는 만들지 않습니다.</p>
             <p v-if="sync.lastSync.scheduleAlerts" class="flex items-start gap-2 leading-snug text-warn"><TriangleAlert :size="15" class="mt-0.5 shrink-0" />면접 종류에 맞추지 못한 면접 일정이 {{ sync.lastSync.scheduleAlerts }}건 있습니다. 면접 일정 탭에서 확인해 주세요.</p>
-            <details v-if="newcomers.length" class="rounded-md bg-sunken px-3 py-2">
+            <details v-if="newcomers.length" class="rounded-md bg-sunken px-3 py-2" :open="newcomersOpen" @toggle="newcomersOpen = $event.target.open">
               <summary class="cursor-pointer font-semibold text-sub">새로 받은 지원자 {{ newcomers.length }}명</summary>
-              <ul class="mt-1.5 max-h-[220px] space-y-1 overflow-y-auto">
-                <li v-for="n in newcomers" :key="n.applicantId" class="flex items-baseline justify-between gap-2"><span class="min-w-0 truncate"><b class="font-semibold">{{ n.name }}</b> <span class="text-[0.82rem] tabular-nums text-faint">{{ n.applicantId }}</span></span><span class="shrink-0 text-[0.82rem]" :class="n.applicantType ? 'text-sub' : 'font-semibold text-warn'">{{ typeLabel(n.applicantType) }}</span></li>
+              <ul v-if="newcomersOpen" class="mt-1.5 max-h-[220px] space-y-1 overflow-y-auto">
+                <li v-for="n in newcomers.slice(0, NEWCOMERS_MAX)" :key="n.applicantId" class="flex items-baseline justify-between gap-2"><span class="min-w-0 truncate"><b class="font-semibold">{{ n.name }}</b> <span class="text-[0.82rem] tabular-nums text-faint">{{ n.applicantId }}</span></span><span class="shrink-0 text-[0.82rem]" :class="n.applicantType ? 'text-sub' : 'font-semibold text-warn'">{{ typeLabel(n.applicantType) }}</span></li>
+                <li v-if="newcomers.length > NEWCOMERS_MAX" class="text-[0.82rem] tabular-nums text-faint">외 {{ newcomers.length - NEWCOMERS_MAX }}명</li>
               </ul>
             </details>
           </div>

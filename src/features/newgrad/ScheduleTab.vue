@@ -25,7 +25,7 @@
 // 2026-12-03 사용자 지시: 일정 파일 올리기에서도 "올릴 범위"를 뺐다. 서버가 파일에 든 지원자의 유형(접수번호로 지원자 목록에서 읽는다. 면접위원 파일은 그 조에 든 지원자의 유형)의 줄만 바꾼다.
 //   범위 "전체"로 다시 올리기 전에 묻던 창(지원자 목록의 유형별 수를 넘겼다)도 없앴다.
 // 2026-12-03 사용자 결정(채용 시즌): 이 탭은 고른 시즌의 면접 일정을 본다. 마감한 시즌이면 "일정 파일 올리기"가 꺼지고, 조는 면접일이 지난 조처럼 보기만 하며, 조가 없는 지원자를 조에 넣을 수 없다.
-import { computed, inject, onMounted, ref, watch } from 'vue'
+import { computed, inject, onMounted, ref, shallowRef, watch } from 'vue'
 import { INTERVIEW_TYPE, labelOf } from '@/lib/labels.js'
 import { useRoute, useRouter } from 'vue-router'
 import { CalendarDays, Download, LayoutGrid, List, Lock, Table2, TriangleAlert, Upload, UserCheck, UserX, Users } from 'lucide-vue-next'
@@ -38,6 +38,7 @@ import ScheduleBoard from './ScheduleBoard.vue'
 import ScheduleExportDialog from './ScheduleExportDialog.vue'
 import ScheduleCalendar from './ScheduleCalendar.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import Pager from '@/components/Pager.vue'
 import LoadFailed from '@/components/LoadFailed.vue'
 import SearchBox from '@/components/SearchBox.vue'
 import { newGradApi } from '@/api/index.js'
@@ -50,7 +51,8 @@ const { closed } = inject('ngSeason') // 마감한 채용 시즌이면 보기만
 const route = useRoute()
 const router = useRouter()
 const files = ref(null) // { items[칸 넷: { interviewType, interviewTypeName, kind, name, upload }] }
-const data = ref({ items: [], unassigned: [], summary: null })
+// 2026-12-07: 응답이 커서(조 수백 개) 깊은 반응형으로 감싸지 않는다(shallowRef). 고치지 않고 다시 읽을 때 통째로 바꾼다
+const data = shallowRef({ items: [], unassigned: [], summary: null })
 const loaded = ref(false)
 const failed = ref(false) // 일정을 읽지 못했다
 const q = ref('')
@@ -96,13 +98,16 @@ const slots = computed(() => (files.value?.items || []).map((t) => ({ key: `${t.
 // 2026-12-03 현업 요청: 한 면접위원이 여러 조에 들어가도 된다. 그래서 "같은 날 다른 조에도 든 면접위원"을 알리지 않는다(경고 · 주황 이름 · 확인 필요에서 모두 뺐다).
 
 // 조마다 확인할 것. 가장 급한 것 하나만 보여 준다
-function checkOf(g) {
+function checkOne(g) {
   if (!g.applicants.length) return { label: '지원자 없음', tone: 'warn' }
   if (!g.interviewers.length) return { label: '면접위원 없음', tone: 'bad' }
   const unknown = g.applicants.filter((a) => !a.known).length
   if (unknown) return { label: `목록에 없는 지원자 ${unknown}명`, tone: 'warn' }
   return { label: '준비됨', tone: 'ok' }
 }
+// 2026-12-07: 화면 곳곳에서 조마다 여러 번 부르므로 다시 읽을 때 한 번만 계산해 둔다(조 → 확인)
+const checks = computed(() => new Map(data.value.items.map((g) => [g, checkOne(g)])))
+const checkOf = (g) => checks.value.get(g) || checkOne(g)
 const isOk = (g) => checkOf(g).tone === 'ok'
 
 async function reload() {
@@ -119,6 +124,16 @@ async function reload() {
   }
 }
 onMounted(reload)
+// 조만 고쳤을 때는 일정만 다시 읽는다(일정 파일은 그대로다. 2026-12-07)
+async function reloadSchedule() {
+  try {
+    data.value = await newGradApi.schedule(kind.value)
+    failed.value = false
+  } catch (e) {
+    failed.value = true
+    ui.fail(e)
+  }
+}
 // 면접 종류를 바꾸면 그 면접 종류의 조를 읽는다(고른 날 · 조는 같은 것이 있으면 그대로, 없으면 다시 고른다)
 watch(kind, () => {
   noGroup.value = false
@@ -217,13 +232,32 @@ function showNoGroup() {
 
 /** 조를 고친 뒤(GroupEditor 가 바로 저장한다): 다시 읽고 알린다 */
 async function saved(message) {
-  await reload()
+  await reloadSchedule()
   ui.toast(message, 'ok')
 }
 
 // 조가 없는 지원자를 조에 넣는다(그 조의 맨 아래 순번). 넣을 수 있는 조: 면접일이 지나지 않은 조 가운데 그 지원자가 조가 없는 면접 종류의 조
 const openGroups = computed(() => days.value.filter((d) => !d.groups[0]?.locked).map((d) => ({ date: d.date, groups: d.groups })))
-const openGroupsFor = (a) => openGroups.value.map((d) => ({ ...d, groups: d.groups.filter((g) => (a.missingKinds || []).some((k) => k.interviewType === g.interviewType)) })).filter((d) => d.groups.length)
+// 2026-12-07: 줄마다 다시 거르지 않고 면접 종류(묶음)마다 한 번 만든 고르기 목록을 같이 쓴다(면접 종류 → 목록)
+const openOptions = computed(() => {
+  const cache = new Map()
+  const groups = openGroups.value
+  return (types) => {
+    const key = types.join(',')
+    if (!cache.has(key)) cache.set(key, groups.map((d) => ({ ...d, groups: d.groups.filter((g) => types.includes(g.interviewType)) })).filter((d) => d.groups.length))
+    return cache.get(key)
+  }
+})
+const openGroupsFor = (a) => openOptions.value((a.missingKinds || []).map((k) => k.interviewType).sort())
+// 조 없음 표는 50명씩 나눠 그린다(줄마다 조 고르기가 있어 한 번에 다 그리면 느리다. 2026-12-07)
+const NO_GROUP_SIZE = 50
+const noGroupPage = ref(0)
+const unassignedShown = computed(() => unassigned.value.slice(noGroupPage.value * NO_GROUP_SIZE, (noGroupPage.value + 1) * NO_GROUP_SIZE))
+// 넣어서 줄이 줄면 마지막 쪽을 넘지 않게 한다
+watch(() => unassigned.value.length, (n) => {
+  const last = Math.max(0, Math.ceil(n / NO_GROUP_SIZE) - 1)
+  if (noGroupPage.value > last) noGroupPage.value = last
+})
 async function assign(a, key, el) {
   const g = data.value.items.find((x) => groupKey(x) === key)
   if (!g || assigning.value) return
@@ -231,12 +265,12 @@ async function assign(a, key, el) {
   assigning.value = true
   try {
     await newGradApi.saveScheduleGroup(g.interviewType, groupCode, { updatedAt: g.updatedAt, interviewers: g.interviewers.map((m) => ({ employeeNo: m.employeeNo })), applicants: [...g.applicants.map((x) => x.applicantNo), a.applicantNo] })
-    await reload()
+    await reloadSchedule()
     ui.toast(`${a.name} 지원자를 ${g.interviewTypeName} ${groupCode} 조에 넣었습니다(${g.applicants.length + 1}번).`, 'ok')
   } catch (e) {
     ui.fail(e)
     if (el) el.value = '' // 넣지 못했으면 고른 조를 되돌린다
-    if (e.code === 'SCHEDULE_CHANGED') await reload() // 다른 사람이 먼저 고쳤다: 지금 내용을 다시 읽는다
+    if (e.code === 'SCHEDULE_CHANGED') await reloadSchedule() // 다른 사람이 먼저 고쳤다: 지금 내용을 다시 읽는다
   } finally {
     assigning.value = false
   }
@@ -354,7 +388,7 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="a in unassigned" :key="a.applicantNo" class="row-line">
+                <tr v-for="a in unassignedShown" :key="a.applicantNo" class="row-line">
                   <td class="td"><span class="block whitespace-nowrap font-semibold">{{ a.name }}</span><span class="block whitespace-nowrap text-[0.84rem] tabular-nums text-faint">{{ a.applicantNo }}</span></td>
                   <td v-if="all" class="td font-semibold text-warn">{{ (a.missingKinds || []).map((k) => k.name).join(' · ') }}</td>
                   <td class="td">{{ a.jobCategory }}</td>
@@ -370,6 +404,7 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
                 </tr>
               </tbody>
             </table>
+            <Pager v-model:page="noGroupPage" :size="NO_GROUP_SIZE" :total="unassigned.length" unit="명" />
           </div>
 
           <!-- 카드: 고른 날의 조를 카드로(보기만) -->
@@ -427,7 +462,7 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
               </div>
 
               <!-- 고칠 수 있는 조: 그 자리에서 바로 고친다 -->
-              <GroupEditor v-if="!group.locked && !closed" :interview-type="group.interviewType" :group="group" :unassigned="unassignedOf(group.interviewType)" :after-save="saved" :groups="(data.items || []).filter((x) => x.interviewType === group.interviewType)" :refresh="reload" />
+              <GroupEditor v-if="!group.locked && !closed" :interview-type="group.interviewType" :group="group" :unassigned="unassignedOf(group.interviewType)" :after-save="saved" :groups="(data.items || []).filter((x) => x.interviewType === group.interviewType)" :refresh="reloadSchedule" />
 
               <!-- 면접일이 지난 조: 보기만 -->
               <template v-else>

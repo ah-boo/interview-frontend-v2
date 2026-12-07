@@ -86,25 +86,21 @@ function addApplicant(p) {
 }
 const hasApplicant = (no) => applicantNos.value.includes(no)
 
-// ---- 찾기: 글자를 치면 0.25초 뒤에 서버에 묻는다 ----
+// ---- 찾기: 글자를 치면 서버에 묻는다(2026-12-07: 0.3초 기다리기는 SearchBox 가 한다) ----
 const mq = ref('')
 const aq = ref('')
 const memberHits = ref(null) // null = 찾지 않음
 const applicantHits = ref(null)
 function search(q, hits, fn) {
-  let timer = null
-  watch(q, (v) => {
-    clearTimeout(timer)
+  watch(q, async (v) => {
     const k = v.trim()
     if (!k) return (hits.value = null)
-    timer = setTimeout(async () => {
-      try {
-        const r = await fn(k, props.interviewType, code.value)
-        if (q.value.trim() === k) hits.value = r.items
-      } catch (e) {
-        ui.fail(e)
-      }
-    }, 250)
+    try {
+      const r = await fn(k, props.interviewType, code.value)
+      if (q.value.trim() === k) hits.value = r.items
+    } catch (e) {
+      ui.fail(e)
+    }
   })
 }
 search(mq, memberHits, newGradApi.scheduleMembers)

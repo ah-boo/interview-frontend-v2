@@ -14,7 +14,7 @@
 //   역할 바꾸기 = 관리자 권한을 주고 빼는 일: "면접위원"을 고르면 그 사람의 관리자 줄을 지운다. 면접 일정에 들어 있으면 면접위원으로 남고, 아니면 목록에서 빠진다.
 // 2026-12-06(API 명세 8장. 목업과 같다): "관리자 추가"에서 사람 / 부서를 고른다. 부서는 목록 맨 앞에 한 줄(부서 이름 + "부서")로 보이고, 누르면 "빼기".
 //   그 부서에 든 사람은 모두 관리자다(adminVia: DEPARTMENT). 부서로 받은 사람은 개인 화면에서 바꾸지 않는다. 부서는 아직 견본이다(인사 정보 연동 전).
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { Building2, ChevronRight, Plus, Search, TriangleAlert, Users } from 'lucide-vue-next'
 import AdminHead from './AdminHead.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -30,7 +30,7 @@ import { GRANT_SOURCE, GRANT_STATE, ROLE, labelOf } from '@/lib/labels.js'
 import { mdOf, todayYmd, withRo, ymd } from '@/lib/format.js'
 
 const ui = useUi()
-const users = ref([])
+const users = shallowRef([]) // 2026-12-07: 줄을 고치지 않고 다시 읽을 때 통째로 바꾸므로 깊은 반응형으로 감싸지 않는다
 const loaded = ref(false)
 const failed = ref(false) // 목록을 읽지 못했다
 const q = ref('')

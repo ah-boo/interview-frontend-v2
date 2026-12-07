@@ -8,7 +8,7 @@ import { mdhm } from '@/lib/format.js'
  * - 목록의 요약(정상 · 확인 필요 · 만드는 중), "확인 필요만" 거르기
  * - 줄의 다시 만들기, 확인 필요 모두 다시 만들기
  * - 지원자 팝업 열기 · 넘기기 · 팝업에서 다시 만들기
- * - 만드는 중인 것이 있으면 1.5초마다 다시 읽어 결과가 저절로 바뀌게 한다
+ * - 만드는 중인 것이 있으면 5초마다 다시 읽어 결과가 저절로 바뀌게 한다(2026-12-07: 1.5초 → 5초, 탭이 가려진 동안은 쉰다)
  * - 경력만: 첨부파일의 글자 추출 확인(요약, 다시 추출, 추출 중이면 다시 읽기). api 에 reextract · reextractCheck 를 넘긴 탭에서만 쓴다
  *
  * list: 목록 응답 ref({ items, total, questionSummary }), loadList: 목록을 다시 읽는 함수, idOf: 줄 → 지원자 번호,
@@ -24,13 +24,12 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
   const detail = ref(null)
 
   const fail = (e) => ui.fail(e)
+  // 2026-12-07: 목록과 열린 지원자를 차례로가 아니라 함께 읽는다
   async function refresh() {
-    await loadList()
     const id = openId.value
-    if (!id) return
-    const d = await api.detail(id)
+    const [, d] = await Promise.all([loadList(), id ? api.detail(id) : null])
     // 기다리는 동안 다른 지원자로 넘겼으면 늦게 온 답으로 덮지 않는다
-    if (openId.value === id) detail.value = d
+    if (id && openId.value === id) detail.value = d
   }
 
   // 만드는 중 · 추출 중이 끝나면 한 번씩 알린다
@@ -45,7 +44,7 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
     if (was.extract && !x) ui.toast(attachmentSummary.value?.check ? `첨부파일을 다시 추출했습니다. 확인이 필요한 지원자가 ${attachmentSummary.value.check}명 남았습니다.` : '첨부파일을 다시 추출했습니다. 모든 첨부파일이 정상입니다.', 'ok')
     was.question = q
     was.extract = x
-  }, { interval: 1500, when: () => was.question || was.extract || questionRunning() || extractRunning() })
+  }, { interval: 5000, pauseHidden: true, when: () => was.question || was.extract || questionRunning() || extractRunning() })
 
   // kind: 끝났을 때 "다 만들었습니다"를 알릴 것('question' | 'extract'). 접수만 하고 돌지 않는 일(예약)은 'none'.
   // rethrow: 실패를 알린 뒤 부른 쪽에도 던진다(창을 닫지 않게)

@@ -83,7 +83,7 @@ const fileForm = (fields, file) => {
 }
 // 경력: 지원자 정보와 면접 정보를 채용 시스템에서 API로 가져온다(API 명세 11장. 제안, 세 레포 합의 전)
 export const experiencedApi = {
-  applicantSync: () => http.get('/experienced/applicant-sync'), // { items[{ table, name, rows }], lastSync{ importId, at, by, applicants, added, existing, untyped, attachments, interviews, scheduleAlerts, kept }, applicantCount, results[{ applicantId, name, result(NEW · EXISTS), applicantType }], lastFailure, running }
+  applicantSync: () => http.get('/experienced/applicant-sync'), // { items[{ table, name, rows }], lastSync{ importId, at, by, applicants, added, existing, untyped, attachments, interviews, scheduleAlerts, kept }, applicantCount, results[{ applicantId, name, result(NEW), applicantType }](새로 받은 지원자만. 2026-12-07), lastFailure, running }
   runApplicantSync: () => http.post('/experienced/applicant-sync'), // 지금 불러온다(새 지원자만 받고 면접 일정은 갱신한다). 끝나면 위와 같은 모양. 불러오는 중이면 409 IMPORT_RUNNING
   // { q, applicantType, needsCheck('Y' 면 질문이나 첨부파일에 확인이 필요한 지원자만), page, size } → 줄마다 questions[] · questionState · attachments{ total, ok, low, failed, running, check, state }, 응답에 questionSummary · attachmentSummary · checkCount
   applicants: (params) => http.get('/experienced/applicants', params),
@@ -95,7 +95,7 @@ export const experiencedApi = {
   // 첨부파일의 글자를 다시 추출한다. seq 를 주면 그 파일(정상이어도), 안 주면 그 지원자의 확인이 필요한 파일 모두. 답은 applicant 와 같은 모양
   reextractAttachments: (applicantId, seq) => http.post(`/experienced/applicants/${applicantId}/attachments/re-extract`, seq ? { seq } : {}),
   reextractCheckAttachments: () => http.post('/experienced/attachments/re-extract-check'), // 확인이 필요한 첨부파일 모두 → { applicants, files }
-  schedule: (params) => http.get('/experienced/schedule', params), // { q, date } → 가져온 면접 일정(보기만)
+  schedule: (params) => http.get('/experienced/schedule', params), // { q, date, from, to, page, size } → 가져온 면접 일정(보기만). page · size 를 주면 그 쪽만, matched = 거른 수(2026-12-07)
   reports: (params) => http.get('/experienced/reports', params), // { q, state, page, size } → 끝난 면접마다 AI 리포트 · 메일 작업의 상태
   report: (interviewId) => http.get(`/experienced/reports/${interviewId}`), // 리포트 내용과 면접위원별 메일 발송
 }

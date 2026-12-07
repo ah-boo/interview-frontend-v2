@@ -67,11 +67,7 @@ async function init() {
 }
 onMounted(init)
 watch(agentTab, load)
-let timer = null
-watch(q, () => {
-  clearTimeout(timer)
-  timer = setTimeout(load, 250)
-})
+watch(q, load) // 2026-12-07: 기다리기는 SearchBox 가 한다(0.3초)
 
 // ---- 질문 추가 ----
 // 면접 중에 말을 알아보려면 녹음이 있어야 하므로 면접 AI 사용 여부가 Y인 것만 고른다(2026-11-27)

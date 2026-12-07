@@ -28,7 +28,7 @@ features/room/use-microphone.js ── public/audio/pcm16-worklet.js (16kHz PCM1
 | 역할 | 메뉴 | 폴더 | 화면 |
 | --- | --- | --- | --- |
 | 관리자 | 신입 | `features/newgrad/` | 채용 시즌 목록(`SeasonListPage.vue`) → 시즌 하나(`NewGradPage.vue`. 주소 `/new-grad/seasons/{시즌 ID}`). 탭 둘: 지원자 · 질문(`ApplicantsTab.vue`), 면접 일정(`ScheduleTab.vue`. 인성 · 직무 면접마다 조가 따로) |
-| 관리자 | 경력 | `features/experienced/` | 탭 셋: 지원자 · 질문, 면접 일정, 면접 평가(`ReportTab.vue`) |
+| 관리자 | 경력 | `features/experienced/` | 탭 셋: 지원자 · 질문, 면접 일정(`ScheduleTab.vue`. 처음에는 오늘, 오늘 면접이 없으면 다음 면접일. 일정은 100건씩 쪽으로 받는다. 2026-12-07), 면접 평가(`ReportTab.vue`) |
 | 관리자 | 에이전트 관리 | `features/agent/` | 유형과 면접 종류(`AgentListPage.vue`) → 면접 종류 하나(`AgentDetailPage.vue`: 질문 준비, 꼬리 질문 추천, 리포트 작성) |
 | 관리자 | 페르소나 | `features/personas/` | `PersonaPage.vue`(목록), `PersonaDialog.vue`(추가 · 수정, 배지 색), `PersonaCompare.vue`(테스트), `persona-examples.js`(견본 틀 · 예시 질문) |
 | 관리자 | 시스템 관리 | `features/admin/` | 탭 다섯: 사용자와 권한, AI 모델, 시스템 상태, 질문 은행, 코드 관리 |
@@ -55,7 +55,7 @@ features/room/use-microphone.js ── public/audio/pcm16-worklet.js (16kHz PCM1
 
 질문 · 사전 리포트 · 리포트는 백엔드가 작업으로 돌린다. 프론트는 결과의 상태(만드는 중 → 정상 / 실패)를 `lib/poll.js`의 `usePolling`으로 다시 읽는다.
 
-- 지원자 · 질문 탭: 만드는 중인 것이 있는 동안 1.5초마다 목록을 다시 읽고, 끝나면 한 번 알린다(`lib/question-check.js`).
+- 지원자 · 질문 탭: 만드는 중인 것이 있는 동안 5초마다 목록(과 열린 지원자)을 함께 다시 읽고(탭이 가려진 동안은 쉰다), 끝나면 한 번 알린다(`lib/question-check.js`).
 - 시스템 상태: 10초마다, 그 안의 "저녁 자동 생성"은 1분마다 다시 읽는다(`features/admin/SystemStatusTab.vue`).
 - 신입의 질문은 올린다고 바로 만들어지지 않는다(밤에 만든다). "질문 n명 다시 만들기"는 지금 바로(차례로) 또는 시각을 정해 예약할 수 있고, 예약은 `ApplicantsTab.vue` 위쪽에 보인다.
 
@@ -69,6 +69,7 @@ features/room/use-microphone.js ── public/audio/pcm16-worklet.js (16kHz PCM1
 | 떠 있는 창(Esc 와 바깥 누르기로 닫힘, 겹치면 맨 위만) | `components/Modal.vue` |
 | 알림(토스트)과 오류 알림 | `stores/ui.js`의 `toast`, `fail`, `components/Toasts.vue` |
 | 열거형 값을 한국어 배지로 | `components/StatusBadge.vue` + `lib/labels.js` |
+| 검색 칸은 0.3초 동안 치지 않으면 알린다(한글은 조합이 끝난 뒤). 화면이 따로 기다리지 않는다(2026-12-07) | `components/SearchBox.vue` |
 
 ## 바꿀 때 손대는 곳
 

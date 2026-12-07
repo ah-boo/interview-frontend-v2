@@ -391,7 +391,7 @@ function expSyncView() {
     untypedCount: exRows('exp_applicant').filter((r) => !r.applicant_type).length,
     hiddenCount: expHiddenIds().size,
     // 마지막 불러오기에서 받은 지원자마다 한 줄(새로 받음 NEW 먼저, 그다음 건너뜀 EXISTS). 목업은 실패 · 불러오는 중을 흉내 내지 않는다
-    results: db.expSyncResults || [],
+    results: (db.expSyncResults || []).filter((r) => r.result === 'NEW'), // 2026-12-07: 새로 받은 지원자만(건너뛴 수는 lastSync.existing)
     lastFailure: null,
     running: false,
   }
@@ -2373,10 +2373,20 @@ const routes = [
     const days = new Map()
     rows.forEach((x) => days.set(x.date, (days.get(x.date) || 0) + 1))
     if (params?.date) rows = rows.filter((x) => x.date === params.date)
+    else {
+      // 기간(2026-12-07): from · to 는 두 날 포함
+      if (params?.from) rows = rows.filter((x) => x.date >= params.from)
+      if (params?.to) rows = rows.filter((x) => x.date <= params.to)
+    }
     rows.sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt) || a.room.localeCompare(b.room, 'ko'))
     const has = new Set(all.map((x) => x.applicant.applicantId))
+    // 쪽(2026-12-07): page · size 를 주면 그 쪽만. 둘 다 없으면 모두
+    const part = params?.page != null || params?.size != null ? paged(rows, params) : { items: rows, page: 0, size: rows.length }
     return {
-      items: rows,
+      items: part.items,
+      page: part.page,
+      size: part.size,
+      matched: rows.length,
       days: [...days.entries()].map(([date, count]) => ({ date, count })).sort((a, b) => a.date.localeCompare(b.date)),
       total: all.length,
       dayCount: new Set(all.map((x) => x.date)).size, // 전체 면접일 수(숫자 줄. days 는 검색에 맞는 날만)

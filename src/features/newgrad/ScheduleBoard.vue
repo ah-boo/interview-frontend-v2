@@ -22,16 +22,27 @@ const today = todayYmd()
 const numOf = (g) => Number(g.groupCode.replace(/^[^0-9]+/, '')) || 0
 // 줄: 조 번호마다(전체면 면접 종류 + 조 번호마다. 인성 줄이 먼저)
 const rowKey = (g) => (props.showKind ? `${g.interviewType}:${numOf(g)}` : String(numOf(g)))
+// 2026-12-07: 칸마다 조를 찾고 확인을 몇 번씩 다시 하지 않게, 줄 열쇠 → (면접일 → { group, check }) 를 한 번에 만든다
+const lookup = computed(() => {
+  const map = new Map()
+  props.days.forEach((d) => d.groups.forEach((g) => {
+    const k = rowKey(g)
+    if (!map.has(k)) map.set(k, new Map())
+    const byDate = map.get(k)
+    if (!byDate.has(d.date)) byDate.set(d.date, { group: g, check: props.check(g) }) // 같은 칸에 둘이면 앞의 것(예전 find 와 같다)
+  }))
+  return map
+})
+// 줄마다 면접일 순서대로 칸({ group, check } | null)을 들고 있다
 const rows = computed(() => {
   const map = new Map()
   props.days.forEach((d) => d.groups.forEach((g) => map.has(rowKey(g)) || map.set(rowKey(g), { key: rowKey(g), n: numOf(g), order: KIND_ORDER[g.interviewType] ?? 9, label: props.showKind ? `${kindShort(g)} ${numOf(g)}` : String(numOf(g)) })))
-  return [...map.values()].sort((a, b) => a.order - b.order || a.n - b.n)
+  return [...map.values()].sort((a, b) => a.order - b.order || a.n - b.n).map((r) => ({ ...r, cells: props.days.map((d) => lookup.value.get(r.key)?.get(d.date) || null) }))
 })
-const cell = (d, r) => d.groups.find((g) => rowKey(g) === r.key) || null
 const todayDay = computed(() => props.days.find((d) => d.date === today) || null)
 const count = (d) => applicantCount(d.groups) // 한 지원자는 한 번만 센다(전체에서 인성 · 직무 조에 함께 든다)
 // 확인할 것: 아직 지나지 않은 날의 조 가운데 준비되지 않은 것을 날짜 순으로
-const todo = computed(() => props.days.filter((d) => !d.groups[0]?.locked).flatMap((d) => d.groups.filter((g) => props.check(g).tone !== 'ok').map((g) => ({ date: d.date, key: groupKey(g), code: groupLabel(g, props.showKind), tone: props.check(g).tone, text: props.check(g).label }))))
+const todo = computed(() => props.days.filter((d) => !d.groups[0]?.locked).flatMap((d) => d.groups.map((g) => [g, props.check(g)]).filter(([, c]) => c.tone !== 'ok').map(([g, c]) => ({ date: d.date, key: groupKey(g), code: groupLabel(g, props.showKind), tone: c.tone, text: c.label }))))
 const stats = computed(() => [
   { label: '오늘의 조', value: todayDay.value?.groups.length ?? 0, unit: '개' },
   { label: '오늘 지원자', value: todayDay.value ? count(todayDay.value) : 0, unit: '명' },
@@ -72,19 +83,19 @@ const TEXT = { ok: 'text-faint', warn: 'text-warn', bad: 'text-bad' }
         <tbody>
           <tr v-for="n in rows" :key="n.key">
             <td class="whitespace-nowrap border-b border-line bg-sunken text-center font-bold tabular-nums text-sub">{{ n.label }}</td>
-            <td v-for="d in days" :key="d.date" class="border-b border-l border-line p-1 align-top" :class="d.date === today ? 'bg-brand-soft/40' : ''">
+            <td v-for="(d, i) in days" :key="d.date" class="border-b border-l border-line p-1 align-top" :class="d.date === today ? 'bg-brand-soft/40' : ''">
               <button
-                v-if="cell(d, n)"
+                v-if="n.cells[i]"
                 type="button"
                 class="block w-full border-l-2 px-1.5 py-1 text-left hover:bg-sunken"
-                :class="[LINE[check(cell(d, n)).tone], d.groups[0]?.locked ? 'opacity-60' : '']"
-                :title="`${groupLabel(cell(d, n), showKind)} 조 · ${check(cell(d, n)).label} · 지원자 ${cell(d, n).applicants.length}명 · 면접위원 ${cell(d, n).interviewers.map((m) => m.name).join(', ') || '없음'} · 눌러서 목록 보기에서 열기`"
-                @click="emit('open', d.date, groupKey(cell(d, n)))"
+                :class="[LINE[n.cells[i].check.tone], d.groups[0]?.locked ? 'opacity-60' : '']"
+                :title="`${groupLabel(n.cells[i].group, showKind)} 조 · ${n.cells[i].check.label} · 지원자 ${n.cells[i].group.applicants.length}명 · 면접위원 ${n.cells[i].group.interviewers.map((m) => m.name).join(', ') || '없음'} · 눌러서 목록 보기에서 열기`"
+                @click="emit('open', d.date, groupKey(n.cells[i].group))"
               >
-                <span class="block font-bold tabular-nums">{{ cell(d, n).groupCode }}</span>
+                <span class="block font-bold tabular-nums">{{ n.cells[i].group.groupCode }}</span>
                 <!-- 준비된 조는 숫자만 조용히, 확인이 필요한 조는 그 까닭을 글로 -->
-                <span v-if="check(cell(d, n)).tone === 'ok'" class="block truncate text-[0.76rem] tabular-nums tracking-[-0.02em] text-faint">지원자 {{ cell(d, n).applicants.length }} · 면접위원 {{ cell(d, n).interviewers.length }}</span>
-                <span v-else class="block truncate text-[0.78rem] font-semibold tabular-nums tracking-[-0.02em]" :class="TEXT[check(cell(d, n)).tone]">{{ check(cell(d, n)).label }}</span>
+                <span v-if="n.cells[i].check.tone === 'ok'" class="block truncate text-[0.76rem] tabular-nums tracking-[-0.02em] text-faint">지원자 {{ n.cells[i].group.applicants.length }} · 면접위원 {{ n.cells[i].group.interviewers.length }}</span>
+                <span v-else class="block truncate text-[0.78rem] font-semibold tabular-nums tracking-[-0.02em]" :class="TEXT[n.cells[i].check.tone]">{{ n.cells[i].check.label }}</span>
               </button>
             </td>
           </tr>
