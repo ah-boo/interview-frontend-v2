@@ -41,14 +41,19 @@ export const followUpDefault = (agent) => ({
 /**
  * 리포트 작성의 기본값. 리포트 항목은 면접 종류와 구분에 따라 다르다.
  * 2026-12-03 사용자 결정: 리포트 항목에 글로벌인재포털의 평가 항목을 넣는다. 경력 면접위원은 면접 후 화면에서 이 항목마다 평가를 적는다.
- * 견본은 경력 직무 면접만 사용자가 알려 준 항목(Job Description · 보유역량 FIT)이다. 경력 인성 면접의 글로벌인재포털 항목은 아직 받지 못해 예전 견본 그대로다.
+ * 2026-12-09 경력의 견본을 사용자가 알려 준 항목으로 바꿨다(목업 76ff600). 이름은 받은 그대로이고, 설명은 목업이 붙인 그대로다. 백엔드 AgentConfigDefaults 와 같아야 한다.
+ *   인성 면접: 직무 및 경력에 대한 이해 · 성격/문화적 적합성/열정/소통 · 지식/경험/창의성 · 종합의견
+ *   직무 면접: 보유 역량 및 업무 경험 및 성과 · 보유기술/자격증/외국어 · 조직적응 · 종합의견
+ *   신입의 견본은 그대로다.
  */
 export function reportDefault(agent) {
   const exp = agent.track === 'EXPERIENCED'
   const items = agent.interviewType === 'JOB' && exp
     ? [
-        { name: 'Job Description', description: '공고의 직무 내용과 지원자의 경력 · 경험이 맞는가' },
-        { name: '보유역량 FIT', description: '업무 경험/성과, 전문지식' },
+        { name: '보유 역량 및 업무 경험 및 성과', description: '보유한 역량과 업무 경험, 성과를 구체적인 사례와 결과로 설명하는가' },
+        { name: '보유기술/자격증/외국어', description: '직무에 필요한 기술 · 자격증 · 외국어를 실제로 쓴 수준이 확인되는가' },
+        { name: '조직적응', description: '새 조직의 방식에 맞추고 구성원과 함께 일한 경험이 있는가' },
+        { name: '종합의견', description: '직무 면접 전체를 종합한 의견' },
       ]
     : agent.interviewType === 'JOB'
     ? [
@@ -58,9 +63,10 @@ export function reportDefault(agent) {
       ]
     : exp
       ? [
-          { name: '협업과 소통', description: '이해관계가 다른 상대와 일할 때 본인의 역할과 행동이 드러나는가' },
-          { name: '이직 동기', description: '회사를 옮긴 기준이 일관되고 이번 지원과 이어지는가' },
-          { name: '조직 적응', description: '새 조직의 방식에 맞추고 필요한 변화를 제안한 경험이 있는가' },
+          { name: '직무 및 경력에 대한 이해', description: '지원한 직무를 정확히 알고 자신의 경력과 이어서 설명하는가' },
+          { name: '성격/문화적 적합성/열정/소통', description: '성격과 일하는 방식이 조직과 맞고, 일에 대한 열정과 소통하는 방식이 드러나는가' },
+          { name: '지식/경험/창의성', description: '가진 지식과 경험을 새로운 문제에 자기 방식으로 적용한 사례가 있는가' },
+          { name: '종합의견', description: '인성 면접 전체를 종합한 의견' },
         ]
       : [
           { name: '협업과 소통', description: '갈등 상황에서 본인의 역할과 행동이 드러나는가' },
