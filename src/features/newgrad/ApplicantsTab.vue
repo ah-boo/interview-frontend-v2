@@ -77,9 +77,9 @@ async function loadFiles() {
   files.value = await newGradApi.applicantFiles()
 }
 // ---- 면접 질문: 제대로 만들어졌는지 보고, 필요한 지원자만 다시 만든다(lib/question-check.js) ----
-const { summary, onlyCheck, busy, openId, detail, openIndex, open, close, prev, next, regenerateRow, regenerateOne, regeneratePicked, regenerateCheck } = useQuestionCheck({
+const { summary, onlyCheck, busy, openId, detail, openIndex, open, close, prev, next, regenerateRow, regenerateOne, regeneratePicked, regenerateBrief, regenerateCheck } = useQuestionCheck({
   list, loadList, idOf: (a) => a.applicantNo,
-  api: { detail: newGradApi.applicant, regenerate: newGradApi.regenerateQuestions, regenerateCheck: newGradApi.regenerateCheckQuestions },
+  api: { detail: newGradApi.applicant, regenerate: newGradApi.regenerateQuestions, regenerateBrief: newGradApi.regenerateBrief, regenerateCheck: newGradApi.regenerateCheckQuestions },
 })
 // 글자를 칠 때마다 읽으므로, 늦게 온 앞 요청의 답은 버린다(실제 서버는 답이 온 순서가 보낸 순서와 다를 수 있다)
 let listSeq = 0
@@ -358,6 +358,7 @@ const infoSummary = (a) => {
       @next="next"
       @regenerate="regenerateOne"
       @regenerate-picked="regeneratePicked"
+      @regenerate-brief="regenerateBrief"
       @close="close"
     />
   </div>

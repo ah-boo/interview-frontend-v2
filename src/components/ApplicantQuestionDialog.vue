@@ -7,7 +7,13 @@
 // 경력은 오른쪽 카드에서 "면접 질문" / "첨부파일"을 바꿔 본다(2026-11-27 사용자 요청: 첨부파일의 글자가 제대로 추출됐는지 보고 다시 추출한다. components/AttachmentList.vue).
 //   detail.attachments 가 있을 때만 그 스위치가 나온다(신입은 엑셀로 올리므로 첨부파일이 없다).
 //   실패한 첨부파일 없이 만든 질문에는 "첨부파일 없이 만듦"을 표시하고, 다시 추출한 뒤에는 질문을 저절로 바꾸지 않고 "질문을 다시 만들까요?"라고 안내만 한다(사용자 결정).
-// 질문을 다시 만들면 사전 리포트도 함께 다시 만든다(2026-11-27 사용자 결정. 신입 · 경력 공통). 다시 만든 때는 사전 리포트 카드의 머리 오른쪽에 적는다(detail.briefInfo).
+// 사전 리포트와 질문은 따로 다시 만든다(2026-12-09 사용자 결정 "1안으로 만들고". 목업 6a205c7. 2026-11-27의 "질문을 다시 만들면 사전 리포트도 함께"를 이 팝업에서는 바꿨다).
+//   - 사전 리포트 카드의 머리 오른쪽 "사전 리포트 다시 만들기": 사전 리포트만 새로 만든다(API 명세 10.3 · 11.3). 누르면 카드 머리 아래에서 한 번 더 묻는다. 질문은 그대로 둔다.
+//     면접일이 된(잠긴) 면접 종류가 하나라도 있거나 면접일이 지난 지원자면 단추 대신 "잠김"을 보인다(detail.briefInfo.locked · lockedDate).
+//   - 사전 리포트를 다시 만든 뒤에도 질문은 그 전의 사전 리포트로 만든 것이다. 그 면접 종류에 한 줄로 알린다(interviews[].briefChanged). 질문을 저절로 바꾸지 않는다.
+//   - 질문 쪽: "전체 다시 만들기"를 없앴다(2026-12-09 사용자 결정 "없애기"). 정상인 면접 종류는 체크 칸으로 골라 다시 만들고(모두 바꾸려면 "전체 선택"),
+//     질문이 없으면 "질문 만들기", 개수 부족 · 대체 질문이면 "질문 다시 만들기". 이 팝업의 길은 모두 사전 리포트를 함께 만들지 않는다(없거나 "다시 만들 것"일 때만 서버가 함께 만든다).
+//   다시 만든 때(질문 · 사전 리포트 가운데 늦은 쪽)는 사전 리포트 카드의 머리 오른쪽에 적는다(detail.briefInfo.regeneratedAt).
 // 면접일이 지난 지원자(detail.applicant.closed)는 정보를 고칠 수 없다(2026-11-27 사용자 결정). 넘기는 줄 오른쪽에 자물쇠와 "면접일(…)이 지나 고칠 수 없습니다"를 보이고, 첨부파일의 "다시 추출"이 없다.
 //   질문 다시 만들기는 그보다 먼저 면접 당일부터 잠긴다(면접 종류마다의 locked). 다만 면접 당일에 질문이 하나도 없으면 잠기지 않는다(2026-11-30. 서버가 정한다).
 // 2026-12-05 경력(API 명세 11.2 · 11.3. 새 DB 구상): 사전 리포트는 지원자마다 하나이고 자기 상태(briefInfo.status)를 가진다. 만드는 중 · 다시 시도 · 실패는 사전 리포트 카드의 머리 오른쪽에 적는다.
@@ -38,7 +44,7 @@ const props = defineProps({
   canNext: Boolean,
   busy: Boolean, // 다시 만들기를 요청하는 중
 })
-const emit = defineEmits(['close', 'prev', 'next', 'regenerate', 'regenerate-picked', 'reextract'])
+const emit = defineEmits(['close', 'prev', 'next', 'regenerate', 'regenerate-picked', 'regenerate-brief', 'reextract'])
 // 고른 질문만 다시 만들기: 고른 질문 id 와 한 번 더 묻는 줄
 const picked = ref([])
 const confirmingPick = ref(false)
@@ -53,21 +59,32 @@ const confirming = ref(false)
 const panel = ref('questions')
 const files = computed(() => props.detail?.attachments || null)
 const fileCheck = computed(() => (files.value || []).filter((f) => f.check).length)
-// 사전 리포트 카드의 머리 오른쪽: 질문과 함께 다시 만든 때
+// 사전 리포트 카드의 머리 오른쪽: 상태 또는 다시 만든 때, 그리고 "사전 리포트 다시 만들기"(2026-12-09)
 const briefSide = computed(() => {
   const b = props.detail?.briefInfo
-  // 경력: 사전 리포트의 상태(신입의 briefInfo 에는 status 가 없다)
+  // 사전 리포트의 상태(신입 · 경력 모두 briefInfo.status)
   if (b?.status === 'RUNNING' || b?.status === 'PENDING') return '만드는 중'
   if (b?.status === 'RETRY') return `오류가 나서 다시 시도합니다${b.nextRetryAt ? `(${mdhm(b.nextRetryAt)})` : ''}`
   if (b?.status === 'FAILED') return b.showingPrevious ? '다시 만들지 못해 앞서 만든 것을 보여 줍니다' : '만들지 못했습니다'
   return b?.regeneratedAt ? `${md(b.regeneratedAt)} ${hm(b.regeneratedAt)} 다시 만듦` : ''
 })
+// 사전 리포트를 만드는 중 · 다시 시도를 기다리는 중이면 단추를 감춘다(서버도 409 BRIEF_RUNNING 으로 막는다)
+const briefRunning = computed(() => ['RUNNING', 'PENDING', 'RETRY'].includes(props.detail?.briefInfo?.status))
+const briefLocked = computed(() => !!props.detail?.applicant.closed || !!props.detail?.briefInfo?.locked)
+const briefLockTitle = computed(() => (props.detail?.briefInfo?.lockedDate ? `면접일(${md(`${props.detail.briefInfo.lockedDate}T00:00:00`)})부터는 사전 리포트를 다시 만들 수 없습니다` : '면접일이 지나 다시 만들 수 없습니다'))
+const confirmingBrief = ref(false)
+function regenerateBrief() {
+  if (!confirmingBrief.value) return (confirmingBrief.value = true)
+  confirmingBrief.value = false
+  emit('regenerate-brief')
+}
 const ownerId = computed(() => props.detail?.applicant.applicantNo || props.detail?.applicant.applicantId || '')
 // 지원자가 바뀌면 확인이 필요한 면접 종류부터 보여 준다
 watch(() => props.detail?.applicant, (a, old) => {
   if (!a || (old && (old.applicantNo || old.applicantId) === (a.applicantNo || a.applicantId))) return
   type.value = (props.detail.interviews.find((x) => x.check) || props.detail.interviews[0]).interviewType
   confirming.value = false
+  confirmingBrief.value = false
   clearPicks()
   // 질문은 괜찮고 첨부파일에만 확인할 것이 있으면 첨부파일부터 보여 준다
   panel.value = files.value && fileCheck.value && !props.detail.interviews.some((x) => x.check) ? 'attachments' : 'questions'
@@ -82,6 +99,8 @@ const set = computed(() => props.detail?.interviews.find((x) => x.interviewType 
 const running = computed(() => set.value?.status === 'RUNNING' || set.value?.status === 'RETRY')
 // 만들지 않는 면접 종류(SKIPPED: 사용하지 않거나, 경력에서 맞춰진 면접 일정이 없다)는 다시 만들 수 없다
 const canRegen = computed(() => !!set.value?.agent?.enabled && !set.value.locked && set.value.status !== 'SKIPPED')
+// 면접 종류의 질문을 통째로 만드는 단추는 질문이 없거나 확인이 필요할 때만 보인다(2026-12-09 사용자 결정 "없애기". 정상이면 체크 칸으로 고른다)
+const wholeRegen = computed(() => !!set.value && (!set.value.questions.length || !!set.value.check))
 const meta = computed(() => {
   const s = set.value
   if (!s || !s.generatedAt) return ''
@@ -122,7 +141,26 @@ function regenerate() {
 
     <div v-if="!detail" class="space-y-2"><div v-for="n in 5" :key="n" class="h-14 animate-pulse rounded-md bg-sunken" /></div>
     <div v-else class="grid items-start gap-4 lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)]">
-      <BriefCard :name="detail.applicant.name" :badge="labelOf(APPLICANT_TYPE, detail.applicant.applicantType)" :sub="sub" :side="briefSide" :brief="detail.brief" ready />
+      <BriefCard :name="detail.applicant.name" :badge="labelOf(APPLICANT_TYPE, detail.applicant.applicantType)" :sub="sub" :brief="detail.brief" :loading="briefRunning" ready>
+        <template #side>
+          <span class="flex min-w-0 items-center gap-2">
+            <span v-if="briefRunning" class="flex items-center gap-1.5 text-[0.86rem] text-sub"><RefreshCw :size="14" class="text-brand" :class="{ 'animate-spin': detail.briefInfo.status !== 'RETRY' }" />{{ briefSide }}</span>
+            <template v-else>
+              <span v-if="briefSide" class="truncate text-[0.84rem] tabular-nums text-faint" :title="detail.briefInfo?.regeneratedBy ? `${briefSide}(${detail.briefInfo.regeneratedBy})` : briefSide">{{ briefSide }}</span>
+              <span v-if="briefLocked" class="flex shrink-0 items-center gap-1 text-[0.84rem] font-semibold text-faint" :title="briefLockTitle"><Lock :size="13" />잠김</span>
+              <button v-else-if="!confirmingBrief" type="button" class="btn btn-sm shrink-0" :disabled="busy" title="사전 리포트만 새로 만듭니다. 질문은 그대로 둡니다" @click="regenerateBrief"><RefreshCw :size="14" />사전 리포트 다시 만들기</button>
+            </template>
+          </span>
+        </template>
+        <!-- 사전 리포트를 덮어쓰므로 한 번 더 묻는다(질문 쪽의 묻는 줄과 같은 모양) -->
+        <template v-if="confirmingBrief && !briefRunning" #notice>
+          <div class="flex flex-wrap items-center gap-2 border-b border-line bg-warn-soft px-4 py-2.5 text-[0.88rem] text-warn" role="alert">
+            <span class="min-w-0 flex-1 font-medium">사전 리포트를 새로 만듭니다. 질문은 그대로 둡니다. 되돌릴 수 없습니다.</span>
+            <button type="button" class="btn btn-sm" @click="confirmingBrief = false">취소</button>
+            <button type="button" class="btn btn-primary btn-sm" :disabled="busy" @click="regenerateBrief">다시 만들기</button>
+          </div>
+        </template>
+      </BriefCard>
 
       <section class="card min-w-0">
         <div class="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
@@ -162,18 +200,19 @@ function regenerate() {
             <span v-if="meta" class="tabular-nums text-faint">{{ meta }}</span>
           </template>
           <span v-if="set.locked" class="ml-auto flex items-center gap-1 text-[0.84rem] font-semibold text-faint"><Lock :size="13" />잠김</span>
-          <button v-else-if="canRegen && !confirming && !running" type="button" class="btn btn-sm ml-auto" :class="{ 'btn-primary': set.check }" :disabled="busy || running" :title="othersLabel ? `${kindName(type, set.interviewTypeName)} 질문을 만들고, 질문이 없는 ${othersLabel} 질문도 이어서 만듭니다` : undefined" @click="regenerate"><RefreshCw :size="14" />{{ set.questions.length ? '전체 다시 만들기' : othersLabel ? `질문 만들기 (${kindName(type, set.interviewTypeName)} · ${othersLabel})` : '질문 만들기' }}</button>
+          <button v-else-if="canRegen && wholeRegen && !confirming && !running" type="button" class="btn btn-sm ml-auto" :class="{ 'btn-primary': set.check }" :disabled="busy || running" :title="othersLabel ? `${kindName(type, set.interviewTypeName)} 질문을 만들고, 질문이 없는 ${othersLabel} 질문도 이어서 만듭니다` : undefined" @click="regenerate"><RefreshCw :size="14" />{{ set.questions.length ? '질문 다시 만들기' : othersLabel ? `질문 만들기 (${kindName(type, set.interviewTypeName)} · ${othersLabel})` : '질문 만들기' }}</button>
         </div>
         <!-- 지워지는 질문이 있을 때 한 번 더 묻는다 -->
         <div v-if="confirming" class="flex flex-wrap items-center gap-2 border-b border-line bg-warn-soft px-4 py-2.5 text-[0.88rem] text-warn">
-          <span class="min-w-0 flex-1 font-medium">{{ kindName(type, set.interviewTypeName) }} 질문 {{ set.questions.length }}개를 지우고 새로 만듭니다. 사전 리포트도 함께 다시 만듭니다. 되돌릴 수 없습니다.</span>
+          <span class="min-w-0 flex-1 font-medium">{{ kindName(type, set.interviewTypeName) }} 질문 {{ set.questions.length }}개를 지우고 새로 만듭니다. 사전 리포트는 그대로 둡니다. 되돌릴 수 없습니다.</span>
           <button type="button" class="btn btn-sm" @click="confirming = false">취소</button>
           <button type="button" class="btn btn-primary btn-sm" :disabled="busy" @click="regenerate">지우고 다시 만들기</button>
         </div>
         <p v-if="set.needsRegeneration && !running" class="border-b border-line px-4 py-2 text-[0.82rem] leading-snug text-warn">이 질문을 만든 뒤에 지원자 정보가 바뀌었습니다. 저녁 자동 생성이 다시 만듭니다.<template v-if="!set.locked && canRegen"> 지금 바꾸려면 질문을 다시 만들어 주세요.</template></p>
         <p v-if="set.missingAttachments?.length && !running" class="border-b border-line px-4 py-2 text-[0.82rem] leading-snug text-warn">쓰지 못한 첨부파일({{ set.missingAttachments.join(', ') }}) 없이 나머지 정보로 만든 질문입니다(추출 실패 · 글자 적음 · 받기 실패).<template v-if="!set.locked && canRegen"> 첨부파일 탭에서 다시 추출하면 사전 리포트와 질문을 다시 만듭니다.</template></p>
+        <p v-if="set.briefChanged && !running" class="border-b border-line px-4 py-2 text-[0.82rem] leading-snug text-warn">사전 리포트를 다시 만들기 전에 만든 질문입니다.<template v-if="!set.locked && canRegen"> 새 사전 리포트로 만들려면 전체 선택 뒤 고른 질문 다시 만들기를 눌러 주세요.</template></p>
         <p v-if="set.locked" class="border-b border-line px-4 py-2 text-[0.82rem] leading-snug text-faint">면접일({{ set.interviewDate ? md(`${set.interviewDate}T00:00:00`) : '오늘' }})부터는 질문을 다시 만들 수 없습니다. 면접에 쓴 질문을 기록으로 그대로 둡니다.</p>
-        <p v-else-if="set.agent && set.questions.length" class="border-b border-line px-4 py-2 text-[0.82rem] text-faint">{{ agentLabel(set.agent) }} 에이전트의 질문 유형으로 만든 질문입니다. 마음에 들지 않는 질문만 골라 다시 만들 수 있습니다. 전체 다시 만들기는 사전 리포트도 함께 다시 만듭니다.<template v-if="set.defaultPersona"> 면접위원 화면에서는 기본 페르소나 ‘{{ set.defaultPersona.name }}’의 말투로 보입니다.</template></p>
+        <p v-else-if="set.agent && set.questions.length" class="border-b border-line px-4 py-2 text-[0.82rem] text-faint">{{ agentLabel(set.agent) }} 에이전트의 질문 유형으로 만든 질문입니다. 마음에 들지 않는 질문을 골라 다시 만들 수 있습니다. 모두 바꾸려면 전체 선택을 누르세요. 사전 리포트는 그대로 둡니다.<template v-if="set.defaultPersona"> 면접위원 화면에서는 기본 페르소나 ‘{{ set.defaultPersona.name }}’의 말투로 보입니다.</template></p>
 
         <EmptyState v-if="!set.agent" title="맞는 면접 종류가 없습니다" hint="이 지원자의 유형에 맞는 면접 종류를 찾지 못했습니다.">
           <template #icon><ListChecks :size="22" /></template>
@@ -200,7 +239,7 @@ function regenerate() {
             <button type="button" class="btn btn-sm ml-auto" :class="{ 'btn-primary': picked.length }" :disabled="!picked.length || busy" @click="regeneratePicked"><RefreshCw :size="14" :class="{ 'animate-spin': busy }" />{{ busy ? '다시 만드는 중…' : '고른 질문 다시 만들기' }}</button>
           </div>
           <div v-if="confirmingPick" class="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-line border-l-2 border-l-warn bg-surface px-4 py-2.5 text-[0.88rem]" role="alert">
-            <span class="min-w-0 flex-1 font-medium text-ink">고른 질문 {{ picked.length }}개와 그 예상 꼬리 질문을 새로 만듭니다. 고르지 않은 질문과 사전 리포트는 그대로 둡니다.<template v-if="allPicked"> 질문을 모두 골랐습니다. 사전 리포트까지 새로 만들려면 전체 다시 만들기를 쓰세요.</template></span>
+            <span class="min-w-0 flex-1 font-medium text-ink"><template v-if="allPicked">질문 {{ set.questions.length }}개와 그 예상 꼬리 질문을 모두 새로 만듭니다. 사전 리포트는 그대로 둡니다. 되돌릴 수 없습니다.</template><template v-else>고른 질문 {{ picked.length }}개와 그 예상 꼬리 질문을 새로 만듭니다. 고르지 않은 질문과 사전 리포트는 그대로 둡니다.</template></span>
             <button type="button" class="btn btn-sm" @click="confirmingPick = false">취소</button>
             <button type="button" class="btn btn-primary btn-sm" :disabled="busy" @click="regeneratePicked">다시 만들기</button>
           </div>

@@ -52,10 +52,10 @@ const SIZE = 50
 const TYPE_TABS = computed(() => [{ value: '', label: '전체' }, ...codeOptions(APPLICANT_TYPE, { keys: ['PHD', 'CAREER', 'CAREER_PHD', 'CAREER_MASTER'], keep: type.value }), { value: 'NONE', label: '유형 없음' }])
 
 // ---- 면접 질문: 제대로 만들어졌는지 보고, 필요한 지원자만 다시 만든다(lib/question-check.js) ----
-const { summary, attachmentSummary, onlyCheck, busy, openId, detail, openIndex, open, close, prev, next, regenerateRow, regenerateOne, regeneratePicked, regenerateCheck, reextractOne, reextractCheck } = useQuestionCheck({
+const { summary, attachmentSummary, onlyCheck, busy, openId, detail, openIndex, open, close, prev, next, regenerateRow, regenerateOne, regeneratePicked, regenerateBrief, regenerateCheck, reextractOne, reextractCheck } = useQuestionCheck({
   list, loadList, idOf: (a) => a.applicantId,
   api: {
-    detail: experiencedApi.applicant, regenerate: experiencedApi.regenerateQuestions, regenerateCheck: experiencedApi.regenerateCheckQuestions,
+    detail: experiencedApi.applicant, regenerate: experiencedApi.regenerateQuestions, regenerateBrief: experiencedApi.regenerateBrief, regenerateCheck: experiencedApi.regenerateCheckQuestions,
     reextract: experiencedApi.reextractAttachments, reextractCheck: experiencedApi.reextractCheckAttachments,
   },
 })
@@ -335,6 +335,7 @@ const infoSummary = (a) => {
       @next="next"
       @regenerate="regenerateOne"
       @regenerate-picked="regeneratePicked"
+      @regenerate-brief="regenerateBrief"
       @reextract="reextractOne"
       @close="close"
     />

@@ -6,6 +6,7 @@
 //         신입 조 면접은 full 이다(위쪽은 지원자를 고르는 탭이라 이름이 있어야 한다. 2026-11-27 사용자 결정)
 //         2026-11-27 사용자 지적 "위에 이름이 있는데 리포트에 또 이름이 나온다"
 // 가져온 곳: 기존 목업 사전 리포트의 "핵심" · "확인할 점" · "이력" · "요약과 질문에서 제외한 항목".
+// (2026-12-09) 슬롯 둘: side(카드 머리 오른쪽. 없으면 side 글), notice(머리 바로 아래의 줄). 관리자의 지원자 팝업이 "사전 리포트 다시 만들기" 단추와 묻는 줄을 넣는다.
 // brief: { headline, points[], checks[], history[{ label, text }], excluded[] } | null(지원자 정보가 없어 만들지 못함)
 import { FileText } from 'lucide-vue-next'
 import CardHead from '@/components/CardHead.vue'
@@ -26,7 +27,8 @@ defineProps({
 
 <template>
   <section :class="flat ? '' : 'card'">
-    <CardHead :icon="FileText" title="사전 리포트"><span v-if="side" class="text-[0.86rem] tabular-nums text-faint">{{ side }}</span></CardHead>
+    <CardHead :icon="FileText" title="사전 리포트"><slot name="side"><span v-if="side" class="text-[0.86rem] tabular-nums text-faint">{{ side }}</span></slot></CardHead>
+    <slot name="notice" />
     <div class="space-y-3 p-4">
       <div v-if="person === 'full'" class="flex items-center gap-3">
         <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-sunken text-[1rem] font-bold text-sub">{{ initials(name) }}</span>
