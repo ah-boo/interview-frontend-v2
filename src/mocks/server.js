@@ -65,6 +65,7 @@ const db = {
   expEvaluations: new Map(), // 경력 면접 후 내 평가: "면접ID:사번" → { results: Map(리포트 항목 id → { name, result }), savedAt }
   // 질문 다시 만들기 작업: "구분:지원자 번호:면접 종류" → { round(몇 번째 다시 만들기), startedAt, runMs, by }. 끝나는 때(startedAt + runMs)가 지나면 다시 만든 질문이 나온다
   questionJobs: new Map(),
+  partialJobs: new Map(), // 고른 질문만 다시 만드는 중(2026-12-09. 3초 뒤에 끝난다). 열쇠 questionKey → { readyAt, job }
   briefJobs: new Map(), // 사전 리포트만 다시 만들기(2026-12-09). 열쇠 "구분:지원자" → { startedAt, runMs, by }
   frozenQuestions: new Map(), // 잠긴 질문(면접일부터)을 굳힌 것: questionKey → 질문 목록
   // 경력 첨부파일 다시 추출 작업: "지원자ID:순번" → { round, startedAt, runMs, by }. 끝나는 때가 지나면 다시 추출된 것으로 본다. 지원자 정보를 다시 가져오면 비운다
@@ -1479,8 +1480,15 @@ const questionKey = (track, id, interviewType) => `${track}:${id}:${interviewTyp
  * status: OK(정상) · SHORT(개수 부족) · FALLBACK(대체 질문) · FAILED(실패) · NONE(만들기 전) · RUNNING(만드는 중) · SKIPPED(만들지 않음: 에이전트의 사용 여부가 N)
  */
 function questionSet(track, id, applicantType, interviewType) {
+  // 고른 질문만 다시 만들기가 끝났으면 그 결과를 지금 쓰는 질문으로 둔다(2026-12-09)
+  const key = questionKey(track, id, interviewType)
+  const pending = db.partialJobs.get(key)
+  if (pending && pending.readyAt <= Date.now()) {
+    db.questionJobs.set(key, pending.job)
+    db.partialJobs.delete(key)
+  }
   const s0 = questionSetBase(track, id, applicantType, interviewType)
-  const s = { ...s0, defaultPersona: null }
+  const s = { ...s0, defaultPersona: null, partialRunning: db.partialJobs.has(key) }
   // 경력: 질문을 만들 때 첨부파일을 쓰지 못했는지, 그 뒤에 첨부파일이 다시 추출됐는지(2026-11-27 사용자 결정: 실패한 첨부파일 없이 만들고 표시한다, 다시 추출해도 질문은 저절로 바꾸지 않는다)
   if (track !== 'EXPERIENCED' || !s.questions.length) return { ...s, missingAttachments: [], changedAttachments: [] }
   const use = attachmentUse(id, s.generatedAt)
@@ -1577,7 +1585,7 @@ function regenerateQuestions(track, id, applicantType, interviewType) {
     if (!s) throw new ApiError(400, 'VALIDATION', '면접 종류를 확인해 주세요.')
     if (s.locked) throw new ApiError(409, 'QUESTION_LOCKED', '면접일부터는 질문을 다시 만들 수 없습니다.')
     if (s.status === 'SKIPPED' || !s.agent || s.kindOff) throw new ApiError(409, 'QUESTION_NO_AGENT', '이 면접 종류는 없거나 사용하지 않아 질문을 다시 만들 수 없습니다.')
-    if (s.status === 'RUNNING') throw new ApiError(409, 'QUESTION_RUNNING', '이미 질문을 만드는 중입니다.')
+    if (s.status === 'RUNNING' || s.partialRunning) throw new ApiError(409, 'QUESTION_RUNNING', '이미 질문을 만드는 중입니다.')
     startQuestionJob(track, id, interviewType, 0, s.agent.id)
     return 1
   }
@@ -1594,7 +1602,7 @@ function startBriefJob(track, id) {
   db.briefJobs.set(`${track}:${id}`, { startedAt: Date.now(), runMs: 4000, by: me().name })
 }
 /**
- * 고른 질문만 다시 만든다(API 명세 10.3 · 11.3. 2026-12-06): 요청 안에서 끝낸다. 고른 질문만 견본의 다른 질문으로 바꾸고(새 id) 나머지는 그대로 둔다.
+ * 고른 질문만 다시 만든다(API 명세 10.3 · 11.3. 2026-12-06): 2026-12-09 부터 접수만 하고 3초 뒤에 끝난다(partialRunning). 고른 질문만 견본의 다른 질문으로 바꾸고(새 id) 나머지는 그대로 둔다.
  * 사전 리포트는 그대로다. 면접 종류가 없으면 400, 잠김 · 만드는 중 등은 전체 다시 만들기와 같은 409, 지금 질문이 아니면 409 QUESTION_CHANGED.
  */
 function regeneratePickedQuestions(track, id, applicantType, interviewType, ids) {
@@ -1603,7 +1611,7 @@ function regeneratePickedQuestions(track, id, applicantType, interviewType, ids)
   if (!s) throw new ApiError(400, 'VALIDATION', '면접 종류를 확인해 주세요.')
   if (s.locked) throw new ApiError(409, 'QUESTION_LOCKED', '면접일부터는 질문을 다시 만들 수 없습니다.')
   if (s.status === 'SKIPPED' || !s.agent || s.kindOff) throw new ApiError(409, 'QUESTION_NO_AGENT', '이 면접 종류는 없거나 사용하지 않아 질문을 다시 만들 수 없습니다.')
-  if (s.status === 'RUNNING') throw new ApiError(409, 'QUESTION_RUNNING', '이미 질문을 만드는 중입니다.')
+  if (s.status === 'RUNNING' || s.partialRunning) throw new ApiError(409, 'QUESTION_RUNNING', '이미 질문을 만드는 중입니다.')
   if (!['OK', 'SHORT', 'FALLBACK'].includes(s.status) || ids.some((k) => !s.questions.some((q) => String(q.id) === k))) throw new ApiError(409, 'QUESTION_CHANGED', '질문이 바뀌었습니다. 화면을 새로 읽어 주세요.')
   const a = db.agents.find((x) => x.id === s.agent.id)
   const key = questionKey(track, id, interviewType)
@@ -1615,7 +1623,8 @@ function regeneratePickedQuestions(track, id, applicantType, interviewType, ids)
   if (!pool.length) throw new ApiError(502, 'REGEN_FAILED', '질문을 다시 만들지 못했습니다. 잠시 뒤에 다시 해 주세요.')
   let n = 0
   const fixed = s.questions.map((q) => (ids.includes(String(q.id)) ? { ...pool[n++ % pool.length], id: `${q.id}-p${round}`, order: q.order, regenerated: true } : { ...q, regenerated: false }))
-  db.questionJobs.set(key, { round, startedAt: Date.now(), runMs: 0, by: me().name, setting: prev?.setting || { maxQuestions: s.target, maxFollowUps: s.maxFollowUps }, fixed })
+  // 2026-12-09: 기다리지 않는다. 3초 뒤에 끝난 것으로 둔다(questionSet 이 그때 지금 쓰는 질문으로 바꾼다)
+  db.partialJobs.set(key, { readyAt: Date.now() + 3000, job: { round, startedAt: Date.now(), runMs: 0, by: me().name, setting: prev?.setting || { maxQuestions: s.target, maxFollowUps: s.maxFollowUps }, fixed } })
 }
 /** 확인이 필요한 지원자 모두의 질문을 다시 만든다. 돌려주는 값 { applicants, sets } */
 function regenerateCheckQuestions(track, people) {
@@ -2272,7 +2281,6 @@ const routes = [
     adminOnly()
     const d = applicantDetail('NEW_GRAD', no)
     if (body?.questionIds?.length) {
-      await wait(1200)
       regeneratePickedQuestions('NEW_GRAD', no, d.applicant.applicantType || 'OPEN', body.interviewType || '', body.questionIds.map(String))
       return applicantDetail('NEW_GRAD', no)
     }
@@ -2491,7 +2499,6 @@ const routes = [
     adminOnly()
     const d = applicantDetail('EXPERIENCED', id)
     if (body?.questionIds?.length) {
-      await wait(1200)
       regeneratePickedQuestions('EXPERIENCED', id, d.applicant.applicantType, body.interviewType || '', body.questionIds.map(String))
       return applicantDetail('EXPERIENCED', id)
     }

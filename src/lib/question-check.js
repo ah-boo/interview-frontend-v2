@@ -38,7 +38,9 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
   }
 
   // 만드는 중 · 추출 중이 끝나면 한 번씩 알린다
-  const was = { question: false, extract: false, brief: false }
+  const was = { question: false, extract: false, brief: false, partial: false }
+  // 고른 질문만 다시 만드는 중(2026-12-09. 서버가 기다리지 않는다): 열린 지원자의 면접 종류 가운데 하나라도
+  const partialRunning = () => !!detail.value?.interviews.some((x) => x.partialRunning)
   // 마지막으로 건 질문 만들기가 사전 리포트도 함께 만드는가(줄 · 한꺼번에는 그렇다고 알리고, 팝업의 "질문 만들기" · "질문 다시 만들기"는 질문만. 2026-12-09)
   let questionWithBrief = true
   // 사전 리포트만 다시 만드는 중(질문을 만드는 중이 아닐 때. 2026-12-09)
@@ -49,6 +51,12 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
     await refresh()
     const q = questionRunning()
     const x = extractRunning()
+    const pr = partialRunning()
+    if (was.partial && !pr && detail.value) {
+      if (detail.value.interviews.some((x) => x.status === 'FAILED' && x.showingPrevious)) ui.toast('고른 질문을 다시 만들지 못했습니다. 앞의 질문을 그대로 둡니다. 잠시 뒤에 다시 해 주세요.', 'bad')
+      else ui.toast('고른 질문을 다시 만들었습니다. 고르지 않은 질문과 사전 리포트는 그대로입니다.', 'ok')
+    }
+    was.partial = pr
     const br = briefRunning()
     if (was.brief && !br) ui.toast('사전 리포트를 다시 만들었습니다. 질문은 그대로입니다.', 'ok')
     was.brief = br
@@ -57,7 +65,7 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
     if (was.extract && !x) ui.toast(attachmentSummary.value?.check ? `첨부파일을 다시 추출했습니다. 확인이 필요한 지원자가 ${attachmentSummary.value.check}명 남았습니다.` : '첨부파일을 다시 추출했습니다. 모든 첨부파일이 정상입니다.', 'ok')
     was.question = q
     was.extract = x
-  }, { interval: 5000, pauseHidden: true, when: () => was.question || was.extract || was.brief || questionRunning() || extractRunning() || briefRunning() })
+  }, { interval: 5000, pauseHidden: true, when: () => was.question || was.extract || was.brief || was.partial || questionRunning() || extractRunning() || briefRunning() || partialRunning() })
 
   // kind: 끝났을 때 "다 만들었습니다"를 알릴 것('question' | 'extract'). 접수만 하고 돌지 않는 일(예약)은 'none'.
   // rethrow: 실패를 알린 뒤 부른 쪽에도 던진다(창을 닫지 않게)
@@ -90,19 +98,19 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
       if (openId.value === id) detail.value = d
     }
   })
-  /** 팝업의 "고른 질문 다시 만들기": 보고 있는 면접 종류에서 고른 질문만. 서버가 요청 안에서 만든다(API 명세 10.3 · 11.3) */
+  /** 팝업의 "고른 질문 다시 만들기": 보고 있는 면접 종류에서 고른 질문만(API 명세 10.3 · 11.3). 2026-12-09: 서버가 접수만 하고 돌려준다(partialRunning). 끝나면 위의 다시 읽기가 알린다 */
   const regeneratePicked = ({ interviewType, questionIds }) => run(async () => {
     const id = openId.value
     try {
       const d = await api.regenerate(id, interviewType, questionIds)
       if (openId.value === id) detail.value = d
-      ui.toast(`고른 질문 ${questionIds.length}개를 다시 만들었습니다. 고르지 않은 질문과 사전 리포트는 그대로입니다.`, 'ok')
+      ui.toast(`고른 질문 ${questionIds.length}개를 다시 만들기 시작했습니다. 끝나면 저절로 바뀝니다.`)
     } catch (e) {
       // 그 사이 질문이 바뀌었으면 새로 읽는다
       if (e?.code === 'QUESTION_CHANGED') await refresh()
       throw e
     }
-  }, 'none')
+  }, 'partial')
   /** 팝업의 "사전 리포트 다시 만들기": 사전 리포트만 새로 만든다. 질문은 그대로다(API 명세 10.3 · 11.3. 2026-12-09) */
   const regenerateBrief = () => run(async () => {
     const id = openId.value
@@ -137,6 +145,7 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
     const id = idOf(a)
     openId.value = id
     detail.value = null
+    was.partial = false // 다른 지원자의 끝남을 알리지 않는다
     try {
       const d = await api.detail(id)
       if (openId.value === id) detail.value = d
