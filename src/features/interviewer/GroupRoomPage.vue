@@ -21,6 +21,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowR
 import { useRouter } from 'vue-router'
 import { ArrowLeft, ArrowRight, Check, FileText, Flag, Info, ListChecks, Lock, PictureInPicture2, RefreshCw, Users } from 'lucide-vue-next'
 import BriefCard from '@/components/BriefCard.vue'
+import PersonaBadge from '@/components/PersonaBadge.vue'
 import RegenBand from './RegenBand.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import FloatModePick from '@/components/FloatModePick.vue'
@@ -277,6 +278,8 @@ async function finish() {
                       <span class="min-w-0 flex-1">
                         <span class="block text-[1.05rem] font-semibold leading-snug">{{ q.text }}</span>
                         <span class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.82rem] text-faint">
+                          <!-- 내가 페르소나를 골라 다시 만든 질문(2026-12-10. API 명세 12.1 의 persona · followPersonas) -->
+                          <PersonaBadge v-if="q.persona" :persona="q.persona" />
                           <span class="badge tone-neutral">{{ q.typeName }}</span>
                           <span v-if="q.priority">우선순위 {{ q.priority }}</span>
                           <span v-if="q.basis.length">· 참고한 지원자 정보: {{ q.basis.join(', ') }}</span>
@@ -289,7 +292,7 @@ async function finish() {
                       <li v-for="(fu, i) in q.followUps" :key="i">
                         <label class="flex cursor-pointer items-start gap-1.5 border-l-2 border-line px-2 py-1 text-[0.93rem] leading-snug" :title="asked[key(q)] ? undefined : '체크하면 위 질문도 함께 물었음이 됩니다'">
                           <input type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-[rgb(var(--ok))]" :checked="!!asked[fkey(q, i)]" :aria-label="`${q.order}번 질문의 예상 꼬리 ${i + 1} 물었음`" @change="toggleFollow(q, i)" />
-                          <span class="min-w-0 flex-1"><span class="mr-1.5 text-[0.8rem] font-semibold text-faint">예상 꼬리 {{ i + 1 }}</span>{{ fu }}</span>
+                          <span class="min-w-0 flex-1"><span class="mr-1.5 text-[0.8rem] font-semibold text-faint">예상 꼬리 {{ i + 1 }}</span><PersonaBadge v-if="q.followPersonas?.[i]" :persona="q.followPersonas[i]" class="mr-1.5 align-middle" />{{ fu }}</span>
                         </label>
                       </li>
                     </ul>

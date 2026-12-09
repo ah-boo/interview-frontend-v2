@@ -791,15 +791,13 @@ const myPersonaKey = (r) => `${r.interview_id}:${me().employeeNo}`
  * 다시 만들지 않았으면 관리자 화면의 생성 결과를 에이전트의 기본 페르소나 말투로, 다시 만들었으면 그 사람이 다시 만든 질문(고른 페르소나의 말투)
  */
 function expQuestionsFor(r, employeeNo) {
-  const a = expAgentOf(r)
   const mineQ = db.expMyQuestions.get(`${r.interview_id}:${employeeNo}`) || null
   const agentDefault = null // 에이전트의 기본 페르소나는 2026-12-05에 뺐다
+  // 마지막으로 다시 만들 때 고른 페르소나(화면은 질문마다의 것을 쓴다. 2026-12-10)
   const persona = mineQ ? db.personas.find((p) => p.id === mineQ.personaId && p.enabled) || null : agentDefault
-  const rewrite = (persona && PERSONA_REWRITE[persona.id]) || null
   const qset = questionSet('EXPERIENCED', r.applicant_id, expApplicantRef(r.applicant_id).applicantType, r.interview_type)
-  const base = mineQ && a ? sampleQuestions(a, Number(String(r.applicant_id).slice(-4)) + 7 + mineQ.round * 2, false, prepSetting(a)) : qset.questions
-  // mineQ.fixed: 고른 질문만 다시 만든 내 질문(그때의 질문을 그대로 둔다. 2026-12-06)
-  return { mineQ, persona, agentDefault, qset, questions: mineQ?.fixed || base.map((q) => ({ ...q, baseText: q.text, text: rewrite ? rewrite(q.text) : q.text, rewritten: !!rewrite, regenerated: false })) }
+  // mineQ.fixed: 내가 다시 만든 질문(그때의 질문을 그대로 둔다). 질문 · 예상 꼬리 질문마다 그때 고른 페르소나가 붙어 있다
+  return { mineQ, persona, agentDefault, qset, questions: mineQ ? myQuestionsView(mineQ.fixed) : myDefaultQuestions(qset.questions).map((q) => ({ ...q, baseText: q.text, rewritten: false })) }
 }
 function myExpInterviewView(r) {
   const now = Date.now()
@@ -818,7 +816,7 @@ function myExpInterviewView(r) {
     myPersona: persona ? { id: persona.id, name: persona.name, tone: persona.tone } : null,
     defaultPersona: agentDefault,
     // 내가 다시 만든 기록. 없으면 null
-    regen: mineQ ? { personaId: persona ? persona.id : null, personaName: persona ? persona.name : '', personaTone: persona ? persona.tone : null, reasons: mineQ.reasons, note: mineQ.note, at: mineQ.at, round: mineQ.round } : null,
+    regen: mineQ ? myRegenBrief(mineQ) : null,
     durationMinutes: Math.round((expIvAt(r, r.end_time) - expIvAt(r, r.start_time)) / 60000),
     // 면접 방의 꼬리 질문 추천: pick = 한 번에 추천하는 수(에이전트의 꼬리 질문 추천 설정), max = 질문 하나에 자동으로 추천하는 횟수
     followUp: { pick: a ? followUpOf(a).count : 0, max: EXP_FOLLOWUP_MAX },
@@ -1308,9 +1306,71 @@ function seedForInterviewer() {
   if (!exRows('exp_applicant').length) expSync(admin)
 }
 
+// ---- 면접위원이 다시 만든 내 질문(2026-12-10. API 명세 12.1 · 12.2): 고른 질문 · 예상 꼬리 질문마다 그때 고른 페르소나가 붙는다 ----
+// 내 기록: { at, round, personaId(마지막에 고른 것), fixed(그때의 질문을 그대로 둔 것. followAlone 은 꼬리 질문만 따로 다시 만든 것으로, 화면에는 주지 않는다) }
+function myPersonaBrief(id) {
+  const x = id ? db.personas.find((v) => v.id === id && v.enabled) : null
+  return x ? { id: x.id, name: x.name, tone: x.tone } : null
+}
+/** 다시 만들기 요청의 페르소나: 없거나 null 이면 페르소나 없이. 쓰지 않는 페르소나면 400 */
+function myRegenPersona(body) {
+  const personaId = body?.personaId == null || body.personaId === '' ? null : String(body.personaId)
+  if (personaId != null && !db.personas.some((v) => v.id === personaId && v.enabled)) throw new ApiError(400, 'PERSONA_NOT_AVAILABLE', '쓸 수 없는 페르소나입니다.')
+  return personaId
+}
+/** 고른 것이 지금 보이는 질문("질문 id") · 꼬리 순번("질문 id#f순번")인가 */
+const myPickKnown = (questions, k) => {
+  const [id, f] = k.split('#f')
+  const q = questions.find((v) => String(v.id) === id)
+  return !!q && (f === undefined || (/^\d+$/.test(f) && Number(f) < q.followUps.length))
+}
+/** 질문을 모두 그 페르소나로 다시 만든 묶음(요청에 questionIds 가 없을 때. 화면은 쓰지 않는다) */
+function myAllQuestions(sample, personaId) {
+  const persona = myPersonaBrief(personaId)
+  const rewrite = (persona && PERSONA_REWRITE[persona.id]) || null
+  return sample.map((q) => ({ ...q, baseText: q.text, text: rewrite ? rewrite(q.text) : q.text, rewritten: !!rewrite, regenerated: true, persona, followRegenerated: q.followUps.map(() => true), followPersonas: q.followUps.map(() => persona), followAlone: q.followUps.map(() => false) }))
+}
+/** 지금 보이는 질문에서 고른 질문 · 꼬리 질문만 바꾼 새 묶음. pool: 바꿔 넣을 견본 질문. 꼬리 질문만 고른 것은 그 글만 바꾼다 */
+function applyMyPicks(questions, ids, personaId, pool, round) {
+  const persona = myPersonaBrief(personaId)
+  const rewrite = (persona && PERSONA_REWRITE[persona.id]) || null
+  const L = GENERIC_FOLLOWUPS.length
+  const used = new Set(questions.flatMap((q) => q.followUps))
+  let n = 0
+  return questions.map((q) => {
+    if (ids.includes(String(q.id))) {
+      const g = pool[n++ % pool.length]
+      return { ...g, id: `${q.id}-p${round}`, order: q.order, baseText: g.text, text: rewrite ? rewrite(g.text) : g.text, rewritten: !!rewrite, regenerated: true, persona, followRegenerated: g.followUps.map(() => true), followPersonas: g.followUps.map(() => persona), followAlone: g.followUps.map(() => false) }
+    }
+    const out = { ...q, followUps: [...q.followUps], regenerated: !!q.regenerated, persona: q.persona || null, followRegenerated: q.followUps.map((_, i) => !!q.followRegenerated?.[i]), followPersonas: q.followUps.map((_, i) => q.followPersonas?.[i] || null), followAlone: q.followUps.map((_, i) => !!q.followAlone?.[i]) }
+    q.followUps.forEach((_, i) => {
+      if (!ids.includes(`${q.id}#f${i}`)) return
+      let at = (q.order * 3 + i + round * 4 + 1) % L
+      for (let k = 0; k < L && used.has(GENERIC_FOLLOWUPS[at]); k += 1) at = (at + 1) % L
+      out.followUps[i] = GENERIC_FOLLOWUPS[at]
+      used.add(GENERIC_FOLLOWUPS[at])
+      out.followRegenerated[i] = true
+      out.followPersonas[i] = persona
+      out.followAlone[i] = true
+    })
+    return out
+  })
+}
+/** 화면에 주는 내 질문 */
+const myQuestionsView = (fixed) => fixed.map((q) => {
+  const o = { ...q }
+  delete o.followAlone
+  return o
+})
+/** 처음 질문(내가 다시 만든 것이 없다): 관리자가 고른 질문만 다시 만든 표시는 여기서 뺀다 */
+const myDefaultQuestions = (questions) => questions.map((q) => ({ ...q, regenerated: false, persona: null, followRegenerated: q.followUps.map(() => false), followPersonas: q.followUps.map(() => null) }))
+/** 띠의 기록: 마지막으로 만든 때, 횟수, 다시 만든 질문 수(mains), 꼬리 질문만 따로 다시 만든 수(follows). 페르소나 세 칸은 마지막에 고른 것(화면은 쓰지 않는다) */
+function myRegenBrief(mine) {
+  const x = myPersonaBrief(mine.personaId)
+  return { at: mine.at, round: mine.round, mains: mine.fixed.filter((q) => q.regenerated).length, follows: mine.fixed.reduce((sum, q) => sum + q.followAlone.filter(Boolean).length, 0), personaId: x ? x.id : null, personaName: x ? x.name : '', personaTone: x ? x.tone : null, reasons: [], note: '' }
+}
+
 // ---- 면접위원 > 신입 조 면접: 지원자의 사전 리포트와 질문(견본) ----
-// 질문을 다시 만드는 이유(화면의 이름은 lib/labels.js 의 REGEN_REASON). 실제로는 고른 이유와 적은 글을 AI에게 함께 준다
-const NG_REGEN_REASONS = ['NOT_FIT', 'TOO_GENERAL', 'ALREADY_KNOWN', 'GO_DEEPER', 'TONE']
 const ngMyQuestionKey = (code, applicantNo, interviewType) => `${code}:${applicantNo}:${interviewType}:${me().employeeNo}`
 /** 내 물었음 표시(그 조 전체). 없으면 만든다 */
 const ngAskedOf = (type, code) => {
@@ -1341,17 +1401,9 @@ function ngApplicantView(type, code, no) {
       const base = (defaultPersona && PERSONA_REWRITE[defaultPersona.id]) || null
       // 처음 질문: 관리자 화면(신입 > 지원자 · 질문)의 생성 결과와 같은 것이다
       const qset = questionSet('NEW_GRAD', no, applicantType, interviewType)
-      if (!mine) return { interviewType, interviewTypeName, agent, questions: qset.questions.map((q) => ({ ...q, text: base ? base(q.text) : q.text })), regen: null, note: questionNote(qset), defaultPersona }
-      // 다시 만든 질문: 견본은 질문 유형을 고르는 자리를 옮겨 다른 묶음이 나오게 하고, 페르소나의 표현을 입힌다
-      const persona = db.personas.find((p) => p.id === mine.personaId && p.enabled) || null
-      const rewrite = (persona && PERSONA_REWRITE[persona.id]) || null
-      return {
-        interviewType, interviewTypeName, agent, defaultPersona,
-        note: '',
-        // fixed: 고른 질문만 다시 만든 묶음(그때의 질문을 그대로 둔다)
-        questions: mine.fixed || sampleQuestions(a, Number(no.slice(-4)) + 7 + mine.round * 2, false, prepSetting(a)).map((q) => ({ ...q, text: rewrite ? rewrite(q.text) : q.text })),
-        regen: { personaId: persona ? persona.id : null, personaName: persona ? persona.name : '', personaTone: persona ? persona.tone : null, reasons: mine.reasons, note: mine.note, at: mine.at, round: mine.round },
-      }
+      if (!mine) return { interviewType, interviewTypeName, agent, questions: myDefaultQuestions(qset.questions).map((q) => ({ ...q, text: base ? base(q.text) : q.text })), regen: null, note: questionNote(qset), defaultPersona }
+      // 내가 다시 만든 질문(그때의 질문을 그대로 둔다). 질문 · 예상 꼬리 질문마다 그때 고른 페르소나가 붙어 있다(2026-12-10)
+      return { interviewType, interviewTypeName, agent, defaultPersona, note: '', questions: myQuestionsView(mine.fixed), regen: myRegenBrief(mine) }
     }),
   }
 }
@@ -2650,42 +2702,31 @@ const routes = [
     const it = view.interviews.find((x) => x.interviewType === kind)
     if (!it) throw new ApiError(400, 'INTERVIEW_TYPE_INVALID', '면접 종류를 골라 주세요.')
     if (!it.agent || !it.agent.enabled) throw new ApiError(409, 'REGEN_NO_AGENT', '질문을 만들 에이전트가 없습니다.')
-    // questionIds 를 주면 지금 보이는 질문 가운데 그 질문만 다시 만든다(지금 적용된 페르소나로). 보이는 질문이 아니면 409(API 명세 12.1)
-    const ids = Array.isArray(body.questionIds) ? body.questionIds.map(String) : []
+    // questionIds: 고른 질문("질문 id") · 예상 꼬리 질문("질문 id#f순번")만 요청의 페르소나로(없으면 페르소나 없이) 다시 만든다. 보이는 것이 아니면 409(API 명세 12.1. 2026-12-10)
+    const ids = Array.isArray(body.questionIds) ? [...new Set(body.questionIds.map(String))] : []
+    const personaId = myRegenPersona(body)
+    const key = ngMyQuestionKey(g, no, kind)
+    const prev = db.ngMyQuestions.get(key)
+    const round = (prev?.round || db.ngMyRounds.get(key) || 0) + 1
+    const a = db.agents.find((x) => x.track === 'NEW_GRAD' && x.applicantType === view.applicant.applicantType && x.interviewType === kind)
     if (ids.length) {
-      if (ids.some((k) => !it.questions.some((q) => String(q.id) === k))) throw new ApiError(409, 'QUESTION_CHANGED', '질문이 바뀌었습니다. 화면을 새로 읽어 주세요.')
+      if (ids.some((k) => !myPickKnown(it.questions, k))) throw new ApiError(409, 'QUESTION_CHANGED', '질문이 바뀌었습니다. 화면을 새로 읽어 주세요.')
       await wait(1200)
-      const key = ngMyQuestionKey(g, no, kind)
-      const prev = db.ngMyQuestions.get(key)
-      const round = (prev?.round || db.ngMyRounds.get(key) || 0) + 1
-      const a = db.agents.find((x) => x.track === 'NEW_GRAD' && x.applicantType === view.applicant.applicantType && x.interviewType === kind)
-      const shownTexts = new Set(it.questions.map((q) => q.text))
+      const shownTexts = new Set(it.questions.map((q) => q.baseText || q.text))
       // 지금 보이는 질문과 글이 같은 것은 빼고 고른다(모두 같으면 그대로 쓴다)
       const sample = sampleQuestions(a, Number(no.slice(-4)) + 31 + round * 3, false, prepSetting(a))
       const pool = sample.some((q) => !shownTexts.has(q.text)) ? sample.filter((q) => !shownTexts.has(q.text)) : sample
       if (!pool.length) throw new ApiError(502, 'REGEN_FAILED', '질문을 다시 만들지 못했습니다. 잠시 뒤에 다시 해 주세요.')
-      const persona = db.personas.find((p) => p.id === prev?.personaId && p.enabled) || null
-      const rewrite = (persona && PERSONA_REWRITE[persona.id]) || null
-      let n = 0
-      // 고른 질문만 견본의 다른 질문으로 바꾸고(새 id), 나머지는 그대로 둔다
-      const fixed = it.questions.map((q) => {
-        if (!ids.includes(String(q.id))) return { ...q, regenerated: false }
-        const s = pool[n++ % pool.length]
-        return { ...s, id: `${q.id}-p${round}`, order: q.order, text: rewrite ? rewrite(s.text) : s.text, regenerated: true }
-      })
-      db.ngMyQuestions.set(key, { personaId: prev?.personaId ?? null, reasons: prev?.reasons || [], note: prev?.note || '', at: new Date().toISOString(), round, fixed })
-      // 다시 만든 질문에 한 내 물었음 표시만 지운다(그대로 둔 질문의 표시는 남는다)
+      // 고른 것만 바꾸고(질문은 새 id), 나머지는 그대로 둔다
+      db.ngMyQuestions.set(key, { personaId, at: new Date().toISOString(), round, fixed: applyMyPicks(prev ? prev.fixed : it.questions, ids, personaId, pool, round) })
+      // 다시 만든 질문 · 꼬리 질문에 한 내 물었음 표시만 지운다(그대로 둔 것의 표시는 남는다). 표시의 열쇠는 "질문 id" · "질문 id#순번"
       const m = ngAskedOf(type, g)[no] || {}
-      Object.keys(m).forEach((x) => ids.some((k) => x === k || x.startsWith(`${k}#`)) && delete m[x])
+      Object.keys(m).forEach((x) => ids.some((k) => (k.includes('#f') ? x === k.replace('#f', '#') : x === k || x.startsWith(`${k}#`))) && delete m[x])
       return ngApplicantView(type, g, no)
     }
-    const personaId = body.personaId == null ? null : String(body.personaId)
-    if (personaId != null && !db.personas.some((p) => p.id === personaId && p.enabled)) throw new ApiError(400, 'PERSONA_NOT_AVAILABLE', '쓸 수 없는 페르소나입니다.')
-    const reasons = (Array.isArray(body.reasons) ? body.reasons : []).filter((k) => NG_REGEN_REASONS.includes(k))
-    const note = txt(body.note).slice(0, 200)
     await wait(1200) // AI가 다시 만드는 시간 흉내
-    const key = ngMyQuestionKey(g, no, kind)
-    db.ngMyQuestions.set(key, { personaId, reasons, note, at: new Date().toISOString(), round: (db.ngMyQuestions.get(key)?.round || db.ngMyRounds.get(key) || 0) + 1 })
+    // 모두 다시 만든다(화면은 쓰지 않는다. 2026-12-10): 견본은 질문 유형을 고르는 자리를 옮겨 다른 묶음이 나오게 한다
+    db.ngMyQuestions.set(key, { personaId, at: new Date().toISOString(), round, fixed: myAllQuestions(sampleQuestions(a, Number(no.slice(-4)) + 7 + round * 2, false, prepSetting(a)), personaId) })
     delete ngAskedOf(type, g)[no] // 앞에 보이던 질문에 한 내 물었음 표시를 지운다
     return ngApplicantView(type, g, no)
   }],
@@ -2748,34 +2789,26 @@ const routes = [
     if (expIvStatus(r, Date.now()) !== 'SCHEDULED') throw new ApiError(409, 'REGEN_LOCKED', '면접이 시작된 뒤에는 질문을 다시 만들 수 없습니다.')
     const a = expAgentOf(r)
     if (!a || !a.enabled) throw new ApiError(409, 'REGEN_NO_AGENT', '질문을 만들 에이전트가 없습니다.')
-    // questionIds 를 주면 지금 보이는 질문 가운데 그 질문만 다시 만든다(지금 적용된 페르소나로. 보이는 질문이 아니면 409. API 명세 12.2)
-    const ids = Array.isArray(body?.questionIds) ? body.questionIds.map(String) : []
+    // questionIds: 고른 질문 · 예상 꼬리 질문("질문 id#f순번")만 요청의 페르소나로(없으면 페르소나 없이) 다시 만든다. 보이는 것이 아니면 409(API 명세 12.2. 2026-12-10)
+    const ids = Array.isArray(body?.questionIds) ? [...new Set(body.questionIds.map(String))] : []
+    const personaId = myRegenPersona(body)
+    const key = myPersonaKey(r)
+    const { mineQ, questions } = expQuestionsFor(r, me().employeeNo)
+    const round = (mineQ?.round || db.expMyRounds.get(key) || 0) + 1
+    const seed = Number(String(r.applicant_id).slice(-4))
     if (ids.length) {
-      const { mineQ, persona, questions } = expQuestionsFor(r, me().employeeNo)
-      if (ids.some((k) => !questions.some((q) => String(q.id) === k))) throw new ApiError(409, 'QUESTION_CHANGED', '질문이 바뀌었습니다. 화면을 새로 읽어 주세요.')
+      if (ids.some((k) => !myPickKnown(questions, k))) throw new ApiError(409, 'QUESTION_CHANGED', '질문이 바뀌었습니다. 화면을 새로 읽어 주세요.')
       await wait(1200)
-      const round = (mineQ?.round || db.expMyRounds.get(myPersonaKey(r)) || 0) + 1
       const shown = new Set(questions.map((q) => q.baseText))
-      const sample = sampleQuestions(a, Number(String(r.applicant_id).slice(-4)) + 53 + round * 3, false, prepSetting(a))
+      const sample = sampleQuestions(a, seed + 53 + round * 3, false, prepSetting(a))
       const pool = sample.some((q) => !shown.has(q.text)) ? sample.filter((q) => !shown.has(q.text)) : sample
       if (!pool.length) throw new ApiError(502, 'REGEN_FAILED', '질문을 다시 만들지 못했습니다. 잠시 뒤에 다시 해 주세요.')
-      const rewrite = (persona && mineQ && PERSONA_REWRITE[persona.id]) || null
-      let n = 0
-      const fixed = questions.map((q) => {
-        if (!ids.includes(String(q.id))) return { ...q, regenerated: false }
-        const s = pool[n++ % pool.length]
-        return { ...s, id: `${q.id}-p${round}`, order: q.order, baseText: s.text, text: rewrite ? rewrite(s.text) : s.text, rewritten: !!rewrite, regenerated: true }
-      })
-      db.expMyQuestions.set(myPersonaKey(r), { personaId: mineQ ? mineQ.personaId : null, reasons: mineQ?.reasons || [], note: mineQ?.note || '', at: new Date().toISOString(), round, fixed })
+      db.expMyQuestions.set(key, { personaId, at: new Date().toISOString(), round, fixed: applyMyPicks(mineQ ? mineQ.fixed : questions, ids, personaId, pool, round) })
       return myExpInterviewView(r)
     }
-    const personaId = body?.personaId == null ? null : String(body.personaId)
-    if (personaId != null && !db.personas.some((p) => p.id === personaId && p.enabled)) throw new ApiError(400, 'PERSONA_NOT_AVAILABLE', '쓸 수 없는 페르소나입니다.')
-    const reasons = (Array.isArray(body?.reasons) ? body.reasons : []).filter((k) => NG_REGEN_REASONS.includes(k))
-    const note = txt(body?.note).slice(0, 200)
     await wait(1200) // AI가 다시 만드는 시간 흉내
-    const key = myPersonaKey(r)
-    db.expMyQuestions.set(key, { personaId, reasons, note, at: new Date().toISOString(), round: (db.expMyQuestions.get(key)?.round || db.expMyRounds.get(key) || 0) + 1 })
+    // 모두 다시 만든다(화면은 쓰지 않는다. 2026-12-10)
+    db.expMyQuestions.set(key, { personaId, at: new Date().toISOString(), round, fixed: myAllQuestions(sampleQuestions(a, seed + 7 + round * 2, false, prepSetting(a)), personaId) })
     return myExpInterviewView(r)
   }],
   // 다시 만든 것을 내려놓고 처음 질문으로 돌아간다(다시 만든 횟수는 남겨 다음에 이어서 센다)
@@ -2995,7 +3028,7 @@ const routes = [
     const p = db.personas.find((x) => x.id === id)
     if (!p) throw new ApiError(404, 'PERSONA_NOT_FOUND', '페르소나를 찾을 수 없습니다.')
     // 면접위원이 이 페르소나로 만든 질문이 있으면 지우지 못한다(2026-12-04 DB 대조 점검 C-5, DB 3.22 규칙 2). 더 쓰지 않으려면 사용을 끈다
-    const inUse = [...db.ngMyQuestions.values(), ...db.expMyQuestions.values()].some((m) => m.personaId === p.id)
+    const inUse = [...db.ngMyQuestions.values(), ...db.expMyQuestions.values()].some((m) => m.personaId === p.id || m.fixed.some((q) => q.persona?.id === p.id || q.followPersonas.some((x) => x?.id === p.id)))
     if (inUse) throw new ApiError(409, 'PERSONA_IN_USE', '면접위원이 이 페르소나로 만든 질문이 있어 삭제할 수 없습니다. 더 쓰지 않으려면 사용을 꺼 주세요.')
     db.personas = db.personas.filter((x) => x.id !== id)
     return null

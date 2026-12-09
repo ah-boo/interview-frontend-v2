@@ -35,7 +35,7 @@ src/
                      unsaved.js(저장하지 않은 변경 지키기), floatWindow.js(질문 창), xlsx-lite.js(엑셀 파일 만들기), badge-colors.js(코드 관리의 배지 색), badge-colors.js(코드 관리의 배지 색)
   components/        여러 화면이 같이 쓰는 것. 틀: AppShell, Modal. 상태 표시: StatusBadge, TrackBadge, YnBadge, EmptyState, LoadFailed(읽기 실패), Toasts.
                      묻는 창: ConfirmDialog(되돌릴 수 없는 일), UnsavedDialog(저장하지 않은 변경). 목록 도구: SearchBox, FilterTabs, Pager, StatStrip.
-                     지원자: BriefCard(사전 리포트), ApplicantQuestionDialog(지원자 팝업), PreparedQuestionList, QuestionResultBadges, QuestionStatusCard, AttachmentBadge, AttachmentList, AiReportView.
+                     지원자: BriefCard(사전 리포트), ApplicantQuestionDialog(지원자 팝업), PreparedQuestionList, QuestionResultBadges, QuestionStatusCard, AttachmentBadge, AttachmentList, AiReportView, PersonaBadge(질문에 적용된 페르소나).
                      그 밖: ToggleSwitch, NumberStepper, NameChips, CardHead, FloatModePick, SystemStatusChip, SystemStatusPanel, QuickNav(빠른 이동 창과 단축키 Ctrl+K · ?), QuickNavButtons(위쪽 줄의 단추 둘)
   features/<기능>/   화면. 한 기능의 파일은 그 폴더 안에만 둔다
     auth/            LoginPage(개발용 로그인)
