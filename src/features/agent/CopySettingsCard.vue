@@ -8,7 +8,7 @@ import { agentApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
 import { agentLabel } from '@/lib/labels.js'
 
-const props = defineProps({ agentId: { type: Number, required: true }, track: { type: String, default: '' }, stamp: { type: String, default: '' } })
+const props = defineProps({ agentId: { type: String, required: true }, track: { type: String, default: '' }, stamp: { type: String, default: '' } })
 const emit = defineEmits(['copy', 'default'])
 
 const ui = useUi()

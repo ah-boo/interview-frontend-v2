@@ -118,7 +118,8 @@ async function loadNight() {
     nightFailed.value = true
   }
 }
-const { closed } = inject('ngSeason') // 마감한 채용 시즌이면 보기만 한다
+// 마감한 채용 시즌이면 보기만 한다. 준비 중인 시즌은 지원자 파일을 처음 올리면 진행 중이 되므로 머리를 새로 읽는다(목업 2026-12-05. 2026-12-09 옮김)
+const { closed, season, reload: reloadSeason } = inject('ngSeason')
 onMounted(reload)
 onMounted(loadPlan)
 onMounted(loadNight)
@@ -154,6 +155,7 @@ const fileWarnings = computed(() => [
 const upload = (table, file) => newGradApi.uploadApplicantFile(table, file)
 function uploaded({ ok = 1, failed = 0 } = {}) {
   reload()
+  if (season.value?.status === 'READY' && ok) reloadSeason()
   if (failed) ui.toast(`지원자 파일 ${ok}개를 올렸고 ${failed}개는 올리지 못했습니다. 팝업에서 다시 올릴 수 있습니다. 목록을 새로 읽었습니다.`)
   else ui.toast('지원자 파일을 올렸습니다. 목록을 새로 읽었습니다.', 'ok')
 }

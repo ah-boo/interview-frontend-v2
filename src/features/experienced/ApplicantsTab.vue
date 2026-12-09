@@ -22,7 +22,6 @@ import EmptyState from '@/components/EmptyState.vue'
 import LoadFailed from '@/components/LoadFailed.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import SearchBox from '@/components/SearchBox.vue'
-import FilterTabs from '@/components/FilterTabs.vue'
 import Pager from '@/components/Pager.vue'
 import QuestionResultBadges from '@/components/QuestionResultBadges.vue'
 import QuestionStatusCard from '@/components/QuestionStatusCard.vue'
@@ -206,8 +205,11 @@ const infoSummary = (a) => {
     <div class="grid items-start gap-4 min-[1400px]:grid-cols-[minmax(0,1fr)_380px]">
       <section class="card min-w-0">
         <div class="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
+          <!-- 유형은 셀렉트 박스로 고르고 찾기 칸 앞에 둔다(목업 2026-12-03 사용자 결정 "유형도 셀렉트 방식으로". 2026-12-09 옮김) -->
+          <select v-model="type" class="input h-9 w-[150px] shrink-0" aria-label="유형">
+            <option v-for="t in TYPE_TABS" :key="t.value || 'all'" :value="t.value">{{ t.value ? t.label : '유형 전체' }}</option>
+          </select>
           <SearchBox v-model="q" placeholder="이름 또는 지원자ID" style="width: 170px" />
-          <FilterTabs v-model="type" :options="TYPE_TABS" label="유형" />
           <button type="button" class="btn btn-sm" :aria-pressed="onlyCheck" :class="onlyCheck ? 'border-ink bg-sunken' : ''" :disabled="!checkCount && !onlyCheck" title="질문이나 첨부파일에 확인이 필요한 지원자만 봅니다" @click="onlyCheck = !onlyCheck">확인 필요만<span v-if="checkCount" class="tabular-nums text-bad">{{ checkCount }}</span></button>
           <span v-if="!failed" class="ml-auto pr-1 text-[0.88rem] tabular-nums text-faint">{{ list.total }}명</span>
         </div>

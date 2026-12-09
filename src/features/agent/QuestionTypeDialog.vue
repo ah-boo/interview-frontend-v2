@@ -36,7 +36,7 @@ const props = defineProps({
   sources: { type: Array, default: () => [] }, // 대상 조건에서 고를 수 있는 지원자 정보와 항목(서버가 준다)
   agent: { type: Object, required: true },
   items: { type: Array, required: true }, // 지금 질문 유형 목록(우선순위 순)
-  editId: { type: Number, default: null },
+  editId: { type: String, default: null },
 })
 const emit = defineEmits(['close', 'saved'])
 
