@@ -205,6 +205,9 @@ const DEMO_SEATS = [
   { seat: 0, slots: [0, 2, 4], who: ['E1003', '이하린', 'HW설계팀', 'harin.lee'] },
   { seat: 1, slots: [1, 4, 6], who: ['E1004', '최민재', 'AI연구소', 'minjae.choi'] },
 ]
+// 견본 관리자(E1001)도 직무 면접에 면접위원으로 든다(셋째 자리, 1 · 4번째 칸. 목업 2026-12-09: 관리자가 면접위원 화면으로 바꾸면 자기가 들어가는 면접만 보인다).
+// 시연 면접에는 넣지 않는다(시연 면접의 면접위원은 위의 셋 그대로다)
+const ADMIN_SEAT = { seat: 2, slots: [0, 3], who: ['E1001', '김서연', 'People팀', 'seoyeon.kim'] }
 // 목업 전용 "시연 면접": 견본 면접위원 셋이 함께 들어가는 직무 면접 한 건을 오늘, 지원자 정보를 가져온 때의 조금 뒤(30 ~ 40분 뒤, 10분 단위)에 둔다.
 // 면접은 면접일에만 시작할 수 있으므로, 언제 열어도 면접 방을 시작해 볼 면접이 하나는 있게 하려는 것이다. 지원자는 일정이 없던 지원자 넷 가운데 첫 사람이다.
 const DEMO_APPLICANT = 14
@@ -247,7 +250,7 @@ function interviewRows() {
     return [
       row('JOB', si, `A동 30${(di % 3) + 1}호`, [0, 1, 2].map((k) => {
         // 다음 평일은 신입 견본에서 이 셋이 A1 조에 들어가는 날이다. 같은 날 두 곳에 들어가지 않게 그날은 넣지 않는다
-        const demo = NG_DEMO_OFFSETS.includes(DAY_OFFSETS[di]) || hitsDemo(date, si) ? null : DEMO_SEATS.find((x) => x.seat === k && x.slots.includes(si))
+        const demo = NG_DEMO_OFFSETS.includes(DAY_OFFSETS[di]) || hitsDemo(date, si) ? null : [...DEMO_SEATS, ADMIN_SEAT].find((x) => x.seat === k && x.slots.includes(si))
         if (demo) return { employee_no: demo.who[0], name: demo.who[1], dept_name: demo.who[2], knox_id: demo.who[3] }
         const n = (deptIdx * 3 + k) % JOB_INTERVIEWERS.length
         return interviewer(JOB_INTERVIEWERS[n], `K${2001 + n}`, p.dept[1])

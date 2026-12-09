@@ -24,7 +24,7 @@ features/room/use-pc-sound.js ── use-microphone.js 의 mixIn (화상 면접:
 
 ## 화면의 묶음
 
-로그인한 사람의 역할에 따라 메뉴가 다르다(`components/AppShell.vue`의 `allNav`). 라우트는 `router/index.js`에 있고, 관리자 화면은 `meta.admin`, 면접위원 화면은 `meta.interviewer`로 가른다(실제 권한 검사는 백엔드). 한 사람이 두 권한을 함께 가질 수 있어서, 관리자이면서 쓸 수 있는 면접위원 권한 줄이 있는 사람(User 의 `hasGrant`)은 면접위원 화면도 쓴다(`stores/auth.js` 의 `canInterview`. 메뉴에는 `내 신입` · `내 경력` 으로 나온다. 2026-12-06).
+로그인한 사람의 역할에 따라 메뉴가 다르다(`components/AppShell.vue`의 `allNav`). 라우트는 `router/index.js`에 있고, 관리자 화면은 `meta.admin`, 면접위원 화면은 `meta.interviewer`로 가른다(실제 권한 검사는 백엔드). 관리자는 머리줄의 이름 오른쪽에 있는 두 칸 버튼 `관리자 | 면접위원`(`components/SegmentedButtons.vue`)으로 두 화면을 오간다. 지금 어느 화면인지는 주소가 정하고(면접위원 화면의 주소면 면접위원 화면) 왼쪽 메뉴와 DS 로고의 홈이 그 화면 것으로 바뀐다. 면접위원 화면에서는 관리자도 자기가 면접위원으로 들어가는 면접만 본다(서버가 사번으로 거른다). 면접위원에게는 버튼이 없다(2026-12-09. 전에는 면접위원 권한도 있는 관리자에게 `내 신입` · `내 경력` 메뉴를 함께 보였다).
 
 어느 화면에서나 `Ctrl+K`(맥은 `⌘K`)로 빠른 이동 창을 열어 메뉴와 지금 화면의 탭으로 가고, `?` 키로 화면의 긴 안내문(`.help-note`)을 펴고 접는다(`components/QuickNav.vue`, 위쪽 줄의 단추는 `components/QuickNavButtons.vue`). 빠른 이동 창의 목록은 화면에 그려진 왼쪽 메뉴와 본문 `<nav>` 의 탭 단추에서 읽으므로 메뉴나 탭을 더해도 따로 고칠 것이 없다.
 

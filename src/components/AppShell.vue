@@ -6,6 +6,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { GraduationCap, Briefcase, Bot, Drama, LayoutGrid, Moon, Sun, LogOut, FlaskConical } from 'lucide-vue-next'
 import SystemStatusChip from './SystemStatusChip.vue'
 import QuickNavButtons from './QuickNavButtons.vue'
+import SegmentedButtons from './SegmentedButtons.vue'
 import { useAuth } from '@/stores/auth.js'
 import { useUi } from '@/stores/ui.js'
 import { isMock } from '@/api/index.js'
@@ -18,8 +19,7 @@ const route = useRoute()
 const router = useRouter()
 
 // 메뉴를 더할 때 여기에 한 줄. match는 이 메뉴가 켜져 보일 라우트 이름들.
-// admin: true 는 관리자에게만, interviewer: true 는 면접위원 화면을 쓸 수 있는 사람(auth.canInterview)에게 보인다.
-// 관리자이면서 면접위원 권한도 있으면 두 메뉴가 함께 보이므로, 면접위원 메뉴는 adminLabel(내 신입 · 내 경력)로 이름을 가른다(2026-12-06).
+// admin: true 는 관리자 화면에서, interviewer: true 는 면접위원 화면에서 보인다.
 // 2026-11-26 사용자 요청으로 모든 메뉴를 지운 뒤 관리자 메뉴 다섯 개를 넣었다. 2026-11-27 면접위원 메뉴 둘(신입 · 경력)을 넣었다.
 // 면접위원의 신입 · 경력은 관리자의 것과 이름 · 아이콘이 같고 화면이 다르다(내가 들어가는 면접만 보인다).
 const allNav = [
@@ -28,17 +28,25 @@ const allNav = [
   { to: { name: 'agent' }, label: '에이전트 관리', icon: Bot, match: ['agent', 'agent-detail'], admin: true },
   { to: { name: 'personas' }, label: '페르소나', icon: Drama, match: ['personas'], admin: true },
   { to: { name: 'admin' }, label: '시스템 관리', icon: LayoutGrid, match: ['admin'], admin: true },
-  { to: { name: 'iv-newgrad' }, label: '신입', adminLabel: '내 신입', icon: GraduationCap, match: ['iv-newgrad', 'group-prep', 'group-room'], interviewer: true },
-  { to: { name: 'iv-experienced' }, label: '경력', adminLabel: '내 경력', icon: Briefcase, match: ['iv-experienced', 'prep', 'room', 'review'], interviewer: true },
+  { to: { name: 'iv-newgrad' }, label: '신입', icon: GraduationCap, match: ['iv-newgrad', 'group-prep', 'group-room'], interviewer: true },
+  { to: { name: 'iv-experienced' }, label: '경력', icon: Briefcase, match: ['iv-experienced', 'prep', 'room', 'review'], interviewer: true },
 ]
 // 면접위원의 권한 만료일(로그인할 때 받은 값). 관리자는 없다
 const grantUntil = computed(() => mdOf(auth.user?.grant?.expiresOn))
 const grantTip = computed(() => (grantUntil.value ? `면접위원 권한은 맡은 마지막 면접일 3일 뒤인 ${grantUntil.value}까지입니다. 그다음 날 0시에 회수됩니다.` : ''))
-const nav = computed(() =>
-  allNav
-    .filter((item) => (!item.admin || auth.isAdmin) && (!item.interviewer || auth.canInterview))
-    .map((item) => ({ ...item, label: auth.isAdmin && item.adminLabel ? item.adminLabel : item.label })),
-)
+// 화면 전환(목업 2026-12-09 사용자 결정. 2026-12-09 옮김): 관리자는 이름 오른쪽의 두 칸 버튼으로 관리자 화면과 면접위원 화면을 오간다. 면접위원에게는 버튼이 없다.
+// 전에는 면접위원 권한도 있는 관리자에게 '내 신입' · '내 경력' 메뉴를 함께 보였다(2026-12-06). 그 방식은 걷어냈다.
+// 지금 어느 화면인지는 주소가 정한다(면접위원 화면의 주소면 면접위원 화면). 따로 저장하지 않으므로 새로 고쳐도 보던 화면 그대로다.
+// 면접위원 화면에서는 관리자도 자기가 면접위원으로 들어가는 면접만 본다(서버가 로그인한 사람의 사번으로 거른다. API 명세 12장). 맡은 면접이 없으면 빈 목록이다.
+const VIEWS = [
+  { value: 'ADMIN', label: '관리자', title: '관리자 화면을 봅니다', home: 'newgrad' },
+  { value: 'INTERVIEWER', label: '면접위원', title: '내가 면접위원으로 들어가는 면접을 봅니다', home: 'iv-newgrad' },
+]
+const view = computed(() => (auth.isAdmin && !route.meta.interviewer ? 'ADMIN' : 'INTERVIEWER'))
+const viewHome = computed(() => VIEWS.find((v) => v.value === view.value).home)
+// 바꾸면 그 화면의 처음(신입)으로 간다. 저장하지 않은 변경이 있으면 그 화면의 나가기 확인이 먼저 뜬다(주소 이동이라 같은 길을 탄다)
+const switchView = (value) => router.push({ name: VIEWS.find((v) => v.value === value).home })
+const nav = computed(() => allNav.filter((item) => (view.value === 'ADMIN' ? item.admin : item.interviewer)))
 const active = (item) => item.match.includes(route.name)
 
 async function logout() {
@@ -50,7 +58,7 @@ async function logout() {
 <template>
   <div class="flex h-screen overflow-hidden">
     <aside class="flex w-[76px] shrink-0 flex-col items-center border-r border-line bg-sunken/50 py-3">
-      <RouterLink :to="{ name: auth.home }" class="mb-4 flex h-9 w-9 items-center justify-center rounded-md bg-brand text-[0.84rem] font-extrabold tracking-tight text-white dark:text-[#0d0f16]" aria-label="DSInterview 홈">
+      <RouterLink :to="{ name: viewHome }" class="mb-4 flex h-9 w-9 items-center justify-center rounded-md bg-brand text-[0.84rem] font-extrabold tracking-tight text-white dark:text-[#0d0f16]" aria-label="DSInterview 홈">
         DS
       </RouterLink>
       <nav class="flex flex-1 flex-col gap-1" aria-label="주 메뉴">
@@ -88,6 +96,7 @@ async function logout() {
               <p class="text-[0.76rem] text-faint" :title="grantTip">{{ auth.user?.department }} · {{ labelOf(ROLE, auth.user?.role) }}<template v-if="grantUntil"> · {{ grantUntil }}까지</template></p>
             </div>
           </div>
+          <SegmentedButtons v-if="auth.isAdmin" :model-value="view" :options="VIEWS" label="화면 전환" @update:model-value="switchView" />
         </div>
       </header>
       <main class="min-h-0 flex-1 overflow-y-auto">

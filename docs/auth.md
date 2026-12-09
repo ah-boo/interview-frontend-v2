@@ -19,5 +19,5 @@
 
 ## 권한
 
-- 역할로 메뉴와 주소를 가른다(`components/AppShell.vue`, `router/index.js`): 관리자 화면은 `auth.isAdmin`(`role === 'ADMIN'`), 면접위원 화면은 `auth.canInterview`(면접위원이거나, 면접위원 권한도 있는 관리자).
+- 역할로 메뉴와 주소를 가른다(`components/AppShell.vue`, `router/index.js`): 관리자 화면은 `auth.isAdmin`(`role === 'ADMIN'`)만 연다. 면접위원 화면은 면접위원과, 머리줄의 화면 전환 버튼으로 들어온 관리자가 연다(2026-12-09).
 - 화면에서 가리는 것은 편의일 뿐이다. 실제 권한 검사는 백엔드가 한다.

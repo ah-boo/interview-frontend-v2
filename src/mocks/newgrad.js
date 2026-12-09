@@ -260,6 +260,10 @@ export const SCHEDULE_COLUMNS = {
 // 견본: 로그인하는 면접위원 박준호(E1002)는 오늘(둘째 면접일) 인성 B2 · 인성 B5 조에도 든다(셋째 자리). 원래 든 직무 B8 조와 함께 오늘 조가 셋이다.
 // 한 면접위원이 같은 날 여러 조에 들어가도 된다(2026-12-03 현업 요청). 면접위원 화면에서 하루에 조가 여럿인 모양을 보이려고 넣었다
 const KNOWN_TODAY = { PERSONALITY: [1, 4] } // 면접 종류 → 박준호를 넣는 오늘의 조 번호 - 1
+// 견본: 관리자(E1001)도 면접위원으로 든다(목업 2026-12-09 "관리자가 면접위원 화면으로 바꾸면 자기가 들어가는 면접만 보인다").
+// 오늘(둘째 면접일) 인성 B3 조와 넷째 면접일 직무 D1 조의 둘째 자리
+const ADMIN_MEMBER = ['E1001', '김서연', 'People팀', 'seoyeon.kim']
+const ADMIN_GROUPS = { PERSONALITY: [[1, 2]], JOB: [[3, 0]] } // 면접 종류 → [면접일 번호 - 1, 조 번호 - 1]
 export function scheduleInterviewerRows(interviewType = 'PERSONALITY') {
   const shift = interviewType === 'JOB' ? 30 : 0
   let no = 0
@@ -269,7 +273,8 @@ export function scheduleInterviewerRows(interviewType = 'PERSONALITY') {
       const group = `${LETTERS[day]}${g + 1}`
       for (let k = 0; k < MEMBERS_PER_GROUP; k += 1) {
         // 하루에 한 사람은 한 조에만 든다. 날이 바뀌면 조가 달라진다
-        const x = day === 1 && k === 2 && (KNOWN_TODAY[interviewType] || []).includes(g) ? MEMBERS[0] : MEMBERS[(g * MEMBERS_PER_GROUP + k + day * 7 + shift) % MEMBER_COUNT]
+        const admin = k === 1 && (ADMIN_GROUPS[interviewType] || []).some(([d, n]) => d === day && n === g)
+        const x = admin ? ADMIN_MEMBER : day === 1 && k === 2 && (KNOWN_TODAY[interviewType] || []).includes(g) ? MEMBERS[0] : MEMBERS[(g * MEMBERS_PER_GROUP + k + day * 7 + shift) % MEMBER_COUNT]
         rows.push({ no: ++no, interview_type: interviewType, group_code: group, member_no: k + 1, member_id: `${group}-${k + 1}`, category: '', employee_no: x[0], name: x[1], birth_date: '', company: '삼성전자', department: x[2], last_logout: '', closed: 'N', knox_id: x[3] })
       }
     }
