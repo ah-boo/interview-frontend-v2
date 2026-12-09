@@ -43,9 +43,13 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
   const partialRunning = () => !!detail.value?.interviews.some((x) => x.partialRunning)
   // 마지막으로 건 질문 만들기가 사전 리포트도 함께 만드는가(줄 · 한꺼번에는 그렇다고 알리고, 팝업의 "질문 만들기" · "질문 다시 만들기"는 질문만. 2026-12-09)
   let questionWithBrief = true
-  // 사전 리포트만 다시 만드는 중(질문을 만드는 중이 아닐 때. 2026-12-09)
-  const briefRunning = () => ['RUNNING', 'PENDING', 'RETRY'].includes(detail.value?.briefInfo?.status) && !questionRunning()
-  const questionRunning = () => (summary.value?.running || 0) > 0 || !!detail.value?.interviews.some((x) => x.status === 'RUNNING' || x.status === 'RETRY')
+  // 열린 지원자의 질문을 만드는 중(고른 질문만 다시 만들기는 빼다)
+  const detailQuestionRunning = () => !!detail.value?.interviews.some((x) => x.status === 'RUNNING' || x.status === 'RETRY')
+  // 사전 리포트만 다시 만드는 중: 열린 지원자의 질문을 만드는 중이 아닐 때(2026-12-09). 시즌의 다른 지원자가 질문을 만드는 것과는 상관없다(2026-12-10. 점검 M2)
+  const briefRunning = () => ['RUNNING', 'PENDING', 'RETRY'].includes(detail.value?.briefInfo?.status) && !detailQuestionRunning()
+  // 목록의 "만드는 중" 수는 고른 질문만 다시 만드는 지원자도 센다(서버). 열린 지원자가 그것뿐이면 빼다: 끝날 때 "질문과 사전 리포트를 만들었습니다"가 겹쳐 뜨지 않게(점검 M2)
+  const ownPartialOnly = () => partialRunning() && !detailQuestionRunning()
+  const questionRunning = () => (summary.value?.running || 0) - (ownPartialOnly() ? 1 : 0) > 0 || detailQuestionRunning()
   const extractRunning = () => (attachmentSummary.value?.running || 0) > 0 || !!detail.value?.attachments?.some((x) => x.status === 'RUNNING')
   usePolling(async () => {
     await refresh()
@@ -58,7 +62,10 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
     }
     was.partial = pr
     const br = briefRunning()
-    if (was.brief && !br) ui.toast('사전 리포트를 다시 만들었습니다. 질문은 그대로입니다.', 'ok')
+    if (was.brief && !br) {
+      if (detail.value?.briefInfo?.status === 'FAILED') ui.toast('사전 리포트를 다시 만들지 못했습니다. 잠시 뒤에 다시 해 주세요.', 'bad')
+      else ui.toast('사전 리포트를 다시 만들었습니다. 질문은 그대로입니다.', 'ok')
+    }
     was.brief = br
     const made = questionWithBrief ? '질문과 사전 리포트를' : '질문을'
     if (was.question && !q) ui.toast(summary.value?.check ? `${made} 만들었습니다. 확인이 필요한 지원자가 ${summary.value.check}명 남았습니다.` : `${made} 만들었습니다. 모든 지원자의 질문이 정상입니다.`, 'ok')

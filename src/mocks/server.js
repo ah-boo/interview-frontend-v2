@@ -1554,7 +1554,7 @@ const needsCheck = (s) => !s.locked && !s.kindOff && ['SHORT', 'FALLBACK', 'FAIL
 /** 목록 한 줄에 붙이는 요약(질문 문장은 뺀다) */
 const questionBrief = (s) => ({ interviewType: s.interviewType, interviewTypeName: s.interviewTypeName, kindOff: !!s.kindOff, status: s.status, count: s.questions.length, target: s.target, reason: s.reason, locked: s.locked, interviewDate: s.interviewDate, generatedAt: s.generatedAt, round: s.round, check: needsCheck(s), missingAttachments: s.missingAttachments, changedAttachments: s.changedAttachments })
 /** 지원자 한 명의 상태: RUNNING(만드는 중인 것이 있다) · CHECK(확인이 필요한 것이 있다) · OK */
-const questionStateOf = (sets) => (sets.some((s) => s.status === 'RUNNING') ? 'RUNNING' : sets.some(needsCheck) ? 'CHECK' : 'OK')
+const questionStateOf = (sets) => (sets.some((s) => s.status === 'RUNNING' || s.partialRunning) ? 'RUNNING' : sets.some(needsCheck) ? 'CHECK' : 'OK')
 /** 지원자 전체의 요약. people: [{ id, applicantType }] */
 function questionSummary(track, people) {
   const sum = { total: people.length, ok: 0, check: 0, running: 0, byStatus: { OK: 0, SHORT: 0, FALLBACK: 0, FAILED: 0, NONE: 0, RUNNING: 0, SKIPPED: 0 }, locked: 0, lastBatchAt: iso(lastBatchAt()), nextBatchAt: iso(lastBatchAt() + 86400000) }
@@ -1589,7 +1589,7 @@ function regenerateQuestions(track, id, applicantType, interviewType) {
     startQuestionJob(track, id, interviewType, 0, s.agent.id)
     return 1
   }
-  const targets = sets.filter((s) => needsCheck(s) && s.agent)
+  const targets = sets.filter((s) => needsCheck(s) && s.agent && !s.partialRunning)
   if (!targets.length) throw new ApiError(409, 'QUESTION_NOTHING', '다시 만들 질문이 없습니다.')
   targets.forEach((s) => startQuestionJob(track, id, s.interviewType, 0, s.agent.id))
   return targets.length
@@ -1641,7 +1641,7 @@ function regenerateCheckQuestions(track, people) {
   let applicants = 0
   let count = 0
   people.forEach((p) => {
-    const targets = kindsFor(track, p.applicantType).map((type) => questionSet(track, p.id, p.applicantType, type)).filter((s) => needsCheck(s) && s.agent)
+    const targets = kindsFor(track, p.applicantType).map((type) => questionSet(track, p.id, p.applicantType, type)).filter((s) => needsCheck(s) && s.agent && !s.partialRunning)
     if (!targets.length) return
     targets.forEach((s) => startQuestionJob(track, p.id, s.interviewType, Math.min(applicants, 20) * 350, s.agent.id))
     applicants += 1
@@ -2318,7 +2318,7 @@ const routes = [
     let applicants = 0
     let sets = 0
     ngPeople().forEach((p) => {
-      const n = kindsFor('NEW_GRAD', p.applicantType).map((type) => questionSet('NEW_GRAD', p.id, p.applicantType, type)).filter((s) => needsCheck(s) && s.agent).length
+      const n = kindsFor('NEW_GRAD', p.applicantType).map((type) => questionSet('NEW_GRAD', p.id, p.applicantType, type)).filter((s) => needsCheck(s) && s.agent && !s.partialRunning).length
       if (n) applicants += 1
       sets += n
     })
