@@ -120,7 +120,7 @@ const emptyOthers = computed(() => (props.detail?.interviews || []).filter((x) =
 const withOthers = computed(() => (set.value && !set.value.questions.length ? emptyOthers.value : []))
 const othersLabel = computed(() => withOthers.value.map((x) => kindName(x.interviewType, x.interviewTypeName)).join(' · '))
 // 고르기: 다시 만들 수 있고, 만드는 중이 아니고, 정상으로 만든 질문이 있을 때
-const pickable = computed(() => canRegen.value && !running.value && !partialRunning.value && !confirming.value && ['OK', 'SHORT', 'FALLBACK'].includes(set.value?.status) && !!set.value?.questions.length)
+const pickable = computed(() => canRegen.value && !running.value && !partialRunning.value && !confirming.value && (['OK', 'SHORT', 'FALLBACK'].includes(set.value?.status) || (set.value?.status === 'FAILED' && set.value?.showingPrevious)) && !!set.value?.questions.length)
 // 고른 것: 질문은 질문 id, 예상 꼬리 질문은 "질문 id#f순번"(2026-12-09 라 묶음 4번). 고른 질문의 꼬리 질문은 따로 세지 않는다
 const pickedMains = computed(() => picked.value.filter((k) => !k.includes('#f')))
 const pickedFollows = computed(() => picked.value.filter((k) => k.includes('#f') && !pickedMains.value.includes(k.split('#f')[0])).length)
@@ -154,7 +154,7 @@ function regenerate() {
 
     <div v-if="!detail" class="space-y-2"><div v-for="n in 5" :key="n" class="h-14 animate-pulse rounded-md bg-sunken" /></div>
     <div v-else class="grid items-start gap-4 lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)]">
-      <BriefCard :name="detail.applicant.name" :badge="labelOf(APPLICANT_TYPE, detail.applicant.applicantType)" :sub="sub" :brief="detail.brief" :loading="briefRunning" ready>
+      <BriefCard :name="detail.applicant.name" :badge="labelOf(APPLICANT_TYPE, detail.applicant.applicantType)" :sub="sub" :brief="detail.brief" :loading="briefRunning && !detail.briefInfo?.generatedAt" ready>
         <template #side>
           <span class="flex min-w-0 items-center gap-2">
             <span v-if="briefRunning" class="flex items-center gap-1.5 text-[0.86rem] text-sub"><RefreshCw :size="14" class="text-brand" :class="{ 'animate-spin': detail.briefInfo.status !== 'RETRY' }" />{{ briefSide }}</span>

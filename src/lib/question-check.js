@@ -37,6 +37,35 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
     if (id && openId.value === id) detail.value = d
   }
 
+  // 고른 것을 "질문 n개 · 꼬리 질문 m개"로(꼬리 질문은 "질문 id#f순번". 질문을 함께 고른 꼬리 질문은 세지 않는다)
+  const splitPicks = (ids) => {
+    const mains = ids.filter((k) => !k.includes('#f'))
+    return { mains, follows: ids.filter((k) => k.includes('#f') && !mains.includes(k.split('#f')[0])) }
+  }
+  const pickedWhat = (ids) => {
+    const { mains, follows } = splitPicks(ids)
+    return [mains.length ? `질문 ${mains.length}개` : '', follows.length ? `꼬리 질문 ${follows.length}개` : ''].filter(Boolean).join(' · ')
+  }
+  // 마지막으로 건 고른 질문 다시 만들기(끝났을 때 무엇을 골랐는지 알리려고. 2026-12-10 점검 L1 · L5). 팝업을 다시 열면 지운다
+  let lastPicks = null
+  /** 고른 질문 다시 만들기가 끝났을 때: 고른 것 가운데 새로 만들지 못한 것(Agent 가 모자라게 준 것)이 있으면 함께 알린다 */
+  function partialDoneToast() {
+    const s = lastPicks?.id === openId.value ? detail.value.interviews.find((x) => x.interviewType === lastPicks.interviewType) : null
+    if (!s) return ui.toast('고른 질문을 다시 만들었습니다. 고르지 않은 질문과 사전 리포트는 그대로입니다.', 'ok')
+    const { mains, follows } = splitPicks(lastPicks.questionIds)
+    const missedMains = Math.max(0, mains.length - s.questions.filter((q) => q.regenerated).length)
+    const missedFollows = follows.filter((k) => {
+      const [qid, i] = k.split('#f')
+      const q = s.questions.find((x) => String(x.id) === qid)
+      return !q || !q.followRegenerated?.[Number(i)]
+    }).length
+    const what = pickedWhat(lastPicks.questionIds)
+    lastPicks = null
+    const missed = [missedMains ? `질문 ${missedMains}개` : '', missedFollows ? `꼬리 질문 ${missedFollows}개` : ''].filter(Boolean).join(' · ')
+    if (missed) ui.toast(`고른 ${what}를 다시 만들었지만 ${missed}는 만들지 못해 그대로 둡니다. 다시 골라 만들어 주세요.`, 'bad')
+    else ui.toast(`고른 ${what}를 다시 만들었습니다. 고르지 않은 것과 사전 리포트는 그대로입니다.`, 'ok')
+  }
+
   // 만드는 중 · 추출 중이 끝나면 한 번씩 알린다
   const was = { question: false, extract: false, brief: false, partial: false }
   // 고른 질문만 다시 만드는 중(2026-12-09. 서버가 기다리지 않는다): 열린 지원자의 면접 종류 가운데 하나라도
@@ -58,7 +87,7 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
     const pr = partialRunning()
     if (was.partial && !pr && detail.value) {
       if (detail.value.interviews.some((x) => x.status === 'FAILED' && x.showingPrevious)) ui.toast('고른 질문을 다시 만들지 못했습니다. 앞의 질문을 그대로 둡니다. 잠시 뒤에 다시 해 주세요.', 'bad')
-      else ui.toast('고른 질문을 다시 만들었습니다. 고르지 않은 질문과 사전 리포트는 그대로입니다.', 'ok')
+      else partialDoneToast()
     }
     was.partial = pr
     const br = briefRunning()
@@ -111,10 +140,8 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
     try {
       const d = await api.regenerate(id, interviewType, questionIds)
       if (openId.value === id) detail.value = d
-      const mains = questionIds.filter((k) => !k.includes('#f'))
-      const follows = questionIds.filter((k) => k.includes('#f') && !mains.includes(k.split('#f')[0])).length
-      const what = [mains.length ? `질문 ${mains.length}개` : '', follows ? `꼬리 질문 ${follows}개` : ''].filter(Boolean).join(' · ')
-      ui.toast(`고른 ${what}를 다시 만들기 시작했습니다. 끝나면 저절로 바뀝니다.`)
+      lastPicks = { id, interviewType, questionIds: [...questionIds] }
+      ui.toast(`고른 ${pickedWhat(questionIds)}를 다시 만들기 시작했습니다. 끝나면 저절로 바뀝니다.`)
     } catch (e) {
       // 그 사이 질문이 바뀌었으면 새로 읽는다
       if (e?.code === 'QUESTION_CHANGED') await refresh()
@@ -156,6 +183,7 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
     openId.value = id
     detail.value = null
     was.partial = false // 다른 지원자의 끝남을 알리지 않는다
+    lastPicks = null
     try {
       const d = await api.detail(id)
       if (openId.value === id) detail.value = d
