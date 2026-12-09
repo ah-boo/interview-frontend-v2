@@ -1612,7 +1612,9 @@ function regeneratePickedQuestions(track, id, applicantType, interviewType, ids)
   if (s.locked) throw new ApiError(409, 'QUESTION_LOCKED', '면접일부터는 질문을 다시 만들 수 없습니다.')
   if (s.status === 'SKIPPED' || !s.agent || s.kindOff) throw new ApiError(409, 'QUESTION_NO_AGENT', '이 면접 종류는 없거나 사용하지 않아 질문을 다시 만들 수 없습니다.')
   if (s.status === 'RUNNING' || s.partialRunning) throw new ApiError(409, 'QUESTION_RUNNING', '이미 질문을 만드는 중입니다.')
-  if (!['OK', 'SHORT', 'FALLBACK'].includes(s.status) || ids.some((k) => !s.questions.some((q) => String(q.id) === k))) throw new ApiError(409, 'QUESTION_CHANGED', '질문이 바뀌었습니다. 화면을 새로 읽어 주세요.')
+  // 예상 꼬리 질문은 "질문 id#f순번"(0부터. 2026-12-09)
+  const known = (k) => (k.includes('#f') ? s.questions.some((q) => String(q.id) === k.split('#f')[0] && Number(k.split('#f')[1]) < q.followUps.length) : s.questions.some((q) => String(q.id) === k))
+  if (!['OK', 'SHORT', 'FALLBACK'].includes(s.status) || ids.some((k) => !known(k))) throw new ApiError(409, 'QUESTION_CHANGED', '질문이 바뀌었습니다. 화면을 새로 읽어 주세요.')
   const a = db.agents.find((x) => x.id === s.agent.id)
   const key = questionKey(track, id, interviewType)
   const prev = db.questionJobs.get(key)
@@ -1622,7 +1624,15 @@ function regeneratePickedQuestions(track, id, applicantType, interviewType, ids)
   const pool = sample.some((q) => !shown.has(q.text)) ? sample.filter((q) => !shown.has(q.text)) : sample
   if (!pool.length) throw new ApiError(502, 'REGEN_FAILED', '질문을 다시 만들지 못했습니다. 잠시 뒤에 다시 해 주세요.')
   let n = 0
-  const fixed = s.questions.map((q) => (ids.includes(String(q.id)) ? { ...pool[n++ % pool.length], id: `${q.id}-p${round}`, order: q.order, regenerated: true } : { ...q, regenerated: false }))
+  // 꼬리 질문만 고른 질문은 그 꼬리 질문만 바꾼다(견본 글을 돌려 가며. 2026-12-09)
+  const redo = ['그 결정을 다시 내린다면 무엇을 바꾸시겠습니까?', '함께 일한 사람은 그 일을 어떻게 평가했나요?', '그 경험에서 가장 크게 배운 점은 무엇인가요?', '비슷한 일이 다시 생기면 어떻게 하시겠습니까?']
+  let r = round
+  const fixed = s.questions.map((q) => {
+    if (ids.includes(String(q.id))) { const g = pool[n++ % pool.length]; return { ...g, id: `${q.id}-p${round}`, order: q.order, regenerated: true, followRegenerated: g.followUps.map(() => true) } }
+    const flags = q.followUps.map((_, i) => ids.includes(`${q.id}#f${i}`))
+    const followUps = q.followUps.map((f, i) => (flags[i] ? redo[r++ % redo.length] : f))
+    return { ...q, followUps, regenerated: false, followRegenerated: flags }
+  })
   // 2026-12-09: 기다리지 않는다. 3초 뒤에 끝난 것으로 둔다(questionSet 이 그때 지금 쓰는 질문으로 바꾼다)
   db.partialJobs.set(key, { readyAt: Date.now() + 3000, job: { round, startedAt: Date.now(), runMs: 0, by: me().name, setting: prev?.setting || { maxQuestions: s.target, maxFollowUps: s.maxFollowUps }, fixed } })
 }

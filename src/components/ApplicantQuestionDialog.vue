@@ -121,7 +121,11 @@ const withOthers = computed(() => (set.value && !set.value.questions.length ? em
 const othersLabel = computed(() => withOthers.value.map((x) => kindName(x.interviewType, x.interviewTypeName)).join(' · '))
 // 고르기: 다시 만들 수 있고, 만드는 중이 아니고, 정상으로 만든 질문이 있을 때
 const pickable = computed(() => canRegen.value && !running.value && !partialRunning.value && !confirming.value && ['OK', 'SHORT', 'FALLBACK'].includes(set.value?.status) && !!set.value?.questions.length)
-const allPicked = computed(() => !!set.value?.questions.length && picked.value.length === set.value.questions.length)
+// 고른 것: 질문은 질문 id, 예상 꼬리 질문은 "질문 id#f순번"(2026-12-09 라 묶음 4번). 고른 질문의 꼬리 질문은 따로 세지 않는다
+const pickedMains = computed(() => picked.value.filter((k) => !k.includes('#f')))
+const pickedFollows = computed(() => picked.value.filter((k) => k.includes('#f') && !pickedMains.value.includes(k.split('#f')[0])).length)
+const pickedLabel = computed(() => [pickedMains.value.length ? `질문 ${pickedMains.value.length}개` : '', pickedFollows.value ? `꼬리 질문 ${pickedFollows.value}개` : ''].filter(Boolean).join(' · '))
+const allPicked = computed(() => !!set.value?.questions.length && pickedMains.value.length === set.value.questions.length)
 const toggleAll = () => (picked.value = allPicked.value ? [] : set.value.questions.map((q) => q.id))
 function regeneratePicked() {
   if (!confirmingPick.value) return (confirmingPick.value = true)
@@ -244,12 +248,12 @@ function regenerate() {
           <!-- 고른 질문만 다시 만들기: 고르는 줄과 한 번 더 묻는 줄 -->
           <div v-if="pickable && !confirmingPick" class="sticky top-0 z-10 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line bg-sunken px-4 py-2 text-[0.86rem]">
             <label class="flex items-center gap-2 font-semibold text-ink"><input type="checkbox" class="h-4 w-4 accent-[rgb(var(--brand))]" :checked="allPicked" :indeterminate.prop="!!picked.length && !allPicked" :disabled="busy" @change="toggleAll" />전체 선택</label>
-            <span :class="picked.length ? 'font-semibold text-brand' : 'text-faint'">{{ picked.length ? `질문 ${picked.length}개 골랐습니다` : '다시 만들 질문을 고르세요' }}</span>
+            <span :class="picked.length ? 'font-semibold text-brand' : 'text-faint'">{{ picked.length ? `${pickedLabel} 골랐습니다` : '다시 만들 질문이나 꼬리 질문을 고르세요' }}</span>
             <button v-if="picked.length" type="button" class="btn btn-ghost btn-sm h-7 px-2" @click="picked = []">고르기 해제</button>
             <button type="button" class="btn btn-sm ml-auto" :class="{ 'btn-primary': picked.length }" :disabled="!picked.length || busy" @click="regeneratePicked"><RefreshCw :size="14" :class="{ 'animate-spin': busy }" />{{ busy ? '다시 만드는 중…' : '고른 질문 다시 만들기' }}</button>
           </div>
           <div v-if="confirmingPick" class="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-line border-l-2 border-l-warn bg-surface px-4 py-2.5 text-[0.88rem]" role="alert">
-            <span class="min-w-0 flex-1 font-medium text-ink"><template v-if="allPicked">질문 {{ set.questions.length }}개와 그 예상 꼬리 질문을 모두 새로 만듭니다. 사전 리포트는 그대로 둡니다. 되돌릴 수 없습니다.</template><template v-else>고른 질문 {{ picked.length }}개와 그 예상 꼬리 질문을 새로 만듭니다. 고르지 않은 질문과 사전 리포트는 그대로 둡니다.</template></span>
+            <span class="min-w-0 flex-1 font-medium text-ink"><template v-if="allPicked">질문 {{ set.questions.length }}개와 그 예상 꼬리 질문을 모두 새로 만듭니다. 사전 리포트는 그대로 둡니다. 되돌릴 수 없습니다.</template><template v-else-if="pickedMains.length">고른 {{ pickedLabel }}를 새로 만듭니다. 고른 질문은 그 예상 꼬리 질문도 함께 새로 만들고, 고르지 않은 것과 사전 리포트는 그대로 둡니다.</template><template v-else>고른 꼬리 질문 {{ pickedFollows }}개를 새로 만듭니다. 질문과 고르지 않은 꼬리 질문, 사전 리포트는 그대로 둡니다.</template></span>
             <button type="button" class="btn btn-sm" @click="confirmingPick = false">취소</button>
             <button type="button" class="btn btn-primary btn-sm" :disabled="busy" @click="regeneratePicked">다시 만들기</button>
           </div>

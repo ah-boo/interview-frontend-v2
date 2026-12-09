@@ -104,7 +104,10 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
     try {
       const d = await api.regenerate(id, interviewType, questionIds)
       if (openId.value === id) detail.value = d
-      ui.toast(`고른 질문 ${questionIds.length}개를 다시 만들기 시작했습니다. 끝나면 저절로 바뀝니다.`)
+      const mains = questionIds.filter((k) => !k.includes('#f'))
+      const follows = questionIds.filter((k) => k.includes('#f') && !mains.includes(k.split('#f')[0])).length
+      const what = [mains.length ? `질문 ${mains.length}개` : '', follows ? `꼬리 질문 ${follows}개` : ''].filter(Boolean).join(' · ')
+      ui.toast(`고른 ${what}를 다시 만들기 시작했습니다. 끝나면 저절로 바뀝니다.`)
     } catch (e) {
       // 그 사이 질문이 바뀌었으면 새로 읽는다
       if (e?.code === 'QUESTION_CHANGED') await refresh()
