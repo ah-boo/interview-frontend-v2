@@ -296,10 +296,9 @@ export const RULE_STATUS = {
   ASK: { label: '기준 확인 필요', tone: 'warn' },
   UNTESTED: { label: '테스트 안 함', tone: 'idle' },
 }
-// 실제 지원자로 테스트한 결과
-export const RULE_TEST = code('JUDGMENT_RESULT', {
+// 실제 지원자로 테스트한 결과(API 명세 7절의 HIT · MISS · UNKNOWN). 코드 그룹 판단 결과(JUDGMENT_RESULT)는 2026-12-11 판단 결과 표와 함께 없앴다
+export const RULE_TEST = {
   HIT: { label: '해당', tone: 'ok' },
   MISS: { label: '해당 없음', tone: 'idle' },
   UNKNOWN: { label: '판단 불가', tone: 'warn' },
-  VALUE_MISMATCH: { label: '값 불일치', tone: 'bad' },
-})
+}
