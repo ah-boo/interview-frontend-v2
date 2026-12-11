@@ -45,14 +45,14 @@ npm run dev:api
 | `/experienced` | 경력: 지원자 · 질문(가져오기, 첨부파일 추출), 면접 일정, 면접 평가(리포트와 메일 상태) | 관리자 |
 | `/agent`, `/agent/:id` | 에이전트 관리: 유형과 면접 종류 → 질문 준비, 꼬리 질문 추천, 리포트 작성 | 관리자 |
 | `/personas` | 페르소나 | 관리자 |
-| `/admin` | 시스템 관리: 사용자와 권한, AI 모델(보기만), 시스템 상태(저녁 자동 생성 포함), 질문 은행, 코드 관리 | 관리자 |
+| `/admin` | 시스템 관리: 사용자와 권한, AI 모델(보기만), 시스템 상태(저녁 자동 생성 포함), 시스템 상태(합친 안. 제안 탭), 질문 은행, 코드 관리 | 관리자 |
 | `/interviewer/new-grad` | 내 조(신입) | 면접위원 |
 | `/interviewer/new-grad/groups/:season/:kind/:code` | 조 준비(면접 전): 지원자를 순번대로 넘기며 사전 리포트와 질문을 본다 | 면접위원 |
 | `/interviewer/new-grad/groups/:season/:kind/:code/room` | 조 면접(면접 중): 구성은 조 준비와 같다 | 면접위원 |
 | `/interviewer/experienced` | 내 면접(경력) | 면접위원 |
 | `/interviews/:id` | 면접 전: 사전 리포트와 준비된 질문, 내 질문 다시 만들기 | 면접위원 |
 | `/interviews/:id/room` | 면접 중: 질문과 꼬리 질문 나무, 받아 적은 대화, 메모 | 면접위원 |
-| `/interviews/:id/review` | 면접 후: AI 리포트 | 면접위원 |
+| `/interviews/:id/review` | 면접 후: AI 리포트, 내 평가(리포트 항목마다 글), 내 메모, 글로벌인재포털 바로가기 | 면접위원 |
 
 ## 확인
 

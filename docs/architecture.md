@@ -26,7 +26,7 @@ features/room/use-pc-sound.js ── use-microphone.js 의 mixIn (화상 면접:
 
 로그인한 사람의 역할에 따라 메뉴가 다르다(`components/AppShell.vue`의 `allNav`). 라우트는 `router/index.js`에 있고, 관리자 화면은 `meta.admin`, 면접위원 화면은 `meta.interviewer`로 가른다(실제 권한 검사는 백엔드). 관리자는 머리줄의 이름 오른쪽에 있는 두 칸 버튼 `관리자 | 면접위원`(`components/SegmentedButtons.vue`)으로 두 화면을 오간다. 지금 어느 화면인지는 주소가 정하고(면접위원 화면의 주소면 면접위원 화면) 왼쪽 메뉴와 DS 로고의 홈이 그 화면 것으로 바뀐다. 면접위원 화면에서는 관리자도 자기가 면접위원으로 들어가는 면접만 본다(서버가 사번으로 거른다). 면접위원에게는 버튼이 없다(2026-12-09. 전에는 면접위원 권한도 있는 관리자에게 `내 신입` · `내 경력` 메뉴를 함께 보였다).
 
-어느 화면에서나 `Ctrl+K`(맥은 `⌘K`)로 빠른 이동 창을 열어 메뉴와 지금 화면의 탭으로 가고, `?` 키로 화면의 긴 안내문(`.help-note`)을 펴고 접는다(`components/QuickNav.vue`, 위쪽 줄의 단추는 `components/QuickNavButtons.vue`). 빠른 이동 창의 목록은 화면에 그려진 왼쪽 메뉴와 본문 `<nav>` 의 탭 단추에서 읽으므로 메뉴나 탭을 더해도 따로 고칠 것이 없다.
+어느 화면에서나 `Ctrl+K`(맥은 `⌘K`)로 빠른 이동 창을 열어 메뉴와 지금 화면의 탭으로 가고, `?` 키로 화면의 긴 안내문(`.help-note`)을 펴고 접는다(`components/QuickNav.vue`, 위쪽 줄의 단추는 `components/QuickNavButtons.vue`). 빠른 이동 창의 목록은 화면에 그려진 왼쪽 메뉴와 본문 `<nav>` 의 탭 단추에서 읽으므로 메뉴나 탭을 더해도 따로 고칠 것이 없다. 면접 방처럼 왼쪽 메뉴가 없는 화면에서는 창에 메뉴가 나오지 않고, 로그인 전이나 팝업이 떠 있을 때는 창이 열리지 않는다.
 
 | 역할 | 메뉴 | 폴더 | 화면 |
 | --- | --- | --- | --- |
@@ -39,7 +39,7 @@ features/room/use-pc-sound.js ── use-microphone.js 의 mixIn (화상 면접:
 | 면접위원 | 경력 | `features/interviewer/`, `features/room/` | 내 면접(`ExperiencedPage.vue`) → 면접 전(`PrepPage.vue`) → 면접 방(`room/RoomPage.vue`) → 면접 후(`ReviewPage.vue`) |
 
 - 탭이 있는 화면은 탭을 주소의 `?tab=`에 남긴다.
-- 신입과 경력의 "지원자 · 질문" 탭은 같은 움직임을 `lib/question-check.js`로 같이 쓴다(질문이 제대로 만들어졌는지의 요약, 다시 만들기, 지원자 팝업). 화면의 부품도 `components/`의 것을 같이 쓴다(`ApplicantQuestionDialog.vue`, `QuestionStatusCard.vue`, `QuestionResultBadges.vue`, `BriefCard.vue`).
+- 신입과 경력의 "지원자 · 질문" 탭은 같은 움직임을 `lib/question-check.js`로 같이 쓴다(질문이 제대로 만들어졌는지의 요약, 다시 만들기, 지원자 팝업). 지원자 팝업에서는 사전 리포트만 다시 만들 수 있고, 질문과 예상 꼬리 질문을 골라 다시 만든다("전체 다시 만들기"는 없앴다. 2026-12-09). 서버가 기다리지 않고 돌려주므로(`partialRunning`) 화면은 "다시 만드는 중"을 보이며 5초마다 다시 읽다가 끝을 알린다. 화면의 부품도 `components/`의 것을 같이 쓴다(`ApplicantQuestionDialog.vue`, `QuestionStatusCard.vue`, `QuestionResultBadges.vue`, `BriefCard.vue`).
 - 경력 면접 한 건의 세 화면(면접 전 · 면접 방 · 면접 후) 위에는 같은 머리(`features/interviewer/InterviewHead.vue`)가 있어 지금 어느 단계인지 보인다.
 
 ## 한 면접의 세 화면 (면접위원 > 경력)
@@ -59,8 +59,8 @@ features/room/use-pc-sound.js ── use-microphone.js 의 mixIn (화상 면접:
 질문 · 사전 리포트 · 리포트는 백엔드가 작업으로 돌린다. 프론트는 결과의 상태(만드는 중 → 정상 / 실패)를 `lib/poll.js`의 `usePolling`으로 다시 읽는다.
 
 - 지원자 · 질문 탭: 만드는 중인 것이 있는 동안 5초마다 목록(과 열린 지원자)을 함께 다시 읽고(탭이 가려진 동안은 쉰다), 끝나면 한 번 알린다(`lib/question-check.js`).
-- 시스템 상태: 10초마다, 그 안의 "저녁 자동 생성"은 1분마다 다시 읽는다(`features/admin/SystemStatusTab.vue`).
-- 신입의 질문은 올린다고 바로 만들어지지 않는다(밤에 만든다). "질문 n명 다시 만들기"는 지금 바로(차례로) 또는 시각을 정해 예약할 수 있고, 예약은 `ApplicantsTab.vue` 위쪽에 보인다.
+- 시스템 상태: 10초마다, 그 안의 "저녁 자동 생성"은 1분마다 다시 읽는다(`features/admin/SystemStatusTab.vue`. 제안 탭 `SystemOverviewTab.vue` 도 같다). 위쪽 줄의 상태 표시(`components/SystemStatusChip.vue`)는 30초마다 읽는다.
+- 신입의 질문은 올린다고 바로 만들어지지 않는다(밤에 만든다). "질문 n명 만들기"(한 번도 만들지 않은 지원자뿐일 때) · "질문 n명 다시 만들기"(실패 · 개수 부족 · 대체 질문이 섞였을 때)는 지금 바로(차례로) 또는 시각을 정해 예약할 수 있고, 예약은 `ApplicantsTab.vue` 위쪽에 보인다.
 
 ## 화면이 지키는 공통 동작
 

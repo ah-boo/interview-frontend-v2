@@ -8,16 +8,17 @@
 
 | 주제 | 번호 | 지금의 가정 | 답이 오면 고칠 곳 |
 | --- | --- | --- | --- |
-| 면접 중에 띄우는 질문 창 | 60 | 두 방식을 모두 넣고 고르게 했다: 항상 위 창(다른 화면 위에 떠 있다. 세로는 화면의 80%쯤까지), 일반 창(세로를 끝까지 쓰지만 다른 화면에 가려진다) | 하나로 정해지면 `components/FloatModePick.vue`를 빼고 `lib/floatWindow.js`에서 그 방식만 남긴다. 쓰는 곳은 `features/interviewer/GroupRoomPage.vue`, `features/room/RoomPage.vue` |
+| 면접 중에 띄우는 질문 창 | 60 | 두 방식을 모두 넣고 고르게 했다: 항상 위 창(다른 화면 위에 떠 있다. 세로는 화면의 80%쯤까지), 일반 창(세로를 끝까지 쓰지만 다른 화면에 가려진다) | 하나로 정해지면 `components/FloatModePick.vue`를 빼고 `lib/floatWindow.js`에서 그 방식만 남긴다. 쓰는 곳은 `features/interviewer/GroupRoomPage.vue`, `GroupPrepPage.vue`, `features/room/RoomPage.vue` |
 | 면접일이 지난 조의 질문 창 | - | 막았다(2026-12-06. 2026-11-28 에 정한 대로): 지난 조는 질문 창을 띄우지 않고 조 면접 화면에서 볼 수만 있다. 조 준비의 단추는 "조 면접 보기"로 바뀐다 | 다시 열려면 `features/interviewer/GroupRoomPage.vue`의 `PAST_OPEN`을 `true`로 |
 | 신입 엑셀이 유형마다 따로 오는가 | 61 | 섞여 와도 따로 와도 받는다. 올릴 범위는 고르지 않는다: 파일에 든 유형의 줄만 바꾸고 파일에 없는 유형의 줄은 그대로 둔다 | `features/newgrad/ExcelUploadDialog.vue`, `features/newgrad/ScheduleUploadDialog.vue`, `features/newgrad/ApplicantsTab.vue`, `features/newgrad/ScheduleTab.vue` |
 | 신입 면접 일정의 카드 보기 | - | 1안(지원자 명단을 편 카드)과 2안(접은 카드)을 나란히 두었다 | 하나로 정해지면 `features/newgrad/ScheduleCards.vue`와 `ScheduleCardsFolded.vue` 가운데 하나를 지우고 `ScheduleTab.vue`의 고르는 단추를 뺀다 |
-| 신입 질문을 밤에 만들기 | 66 | 지원자 파일을 올려도 바로 만들지 않는다. 화면에는 "질문 n명 다시 만들기"(지금 바로 · 시각을 정해)와 예약 표시가 있다 | `features/newgrad/RegenerateAllDialog.vue`, `ApplicantsTab.vue`의 예약 줄, `features/admin/SystemStatusTab.vue`의 "저녁 자동 생성" |
-| 경력 리포트 메일 | 59 | 메일이 갔는지를 보기만 한다(백엔드에서 메일은 꺼져 있다) | `features/experienced/ReportTab.vue`, `ReportDialog.vue`, `features/interviewer/ReviewPage.vue` |
+| 신입 질문을 밤에 만들기 | 66 | 지원자 파일을 올려도 바로 만들지 않는다. 화면에는 "질문 n명 만들기"(아직 만들지 않은 지원자뿐일 때) · "질문 n명 다시 만들기"(지금 바로 · 시각을 정해)와 예약 표시가 있다 | `features/newgrad/RegenerateAllDialog.vue`, `ApplicantsTab.vue`의 예약 줄, `features/admin/SystemStatusTab.vue`의 "저녁 자동 생성" |
+| 경력 리포트 메일 | 59 | 관리자 화면에서 메일이 갔는지를 보기만 한다(백엔드에서 메일은 꺼져 있다). 면접위원의 면접 후 화면에서는 메일 칸을 뺐다(2026-12-10. 응답의 `myMail` 은 오지만 읽지 않는다) | `features/experienced/ReportTab.vue`, `ReportDialog.vue` |
+| 글로벌인재포털 주소 | 73 | 면접 후 화면에 "글로벌인재포털 바로가기" 단추만 있고 주소가 비어 있어 빈 창이 열린다(2026-12-10) | `lib/links.js` 의 `GLOBAL_TALENT_PORTAL_URL`. 사내 주소라 사내 레포에서만 채운다 |
 | 면접위원이 볼 수 있는 범위 | 67 | 백엔드가 배정되지 않은 면접을 막는다(내 면접은 404 `MY_INTERVIEW_NOT_FOUND`, 면접 방은 403). 면접위원 화면은 자기 것만 부른다 | 화면 변경은 답에 따라. 지금은 `features/interviewer/`의 화면들이 면접 데이터를 `myApi`로만 읽는다(페르소나 목록만 `personaApi`) |
 | 실시간 기능을 쓰는가 | - | 신입 · 경력이 아니라 그 면접의 에이전트(면접 AI 사용 여부)로 정한다. 쓰지 않으면 면접 방을 마이크와 Agent 연결 없이 질문 화면으로만 쓴다 | `features/room/RoomPage.vue`의 `locked`, 에이전트 관리의 스위치는 `features/agent/AgentHead.vue` |
 | 녹음 보관 | - | 저장하지 않는다(안내 문구도 그렇게 적혀 있다) | 보관으로 바뀌면 `features/room/RoomPage.vue`의 `VITE_AUDIO_KEEP` |
-| AI 모델 | - | 보기만 한다(역할마다 지금 쓰는 모델) | 화면에서 바꾸게 하려면 API 부터 정한다. `features/admin/ModelsTab.vue` |
+| AI 모델 | - | 보기만 한다(역할마다 지금 쓰는 모델) | 화면에서 바꾸게 하려면 API 부터 정한다. `features/admin/ModelsTab.vue`, 제안 탭 `SystemOverviewTab.vue`(여기서도 보기만 한다. 두 안 가운데 어느 쪽으로 할지 정하지 않았다) |
 | 로그인 | - | 개발용 사번 로그인 | [auth.md](auth.md) |
 
 ## Agent가 주는 것(실제 모델로는 확인하지 못했다)
