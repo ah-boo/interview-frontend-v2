@@ -96,7 +96,8 @@ function created(s) {
           <tr v-for="s in shown" :key="s.id" class="row-line cursor-pointer" tabindex="0" title="눌러서 이 채용 시즌의 지원자와 면접 일정 보기" @click="open(s)" @keydown.enter="open(s)">
             <td class="td">
               <span class="block max-w-[420px] truncate font-semibold" :title="s.name">{{ s.name }}</span>
-              <span class="block text-[0.84rem] text-faint">{{ s.year }}년 {{ labelOf(RECRUITMENT_HALF, s.half, s.halfName) }}<template v-if="s.applicantTypes.length"> · {{ s.applicantTypes.map(typeName).join(' · ') }}</template></span>
+              <!-- 시즌의 유형(만들 때 고른 것. 2026-12-14 사용자 지시: 지원자에게서 찾지 않고 시즌에 등록한 유형을 보인다) -->
+              <span class="block text-[0.84rem] text-faint">{{ s.year }}년 {{ labelOf(RECRUITMENT_HALF, s.half, s.halfName) }}<template v-if="s.applicantType"> · {{ typeName(s.applicantType) }}</template></span>
             </td>
             <td class="td whitespace-nowrap tabular-nums">
               <template v-if="s.firstDate">{{ day(s.firstDate) }} ~ {{ day(s.lastDate) }}</template>
