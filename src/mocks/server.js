@@ -722,27 +722,29 @@ function withBriefLock(track, id, d) {
     const job = db.questionJobs.get(questionKey(track, id, x.interviewType))
     // 새 사전 리포트가 다 만들어진 뒤부터(서버도 끝난 리포트만 '지금 쓰는 것'으로 본다)
     const out = { ...x, briefChanged: !!bj && bj.startedAt + bj.runMs <= Date.now() && !!x.questions.length && (!job || job.startedAt < bj.startedAt) }
-    return track === 'NEW_GRAD' ? withKindSummary(out, bj && Date.now() < bj.startedAt + bj.runMs) : out
+    // 경력도 2026-12-15 부터 같은 순서로 만든다(API 명세 11.2). 첫 질문 지수 · 예상 답변 유형 · 평가 가이드는 아직 신입만
+    return withKindSummary(out, bj && Date.now() < bj.startedAt + bj.runMs, track === 'NEW_GRAD')
   })
   return d
 }
 /**
- * 신입 면접 종류별 리포트(요약 + 확인할 점)와 질문마다의 확인할 점(API 명세 10.2. 2026-12-14).
+ * 면접 종류별 리포트(요약 + 확인할 점)와 질문마다의 확인할 점(API 명세 10.2. 2026-12-14, 경력 11.2. 2026-12-15).
  * 견본: 대체 질문이 아닌 질문의 질문 유형마다 요약 한 칸 + 확인할 점 하나. 사전 리포트를 다시 만드는 동안은 이것도 만드는 중이다.
  */
 const MOCK_ANSWER_TYPES = ['자기소개서에 쓴 내용을 다시 말함', '판단 근거를 새로 덧붙여 설명', '팀 성과 위주로 설명']
 const MOCK_GUIDE = ['자기소개서에 없던 판단 근거를 설명하는가', '행동이 구체적이고 일관된가', '결과를 숫자나 사실로 말하는가']
 const KIND_FACTS = ['4인 팀 캡스톤에서 팀장을 맡아 일정 조율을 했다고 적었다.', '학부 연구생으로 6개월 동안 측정 데이터 정리를 맡았다고 적었다.',
   '전공 과목 재수강 뒤 학점을 올렸다고 적었다.', '동아리에서 교내 행사 준비를 이끌었다고 적었다.', '인턴 기간에 자동화 도구 개선을 맡았다고 적었다.']
-function withKindSummary(x, running) {
+const kindPoint = (name) => ({ title: `${name}에서 본인이 한 범위`, detail: `${name}와 관계있는 경험에서 본인이 직접 맡은 일과 그 결과를 확인합니다.` })
+function withKindSummary(x, running, extras = true) {
   const made = x.questions.filter((q) => !q.fallback)
-  const point = (name) => ({ title: `${name}에서 본인이 한 범위`, detail: `${name}와 관계있는 경험에서 본인이 직접 맡은 일과 그 결과를 확인합니다.` })
+  const point = kindPoint
   const items = [...new Map(made.map((q, i) => [q.typeName, { questionTypeName: q.typeName, summary: KIND_FACTS[i % KIND_FACTS.length], sources: q.basis.length ? q.basis : ['자기소개서.내용'], checkPoint: point(q.typeName) }])).values()]
   const kindSummary = { status: running ? 'RUNNING' : made.length ? 'SUCCEEDED' : 'NONE', generatedAt: made.length ? x.generatedAt : null, reason: '', items }
   // 첫 질문 지수 · 예상 답변 유형 · 평가 가이드(API 명세 10.2. 2026-12-15): 확인할 점에서 만든 질문만. 지수는 질문 글로 정한다(다시 읽어도 같게)
   const score = (q) => 40 + ([...q.text].reduce((n, c) => n + c.charCodeAt(0), 0) % 56)
   const extra = (q) => (q.fallback ? { firstScore: null, answerTypes: [], guide: [] } : { firstScore: score(q), answerTypes: MOCK_ANSWER_TYPES, guide: MOCK_GUIDE })
-  const questions = x.questions.map((q) => ({ ...q, checkPoint: q.fallback ? null : point(q.typeName), ...extra(q) }))
+  const questions = x.questions.map((q) => ({ ...q, checkPoint: q.fallback ? null : point(q.typeName), ...(extras ? extra(q) : {}) }))
   return { ...x, kindSummary, questions }
 }
 /** 경력 지원자 정보(테이블 7개)로 만든 사전 리포트 */
@@ -827,7 +829,7 @@ function expQuestionsFor(r, employeeNo) {
   const persona = mineQ ? db.personas.find((p) => p.id === mineQ.personaId && p.enabled) || null : agentDefault
   const qset = questionSet('EXPERIENCED', r.applicant_id, expApplicantRef(r.applicant_id).applicantType, r.interview_type)
   // mineQ.fixed: 내가 다시 만든 질문(그때의 질문을 그대로 둔다). 질문 · 예상 꼬리 질문마다 그때 고른 페르소나가 붙어 있다
-  return { mineQ, persona, agentDefault, qset, questions: mineQ ? myQuestionsView(mineQ.fixed) : myDefaultQuestions(qset.questions).map((q) => ({ ...q, baseText: q.text, rewritten: false })) }
+  return { mineQ, persona, agentDefault, qset, questions: mineQ ? myQuestionsView(mineQ.fixed) : myDefaultQuestions(qset.questions).map((q) => ({ ...q, baseText: q.text, rewritten: false, checkPoint: q.fallback ? null : kindPoint(q.typeName) })) }
 }
 function myExpInterviewView(r) {
   const now = Date.now()
