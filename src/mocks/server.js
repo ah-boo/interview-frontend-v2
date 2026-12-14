@@ -1195,9 +1195,9 @@ function ensureSeasons() {
   const admin = db.users.find((u) => u.role === 'ADMIN')?.name || ''
   const base = { isDeleted: false, deletedAt: null, deletedBy: null, status: 'OPEN', autoClosed: false, closedOn: null, createdBy: admin, updatedBy: admin }
   const [s1, s2, s3] = ['NGR2026030200000001', 'NGR2026090100000002', 'NGR2026091500000003']
-  db.ngSeasons.push({ ...base, id: s1, name: '2026년 상반기 신입 채용', year: 2026, half: 'H1', createdAt: '2026-03-02T09:00:00', updatedAt: '2026-05-20T10:00:00' })
-  db.ngSeasons.push({ ...base, id: s2, name: '2026년 하반기 신입 채용', year: 2026, half: 'H2', createdAt: '2026-09-01T09:00:00', updatedAt: '2026-09-01T09:00:00' })
-  db.ngSeasons.push({ ...base, id: s3, name: '2026년 하반기 신입 추가 채용', year: 2026, half: 'H2', createdAt: '2026-09-15T09:00:00', updatedAt: '2026-10-20T10:00:00' })
+  db.ngSeasons.push({ ...base, id: s1, name: '2026년 상반기 신입 채용', year: 2026, half: 'H1', applicantType: 'OPEN', createdAt: '2026-03-02T09:00:00', updatedAt: '2026-05-20T10:00:00' })
+  db.ngSeasons.push({ ...base, id: s2, name: '2026년 하반기 신입 채용', year: 2026, half: 'H2', applicantType: 'OPEN', createdAt: '2026-09-01T09:00:00', updatedAt: '2026-09-01T09:00:00' })
+  db.ngSeasons.push({ ...base, id: s3, name: '2026년 하반기 신입 추가 채용', year: 2026, half: 'H2', applicantType: 'OPEN', createdAt: '2026-09-15T09:00:00', updatedAt: '2026-10-20T10:00:00' })
   db.ngActive = s2
   db.ngSeasonData.set(s1, pastSeasonData(-182, '2026-05-20T10:00:00', admin))
   db.ngSeasonData.set(s3, pastSeasonData(-21, '2026-10-20T10:00:00', admin))
@@ -1241,7 +1241,7 @@ function seasonSummary(s) {
     const dates = groups.map((g) => g.date).filter(Boolean).sort()
     const today = todayYmd()
     return {
-      id: s.id, name: s.name, year: s.year, half: s.half, halfName: HALF[s.half] || '', status: s.status, statusName: SEASON_STATUS_NAME[s.status],
+      id: s.id, name: s.name, year: s.year, half: s.half, halfName: HALF[s.half] || '', applicantType: s.applicantType, status: s.status, statusName: SEASON_STATUS_NAME[s.status],
       // closedAt 은 마감한 때가 아니라 마감일(마지막 면접일 + 3일)이다. 마감한 때 · 사람은 수정 칸(updatedAt · updatedBy)에서 읽는다
       closedAt: closeDate(dates[dates.length - 1]), autoClosed: !!s.autoClosed, listUntil: listUntil(s),
       createdAt: s.createdAt, createdBy: s.createdBy, updatedAt: s.updatedAt, updatedBy: s.updatedBy,
@@ -1268,11 +1268,14 @@ function createSeason(body) {
   if (name.length > 60) throw new ApiError(400, 'SEASON_NAME_TOO_LONG', '채용 시즌 이름은 60자까지 적을 수 있습니다.')
   if (!(year >= 2000 && year <= 2100)) throw new ApiError(400, 'SEASON_YEAR_INVALID', '연도를 골라 주세요.')
   if (!HALF[half]) throw new ApiError(400, 'SEASON_HALF_INVALID', '상반기 · 하반기를 골라 주세요.')
+  // 유형 하나(2026-12-14 사용자 결정 "중복선택이 불가하게"). 신입 유형이어야 한다. 사용을 끈 유형인지는 실제 서버가 코드 표로 본다(가짜 서버는 보지 않는다)
+  const applicantType = String(body?.applicantType || '')
+  if (!NG_TYPES.includes(applicantType)) throw new ApiError(400, 'SEASON_TYPE_INVALID', '유형을 골라 주세요.')
   const same = liveSeasons().find((s) => s.name === name)
   if (same) throw new ApiError(409, 'SEASON_NAME_TAKEN', listed(same) ? `"${name}"은 이미 있는 채용 시즌 이름입니다. 다른 이름을 적어 주세요.` : `"${name}"은 목록에서 빠진 지난 채용 시즌(마감 후 30일이 지남)의 이름입니다. 다른 이름을 적어 주세요.`)
   const now = new Date().toISOString()
   // 만들면 준비 중이다. 기본사항 파일을 올리면 진행 중이 된다. ID: NGR + 날짜 8자리 + 번호 8자리
-  const s = { id: datedId('NGR'), name, year, half, status: 'READY', autoClosed: false, closedOn: null, isDeleted: false, deletedAt: null, deletedBy: null, createdAt: now, createdBy: me().name, updatedAt: now, updatedBy: me().name }
+  const s = { id: datedId('NGR'), name, year, half, applicantType, status: 'READY', autoClosed: false, closedOn: null, isDeleted: false, deletedAt: null, deletedBy: null, createdAt: now, createdBy: me().name, updatedAt: now, updatedBy: me().name }
   db.ngSeasons.push(s)
   return s
 }
