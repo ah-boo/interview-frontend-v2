@@ -1,5 +1,6 @@
 // 신입 조 준비(GroupPrepPage.vue)와 조 면접(GroupRoomPage.vue)이 같이 쓰는 것: 조와 고른 지원자의 사전 리포트 · 질문을 읽고, 지원자를 넘긴다.
 // 2026-12-03 사용자 지시("준비 화면과 면접 화면의 분리")로 한 화면을 둘로 나누며 뺐다. 보고 있는 지원자는 두 화면 모두 주소의 ?applicant= 에 남긴다.
+// 페르소나 칩(2026-12-15 C-5. 12/14 설계 6-4): 고른 페르소나는 DB 에 두지 않고 이 브라우저(localStorage)에 기억한다. 두 화면 · 모든 조 · 지원자에 같이 쓴다.
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { myApi } from '@/api/index.js'
@@ -17,6 +18,7 @@ export function useNewGradGroup(props, routeName, hooks = {}) {
   const ui = useUi()
 
   const group = ref(null)
+  const personaId = ref(readPersona()) // 고른 페르소나(기본이면 null)
   const detail = ref(null) // 고른 지원자의 { applicant, brief, interviews }
   const loadingDetail = ref(false)
   const detailError = ref(false) // 고른 지원자의 사전 리포트와 질문을 읽지 못했다
@@ -37,6 +39,7 @@ export function useNewGradGroup(props, routeName, hooks = {}) {
   // 그 조의 면접 종류의 질문(2026-12-03부터 조는 면접 종류마다 따로라 하나뿐이다)
   const interview = computed(() => detail.value?.interviews.find((x) => x.interviewType === props.kind) || detail.value?.interviews[0] || null)
   const questions = computed(() => interview.value?.questions || [])
+  const chips = computed(() => interview.value?.personas || []) // 기본 질문이 없으면 빈 배열
   const closed = computed(() => !!group.value?.locked) // 면접일이 지난 조: 볼 수만 있다
 
   const pick = (no) => no !== currentNo.value && router.replace({ name: routeName, params: params(), query: { applicant: no } })
@@ -54,21 +57,26 @@ export function useNewGradGroup(props, routeName, hooks = {}) {
     detailError.value = false
     loadingDetail.value = true
     try {
-      const d = await myApi.newGradGroupApplicant(props.season, props.kind, props.code, no)
+      const d = await myApi.newGradGroupApplicant(props.season, props.kind, props.code, no, personaId.value)
       if (my === seq) detail.value = d
     } catch (e) {
       if (my !== seq) return
+      // 기억해 둔 페르소나를 그 사이 지웠거나 끄면 기본으로 돌아가 다시 읽는다
+      if (personaId.value && ['PERSONA_NOT_FOUND', 'PERSONA_NOT_AVAILABLE'].includes(e?.code)) {
+        pickPersona(null)
+        return
+      }
       detailError.value = true
       ui.fail(e)
     } finally {
       if (my === seq) loadingDetail.value = false
     }
   }
-  /** 다시 만들기 · 처음 질문으로의 답으로 지금 내용을 바꾼다(앞서 보낸 읽기의 답은 버린다) */
-  function setDetail(d) {
-    seq += 1
-    detail.value = d
-    loadingDetail.value = false
+  /** 칩을 고른다: 기억해 두고 지금 지원자를 그 페르소나의 질문으로 다시 읽는다 */
+  function pickPersona(id) {
+    personaId.value = id || null
+    savePersona(personaId.value)
+    loadDetail()
   }
   async function init() {
     group.value = null
@@ -93,5 +101,22 @@ export function useNewGradGroup(props, routeName, hooks = {}) {
     }
   })
 
-  return { group, detail, loadingDetail, detailError, applicants, currentNo, index, current, last, typeBadge, interview, questions, closed, dayLabel, params, pick, prev, next, loadDetail, setDetail }
+  return { group, detail, loadingDetail, detailError, applicants, currentNo, index, current, last, typeBadge, interview, questions, chips, personaId, closed, dayLabel, params, pick, prev, next, loadDetail, pickPersona }
+}
+
+const PERSONA_KEY = 'iv-new-grad-persona'
+function readPersona() {
+  try {
+    return window.localStorage.getItem(PERSONA_KEY) || null
+  } catch {
+    return null
+  }
+}
+function savePersona(id) {
+  try {
+    if (id) window.localStorage.setItem(PERSONA_KEY, id)
+    else window.localStorage.removeItem(PERSONA_KEY)
+  } catch {
+    // 저장소를 쓸 수 없으면 이 화면에서만 기억한다
+  }
 }

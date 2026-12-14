@@ -1407,7 +1407,6 @@ function myRegenBrief(mine) {
 }
 
 // ---- 면접위원 > 신입 조 면접: 지원자의 사전 리포트와 질문(견본) ----
-const ngMyQuestionKey = (code, applicantNo, interviewType) => `${code}:${applicantNo}:${interviewType}:${me().employeeNo}`
 /** 내 물었음 표시(그 조 전체). 없으면 만든다 */
 const ngAskedOf = (type, code) => {
   const k = `${type}:${code}:${me().employeeNo}`
@@ -1415,14 +1414,17 @@ const ngAskedOf = (type, code) => {
   return db.ngAsked.get(k)
 }
 const ngAskedView = (type, code) => ({ items: Object.fromEntries(Object.entries(ngAskedOf(type, code)).map(([no, m]) => [no, Object.keys(m)]).filter(([, ks]) => ks.length)) })
-/** 조 면접에서 지원자 한 명의 사전 리포트와 질문. 내가 질문을 다시 만들었으면 그 질문과 기록(regen)을 준다 */
-function ngApplicantView(type, code, no) {
+/**
+ * 조 면접에서 지원자 한 명의 사전 리포트와 질문(기본 질문). personaId 를 주면 그 페르소나의 말투로 바꾼 질문(2026-12-15 C-5. API 명세 12.1).
+ * 면접위원의 신입 질문 다시 만들기는 없앴다(앞에 만든 db.ngMyQuestions 는 보지 않는다).
+ */
+function ngApplicantView(type, code, no, personaId = null) {
   const g = myGroup(type, code)
   const row = g.applicants.find((x) => x.applicantNo === no)
   if (!row) throw new ApiError(404, 'GROUP_APPLICANT_NOT_FOUND', '이 조의 지원자가 아닙니다.')
   const info = ngRows('applicant').find((r) => r.applicant_no === no)
   const applicantType = info?.applicant_type || 'OPEN'
-  return {
+  return withPersonas({
     applicant: { ...row, applicantType, finalEducation: info?.final_education || '' },
     brief: ngBrief(no),
     // 그 조의 면접 종류 하나만(2026-12-05. API 명세 12.1). 쓰다가 끈 면접 종류는 이미 만든 질문을 보여 준다
@@ -1431,17 +1433,16 @@ function ngApplicantView(type, code, no) {
       const agent = agentBrief(a)
       const interviewTypeName = a ? a.name : kindName('NEW_GRAD', applicantType, interviewType)
       if (!a || (!a.enabled && !a.everUsed)) return { interviewType, interviewTypeName, agent, questions: [], regen: null, note: '', defaultPersona: null }
-      const mine = db.ngMyQuestions.get(ngMyQuestionKey(code, no, interviewType))
-      // 에이전트의 기본 페르소나(질문 준비 탭의 질문 생성 설정). 내가 질문을 다시 만들지 않았으면 이 말투로 보인다
-      const defaultPersona = null // 에이전트의 기본 페르소나는 2026-12-05에 뺐다
-      const base = (defaultPersona && PERSONA_REWRITE[defaultPersona.id]) || null
-      // 처음 질문: 관리자 화면(신입 > 지원자 · 질문)의 생성 결과와 같은 것이다
+      // 관리자 화면(신입 > 지원자 · 질문)의 생성 결과와 같은 것이다. 다시 만든 표시 칸은 주지 않는다
       const qset = questionSet('NEW_GRAD', no, applicantType, interviewType)
-      if (!mine) return { interviewType, interviewTypeName, agent, questions: myDefaultQuestions(qset.questions).map((q) => ({ ...q, text: base ? base(q.text) : q.text })), regen: null, note: questionNote(qset), defaultPersona }
-      // 내가 다시 만든 질문(그때의 질문을 그대로 둔다). 질문 · 예상 꼬리 질문마다 그때 고른 페르소나가 붙어 있다(2026-12-10)
-      return { interviewType, interviewTypeName, agent, defaultPersona, note: '', questions: myQuestionsView(mine.fixed), regen: myRegenBrief(mine) }
+      const questions = qset.questions.map((q) => {
+        const o = { ...q }
+        ;['regenerated', 'persona', 'followRegenerated', 'followPersonas'].forEach((k) => delete o[k])
+        return o
+      })
+      return { interviewType, interviewTypeName, agent, questions, regen: null, note: questionNote(qset), defaultPersona: null }
     }),
-  }
+  }, personaId)
 }
 /** 내가 평가위원으로 들어 있는 조. 아니면 404 */
 function myGroup(type, code) {
@@ -2754,59 +2755,11 @@ const routes = [
     return myGroup(type, decodeURIComponent(code))
   }],
   // 신입 조 면접: 지원자 한 명의 사전 리포트와 질문. 그 유형의 면접 종류마다 그 에이전트의 질문을 준다
-  ['GET', '/me/new-grad/groups/:type/:code/applicants/:no', ([type, code, no]) => {
+  ['GET', '/me/new-grad/groups/:type/:code/applicants/:no', ([type, code, no], { params }) => {
     seedForInterviewer()
-    return ngApplicantView(type, decodeURIComponent(code), no)
+    return ngApplicantView(type, decodeURIComponent(code), no, params?.personaId || null)
   }],
-  // 신입 조 면접: 그 지원자의 질문을 나만 다시 만든다(페르소나를 입히고, 이유를 참고해서). 같은 조의 다른 면접위원에게는 처음 질문이 그대로 보인다
-  ['POST', '/me/new-grad/groups/:type/:code/applicants/:no/questions/regenerate', async ([type, code, no], { body }) => {
-    const g = decodeURIComponent(code)
-    const view = ngApplicantView(type, g, no) // 내 조 · 이 조의 지원자인지 확인한다
-    if (myGroup(type, g).locked) throw new ApiError(409, 'GROUP_CLOSED', '면접일이 지난 조에서는 질문을 다시 만들 수 없습니다.')
-    // 면접 종류를 안 보내면 그 조의 면접 종류다. 다른 면접 종류를 보내면 400
-    const kind = body.interviewType || type
-    const it = view.interviews.find((x) => x.interviewType === kind)
-    if (!it) throw new ApiError(400, 'INTERVIEW_TYPE_INVALID', '면접 종류를 골라 주세요.')
-    if (!it.agent || !it.agent.enabled) throw new ApiError(409, 'REGEN_NO_AGENT', '질문을 만들 에이전트가 없습니다.')
-    // questionIds: 고른 질문("질문 id") · 예상 꼬리 질문("질문 id#f순번")만 요청의 페르소나로(없으면 페르소나 없이) 다시 만든다. 보이는 것이 아니면 409(API 명세 12.1. 2026-12-10)
-    const ids = Array.isArray(body.questionIds) ? [...new Set(body.questionIds.map(String))] : []
-    const personaId = myRegenPersona(body)
-    const key = ngMyQuestionKey(g, no, kind)
-    const prev = db.ngMyQuestions.get(key)
-    const round = (prev?.round || db.ngMyRounds.get(key) || 0) + 1
-    const a = db.agents.find((x) => x.track === 'NEW_GRAD' && x.applicantType === view.applicant.applicantType && x.interviewType === kind)
-    if (ids.length) {
-      if (ids.some((k) => !myPickKnown(it.questions, k))) throw new ApiError(409, 'QUESTION_CHANGED', '질문이 바뀌었습니다. 화면을 새로 읽어 주세요.')
-      await wait(1200)
-      const shownTexts = new Set(it.questions.map((q) => q.baseText || q.text))
-      // 지금 보이는 질문과 글이 같은 것은 빼고 고른다(모두 같으면 그대로 쓴다)
-      const sample = sampleQuestions(a, Number(no.slice(-4)) + 31 + round * 3, false, prepSetting(a))
-      const pool = sample.some((q) => !shownTexts.has(q.text)) ? sample.filter((q) => !shownTexts.has(q.text)) : sample
-      if (!pool.length) throw new ApiError(502, 'REGEN_FAILED', '질문을 다시 만들지 못했습니다. 잠시 뒤에 다시 해 주세요.')
-      // 고른 것만 바꾸고(질문은 새 id), 나머지는 그대로 둔다
-      db.ngMyQuestions.set(key, { personaId, at: new Date().toISOString(), round, fixed: applyMyPicks(prev ? prev.fixed : it.questions, ids, personaId, pool, round) })
-      // 다시 만든 질문 · 꼬리 질문에 한 내 물었음 표시만 지운다(그대로 둔 것의 표시는 남는다). 표시의 열쇠는 "질문 id" · "질문 id#순번"
-      const m = ngAskedOf(type, g)[no] || {}
-      Object.keys(m).forEach((x) => ids.some((k) => (k.includes('#f') ? x === k.replace('#f', '#') : x === k || x.startsWith(`${k}#`))) && delete m[x])
-      return ngApplicantView(type, g, no)
-    }
-    await wait(1200) // AI가 다시 만드는 시간 흉내
-    // 모두 다시 만든다(화면은 쓰지 않는다. 2026-12-10): 견본은 질문 유형을 고르는 자리를 옮겨 다른 묶음이 나오게 한다
-    db.ngMyQuestions.set(key, { personaId, at: new Date().toISOString(), round, fixed: myAllQuestions(sampleQuestions(a, Number(no.slice(-4)) + 7 + round * 2, false, prepSetting(a)), personaId) })
-    delete ngAskedOf(type, g)[no] // 앞에 보이던 질문에 한 내 물었음 표시를 지운다
-    return ngApplicantView(type, g, no)
-  }],
-  // 다시 만든 것을 내려놓고 처음 질문으로 돌아간다(다시 만든 횟수는 남겨 다음에 이어서 센다)
-  ['POST', '/me/new-grad/groups/:type/:code/applicants/:no/questions/reset', ([type, code, no], { body }) => {
-    const g = decodeURIComponent(code)
-    ngApplicantView(type, g, no)
-    if (myGroup(type, g).locked) throw new ApiError(409, 'GROUP_CLOSED', '면접일이 지난 조에서는 질문을 바꿀 수 없습니다.')
-    const key = ngMyQuestionKey(g, no, body.interviewType)
-    if (db.ngMyQuestions.has(key)) db.ngMyRounds.set(key, db.ngMyQuestions.get(key).round)
-    db.ngMyQuestions.delete(key)
-    delete ngAskedOf(type, g)[no]
-    return ngApplicantView(type, g, no)
-  }],
+  // 면접위원의 신입 질문 다시 만들기 · 처음 질문으로는 없앴다(2026-12-15 C-5. API 명세 12.1)
   // 신입 조 면접의 내 물었음 표시(API 명세 12.1) → { items: { 접수번호: ["질문 id", "질문 id#꼬리 순번"] } }
   ['GET', '/me/new-grad/groups/:type/:code/asked', ([type, code]) => {
     const g = decodeURIComponent(code)
@@ -2819,7 +2772,10 @@ const routes = [
     const g = decodeURIComponent(code)
     const view = ngApplicantView(type, g, no)
     if (body?.interviewType && body.interviewType !== type) throw new ApiError(400, 'INTERVIEW_TYPE_INVALID', '면접 종류를 골라 주세요.')
-    const q = view.interviews.find((x) => x.interviewType === type)?.questions.find((x) => String(x.id) === String(body?.questionId))
+    // 표시는 늘 기본 질문에 붙는다: 페르소나 질문의 id(기본 질문 id + "P" + 두 자리)면 짝인 기본 질문으로(2026-12-15)
+    const qs = view.interviews.find((x) => x.interviewType === type)?.questions || []
+    const id = String(body?.questionId ?? '')
+    const q = qs.find((x) => String(x.id) === id) || qs.find((x) => String(x.id) === id.replace(/P\d{2}$/, ''))
     const fi = body?.followUp == null ? null : Number(body.followUp)
     if (!q || (fi != null && !(fi >= 0 && fi < q.followUps.length))) throw new ApiError(409, 'QUESTION_CHANGED', '질문이 바뀌었습니다. 화면을 새로 읽어 주세요.')
     const m = (ngAskedOf(type, g)[no] ||= {})

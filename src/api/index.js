@@ -201,12 +201,10 @@ export const myApi = {
   // 진행 중인 채용 시즌의 조만 온다. 조는 시즌 · 면접 종류 · 조 코드로 가린다(API 명세 12.1)
   newGradGroups: () => http.get('/me/new-grad/groups'), // { items[{ seasonId, seasonName, interviewType, interviewTypeName, groupCode, date, interviewers, applicants }] }
   newGradGroup: (season, type, code) => http.get(`/me/new-grad/seasons/${season}/groups/${type}/${encodeURIComponent(code)}`), // 조 하나(조 면접 화면)
-  newGradGroupApplicant: (season, type, code, applicantNo) => http.get(`/me/new-grad/seasons/${season}/groups/${type}/${encodeURIComponent(code)}/applicants/${applicantNo}`), // { applicant, brief, interviews[그 조의 면접 종류 하나: { interviewType, agent, questions }] }
-  // 조 준비에서 그 지원자의 질문을 나만 다시 만든다. body: { interviewType, personaId(null 이면 페르소나 없이), reasons[이유 키], note(직접 쓴 글) }. 답은 위와 같은 모양
-  // body 에 questionIds[질문 id] 를 주면 그 질문만 다시 만든다(지금 적용된 페르소나로). 화면의 질문과 맞지 않으면 409 QUESTION_CHANGED
-  regenerateNewGradQuestions: (season, type, code, applicantNo, body) => http.post(`/me/new-grad/seasons/${season}/groups/${type}/${encodeURIComponent(code)}/applicants/${applicantNo}/questions/regenerate`, body),
-  resetNewGradQuestions: (season, type, code, applicantNo, interviewType) => http.post(`/me/new-grad/seasons/${season}/groups/${type}/${encodeURIComponent(code)}/applicants/${applicantNo}/questions/reset`, { interviewType }), // 처음 질문으로
-  // 조 면접의 내 물었음 표시(면접위원마다 따로. API 명세 12.1) → { items: { 접수번호: ["질문 id", "질문 id#꼬리 순번"] } }
+  // { applicant, brief, interviews[그 조의 면접 종류 하나: { interviewType, agent, questions, personas[], personaId, personaStale, note }] }
+  // personaId: 그 페르소나의 말투로 바꾼 질문(2026-12-15. API 명세 12.1). 면접위원의 신입 질문 다시 만들기 · 처음 질문으로는 없앴다
+  newGradGroupApplicant: (season, type, code, applicantNo, personaId) => http.get(`/me/new-grad/seasons/${season}/groups/${type}/${encodeURIComponent(code)}/applicants/${applicantNo}`, personaId ? { personaId } : undefined),
+  // 조 면접의 내 물었음 표시(면접위원마다 따로. 늘 기본 질문의 id. API 명세 12.1) → { items: { 접수번호: ["질문 id", "질문 id#꼬리 순번"] } }
   newGradAsked: (season, type, code) => http.get(`/me/new-grad/seasons/${season}/groups/${type}/${encodeURIComponent(code)}/asked`),
   // body: { interviewType, questionId, followUp(꼬리 질문 순번 | null), asked }. 꼬리 질문을 켜면 위 질문도, 위 질문을 끄면 꼬리 질문도. 답은 위와 같은 모양
   markNewGradAsked: (season, type, code, applicantNo, body) => http.put(`/me/new-grad/seasons/${season}/groups/${type}/${encodeURIComponent(code)}/applicants/${applicantNo}/asked`, body),

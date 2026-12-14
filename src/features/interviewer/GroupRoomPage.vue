@@ -16,13 +16,14 @@
 //     창에서 다른 지원자로 넘어가면 사전 리포트 탭이 먼저 나온다(2026-11-27 사용자 결정 "먼저 리포트를 확인하고 질문을 확인할 수 있도록").
 //   - 면접일이 지난 조(group.locked. 면접일 다음 날부터)는 볼 수만 있다: 질문 창을 띄우지 않고 이 화면에서 본다(2026-12-06 임시로 열어 두었던 것을 막음. 아래 PAST_OPEN).
 // 가져오지 않은 것: 내 메모, 진행 시간, 면접일 전에 시작하지 못하게 막는 것.
+// 2026-12-15(C-5. 12/14 설계 6-4): 다시 만든 질문의 띠 · 배지를 빼고 페르소나 칩을 두었다(조 준비와 같이 쓴다. 고른 칩은 이 브라우저에 기억한다).
+//   물었음 표시는 늘 기본 질문에 붙는다: 페르소나 질문은 defaultQuestionId(짝인 기본 질문)로 표시를 찾고 보낸다. 그래서 칩을 바꿔도 표시가 그대로 보인다.
 // API 는 명세 12.1(api/index.js 의 myApi.newGradGroup · newGradGroupApplicant · newGradAsked · markNewGradAsked). 데이터 읽기는 조 준비와 같이 쓴다(useNewGradGroup.js).
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, ArrowRight, Check, FileText, Flag, Info, ListChecks, Lock, PictureInPicture2, RefreshCw, Users } from 'lucide-vue-next'
 import BriefCard from '@/components/BriefCard.vue'
-import PersonaBadge from '@/components/PersonaBadge.vue'
-import RegenBand from './RegenBand.vue'
+import PersonaChips from './PersonaChips.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import FloatModePick from '@/components/FloatModePick.vue'
 import { useNewGradGroup } from './useNewGradGroup.js'
@@ -39,7 +40,7 @@ const ui = useUi()
 // 2026-12-05부터 서버에 둔다(DB new_grad_question_asked_mark. 면접위원마다 따로). 전에는 이 브라우저 창(sessionStorage)에만 두었다.
 // 조를 읽으면 그 조의 내 표시를 받고, 누를 때마다 서버에 보낸 뒤 서버의 답으로 맞춘다(꼬리 질문 ↔ 위 질문 규칙도 서버가 한다)
 const asked = reactive({})
-const { group, detail, loadingDetail, detailError, applicants, currentNo, index, current, last, typeBadge, interview, questions, closed, dayLabel, params, pick, prev, next, loadDetail } = useNewGradGroup(props, 'group-room', {
+const { group, detail, loadingDetail, detailError, applicants, currentNo, index, current, last, typeBadge, interview, questions, chips, personaId, closed, dayLabel, params, pick, prev, next, loadDetail, pickPersona } = useNewGradGroup(props, 'group-room', {
   onGroup: () => restoreAsked(),
   // 질문 창이 떠 있으면 다른 지원자로 넘어갈 때 사전 리포트부터 보여 준다(2026-11-27 사용자 결정)
   onSwitch: () => {
@@ -65,14 +66,16 @@ async function restoreAsked() {
 async function sendAsked(q, followUp, on) {
   const no = currentNo.value
   try {
-    setAsked(await myApi.markNewGradAsked(props.season, props.kind, props.code, no, { interviewType: props.kind, questionId: q.id, followUp, asked: on }))
+    setAsked(await myApi.markNewGradAsked(props.season, props.kind, props.code, no, { interviewType: props.kind, questionId: baseId(q), followUp, asked: on }))
   } catch (e) {
     ui.fail(e)
     restoreAsked()
   }
 }
 
-const key = (q) => `${currentNo.value}:${q.id}`
+// 표시는 기본 질문의 id 에 붙는다(페르소나 질문이면 짝인 기본 질문)
+const baseId = (q) => q.defaultQuestionId || q.id
+const key = (q) => `${currentNo.value}:${baseId(q)}`
 const askedCount = computed(() => questions.value.filter((q) => asked[key(q)]).length)
 // 예상 꼬리 질문의 표시. 꼬리 질문을 누르면 그 질문도 함께 물었음이 된다(2026-12-03 "직관적으로 보이도록". 전에는 질문을 먼저 눌러야 했다)
 const fkey = (q, i) => `${key(q)}#${i}`
@@ -90,7 +93,6 @@ function toggleFollow(q, i) {
 }
 // 조의 지원자 탭에 붙는 작은 표시: 그 지원자에게 물은 질문이 하나라도 있는가
 const touched = (no) => Object.keys(asked).some((k) => k.startsWith(`${no}:`) && asked[k])
-const regen = computed(() => interview.value?.regen || null)
 
 // 지난 조에서는 질문 창을 띄우지 않는다(2026-11-28 사용자 결정 "결과적으로는 막는 것이 맞다". 그때는 임시로 열어 두었고 2026-12-06 에 막았다).
 // 사전 리포트와 질문은 이 화면에서 그대로 볼 수 있다. 다시 열어야 하면 이 값을 true 로 바꾼다.
@@ -255,9 +257,9 @@ async function finish() {
               </div>
               <div v-else-if="loadingDetail || !detail" class="space-y-2 p-4"><div v-for="n in 4" :key="n" class="h-16 animate-pulse rounded-md bg-sunken" /></div>
               <template v-else>
-                <!-- 조 준비에서 다시 만든 질문이면 띠로 알린다. 되돌리기(처음 질문으로)는 조 준비에서만 한다 -->
-                <p v-if="interview?.agent" class="border-b border-line px-4 py-2 text-[0.82rem] text-faint">{{ agentLabel(interview.agent) }} 에이전트의 질문 유형으로 {{ regen ? '다시 만든 질문입니다. 같은 조의 다른 면접위원에게는 처음 질문이 보입니다' : '미리 만든 질문입니다' }}</p>
-                <RegenBand v-if="regen" :regen="regen" :can-reset="false" />
+                <p v-if="interview?.agent" class="border-b border-line px-4 py-2 text-[0.82rem] text-faint">{{ agentLabel(interview.agent) }} 에이전트의 질문 유형으로 미리 만든 질문입니다{{ personaId ? '. 고른 페르소나의 말투로 바꿔 보여 줍니다' : '' }}</p>
+                <PersonaChips v-if="chips.length" class="border-b border-line px-4 py-2" :chips="chips" :model-value="personaId" :disabled="loadingDetail" @update:model-value="pickPersona" />
+                <p v-if="personaId && interview?.personaStale" class="border-b border-line px-4 py-2 text-[0.82rem] text-faint">앞의 기본 질문으로 만든 말투입니다. 지금 기본 질문의 말투는 아직 만들지 않았습니다.</p>
                 <EmptyState v-if="!interview?.agent" title="맞는 면접 종류가 없습니다" hint="이 지원자의 유형에 맞는 면접 종류를 찾지 못했습니다. 관리자에게 알려 주세요.">
                   <template #icon><ListChecks :size="22" /></template>
                 </EmptyState>
@@ -278,8 +280,6 @@ async function finish() {
                       <span class="min-w-0 flex-1">
                         <span class="block text-[1.05rem] font-semibold leading-snug">{{ q.text }}</span>
                         <span class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.82rem] text-faint">
-                          <!-- 내가 페르소나를 골라 다시 만든 질문(2026-12-10. API 명세 12.1 의 persona · followPersonas) -->
-                          <PersonaBadge v-if="q.persona" :persona="q.persona" />
                           <span class="badge tone-neutral">{{ q.typeName }}</span>
                           <span v-if="q.priority">우선순위 {{ q.priority }}</span>
                           <span v-if="q.basis.length">· 참고한 지원자 정보: {{ q.basis.join(', ') }}</span>
@@ -292,7 +292,7 @@ async function finish() {
                       <li v-for="(fu, i) in q.followUps" :key="i">
                         <label class="flex cursor-pointer items-start gap-1.5 border-l-2 border-line px-2 py-1 text-[0.93rem] leading-snug" :title="asked[key(q)] ? undefined : '체크하면 위 질문도 함께 물었음이 됩니다'">
                           <input type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-[rgb(var(--ok))]" :checked="!!asked[fkey(q, i)]" :aria-label="`${q.order}번 질문의 예상 꼬리 ${i + 1} 물었음`" @change="toggleFollow(q, i)" />
-                          <span class="min-w-0 flex-1"><span class="mr-1.5 text-[0.8rem] font-semibold text-faint">예상 꼬리 {{ i + 1 }}</span><PersonaBadge v-if="q.followPersonas?.[i]" :persona="q.followPersonas[i]" class="mr-1.5 align-middle" />{{ fu }}</span>
+                          <span class="min-w-0 flex-1"><span class="mr-1.5 text-[0.8rem] font-semibold text-faint">예상 꼬리 {{ i + 1 }}</span>{{ fu }}</span>
                         </label>
                       </li>
                     </ul>
@@ -300,7 +300,7 @@ async function finish() {
                 </ol>
                 <p class="help-note flex gap-2 border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">
                   <Info :size="14" class="mt-0.5 shrink-0" />
-                  <span>물은 질문은 앞의 체크박스를 체크합니다(줄을 눌러도 됩니다. 다시 누르면 풀립니다). 예상 꼬리 질문을 체크하면 위 질문도 함께 체크됩니다. 질문을 다시 만들려면 조 면접을 마치고 조 준비 화면에서 합니다. 표시는 서버에 저장되고 나에게만 보입니다(같은 조의 다른 면접위원에게는 보이지 않습니다).</span>
+                  <span>물은 질문은 앞의 체크박스를 체크합니다(줄을 눌러도 됩니다. 다시 누르면 풀립니다). 예상 꼬리 질문을 체크하면 위 질문도 함께 체크됩니다. 페르소나 칩을 바꿔도 표시는 그대로입니다(같은 질문의 말투만 바뀝니다). 표시는 서버에 저장되고 나에게만 보입니다(같은 조의 다른 면접위원에게는 보이지 않습니다).</span>
                 </p>
               </template>
             </section>
