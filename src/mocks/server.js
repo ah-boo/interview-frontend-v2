@@ -47,7 +47,6 @@ const db = {
   expApplicantSync: null,
   // 경력: 면접 id → 리포트 · 메일 작업의 견본(언제 시작해 몇 번 실패하는지). 가져올 때 만든다
   expJobs: new Map(),
-  expMyQuestions: new Map(), // 경력 면접 전에 면접위원이 다시 만든 질문: "면접ID:사번" → { personaId, reasons, note, at, round }
   // "처음 질문으로" 돌아가기 전까지 다시 만든 횟수(같은 키). 다시 만든 묶음은 지우지 않고 지난 묶음으로 남으므로 다음에 다시 만들면 이어서 센다(API 명세 12.1 · 12.2. 2026-12-07)
   ngAsked: new Map(), // 신입 조 면접의 내 물었음 표시: '면접 종류:조:사번' → { 접수번호: { 열쇠: true } }
   // 경력 면접 방: 면접 id → { id, interviewId, startedAt, endedAt, startedBy, endedBy, audioBy(마이크를 맡은 면접위원의 사번 = 메인 면접위원),
@@ -2954,10 +2953,7 @@ const routes = [
     adminOnly()
     const p = db.personas.find((x) => x.id === id)
     if (!p) throw new ApiError(404, 'PERSONA_NOT_FOUND', '페르소나를 찾을 수 없습니다.')
-    // 면접위원이 이 페르소나로 만든 질문이 있으면 지우지 못한다(2026-12-04 DB 대조 점검 C-5, DB 3.22 규칙 2). 더 쓰지 않으려면 사용을 끈다
-    // 신입은 면접위원 묶음을 없앴다(2026-12-15). 경력의 면접위원 질문만 본다
-    const inUse = [...db.expMyQuestions.values()].some((m) => m.personaId === p.id || m.fixed.some((q) => q.persona?.id === p.id || q.followPersonas.some((x) => x?.id === p.id)))
-    if (inUse) throw new ApiError(409, 'PERSONA_IN_USE', '면접위원이 이 페르소나로 만든 질문이 있어 삭제할 수 없습니다. 더 쓰지 않으려면 사용을 꺼 주세요.')
+    // 2026-12-15: 면접위원 묶음을 신입 · 경력 모두 없애 PERSONA_IN_USE 로 막는 일이 없다(API 명세 2.12)
     db.personas = db.personas.filter((x) => x.id !== id)
     return null
   }],

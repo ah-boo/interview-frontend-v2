@@ -117,7 +117,7 @@ async function remove() {
     guard.release()
     emit('saved')
   } catch (e) {
-    confirmDelete.value = false // 쓰는 중이라 막혔으면(409 PERSONA_IN_USE) 묻는 창을 닫고 알림으로 까닭을 보인다
+    confirmDelete.value = false // 지우지 못했으면 묻는 창을 닫고 알림으로 까닭을 보인다
     ui.fail(e)
   } finally {
     busy.value = false
@@ -264,7 +264,7 @@ async function remove() {
   </Modal>
   <ConfirmDialog v-if="confirmDelete" title="페르소나를 삭제할까요?" confirm-label="삭제" danger :busy="busy" @confirm="remove" @cancel="confirmDelete = false">
     <p>‘{{ p.name }}’ 페르소나를 삭제합니다. 삭제한 뒤에는 되돌릴 수 없습니다.</p>
-    <p>면접위원이 이 페르소나로 만든 질문이 있으면 삭제할 수 없습니다. 그때는 사용을 꺼 주세요(이미 만든 질문은 그대로 남습니다).</p>
+    <p>이 페르소나의 말투로 바꾼 질문은 면접위원 화면의 페르소나 칩에서 더 이상 보이지 않습니다. 잠시 쓰지 않으려면 삭제 대신 사용을 꺼 주세요.</p>
   </ConfirmDialog>
   <UnsavedDialog :guard="guard" message="저장하지 않고 닫으면 고치던 내용이 사라집니다." />
 </template>

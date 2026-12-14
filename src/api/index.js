@@ -169,7 +169,7 @@ export const personaApi = {
   badgeColors: () => http.get('/admin/personas/badge-colors'), // { items[{ code, name, light, dark }](코드 관리 "배지 색"에서 사용 중인 것, 순서대로), next(새로 만들 때 미리 골라 둘 색) }
   create: (body) => http.post('/admin/personas', body), // tone(배지 색 코드)은 필수. 없는 코드면 400 BADGE_COLOR_INVALID
   update: (id, body) => http.patch(`/admin/personas/${id}`, body), // { enabled?, name?, description?, … } name 을 보내면 글 칸 전체를 함께 고친다
-  remove: (id) => http.del(`/admin/personas/${id}`), // 면접위원이 이 페르소나로 만든 질문이 있으면 409 PERSONA_IN_USE(2026-12-04 DB 대조 점검 C-5). 끄기는 언제나 된다(이미 만든 질문은 그대로)
+  remove: (id) => http.del(`/admin/personas/${id}`), // 지운다(2026-12-15 부터 PERSONA_IN_USE 로 막지 않는다. 면접위원 묶음을 없앴다)
 }
 
 // 시스템 관리 > 사용자와 권한(API 명세 8장. 제안, 세 레포 합의 전). ADMIN 전용
