@@ -1783,9 +1783,32 @@ const exPeople = () => exRows('exp_applicant').map((r) => ({ id: r.applicant_id,
 /** 목록 응답에 질문 요약을 붙이고, questionState=CHECK 면 확인이 필요한 지원자만 남긴다 */
 function applicantsWithQuestions(track, rows, idOf, typeOf, toRow, params, people) {
   const withSets = rows.map((r) => ({ r, sets: kindsFor(track, typeOf(r)).map((type) => questionSet(track, idOf(r), typeOf(r), type)) }))
-  const kept = params?.questionState === 'CHECK' ? withSets.filter((x) => questionStateOf(x.sets) === 'CHECK') : withSets
+  // interviewType(신입 질문 탭의 면접 종류. 2026-12-14)을 주면 "확인 필요만"을 그 면접 종류로 거른다
+  const only = txt(params?.interviewType)
+  const kept = params?.questionState !== 'CHECK' ? withSets
+    : only ? withSets.filter((x) => x.sets.some((s) => s.interviewType === only && s.status !== 'RUNNING' && !s.partialRunning && needsCheck(s)))
+    : withSets.filter((x) => questionStateOf(x.sets) === 'CHECK')
   const res = paged(kept, params)
-  return { ...res, items: res.items.map((x) => ({ ...toRow(x.r), questions: x.sets.map(questionBrief), questionState: questionStateOf(x.sets), ...(track === 'NEW_GRAD' ? ngApplicantState(idOf(x.r), x.sets) : {}) })), questionSummary: questionSummary(track, people) }
+  return { ...res, items: res.items.map((x) => ({ ...toRow(x.r), questions: x.sets.map(questionBrief), questionState: questionStateOf(x.sets), ...(track === 'NEW_GRAD' ? ngApplicantState(idOf(x.r), x.sets) : {}) })), questionSummary: questionSummary(track, people), ...(track === 'NEW_GRAD' ? { interviewKinds: kindSummaries(track, people) } : {}) }
+}
+/** 면접 종류마다의 요약(API 명세 10.2 interviewKinds. 2026-12-14): 그 시즌 지원자 전체(거르기 전), 면접 종류가 처음 나온 차례 */
+function kindSummaries(track, people) {
+  const out = new Map()
+  people.forEach((p) => {
+    kindsFor(track, p.applicantType).forEach((type) => {
+      const s = questionSet(track, p.id, p.applicantType, type)
+      if (!out.has(type)) out.set(type, { interviewType: type, name: s.interviewTypeName || ngKindName(type), total: 0, ok: 0, check: 0, running: 0, generated: 0, byStatus: { OK: 0, SHORT: 0, FALLBACK: 0, FAILED: 0, NONE: 0, RUNNING: 0, SKIPPED: 0 }, locked: 0 })
+      const k = out.get(type)
+      k.total += 1
+      k.byStatus[s.status] = (k.byStatus[s.status] || 0) + 1
+      if (s.status === 'RUNNING' || s.partialRunning) k.running += 1
+      else if (needsCheck(s)) k.check += 1
+      else k.ok += 1
+      if (s.generatedAt) k.generated += 1
+      if (s.locked) k.locked += 1
+    })
+  })
+  return [...out.values()]
 }
 /**
  * 신입 지원자 탭의 지원자 상태(API 명세 10.2. 2026-12-14 사용자 결정, 목업 f658ab4)
