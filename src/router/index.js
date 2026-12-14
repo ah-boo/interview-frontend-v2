@@ -13,8 +13,9 @@ const routes = [
   { path: '/new-grad', name: 'newgrad', component: () => import('@/features/newgrad/SeasonListPage.vue'), meta: { admin: true } },
   { path: '/new-grad/seasons/:id', name: 'newgrad-season', component: () => import('@/features/newgrad/NewGradPage.vue'), props: true, meta: { admin: true } },
   { path: '/experienced', name: 'experienced', component: () => import('@/features/experienced/ExperiencedPage.vue'), meta: { admin: true } },
-  { path: '/agent', name: 'agent', component: () => import('@/features/agent/AgentListPage.vue'), meta: { admin: true } },
-  { path: '/agent/:id', name: 'agent-detail', component: () => import('@/features/agent/AgentDetailPage.vue'), props: true, meta: { admin: true } },
+  // 2026-12-14 에이전트 관리는 한 화면(목록과 상세를 합쳤다. 참고 목업 v4 · v9). 예전 상세 주소는 같은 면접 종류를 고른 채로 돌린다(?tab= → ?sub=)
+  { path: '/agent', name: 'agent', component: () => import('@/features/agent/AgentPage.vue'), meta: { admin: true } },
+  { path: '/agent/:id', name: 'agent-detail', redirect: (to) => ({ name: 'agent', query: { id: to.params.id, sub: { 'follow-up': 'follow-up', report: 'report' }[to.query.tab] || 'types' } }) },
   { path: '/personas', name: 'personas', component: () => import('@/features/personas/PersonaPage.vue'), meta: { admin: true } },
   // 시스템 관리의 탭(사용자와 권한 · AI 모델 · 시스템 상태 · 질문 은행)은 ?tab= 으로 나눈다
   { path: '/admin', name: 'admin', component: () => import('@/features/admin/AdminPage.vue'), meta: { admin: true } },

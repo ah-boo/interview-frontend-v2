@@ -47,12 +47,14 @@ export const agentApi = {
   remove: (id) => http.del(`/agents/${id}`), // 쓰인 곳이 있으면 409 AGENT_IN_USE, 유형의 마지막이면 409 AGENT_LAST
   // 질문 준비: 공통 금지 질문과 질문 유형(우선순위 순)
   // 질문 유형: { name, description, criteria, target(RULE · ALL), rule(「지원자 정보.항목」을 넣은 대상 조건 글), unsure(SKIP · ASK), testedRule, examples, fallback, ban, enabled }
+  //   2026-12-14(API 명세 7절): purpose(확인하려는 것) · group(묶음 이름. 같은 순위는 같은 값) · onlyFill(모자랄 때만)을 주고받고, rank(순위. 같은 수면 같은 묶음)는 받기만 한다(순서 저장으로 정한다)
   //   대상 조건은 글 한 덩이다(API 명세 7절. 2026-12-05). 예전 conditionMode · conditions 는 쓰지 않는다. ID 는 모두 글자다(AGT · QTP · RPI + 날짜 + 번호)
   questionTypes: (id) => http.get(`/agents/${id}/question-types`),
   addQuestionType: (id, body) => http.post(`/agents/${id}/question-types`, body),
   saveQuestionType: (id, questionTypeId, body) => http.put(`/agents/${id}/question-types/${questionTypeId}`, body),
   removeQuestionType: (id, questionTypeId) => http.del(`/agents/${id}/question-types/${questionTypeId}`),
-  orderQuestionTypes: (id, ids) => http.post(`/agents/${id}/question-types/order`, { ids }),
+  // ranks(2026-12-14 같은 순위 묶음): { 질문 유형 id: 순위 }. 같은 묶음은 같은 수, 첫 줄 1, 다음 줄은 앞과 같거나 하나 크게. 없으면 한 줄에 한 순위
+  orderQuestionTypes: (id, ids, ranks) => http.post(`/agents/${id}/question-types/order`, { ids, ranks }),
   // 대상 조건에서 고를 수 있는 지원자 정보와 항목: { items[{ key, name, rows, fields[{ key, name, type, hint }] }] }
   applicantSources: (id) => http.get(`/agents/${id}/applicant-sources`),
   // 대상 조건을 실제 지원자로 테스트: { rule, seed, extra[번호] } → { rows[{ id, name, result(HIT · MISS · UNKNOWN), reason }], total, testedRule }. 판단에 쓸 항목은 서버가 rule 에서 읽는다

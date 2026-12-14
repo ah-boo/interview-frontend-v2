@@ -6,7 +6,7 @@
 // 2026-11-29 사용자 지시: 저장하지 않은 값이 있을 때 탭을 바꾸거나 나가거나 설정을 가져오려 하면 먼저 묻는다(lib/unsaved.js). 읽지 못했으면 뼈대 대신 "다시 읽기"를 보여 준다.
 import { computed, ref, watch } from 'vue'
 import { CircleCheckBig, Sparkles } from 'lucide-vue-next'
-import AgentHead from './AgentHead.vue'
+import SaveBar from './SaveBar.vue'
 import CopySettingsCard from './CopySettingsCard.vue'
 import LoadFailed from '@/components/LoadFailed.vue'
 import UnsavedDialog from '@/components/UnsavedDialog.vue'
@@ -19,7 +19,7 @@ import { ymd } from '@/lib/format.js'
 import { useUnsavedGuard } from '@/lib/unsaved.js'
 
 const props = defineProps({ agent: { type: Object, default: null } })
-const emit = defineEmits(['changed'])
+defineEmits(['changed'])
 
 const ui = useUi()
 const failed = ref(false) // 지침을 읽지 못했다
@@ -95,14 +95,6 @@ async function copyFrom(other) {
 
 <template>
   <div class="space-y-4">
-    <AgentHead :agent="agent" tab="follow-up" :unsaved="guard" @changed="emit('changed')">
-      <template #actions>
-        <div class="flex items-center gap-2">
-          <button class="btn" type="button" :disabled="!dirty || busy" @click="reset">되돌리기</button>
-          <button class="btn btn-primary" type="button" :disabled="!dirty || !ok || busy" @click="save">{{ busy ? '저장하는 중…' : '저장' }}</button>
-        </div>
-      </template>
-    </AgentHead>
 
     <section v-if="failed && !form" class="card"><LoadFailed title="꼬리 질문 지침을 불러오지 못했습니다" @retry="load" /></section>
     <div v-else-if="!form" class="space-y-2"><div v-for="n in 3" :key="n" class="h-14 animate-pulse rounded-md bg-sunken" /></div>
@@ -118,7 +110,7 @@ async function copyFrom(other) {
           <div class="max-w-[720px] space-y-5 pt-3">
             <p class="flex items-start gap-2 border-l-2 border-ok pl-3.5 text-[0.86rem] leading-relaxed text-sub">
               <CircleCheckBig :size="16" class="mt-0.5 shrink-0 text-ok" />
-              <span>면접 AI 사용 여부가 켜져 있습니다. 아래 지침으로 답변마다 꼬리 질문을 추천합니다. 끄면 이 탭이 숨겨집니다(켜고 끄기는 위쪽 이름 아래에서 합니다).</span>
+              <span>면접 AI 사용 여부가 켜져 있습니다. 아래 지침으로 답변마다 꼬리 질문을 추천합니다. 끄면 이 탭이 숨겨집니다(켜고 끄기는 위쪽 면접 종류 줄에서 합니다).</span>
             </p>
             <div class="space-y-5">
               <div>
@@ -141,7 +133,7 @@ async function copyFrom(other) {
               <div>
                 <label class="label mb-1 block" for="fu-ban">금지 질문 (면접 중)<span class="ml-1 font-normal text-faint">(선택)</span></label>
                 <textarea id="fu-ban" v-model="form.ban" class="input" rows="3" maxlength="1000" placeholder="예: 전 직장의 영업 비밀에 해당하는 내용은 묻지 않는다" />
-                <p class="mt-1 text-[0.82rem] leading-snug text-faint">면접 중 실시간 꼬리 질문에만 적용됩니다. 미리 만드는 질문의 금지 질문은 질문 준비 탭에서 정합니다.</p>
+                <p class="mt-1 text-[0.82rem] leading-snug text-faint">면접 중 실시간 꼬리 질문에만 적용됩니다. 미리 만드는 질문의 금지 질문은 생성 설정 탭(공통)과 질문 유형에서 정합니다.</p>
               </div>
             </div>
           </div>
@@ -165,6 +157,8 @@ async function copyFrom(other) {
         </div>
       </div>
     </template>
+    <!-- 2026-12-14: 머리의 "되돌리기 · 저장"을 화면 아래 저장 줄로 옮겼다(참고 목업 v4. 머리는 에이전트 관리 화면이 그린다) -->
+    <SaveBar v-if="form" :dirty="dirty" :busy="busy" :ok="ok" :note="ok ? '' : 'AI에게 주는 지침을 적어 주세요'" @reset="reset" @save="save" />
     <UnsavedDialog :guard="guard" message="저장하지 않은 꼬리 질문 지침이 있습니다. 버리면 고치던 내용이 사라집니다." />
   </div>
 </template>

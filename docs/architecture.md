@@ -32,7 +32,7 @@ features/room/use-pc-sound.js ── use-microphone.js 의 mixIn (화상 면접:
 | --- | --- | --- | --- |
 | 관리자 | 신입 | `features/newgrad/` | 채용 시즌 목록(`SeasonListPage.vue`) → 시즌 하나(`NewGradPage.vue`. 주소 `/new-grad/seasons/{시즌 ID}`). 탭 둘: 지원자 · 질문(`ApplicantsTab.vue`), 면접 일정(`ScheduleTab.vue`. 인성 · 직무 면접마다 조가 따로) |
 | 관리자 | 경력 | `features/experienced/` | 탭 셋: 지원자 · 질문, 면접 일정(`ScheduleTab.vue`. 처음에는 오늘, 오늘 면접이 없으면 다음 면접일. 일정은 100건씩 쪽으로 받는다. 2026-12-07), 면접 평가(`ReportTab.vue`) |
-| 관리자 | 에이전트 관리 | `features/agent/` | 유형과 면접 종류(`AgentListPage.vue`) → 면접 종류 하나(`AgentDetailPage.vue`: 질문 준비, 꼬리 질문 추천, 리포트 작성) |
+| 관리자 | 에이전트 관리 | `features/agent/` | 한 화면(`AgentPage.vue`. 2026-12-14): 구분 · 유형 칩 · 면접 종류 탭 → 면접 종류 줄(`AgentKindBar.vue`) → 아래 탭(질문 유형 · 생성 설정 `AgentQuestionTab.vue` + `QuestionTypeForm.vue`, 꼬리 질문 추천, 리포트 작성). 저장은 탭마다 아래 저장 줄(`SaveBar.vue`) |
 | 관리자 | 페르소나 | `features/personas/` | `PersonaPage.vue`(목록), `PersonaDialog.vue`(추가 · 수정, 배지 색), `PersonaCompare.vue`(테스트), `persona-examples.js`(견본 틀 · 예시 질문) |
 | 관리자 | 시스템 관리 | `features/admin/` | 탭 다섯: 사용자와 권한, AI 모델, 시스템 상태, 질문 은행, 코드 관리. 여기에 제안 탭 '시스템 상태(합친 안)'(`SystemOverviewTab.vue`: AI 모델과 시스템 상태를 한 화면에. 비교용)이 하나 더 있다 |
 | 면접위원 | 신입 | `features/interviewer/` | 내 조(`NewGradPage.vue`) → 조 준비(`GroupPrepPage.vue`. 질문 다시 만들기) → 조 면접(`GroupRoomPage.vue`. 물었음 표시 · 질문 창). 조 읽기는 `useNewGradGroup.js`. 물었음 표시는 서버에 둔다(면접위원마다 따로) |
@@ -84,7 +84,7 @@ features/room/use-pc-sound.js ── use-microphone.js 의 mixIn (화상 면접:
 | 색·글자 크기 | `styles/main.css`의 `:root` / `.dark` 변수. 글자 크기의 여섯 단계와 다듬은 모양은 `styles/refresh.css` |
 | 실시간 이벤트 추가 | `features/room/room-state.js`, `mocks/socket.js` |
 | 꼬리 질문이 어느 질문 아래에 붙는지 | `features/room/room-state.js`의 `questionTree` |
-| 탭이 있는 화면에 탭 추가 | 그 화면의 머리(`features/newgrad/NewGradHead.vue`, `features/experienced/ExperiencedHead.vue`, `features/admin/AdminHead.vue`, `features/agent/AgentHead.vue`)와 그 화면의 Page 파일 |
+| 탭이 있는 화면에 탭 추가 | 그 화면의 머리(`features/newgrad/NewGradHead.vue`, `features/experienced/ExperiencedHead.vue`, `features/admin/AdminHead.vue`, 에이전트 관리는 `features/agent/AgentPage.vue` 의 아래 탭)와 그 화면의 Page 파일 |
 | 견본 데이터 | `mocks/newgrad.js`(신입 지원자), `mocks/experienced.js`(경력 지원자), `mocks/question-types.js`(질문 유형), `mocks/data.js`(그 밖) |
 | 로그인 방식(AD SSO) | `features/auth/LoginPage.vue`, `stores/auth.js` ([auth.md](auth.md)) |
 | 질문 창(항상 위 창 · 일반 창) | `lib/floatWindow.js`, `components/FloatModePick.vue` |

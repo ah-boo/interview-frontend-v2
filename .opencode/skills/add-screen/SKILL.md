@@ -8,7 +8,7 @@ description: 프론트에 새 화면(페이지)이나 큰 화면 구역을 더�
 ## 먼저 읽을 것
 - `AGENTS.md`의 "규칙"
 - `docs/ui-guide.md` (색 토큰, 공용 클래스, 배치 원칙)
-- 비슷한 기존 화면 하나: 탭이 있는 목록형은 `features/experienced/ExperiencedPage.vue`와 그 탭 `features/experienced/ApplicantsTab.vue`, 상세형은 `features/interviewer/PrepPage.vue`, 설정을 고치고 저장하는 화면은 `features/agent/AgentPrepTab.vue`
+- 비슷한 기존 화면 하나: 탭이 있는 목록형은 `features/experienced/ExperiencedPage.vue`와 그 탭 `features/experienced/ApplicantsTab.vue`, 상세형은 `features/interviewer/PrepPage.vue`, 설정을 고치고 저장하는 화면은 `features/agent/AgentQuestionTab.vue`(아래 저장 줄 `SaveBar.vue`)
 
 ## 순서
 1. `src/features/<기능>/<Name>Page.vue`를 만든다. `<script setup>`, JavaScript. 파일 맨 위에 이 화면이 무엇을 하는지 한두 줄 주석.

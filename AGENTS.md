@@ -46,8 +46,9 @@ src/
                      schedule-kind.js(조를 면접 종류 + 조 코드로 가리키는 열쇠와 이름),
                      useNewGradTypes.js(신입 유형을 코드 그룹 APPLICANT_TYPE 에서 읽는다). 머리 NewGradHead. 머리 NewGradHead
     experienced/     관리자 > 경력. ExperiencedPage(탭 셋) → ApplicantsTab(지원자 · 질문), ScheduleTab(면접 일정), ReportTab(면접 평가) · ReportDialog. AttachmentStatusCard(첨부파일 추출 상태). 머리 ExperiencedHead. AttachmentStatusCard(첨부파일 추출 상태). 머리 ExperiencedHead
-    agent/           관리자 > 에이전트 관리. AgentListPage(유형과 면접 종류) → AgentDetailPage(탭 셋: AgentPrepTab, AgentFollowUpTab, AgentReportTab), AgentHead,
-                     QuestionTypeDialog(대상 조건 글 · 실제 지원자로 테스트), QuestionTypeAddDialog(새로 만들기 · 다른 면접 종류에서 가져오기), rule-text.js(대상 조건 글 검사), AgentKindDialog, CopySettingsCard
+    agent/           관리자 > 에이전트 관리. 한 화면 AgentPage(구분 · 유형 · 면접 종류 탭, 2026-12-14) → AgentKindBar(이름 · 코드 · 두 스위치 · 지우기),
+                     아래 탭 AgentQuestionTab(질문 유형 순위 묶음 · 생성 설정) + QuestionTypeForm(오른쪽에서 고치기 · 지원자 정보 항목 칸 · 실제 지원자로 테스트),
+                     AgentFollowUpTab, AgentReportTab, SaveBar(아래 저장 줄), QuestionTypeAddDialog(새로 만들기 · 다른 면접 종류에서 가져오기), rule-text.js(대상 조건 글 검사), AgentKindDialog, CopySettingsCard
     personas/        관리자 > 페르소나. PersonaPage(목록) · PersonaDialog(추가 · 수정) · PersonaCompare(테스트) · persona-examples.js
     admin/           관리자 > 시스템 관리. AdminPage(탭 다섯 + 제안 하나) → UsersTab, ModelsTab, SystemStatusTab, QuestionBankTab, CodesTab(코드 관리). SystemOverviewTab 은 AI 모델과 시스템 상태를 합친 안(제안. 비교하려고 옆에 둔 탭). 머리 AdminHead
     interviewer/     면접위원. NewGradPage(내 조) → GroupPrepPage(조 준비) → GroupRoomPage(조 면접). ExperiencedPage(내 면접) → PrepPage(면접 전) → ReviewPage(면접 후).

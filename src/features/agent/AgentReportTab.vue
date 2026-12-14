@@ -10,7 +10,7 @@
 // 2026-11-29 사용자 지시: 저장하지 않은 값이 있을 때 탭을 바꾸거나 나가거나 설정을 가져오려 하면 먼저 묻는다(lib/unsaved.js). 읽지 못했으면 뼈대 대신 "다시 읽기"를 보여 준다.
 import { computed, ref, watch } from 'vue'
 import { Plus, Trash2 } from 'lucide-vue-next'
-import AgentHead from './AgentHead.vue'
+import SaveBar from './SaveBar.vue'
 import CopySettingsCard from './CopySettingsCard.vue'
 import LoadFailed from '@/components/LoadFailed.vue'
 import UnsavedDialog from '@/components/UnsavedDialog.vue'
@@ -21,7 +21,7 @@ import { ymd } from '@/lib/format.js'
 import { useUnsavedGuard } from '@/lib/unsaved.js'
 
 const props = defineProps({ agent: { type: Object, default: null } })
-const emit = defineEmits(['changed'])
+defineEmits(['changed'])
 
 const ui = useUi()
 const form = ref(null) // { items[{ id(리포트 항목 id. 새로 더한 항목은 없음. 2026-12-04), name, description }], include{ good, bad, quote, unknown }, prompt, updatedAt, updatedBy }
@@ -96,14 +96,6 @@ async function copyFrom(other) {
 
 <template>
   <div class="space-y-4">
-    <AgentHead :agent="agent" tab="report" :unsaved="guard" @changed="emit('changed')">
-      <template #actions>
-        <div class="flex items-center gap-2">
-          <button class="btn" type="button" :disabled="!dirty || busy" @click="reset">되돌리기</button>
-          <button class="btn btn-primary" type="button" :disabled="!dirty || !ok || busy" @click="save">{{ busy ? '저장하는 중…' : '저장' }}</button>
-        </div>
-      </template>
-    </AgentHead>
 
     <section v-if="failed && !form" class="card"><LoadFailed title="리포트 기준을 불러오지 못했습니다" @retry="load" /></section>
     <div v-else-if="!form" class="space-y-2"><div v-for="n in 3" :key="n" class="h-14 animate-pulse rounded-md bg-sunken" /></div>
@@ -171,6 +163,8 @@ async function copyFrom(other) {
         </div>
       </div>
     </template>
+    <!-- 2026-12-14: 머리의 "되돌리기 · 저장"을 화면 아래 저장 줄로 옮겼다(참고 목업 v4. 머리는 에이전트 관리 화면이 그린다) -->
+    <SaveBar v-if="form" :dirty="dirty" :busy="busy" :ok="ok" :note="ok ? '' : '리포트 항목과 작성 기준을 채워 주세요'" @reset="reset" @save="save" />
     <UnsavedDialog :guard="guard" message="저장하지 않은 리포트 기준이 있습니다. 버리면 고치던 내용이 사라집니다." />
   </div>
 </template>

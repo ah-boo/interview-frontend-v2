@@ -1485,7 +1485,11 @@ const GENERIC_FOLLOWUPS = [
 ]
 function sampleQuestions(a, seed, onlyFallback = false, setting = PREP_DEFAULT) {
   const names = Object.fromEntries([...NG.APPLICANT_TABLES, ...EX.EXP_TABLES].map((t) => [t.key, t.name]))
-  const types = prepOf(a).items.map((t, i) => ({ ...t, priority: i + 1 })).filter((t) => t.enabled).filter((t) => (seed + t.priority) % 4 !== 3)
+  // 2026-12-14: 순위(rank) 순. 같은 순위 묶음 안에서는 지원자마다 고르는 차례가 다르다(실제로는 지원서와 관련이 큰 것부터). "모자랄 때만"은 맨 뒤
+  const ranked = prepOf(a).items.map((t, i) => ({ ...t, priority: t.rank || i + 1, idx: i })).filter((t) => t.enabled).filter((t) => (seed + t.idx) % 4 !== 3)
+  const rot = (list) => (list.length > 1 ? [...list.slice(seed % list.length), ...list.slice(0, seed % list.length)] : list)
+  const byRank = [...new Set(ranked.map((t) => t.priority))].sort((x, y) => x - y).flatMap((r) => rot(ranked.filter((t) => t.priority === r)))
+  const types = [...byRank.filter((t) => !t.onlyFill), ...byRank.filter((t) => t.onlyFill)]
   return types.slice(0, setting.maxQuestions).map((t, i) => {
     const lines = t.examples.split('\n').map((s) => s.trim()).filter(Boolean)
     const fallback = onlyFallback || !lines.length
@@ -1849,8 +1853,24 @@ function prepOf(a) {
     const items = questionTypeSeeds(a).map((x) => ({ id: datedId('QTP'), ...x, updatedAt: '2026-11-26T10:00:00', updatedBy: '김서연' }))
     db.agentPrep.set(a.id, { ban: '', banAt: null, banBy: null, items, setting: { ...PREP_DEFAULT, savedAt: null, savedBy: null } })
   }
-  return db.agentPrep.get(a.id)
+  const p = db.agentPrep.get(a.id)
+  if (p.items.some((x) => !x.rank)) p.items.forEach((x, i) => (x.rank = i + 1))
+  return p
 }
+// 순위를 1부터 빈틈없이 다시 매긴다(묶음은 그대로. 2026-12-14). 같은 순위 묶음의 이름은 묶음의 첫(비어 있지 않은) 값으로 맞춘다
+function renumberRanks(p) {
+  let n = 0
+  let prev = null
+  p.items.forEach((x) => {
+    if (x.rank !== prev) n++
+    prev = x.rank
+    x.rank = n
+  })
+  const names = {}
+  p.items.forEach((x) => (names[x.rank] = names[x.rank] || x.group || ''))
+  p.items.forEach((x) => (x.group = names[x.rank]))
+}
+const nextRank = (p) => Math.max(0, ...p.items.map((x) => x.rank || 0)) + 1
 /** 질문 생성 설정의 지금 값 */
 function prepSetting(a) {
   const s = prepOf(a).setting
@@ -1931,12 +1951,14 @@ const questionType = (p, qid) => {
 // 쓸 수 없는 항목이나 모호한 표현이 있어도 서버는 막지 않는다(화면이 저장 전에 묻는다).
 // 글 칸의 길이(2026-12-04 DB 대조 점검 C-9). 화면의 maxlength 와 같다. 화면이 DB보다 짧은 칸(페르소나 이름 · 설명, 면접 종류 이름)은 화면 길이로, 화면에 제한이 없던 칸은 DB 칸 길이로.
 // 질문 생성 기준 · 꼬리 질문 지침 · 리포트 작성 지침은 DB 가 긴 글(CLOB)이라 막지 않는다
-const TEXT_MAX = { typeName: 100, typeDescription: 500, rule: 1000, examples: 1000, fallback: 500, ban: 1000, reportName: 100, reportDescription: 500, personaName: 20, personaDescription: 120 }
+const TEXT_MAX = { typePurpose: 200, typeGroup: 50, typeName: 100, typeDescription: 500, rule: 1000, examples: 1000, fallback: 500, ban: 1000, reportName: 100, reportDescription: 500, personaName: 20, personaDescription: 120 }
 function checkQuestionType(b, others) {
   if (!b || !txt(b.name) || !txt(b.description) || !txt(b.criteria)) throw new ApiError(400, 'VALIDATION', '질문 유형 이름, 설명, 질문 생성 기준을 채워 주세요.')
   if (b.target !== 'ALL' && !txt(b.rule)) throw new ApiError(400, 'VALIDATION', '대상 조건을 적어 주세요.')
   maxLen(b.name, TEXT_MAX.typeName, '질문 유형 이름은')
   maxLen(b.description, TEXT_MAX.typeDescription, '설명은')
+  maxLen(b.purpose, TEXT_MAX.typePurpose, '확인하려는 것은')
+  maxLen(b.group, TEXT_MAX.typeGroup, '묶음 이름은')
   if (b.target !== 'ALL') maxLen(b.rule, TEXT_MAX.rule, '대상 조건은')
   maxLen(b.examples, TEXT_MAX.examples, '질문 예시는')
   maxLen(b.fallback, TEXT_MAX.fallback, '대체 질문은')
@@ -1949,6 +1971,8 @@ function cleanQuestionType(b) {
     name: txt(b.name), description: txt(b.description), criteria: txt(b.criteria),
     target: all ? 'ALL' : 'RULE', rule: all ? '' : txt(b.rule), unsure: b.unsure === 'ASK' ? 'ASK' : 'SKIP', testedRule: all ? '' : txt(b.testedRule),
     examples: txt(b.examples), fallback: txt(b.fallback), ban: txt(b.ban), enabled: b.enabled !== false,
+    // 2026-12-14(API 명세 7절): 확인하려는 것 · 묶음 이름 · 모자랄 때만. 순위(rank)는 순서 저장(order)으로 정한다
+    purpose: txt(b.purpose), group: txt(b.group), onlyFill: b.onlyFill === true,
   }
 }
 
@@ -2146,7 +2170,7 @@ const routes = [
     const p = prepOf(agent(id))
     checkQuestionType(body, p.items)
     freezeLocked(agent(id))
-    const item = { id: datedId('QTP'), ...cleanQuestionType(body), updatedAt: new Date().toISOString(), updatedBy: me().name }
+    const item = { id: datedId('QTP'), ...cleanQuestionType(body), rank: nextRank(p), updatedAt: new Date().toISOString(), updatedBy: me().name }
     p.items.push(item)
     return item
   }],
@@ -2189,17 +2213,23 @@ const routes = [
         const tag = n === 1 ? ' (가져옴)' : ` (가져옴 ${n})`
         name = base.slice(0, TEXT_MAX.typeName - tag.length) + tag
       }
-      p.items.push({ ...clone(item), id: datedId('QTP'), name, testedRule: '', updatedAt: now, updatedBy: me().name })
+      p.items.push({ ...clone(item), id: datedId('QTP'), name, testedRule: '', group: '', rank: nextRank(p), updatedAt: now, updatedBy: me().name })
     })
     return { ...prepView(a), added: found.length }
   }],
   ['POST', '/agents/:id/question-types/order', ([id], { body }) => {
     adminOnly()
     const p = prepOf(agent(id))
-    const ids = Array.isArray(body?.ids) ? body.ids.map(Number) : []
+    const ids = Array.isArray(body?.ids) ? body.ids.map(String) : [] // 글자 ID(QTP…)
     if (ids.length !== p.items.length || p.items.some((x) => !ids.includes(x.id))) throw new ApiError(400, 'VALIDATION', '질문 유형 순서를 다시 확인해 주세요.')
+    // ranks(2026-12-14): { 질문 유형 id: 순위 }. 첫 줄 1, 다음 줄은 앞과 같거나 하나 크게. 없으면 한 줄에 한 순위
+    const ranks = body?.ranks && typeof body.ranks === 'object' ? body.ranks : null
+    const seq = ids.map((x, i) => (ranks ? Number(ranks[x]) : i + 1))
+    if (seq.some((r, i) => !Number.isInteger(r) || (!i && r !== 1) || (i && (r < seq[i - 1] || r > seq[i - 1] + 1)))) throw new ApiError(400, 'VALIDATION', '질문 유형의 순위를 다시 확인해 주세요.')
     freezeLocked(agent(id))
     p.items.sort((x, y) => ids.indexOf(x.id) - ids.indexOf(y.id))
+    p.items.forEach((x) => (x.rank = seq[ids.indexOf(x.id)]))
+    renumberRanks(p)
     return p
   }],
   ['PUT', '/agents/:id/question-types/:qid', ([id, qid], { body }) => {
@@ -2209,6 +2239,8 @@ const routes = [
     checkQuestionType(body, p.items.filter((x) => x !== item))
     freezeLocked(agent(id))
     Object.assign(item, cleanQuestionType(body), { updatedAt: new Date().toISOString(), updatedBy: me().name })
+    // 묶음 이름은 같은 순위의 질문 유형 모두에(2026-12-14)
+    p.items.filter((x) => x.rank === item.rank).forEach((x) => (x.group = item.group))
     return item
   }],
   ['DELETE', '/agents/:id/question-types/:qid', ([id, qid]) => {
@@ -2217,6 +2249,7 @@ const routes = [
     const item = questionType(p, qid)
     freezeLocked(agent(id))
     p.items = p.items.filter((x) => x !== item)
+    renumberRanks(p)
     return null
   }],
   // 꼬리 질문 추천
