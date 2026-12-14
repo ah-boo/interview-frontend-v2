@@ -38,6 +38,7 @@ import BriefCard from '@/components/BriefCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import PreparedQuestionList from '@/components/PreparedQuestionList.vue'
+import { badgeStyle } from '@/lib/badge-colors.js'
 import AttachmentList from '@/components/AttachmentList.vue'
 import { hm, md, mdhm } from '@/lib/format.js'
 import { APPLICANT_TYPE, QUESTION_RESULT, agentLabel, kindName, labelOf } from '@/lib/labels.js'
@@ -54,6 +55,8 @@ const props = defineProps({
   busy: Boolean, // 다시 만들기를 요청하는 중
   initialType: { type: String, default: '' }, // 처음 열 면접 종류(신입 질문 탭에서 고른 면접 종류. 2026-12-14). 없으면 확인이 필요한 면접 종류부터
   questionsOnly: Boolean, // 신입 질문 탭의 "질문 상세"(2026-12-15. 위 주석)
+  // 페르소나 칩(2026-12-15. 2-C): (personaId) => 그 페르소나의 질문이 든 지원자 팝업(API 명세 10.2 personaId). 주면 questionsOnly 에서 칩을 보인다
+  personaLoader: { type: Function, default: null },
 })
 const emit = defineEmits(['close', 'prev', 'next', 'regenerate', 'regenerate-picked', 'regenerate-brief', 'reextract'])
 // 고른 질문만 다시 만들기: 고른 질문 id 와 한 번 더 묻는 줄
@@ -129,7 +132,7 @@ const emptyOthers = computed(() => (props.detail?.interviews || []).filter((x) =
 const withOthers = computed(() => (set.value && !set.value.questions.length ? emptyOthers.value : []))
 const othersLabel = computed(() => withOthers.value.map((x) => kindName(x.interviewType, x.interviewTypeName)).join(' · '))
 // 고르기: 다시 만들 수 있고, 만드는 중이 아니고, 정상으로 만든 질문이 있을 때
-const pickable = computed(() => canRegen.value && !running.value && !partialRunning.value && !confirming.value && (['OK', 'SHORT', 'FALLBACK'].includes(set.value?.status) || (set.value?.status === 'FAILED' && set.value?.showingPrevious)) && !!set.value?.questions.length)
+const pickable = computed(() => !persona.value && canRegen.value && !running.value && !partialRunning.value && !confirming.value && (['OK', 'SHORT', 'FALLBACK'].includes(set.value?.status) || (set.value?.status === 'FAILED' && set.value?.showingPrevious)) && !!set.value?.questions.length)
 // 고른 것: 질문은 질문 id, 예상 꼬리 질문은 "질문 id#f순번"(2026-12-09 라 묶음 4번). 고른 질문의 꼬리 질문은 따로 세지 않는다
 const pickedMains = computed(() => picked.value.filter((k) => !k.includes('#f')))
 const pickedFollows = computed(() => picked.value.filter((k) => k.includes('#f') && !pickedMains.value.includes(k.split('#f')[0])).length)
@@ -154,9 +157,46 @@ function footRegen() {
 const shortMeta = computed(() => [set.value?.generatedAt ? `만든 때 ${mdhm(set.value.generatedAt)}${set.value.round ? ` (다시 만듦${set.value.regeneratedBy ? ` · ${set.value.regeneratedBy}` : ''})` : ''}` : '', set.value?.questions.length ? `질문 ${set.value.questions.length}개` : ''].filter(Boolean).join(' · '))
 // 질문 정렬(questionsOnly. 2026-12-15): 'priority'(서버 순서) · 'score'(첫 질문 지수가 높은 것부터)
 const sortBy = ref('priority')
-const canSort = computed(() => (set.value?.questions.length || 0) > 1 && set.value.questions.some((q) => q.firstScore != null))
+// 페르소나 칩(2026-12-15. 2-C): null = 기본 질문. 페르소나 질문은 보기만 한다(고르기 · 다시 만들기는 기본 질문에서)
+const persona = ref(null)
+const personaDetail = ref(null)
+const personaLoading = ref(false)
+const personaError = ref('')
+const chips = computed(() => (props.questionsOnly && props.personaLoader && set.value?.personas?.length ? set.value.personas : []))
+const personaSet = computed(() => personaDetail.value?.interviews.find((x) => x.interviewType === type.value) || null)
+const viewQuestions = computed(() => (persona.value ? personaSet.value?.questions || [] : set.value?.questions || []))
+const CHIP_STATE = { RUNNING: '만드는 중', FAILED: '실패', NONE: '없음' }
+let personaSeq = 0
+async function loadPersona() {
+  const seq = ++personaSeq
+  personaError.value = ''
+  if (!persona.value || !props.personaLoader) return (personaDetail.value = null)
+  personaLoading.value = true
+  try {
+    const d = await props.personaLoader(persona.value)
+    if (seq === personaSeq) personaDetail.value = d
+  } catch (e) {
+    if (seq === personaSeq) personaError.value = e?.message || '페르소나 질문을 불러오지 못했습니다.'
+  } finally {
+    if (seq === personaSeq) personaLoading.value = false
+  }
+}
+function pickPersona(id) {
+  if (persona.value === id) return
+  persona.value = id
+  personaDetail.value = null
+  clearPicks()
+  loadPersona()
+}
+// 지원자 팝업을 새로 읽으면(다른 지원자 · 다시 만든 뒤) 고른 페르소나의 질문도 다시 읽는다. 그 페르소나를 더 쓰지 않으면 기본으로
+watch(() => props.detail, () => {
+  if (!persona.value) return
+  if (props.detail && !(props.detail.interviews || []).some((x) => (x.personas || []).some((p) => p.id === persona.value))) return pickPersona(null)
+  loadPersona()
+})
+const canSort = computed(() => viewQuestions.value.length > 1 && viewQuestions.value.some((q) => q.firstScore != null))
 const shownQuestions = computed(() => {
-  const qs = set.value?.questions || []
+  const qs = viewQuestions.value
   if (!props.questionsOnly || sortBy.value !== 'score' || !canSort.value) return qs
   return [...qs].sort((a, b) => (b.firstScore ?? -1) - (a.firstScore ?? -1) || a.order - b.order)
 })
@@ -304,11 +344,22 @@ function regenerate() {
             <button type="button" class="btn btn-sm" @click="confirmingPick = false">취소</button>
             <button type="button" class="btn btn-primary btn-sm" :disabled="busy" @click="regeneratePicked">다시 만들기</button>
           </div>
-          <div v-if="questionsOnly && canSort" class="flex items-center gap-2 border-b border-line px-1 py-2 text-[0.84rem]" role="radiogroup" aria-label="질문 정렬">
+          <div v-if="chips.length" class="flex flex-wrap items-center gap-1.5 border-b border-line px-1 py-2 text-[0.84rem]" role="radiogroup" aria-label="페르소나">
+            <span class="mr-0.5 text-faint">페르소나</span>
+            <button type="button" role="radio" :aria-checked="!persona" class="btn btn-sm h-7 px-2.5" :class="!persona ? 'border-ink bg-sunken font-semibold' : 'text-sub'" @click="pickPersona(null)">기본</button>
+            <button v-for="c in chips" :key="c.id" type="button" role="radio" :aria-checked="persona === c.id" class="btn btn-sm h-7 gap-1.5 px-2.5" :class="persona === c.id ? 'border-ink bg-sunken font-semibold' : 'text-sub'" :title="c.state === 'READY' ? `${c.name} 말투로 바꾼 질문` : `${c.name}: ${CHIP_STATE[c.state]}`" @click="pickPersona(c.id)">
+              <span class="tone-code h-2 w-2 shrink-0 rounded-full bg-[rgb(var(--tone))]" :style="badgeStyle(c.tone)" aria-hidden="true" />{{ c.name }}<span v-if="c.state !== 'READY'" class="text-[0.78rem] font-normal text-faint">· {{ CHIP_STATE[c.state] }}</span>
+            </button>
+          </div>
+          <p v-if="persona && personaSet?.personaStale" class="px-1 pt-2 text-[0.82rem] text-faint">앞의 기본 질문으로 만든 말투입니다. 지금 기본 질문의 말투는 아직 만들지 않았습니다.</p>
+          <p v-if="persona && !personaLoading && !personaError && personaSet && !personaSet.questions.length" class="px-1 py-6 text-center text-[0.88rem] text-sub">{{ personaSet.note || '이 페르소나의 질문이 없습니다.' }}</p>
+          <p v-if="persona && personaError" class="px-1 py-6 text-center text-[0.88rem] text-bad">{{ personaError }}</p>
+          <div v-if="persona && personaLoading" class="space-y-2 py-2"><div v-for="n in 3" :key="n" class="h-14 animate-pulse rounded-md bg-sunken" /></div>
+          <div v-if="questionsOnly && canSort && !(persona && personaLoading)" class="flex items-center gap-2 border-b border-line px-1 py-2 text-[0.84rem]" role="radiogroup" aria-label="질문 정렬">
             <span class="text-faint">정렬</span>
             <button v-for="[k, label] in [['priority', '우선순위 순'], ['score', '첫 질문 지수 순']]" :key="k" type="button" role="radio" :aria-checked="sortBy === k" class="btn btn-sm h-7 px-2.5" :class="sortBy === k ? 'border-ink bg-sunken font-semibold' : 'text-sub'" @click="sortBy = k">{{ label }}</button>
           </div>
-          <PreparedQuestionList v-model="picked" :questions="shownQuestions" :selectable="pickable" :disabled="busy || confirmingPick" :running-ids="partialIds" :expandable="questionsOnly" />
+          <PreparedQuestionList v-if="!(persona && personaLoading)" v-model="picked" :questions="shownQuestions" :selectable="pickable" :disabled="busy || confirmingPick" :running-ids="partialIds" :expandable="questionsOnly" />
         </template>
         </template>
       </section>

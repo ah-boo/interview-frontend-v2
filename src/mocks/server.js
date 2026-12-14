@@ -793,6 +793,30 @@ const PERSONA_REWRITE = {
   PSN2026120400000004: (t) => `${t} 그렇게 선택한 이유와 고려한 다른 방법도 함께 말해 주세요.`,
   PSN2026120400000005: (t) => `${t} 왜 그렇게 하고 싶었는지도 함께 말해 주세요.`,
 }
+/**
+ * 질문 상세의 페르소나 칩(API 명세 10.2 "페르소나 질문". 2026-12-15): 기본 질문이 있으면 사용 중인 페르소나마다 READY(가짜 서버는 바로 만든 것으로 본다).
+ * personaId 를 주면 그 페르소나의 말투로 바꾼 질문(id 는 따로, defaultQuestionId 가 짝인 기본 질문).
+ */
+function withPersonas(d, personaId) {
+  if (personaId) {
+    const p = db.personas.find((x) => x.id === personaId)
+    if (!p) throw new ApiError(404, 'PERSONA_NOT_FOUND', '페르소나를 찾을 수 없습니다.')
+    if (!p.enabled) throw new ApiError(400, 'PERSONA_NOT_AVAILABLE', '쓰지 않는 페르소나입니다. 다른 페르소나를 골라 주세요.')
+  }
+  const enabled = db.personas.filter((x) => x.enabled)
+  d.interviews = d.interviews.map((x) => {
+    const has = x.questions.length > 0 && !x.kindOff && x.status !== 'SKIPPED'
+    const state = x.status === 'RUNNING' || x.status === 'RETRY' ? 'RUNNING' : 'READY'
+    const base = { ...x, questions: x.questions.map((q) => ({ ...q, defaultQuestionId: null })), personaId, personaStale: false, note: '',
+      personas: has ? enabled.map((p) => ({ id: p.id, name: p.name, tone: p.tone, state })) : [] }
+    if (!personaId) return base
+    if (!has) return { ...base, questions: [], note: '아직 기본 질문이 없습니다.' }
+    const p = db.personas.find((v) => v.id === personaId)
+    const rewrite = PERSONA_REWRITE[p.id] || ((t) => `[${p.name}] ${t}`)
+    return { ...base, questions: x.questions.map((q) => ({ ...q, id: `${q.id}P${p.id.slice(-2)}`, defaultQuestionId: q.id, text: rewrite(q.text), followUps: PERSONA_REWRITE[p.id] ? q.followUps : q.followUps.map((f) => `[${p.name}] ${f}`) })) }
+  })
+  return d
+}
 /** 면접위원 한 사람의 그 면접 기록(메모 · 다시 만든 질문)의 키. 면접위원마다 따로다(4차 미팅: 한 면접에 여러 페르소나) */
 const myPersonaKey = (r) => `${r.interview_id}:${me().employeeNo}`
 /**
@@ -2396,9 +2420,9 @@ const routes = [
     return { ...applicantsWithQuestions('NEW_GRAD', rows, (r) => r.applicant_no, (r) => r.applicant_type || 'OPEN', applicantRow, params, ngPeople()), applyDivisions }
   }],
   // 지원자 한 명: 사전 리포트와 면접 종류마다 만들어진 질문(팝업)
-  ['GET', '/new-grad/applicants/:no', ([no], { season }) => {
+  ['GET', '/new-grad/applicants/:no', ([no], { season, params }) => {
     adminOnly()
-    const d = applicantDetail('NEW_GRAD', no)
+    const d = withPersonas(applicantDetail('NEW_GRAD', no), txt(params?.personaId) || null)
     // 마감한 채용 시즌(2026-12-03)은 보기만 한다: 면접 종류마다 locked 로 주어 화면이 다시 만들기 단추를 그리지 않는다
     if (season?.status === 'CLOSED') {
       d.interviews = d.interviews.map((x) => ({ ...x, locked: true }))

@@ -367,6 +367,7 @@ const fresh = computed(() => allNeverMade(summary.value))
       :detail="detail"
       :initial-type="kind"
       questions-only
+      :persona-loader="(personaId) => newGradApi.applicant(openId, personaId)"
       :sub="detail ? `${detail.applicant.applicantNo} · ${detail.applicant.jobCategory} · ${detail.applicant.applyDivision}` : ''"
       :index="page * SIZE + Math.max(0, openIndex)"
       :total="list.total"
