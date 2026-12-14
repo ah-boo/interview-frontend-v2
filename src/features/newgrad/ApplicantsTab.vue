@@ -35,6 +35,7 @@ import Pager from '@/components/Pager.vue'
 import QuestionResultBadges from '@/components/QuestionResultBadges.vue'
 import QuestionStatusCard from '@/components/QuestionStatusCard.vue'
 import ApplicantQuestionDialog from '@/components/ApplicantQuestionDialog.vue'
+import ApplicantDetailDialog from './ApplicantDetailDialog.vue'
 import RegenerateAllDialog from './RegenerateAllDialog.vue'
 import { newGradApi, systemApi } from '@/api/index.js'
 import { allNeverMade, neverMade, useQuestionCheck } from '@/lib/question-check.js'
@@ -47,6 +48,11 @@ const isQ = computed(() => props.view === 'questions')
 const route = useRoute()
 const router = useRouter()
 const goApplicants = () => router.push({ name: 'newgrad-season', params: route.params })
+// 지원자 상세의 "질문 탭에서 보기"(2026-12-14): 팝업을 닫고 질문 탭으로
+function toQuestions() {
+  close()
+  router.push({ name: 'newgrad-season', params: route.params, query: { tab: 'questions' } })
+}
 const ui = useUi()
 const files = ref(null) // { items[{ table, name, upload }], applicantCount, orphanRows }
 const list = ref({ items: [], total: 0 })
@@ -270,7 +276,7 @@ const fresh = computed(() => allNeverMade(summary.value))
               </tr>
             </thead>
             <tbody>
-              <tr v-for="a in list.items" :key="a.applicantNo" class="row-line cursor-pointer" tabindex="0" :title="a.closed ? `${closedTip(a)} · 눌러서 사전 리포트와 면접 질문 보기` : '눌러서 사전 리포트와 면접 질문 보기'" @click="open(a)" @keydown.enter="open(a)">
+              <tr v-for="a in list.items" :key="a.applicantNo" class="row-line cursor-pointer" tabindex="0" :title="`${a.closed ? `${closedTip(a)} · ` : ''}${isQ ? '눌러서 사전 리포트와 면접 질문 보기' : '눌러서 지원자 상세 보기'}`" @click="open(a)" @keydown.enter="open(a)">
                 <!-- 확인이 필요한 줄은 왼쪽 세로선으로 표시한다(정상인 줄은 선이 없다) -->
                 <td class="td border-l-2" :class="isQ && a.questionState === 'CHECK' ? 'border-l-bad' : 'border-l-transparent'">
                   <span class="flex items-center gap-1 whitespace-nowrap font-semibold">{{ a.name }}<Lock v-if="a.closed" :size="12" class="shrink-0 text-faint" :aria-label="closedTip(a)" /></span>
@@ -320,7 +326,7 @@ const fresh = computed(() => allNeverMade(summary.value))
         </template>
         <p v-if="!failed && list.items.length" class="help-note border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">
           <template v-if="isQ">‘질문’은 면접 종류마다 만들어진 질문의 수입니다. 확인이 필요한 지원자는 왼쪽에 빨간 선이 있고, 그 줄에서 바로 다시 만들 수 있습니다. 지원자를 누르면 사전 리포트와 질문이 보입니다.</template>
-          <template v-else>기본사항 파일에 있는 지원자가 목록에 나옵니다. ‘사전 리포트’ · ‘질문’은 밤 자동 생성이 만든 것이고, ‘질문’과 ‘면접 일정’은 면접 종류를 모두 합쳐 보입니다(마우스를 올리면 면접 종류마다 보입니다). 지원자를 누르면 사전 리포트와 질문이 보입니다.</template>
+          <template v-else>기본사항 파일에 있는 지원자가 목록에 나옵니다. ‘사전 리포트’ · ‘질문’은 밤 자동 생성이 만든 것이고, ‘질문’과 ‘면접 일정’은 면접 종류를 모두 합쳐 보입니다(마우스를 올리면 면접 종류마다 보입니다). 지원자를 누르면 지원자 상세(지원자 정보 · 사전 리포트 · 질문)가 뜹니다.</template>
         </p>
       </section>
 
@@ -345,8 +351,23 @@ const fresh = computed(() => allNeverMade(summary.value))
     <QuestionExportDialog v-if="exportOpen" @close="exportOpen = false" />
     <RegenerateAllDialog v-if="regenOpen" :count="summary?.check || 0" :fresh="fresh" :submit="regenerateAll" @close="regenOpen = false" />
 
+    <!-- 지원자 탭: 지원자 상세(읽기 위주. 2026-12-14). 질문 탭: 지원자 팝업(질문 다시 만들기) -->
+    <ApplicantDetailDialog
+      v-if="openId && !isQ"
+      :detail="detail"
+      :index="page * SIZE + Math.max(0, openIndex)"
+      :total="list.total"
+      :can-prev="openIndex > 0"
+      :can-next="openIndex >= 0 && openIndex < list.items.length - 1"
+      :busy="busy"
+      @prev="prev"
+      @next="next"
+      @regenerate-brief="regenerateBrief"
+      @to-questions="toQuestions"
+      @close="close"
+    />
     <ApplicantQuestionDialog
-      v-if="openId"
+      v-if="openId && isQ"
       :detail="detail"
       :sub="detail ? `${detail.applicant.applicantNo} · ${detail.applicant.jobCategory} · ${detail.applicant.applyDivision}` : ''"
       :index="page * SIZE + Math.max(0, openIndex)"
