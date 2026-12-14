@@ -18,7 +18,9 @@
 //   (3) 파일 올리기 창에 유형별 지원자 수를 넘겼다(범위 "전체"로 다시 올리기 전에 묻는 데 썼다). 범위를 뺀 2026-12-03에 없앴다.
 // 2026-12-03 사용자 지시: 목록의 검색 줄을 "유형 셀렉트 박스 - 지원부문 셀렉트 박스 - 지원자명 입력 - 확인 필요만" 순서로 바꿨다. 유형은 탭이었고, 지원부문으로 거르는 것은 새로 생겼다.
 //   지원부문의 고를 값은 서버가 목록 응답에 함께 준다(applyDivisions. 지원자 전체에서 모은 값).
-// 2026-12-03 사용자 지시: 파일 올리기 창에서 "올릴 범위"를 뺐다. 올리는 파일에 유형 값이 있어, 서버가 그 값을 읽어 파일에 든 유형의 줄만 바꾼다(위 (3)의 유형별 지원자 수도 더는 넘기지 않는다).
+// 2026-12-03 사용자 지시: 파일 올리기 창에서 "올릴 범위"를 뺐다(위 (3)의 유형별 지원자 수도 더는 넘기지 않는다).
+// 2026-12-14 사용자 결정(12/14 목업): 지원자의 유형은 시즌이 정한다. 파일의 유형 값은 보지 않고(올리는 파일이 어느 유형인지 확인할 수 없다), 다시 올리면 그 정보 전체가 바뀐다.
+//   올리기 팝업 맨 위에 시즌의 유형을 한 줄로 알린다.
 // 질문 확인 부분은 기존 목업의 "질문 생성" 탭(생성 결과, 확인 필요, 줄의 다시 만들기, 확인 필요 n명 다시 만들기)과 "면접자 팝업"의 질문 탭을 본보기로 썼다. 경력 탭과 같은 부품을 쓴다.
 // 2026-12-03 사용자 결정(채용 시즌): 이 탭은 고른 시즌의 지원자를 본다(시즌은 NewGradPage.vue 가 provide). 마감한 시즌이면 "지원자 파일 올리기"와 "질문 n명 다시 만들기"가 꺼지고,
 //   지원자 질문 창에는 다시 만들기 단추가 없다(서버가 면접 종류마다 locked 로 준다).
@@ -40,8 +42,8 @@ import RegenerateAllDialog from './RegenerateAllDialog.vue'
 import { newGradApi, systemApi } from '@/api/index.js'
 import { allNeverMade, neverMade, useQuestionCheck } from '@/lib/question-check.js'
 import { useUi } from '@/stores/ui.js'
-import { md, mdhm } from '@/lib/format.js'
-import { APPLICANT_QUESTION_STATE, BRIEF_STATE, QUESTION_RESULT, SCHEDULE_STATE, kindName, labelOf, toneOf } from '@/lib/labels.js'
+import { md, mdhm, withRo } from '@/lib/format.js'
+import { APPLICANT_QUESTION_STATE, APPLICANT_TYPE, BRIEF_STATE, QUESTION_RESULT, SCHEDULE_STATE, kindName, labelOf, toneOf } from '@/lib/labels.js'
 
 const props = defineProps({ view: { type: String, default: 'applicants' } }) // 'applicants' 지원자 탭 | 'questions' 질문 탭
 const isQ = computed(() => props.view === 'questions')
@@ -167,7 +169,8 @@ const fileWarnings = computed(() => [
   ...(!baseMissing.value && files.value?.orphanRows ? [`기본사항에 없는 접수번호의 줄이 ${files.value.orphanRows}개 있습니다. 그 줄은 어느 지원자에게도 붙지 않습니다.`] : []),
 ])
 
-// 올릴 범위는 고르지 않는다(2026-12-03 사용자 결정). 파일의 유형 값으로 바꿀 줄이 정해진다
+// 올린 지원자는 모두 시즌의 유형이다(2026-12-14). 팝업 맨 위에 알린다
+const typeName = computed(() => (season.value?.applicantType ? labelOf(APPLICANT_TYPE, season.value.applicantType) : ''))
 const upload = (table, file) => newGradApi.uploadApplicantFile(table, file)
 function uploaded({ ok = 1, failed = 0 } = {}) {
   reload()
@@ -341,8 +344,8 @@ const fresh = computed(() => allNeverMade(summary.value))
       title="지원자 파일 올리기"
       :kinds="kinds"
       hint="파일 8개를 한 번에 고를 수 있습니다 · 파일 하나가 정보 하나 · 첫 행은 열 이름"
-      :notes="['모든 파일은 접수번호로 이어집니다. 기본사항에 있는 지원자가 목록에 나옵니다.', '파일의 유형 값(공채 · 인턴 · 장학생)을 읽어 그 유형 지원자의 줄만 바꿉니다. 파일에 없는 유형의 줄은 그대로 둡니다.', '여덟 개를 한 번에 올리지 않아도 됩니다. 빠진 정보는 나중에 그 파일만 올리면 됩니다.']"
-      by-file-type
+      :notes="['모든 파일은 접수번호로 이어집니다. 기본사항에 있는 지원자가 목록에 나옵니다.', '여덟 개를 한 번에 올리지 않아도 됩니다. 빠진 정보는 나중에 그 파일만 올리면 됩니다.']"
+      :lead="typeName ? `이 채용 시즌은 ${typeName} 시즌입니다. 올린 지원자는 모두 ${withRo(typeName)} 보고, ${typeName} 에이전트로 질문을 만듭니다.` : ''"
       :upload="upload"
       @uploaded="uploaded"
       @close="dialog = false"

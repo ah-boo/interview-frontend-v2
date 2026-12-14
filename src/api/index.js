@@ -118,8 +118,7 @@ export const seasonApi = {
 }
 export const newGradApi = {
   applicantFiles: () => http.get(ng('/applicant-files')),
-  // 올릴 범위는 보내지 않는다. 서버가 파일의 유형 값을 읽어 파일에 든 유형의 지원자 줄만 바꾸고, 파일에 없는 유형의 줄은 그대로 둔다.
-  // 답에 applicantTypes(이번에 줄을 바꾼 유형) · keptOtherRows(파일에 없는 유형이라 그대로 둔 앞 줄 수)
+  // 다시 올리면 그 정보 전체가 새 파일의 내용으로 바뀐다(면접일이 지난 지원자는 그대로. 답의 kept). 지원자의 유형은 시즌의 유형이다(2026-12-14. 파일의 유형 값은 보지 않는다)
   uploadApplicantFile: (table, file) => http.upload(ng('/applicant-files'), fileForm({ table }, file)),
   applicants: (params) => http.get(ng('/applicants'), params), // { q, applicantType, applyDivision(지원부문. 같은 값만), questionState(CHECK 면 확인이 필요한 지원자만), page, size } → 줄마다 questions[] · questionState, 응답에 questionSummary · applyDivisions[지원부문 셀렉트 박스에 넣을 값. 지원자 전체에서 모은 것]
   applicant: (applicantNo) => http.get(ng(`/applicants/${applicantNo}`)), // 지원자 팝업: { applicant, brief, briefInfo, interviews[면접 종류마다 생성 결과와 질문], questionState }

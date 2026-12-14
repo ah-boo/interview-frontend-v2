@@ -1,6 +1,6 @@
 // 코드 관리(시스템 관리 > 코드 관리)의 견본: 코드 그룹(마스터)과 코드(서브).
 // 2026-12-06: DB 설계(db-review-20261204 브랜치 docs/20261204/codes.md 1절 · 2절)의 코드 그룹 31개 · 코드 120개에 맞췄다. 그룹 순서 · 그룹 코드 · 그룹 이름 · 코드 · 이름 · 배지 색 · 추가 내용은 설계 그대로다.
-//   2026-12-11 뺀 그룹: 판단 결과(JUDGMENT_RESULT). 판단 결과 표를 설계에서 지웠다. 그룹 30개 · 코드 116개.
+//   2026-12-11 뺀 그룹: 판단 결과(JUDGMENT_RESULT). 판단 결과 표를 설계에서 지웠다. 그룹 30개 · 코드 116개. 2026-12-14 뺀 그룹: 신입 유형 판정(NEW_GRAD_APPLICANT_TYPE_RULE. 지원자의 유형은 채용 시즌이 정한다). 그룹 29개.
 //   2026-12-06 더한 그룹: 상태 배지 색(STATUS_COLOR) · 꼬리 질문 추천 출처(FOLLOW_UP_ORIGIN) · 말한 사람을 알아낸 방법(SPEAKER_METHOD).
 // 화면은 로그인한 뒤 GET /codes 로 이 표를 받아 이름 · 순서 · 배지 색을 읽는다(stores/codes.js. 2026-12-06 사용자 결정 "권장대로 하자", codes.md 0.1절).
 // tone: 배지 색 = 상태 배지 색(STATUS_COLOR) 그룹의 코드(예 RED). null 이면 점 없이 글자만 보인다. 배지 색(BADGE_COLOR, 페르소나 이름 배지)의 코드는 tone 을 비운다(색은 추가 내용에 있다).
@@ -15,7 +15,6 @@ const GROUPS = [
     [['READY', '준비 중', '만들었지만 아직 지원자 파일을 올리지 않은 시즌', 'GRAY'], ['OPEN', '진행 중', '지원자 · 일정을 올리고 질문을 만들고 면접을 보는 시즌', 'BLUE'], ['CLOSED', '마감', '보기만 되는 시즌']]],
   ['APPLICANT_TYPE', '유형', 'Y', '구분 아래의 지원자 갈래입니다. 신입 · 경력을 한 그룹에 둡니다. 추가 내용 1에는 구분(NEW_GRAD · EXPERIENCED)을 적습니다.',
     [['OPEN', '공채', '', null, ['NEW_GRAD']], ['INTERN', '인턴', '', null, ['NEW_GRAD']], ['SCHOLARSHIP', '장학생', '', null, ['NEW_GRAD']], ['PHD', '신입박사', '', null, ['EXPERIENCED']], ['CAREER', '기업경력', '', null, ['EXPERIENCED']], ['CAREER_PHD', '기업경력+박사', '', null, ['EXPERIENCED']], ['CAREER_MASTER', '기업경력+석사', '', null, ['EXPERIENCED']]]],
-  ['NEW_GRAD_APPLICANT_TYPE_RULE', '신입 유형 판정', 'Y', '기본사항의 값으로 신입 유형(공채 · 인턴 · 장학생)을 정하는 규칙입니다. 어느 항목인지 아직 정하지 않아 코드는 비워 둡니다.', []],
   ['NEW_GRAD_INTERVIEW_KIND', '신입 면접 종류', 'Y', '신입 평가위원조 · 일정 · 질문 묶음의 면접 종류입니다.', [['PERSONALITY', '인성 면접'], ['JOB', '직무 면접']]],
   ['REPORT_GENERATION_STATUS', '사전 리포트 상태', 'Y', '사전 리포트를 만드는 작업의 상태입니다.', [['RUNNING', '만드는 중', '', 'BLUE'], ['RETRY', '다시 시도 기다림', '', 'ORANGE'], ['SUCCEEDED', '만들어짐', '', 'GREEN'], ['FAILED', '실패', '', 'RED']]],
   ['QUESTION_RESULT', '질문 생성 결과', 'Y', '지원자 목록의 질문 칸에 면접 종류마다 보이는 결과입니다.',

@@ -276,7 +276,7 @@ async function assign(a, key, el) {
   }
 }
 
-// 일정 파일도 유형(공채 · 인턴 · 장학생)마다 따로 올 수 있다(2026-11-29 사용자 지시). 범위를 고르지 않고 서버가 파일에 든 유형의 줄만 바꾼다(2026-12-03)
+// 범위를 고르지 않는다(2026-12-03). 2026-12-14부터 채용 시즌마다 유형이 하나라 다시 올리면 그 칸의 일정 전체가 바뀐다(유형마다 바꾸기는 없앴다)
 // 면접 종류는 파일을 넣은 칸이 정한다(같은 날 사용자 결정)
 const upload = (slot, file) => newGradApi.uploadScheduleFile(slot.interviewType, slot.file, file)
 function uploaded({ ok = 1, failed = 0 } = {}) {

@@ -5,8 +5,8 @@
 //  - 위의 자리에 여러 파일을 한꺼번에 놓으면 파일 이름으로 칸을 맞춘다(면접 종류 낱말 "인성" · "직무"와 파일 낱말 "지원자" · "면접위원"(평가위원 · 면접관 · 위원)이 둘 다 있어야 한다).
 //    맞추지 못한 파일은 아래에 빨간 세로선으로 따로 보이고 칸을 고르게 한다. 칸을 눌러 하나씩 골라도 된다. 4개가 넘으면 막는다.
 //  - 이미 올린 칸에 새 파일을 넣으면 "지금 파일(n행)을 바꿉니다"를 적고, 확인 체크를 해야 올린다.
-//  - 올리는 순서: 면접 종류마다 지원자 일정 → 면접위원(면접위원 파일의 유형을 그 조에 든 지원자로 정하므로).
-//  - 올릴 범위는 고르지 않는다(2026-12-03 사용자 지시). 서버가 파일에 든 지원자의 유형(공채 · 인턴 · 장학생)의 줄만 바꾼다.
+//  - 올리는 순서: 면접 종류마다 지원자 일정 → 면접위원.
+//  - 올릴 범위는 고르지 않는다(2026-12-03 사용자 지시). 2026-12-14부터 채용 시즌마다 유형이 하나라, 다시 올리면 그 칸의 일정 전체가 바뀐다(면접일이 지난 조는 그대로).
 import { computed, ref } from 'vue'
 import { CircleCheckBig, CircleX, Clock, FileSpreadsheet, FlaskConical, LoaderCircle, Plus, TriangleAlert, UploadCloud, UserCheck, Users, X } from 'lucide-vue-next'
 import Modal from '@/components/Modal.vue'
@@ -197,13 +197,13 @@ const stamp = (u) => [`${md(u.uploadedAt)} ${hm(u.uploadedAt)}`, u.uploadedBy].f
       <!-- 이미 올린 칸을 바꾸면 확인 -->
       <label v-if="replacing.length" class="flex cursor-pointer items-start gap-2 border-l-2 border-warn pl-3 text-[0.88rem]">
         <input v-model="agreed" type="checkbox" class="mt-0.5 h-4 w-4 accent-[rgb(var(--brand))]" />
-        <span><b class="text-warn">{{ replacing.map((s) => `${s.kindName} ${s.fileName}`).join(' · ') }}</b> 파일을 새 파일로 바꿉니다. 파일에 든 유형의 줄이 바뀌고, 화면에서 고친 내용도 새 파일의 내용이 됩니다. 확인했습니다.</span>
+        <span><b class="text-warn">{{ replacing.map((s) => `${s.kindName} ${s.fileName}`).join(' · ') }}</b> 파일을 새 파일로 바꿉니다. 그 칸의 일정 전체가 바뀌고(면접일이 지난 조는 그대로), 화면에서 고친 내용도 새 파일의 내용이 됩니다. 확인했습니다.</span>
       </label>
 
       <ul class="space-y-1 text-[0.84rem] leading-snug text-sub">
         <li>· 넣은 줄이 면접 종류를 정합니다. 파일 안에 면접 종류 열은 없습니다. 인성 면접과 직무 면접은 조가 따로라서, 같은 조 이름이라도 다른 조입니다.</li>
         <li>· 한 면접 종류의 두 파일은 평가위원조로 이어집니다. 네 칸을 모두 채우지 않아도 되고, 면접 종류마다 지원자 일정 → 면접위원 순서로 올립니다.</li>
-        <li>· 올릴 범위는 고르지 않습니다. 파일에 든 유형(공채 · 인턴 · 장학생)의 줄만 바뀌고 없는 유형의 줄은 그대로 둡니다. 유형은 지원자 목록에서 읽으니 지원자 파일(기본사항)을 먼저 올려 주세요.</li>
+        <li>· 다시 올리면 그 칸의 일정 전체가 새 파일의 내용으로 바뀝니다. 면접일이 지난 조는 그대로 둡니다.</li>
       </ul>
     </div>
 
