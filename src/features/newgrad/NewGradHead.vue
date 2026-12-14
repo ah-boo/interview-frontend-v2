@@ -1,6 +1,7 @@
 <script setup>
 // 신입 > 채용 시즌 화면의 머리(두 탭 공통): 맨 윗줄에 "← 채용 시즌 목록"과 오른쪽 끝의 시즌 단추("시즌 마감" · "시즌 지우기"), 제목(시즌 이름)과 상태 배지, 탭 줄, 오른쪽에 그 탭의 주요 단추(#actions).
 // 서브 메뉴가 있는 화면의 모양(제목 아래 탭 줄, 아이콘 15)을 따른다.
+// 2026-12-14 사용자 결정: 탭을 셋으로 나눴다(지원자 · 질문 · 면접 일정. 그전에는 "지원자 · 질문" 하나와 면접 일정).
 // 2026-12-03 사용자 지시: 면접 일정 탭 옆의 "현재 · 이전 · 방 배치 · 이전 · 달력" 고르기(2026-11-28에 넣은 비교용)를 지웠다. 달력은 면접 일정의 "달력" 보기로 옮겼다.
 // 2026-12-03 사용자 결정(채용 시즌): 제목을 "신입"에서 시즌 이름으로 바꾸고, 제목 옆에 상태 배지와 "마감" · "지우기"를 둔다(다시 열기는 없다. API 명세 10.4).
 //   마감한 시즌이면 탭 줄 아래에 "보기만 할 수 있습니다" 한 줄(왼쪽 세로선)을 둔다. 시즌은 NewGradPage.vue 가 provide 한다.
@@ -10,7 +11,7 @@
 //   맨 윗줄("← 채용 시즌 목록" 줄)의 오른쪽 끝에 테두리 있는 작은 단추 "시즌 마감" · "시즌 지우기"로 옮겼다. 제목 옆에는 상태 배지만 남는다.
 import { inject } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft, CalendarDays, Lock, Trash2, Users } from 'lucide-vue-next'
+import { ArrowLeft, CalendarDays, ListChecks, Lock, Trash2, Users } from 'lucide-vue-next'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { SEASON_STATUS } from '@/lib/labels.js'
 import { md, mdhm } from '@/lib/format.js'
@@ -21,7 +22,8 @@ const router = useRouter()
 const { season, closed, ask } = inject('ngSeason')
 
 const TABS = [
-  { key: 'applicants', label: '지원자 · 질문', icon: Users },
+  { key: 'applicants', label: '지원자', icon: Users },
+  { key: 'questions', label: '질문', icon: ListChecks },
   { key: 'schedule', label: '면접 일정', icon: CalendarDays },
 ]
 const go = (key) => {

@@ -1,4 +1,10 @@
 <script setup>
+// 신입 > 지원자 탭 · 질문 탭(view). 2026-12-14 사용자 결정(목업 877e77c)으로 "지원자 · 질문" 탭 하나를 둘로 나눴다. 목록 읽기와 지원자 팝업은 같고, 보이는 것만 다르다:
+//   - 지원자(view 'applicants', 처음 탭): 단추 "지원자 파일 올리기", 파일 경고, 목록 열 지원자 · 유형 · 지원 직군 · 전공계열 · 올라온 정보, 거르기 유형 · 지원부문 · 검색, 오른쪽 "지원자 파일" 카드.
+//   - 질문(view 'questions', ?tab=questions): 단추 "질문 n명 다시 만들기" · "질문 엑셀 내려받기", 다시 만들기 예약 줄, 숫자 줄(질문 확인 필요 크게), 목록 열 지원자 · 유형 · 지원 직군 · 질문(다시 만들기),
+//     거르기 유형 · 지원부문 · 검색 · 확인 필요만, 오른쪽 "면접 질문" 카드. 확인이 필요한 줄의 왼쪽 빨간 세로선은 질문 탭에만 둔다.
+//   - 열이 줄어 오른쪽 카드를 1100px 이상에서 목록 옆에 둔다(그전에는 1400px 미만이면 목록 아래로 내려갔다. 목업은 1024px 인데 개발에는 아직 유형 열이 있다).
+// (아래는 나누기 전의 기록이다)
 // 신입 > 지원자 · 질문: 지원자 엑셀 파일 8개(테이블마다 하나)를 올리고, 올라온 지원자를 목록으로 본다.
 // 기존 목업의 "지원자 등록" 탭(왼쪽 목록 + 오른쪽 엑셀 업로드 카드)을 본보기로 썼다.
 // 목록에서 지원자마다 면접 질문이 제대로 만들어졌는지 보고, 필요한 지원자만 다시 만든다. 지원자를 누르면 사전 리포트와 만들어진 질문이 팝업으로 뜬다(2026-11-27 사용자 요청).
@@ -14,7 +20,8 @@
 // 2026-12-03 사용자 결정(채용 시즌): 이 탭은 고른 시즌의 지원자를 본다(시즌은 NewGradPage.vue 가 provide). 마감한 시즌이면 "지원자 파일 올리기"와 "질문 n명 다시 만들기"가 꺼지고,
 //   지원자 질문 창에는 다시 만들기 단추가 없다(서버가 면접 종류마다 locked 로 준다).
 import { computed, inject, onMounted, ref, watch } from 'vue'
-import { ChevronRight, CircleCheckBig, CircleOff, Download, Lock, RefreshCw, TriangleAlert, Upload, Users } from 'lucide-vue-next'
+import { useRoute, useRouter } from 'vue-router'
+import { ChevronRight, CircleCheckBig, CircleOff, Download, ListChecks, Lock, RefreshCw, TriangleAlert, Upload, Users } from 'lucide-vue-next'
 import NewGradHead from './NewGradHead.vue'
 import ExcelUploadDialog from './ExcelUploadDialog.vue'
 import QuestionExportDialog from './QuestionExportDialog.vue'
@@ -33,6 +40,11 @@ import { useUi } from '@/stores/ui.js'
 import { md, mdhm } from '@/lib/format.js'
 import { useNewGradTypes } from './useNewGradTypes.js'
 
+const props = defineProps({ view: { type: String, default: 'applicants' } }) // 'applicants' 지원자 탭 | 'questions' 질문 탭
+const isQ = computed(() => props.view === 'questions')
+const route = useRoute()
+const router = useRouter()
+const goApplicants = () => router.push({ name: 'newgrad-season', params: route.params })
 const ui = useUi()
 const files = ref(null) // { items[{ table, name, upload }], applicantCount, orphanRows }
 const list = ref({ items: [], total: 0 })
@@ -184,25 +196,27 @@ const infoSummary = (a) => {
 
 <template>
   <div class="space-y-4">
-    <NewGradHead tab="applicants">
+    <NewGradHead :tab="view">
       <template #actions>
         <div class="flex flex-wrap items-center justify-end gap-2">
+        <template v-if="isQ">
         <button v-if="summary?.check && !closed" type="button" class="btn" :disabled="busy" :title="`${fresh ? '아직 질문을 만들지 않은 지원자 모두의 질문을 만듭니다' : '질문이 정상적으로 만들어지지 않은 지원자 모두의 질문을 다시 만듭니다'}. 지금 바로 만들지, 시각을 정할지 고릅니다`" @click="regenOpen = true"><RefreshCw :size="16" />질문 {{ summary.check }}명 {{ fresh ? '만들기' : '다시 만들기' }}</button>
         <button v-if="total" type="button" class="btn" :disabled="!okSets" :title="okSets ? '정상적으로 만들어진 면접 질문을 엑셀 파일로 받습니다' : '정상적으로 만들어진 질문이 없습니다'" @click="exportOpen = true"><Download :size="16" />질문 엑셀 내려받기</button>
-        <button class="btn" :class="{ 'btn-primary': loaded && !failed && !total && !closed }" :disabled="!files || failed || closed" :title="closed ? '마감한 채용 시즌입니다. 보기만 할 수 있습니다' : ''" @click="openUpload"><Upload :size="16" />지원자 파일 올리기</button>
+        </template>
+        <button v-else class="btn" :class="{ 'btn-primary': loaded && !failed && !total && !closed }" :disabled="!files || failed || closed" :title="closed ? '마감한 채용 시즌입니다. 보기만 할 수 있습니다' : ''" @click="openUpload"><Upload :size="16" />지원자 파일 올리기</button>
         </div>
       </template>
     </NewGradHead>
 
     <!-- "모두 다시 만들기": 차례로 만드는 중이거나(지금 바로), 시각을 정해 예약해 둔 것. 남은 것을 취소할 수 있다 -->
-    <p v-if="plan?.startAt" class="flex flex-wrap items-center gap-x-3 gap-y-1 border-l-2 border-brand pl-3.5 text-[0.9rem]" role="status">
+    <p v-if="isQ && plan?.startAt" class="flex flex-wrap items-center gap-x-3 gap-y-1 border-l-2 border-brand pl-3.5 text-[0.9rem]" role="status">
       <span v-if="plan.started">확인이 필요한 지원자의 질문을 <b class="font-semibold">차례로 다시 만드는 중</b>입니다. 면접일이 가까운 지원자부터 만듭니다<template v-if="plan.requestedBy"> · {{ plan.requestedBy }}</template></span>
       <span v-else><b class="font-semibold">{{ mdhm(plan.startAt) }}</b>부터 확인이 필요한 지원자의 질문을 다시 만들도록 예약되어 있습니다<template v-if="plan.requestedBy"> · {{ plan.requestedBy }}</template></span>
       <button type="button" class="btn btn-sm" @click="cancelPlan">{{ plan.started ? '남은 것 취소' : '예약 취소' }}</button>
     </p>
 
     <!-- 숫자 줄: 이 화면에서 먼저 알아야 하는 것은 "질문 확인 필요"다. 그것만 크게, 나머지는 작은 한 줄 -->
-    <div v-if="total" class="flex flex-wrap items-end gap-x-8 gap-y-2">
+    <div v-if="isQ && total" class="flex flex-wrap items-end gap-x-8 gap-y-2">
       <div class="border-l-2 pl-3.5" :class="checkCount ? 'border-bad' : 'border-line'">
         <p class="text-[0.86rem] font-semibold" :class="checkCount ? 'text-bad' : 'text-sub'">질문 확인 필요</p>
         <p class="text-[1.6rem] font-bold leading-tight tabular-nums tracking-[-0.02em]" :class="checkCount ? '' : 'text-faint'">{{ checkCount }}명</p>
@@ -216,12 +230,13 @@ const infoSummary = (a) => {
     </div>
 
     <!-- 파일 경고: 오른쪽 카드가 목록 아래로 내려가는 화면(1400px 미만)에서도 첫 화면에 보이게 목록 위에 적는다 -->
-    <ul v-if="!failed && fileWarnings.length" class="space-y-0.5 border-l-2 border-warn pl-3.5 text-[0.9rem] leading-snug text-warn" role="status">
+    <ul v-if="!isQ && !failed && fileWarnings.length" class="space-y-0.5 border-l-2 border-warn pl-3.5 text-[0.9rem] leading-snug text-warn" role="status">
       <li v-for="w in fileWarnings" :key="w" class="flex items-start gap-2"><TriangleAlert :size="15" class="mt-0.5 shrink-0" />{{ w }}</li>
     </ul>
 
-    <!-- 목록의 열이 넓어 화면이 1400px보다 좁으면 오른쪽 카드를 목록 아래로 내린다(좁은 칸에서 표가 찌그러지지 않게) -->
-    <div class="grid items-start gap-4 min-[1400px]:grid-cols-[minmax(0,1fr)_380px]">
+    <!-- 탭을 나눠 열이 줄었으므로 1100px 이상이면 오른쪽 카드를 목록 옆에 둔다(2026-12-14. 그전에는 1400px 미만이면 목록 아래로 내렸다).
+         목업은 1024px 이지만, 개발에는 아직 "유형" 열이 있어 질문 탭의 표가 1024px 에서 넘친다(유형 열을 빼면 1024px 로 내린다) -->
+    <div class="grid items-start gap-4 min-[1100px]:grid-cols-[minmax(0,1fr)_380px]">
       <section class="card min-w-0">
         <div class="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
           <select v-model="type" class="input h-9 w-[124px] shrink-0" aria-label="유형">
@@ -232,7 +247,7 @@ const infoSummary = (a) => {
             <option v-for="d in divisions" :key="d" :value="d">{{ d }}</option>
           </select>
           <SearchBox v-model="q" placeholder="지원자명 또는 접수번호" />
-          <button type="button" class="btn btn-sm" :aria-pressed="onlyCheck" :class="onlyCheck ? 'border-ink bg-sunken' : ''" :disabled="!summary?.check && !onlyCheck" title="질문이 정상적으로 만들어지지 않은 지원자만 봅니다" @click="onlyCheck = !onlyCheck">확인 필요만<span v-if="summary?.check" class="tabular-nums">{{ summary.check }}</span></button>
+          <button v-if="isQ" type="button" class="btn btn-sm" :aria-pressed="onlyCheck" :class="onlyCheck ? 'border-ink bg-sunken' : ''" :disabled="!summary?.check && !onlyCheck" title="질문이 정상적으로 만들어지지 않은 지원자만 봅니다" @click="onlyCheck = !onlyCheck">확인 필요만<span v-if="summary?.check" class="tabular-nums">{{ summary.check }}</span></button>
           <span v-if="!failed" class="ml-auto pr-1 text-[0.88rem] tabular-nums text-faint">{{ list.total }}명</span>
         </div>
 
@@ -245,16 +260,18 @@ const infoSummary = (a) => {
                 <th class="th w-[140px] whitespace-nowrap">지원자</th>
                 <th class="th w-[70px] whitespace-nowrap">유형</th>
                 <th class="th w-[160px] whitespace-nowrap">지원 직군</th>
-                <th class="th w-[100px] whitespace-nowrap">전공계열</th>
-                <th class="th w-[96px] whitespace-nowrap">올라온 정보</th>
-                <th class="th whitespace-nowrap">질문</th>
+                <template v-if="!isQ">
+                  <th class="th w-[100px] whitespace-nowrap">전공계열</th>
+                  <th class="th whitespace-nowrap">올라온 정보</th>
+                </template>
+                <th v-else class="th whitespace-nowrap">질문</th>
                 <th class="th w-9" />
               </tr>
             </thead>
             <tbody>
               <tr v-for="a in list.items" :key="a.applicantNo" class="row-line cursor-pointer" tabindex="0" :title="a.closed ? `${closedTip(a)} · 눌러서 사전 리포트와 면접 질문 보기` : '눌러서 사전 리포트와 면접 질문 보기'" @click="open(a)" @keydown.enter="open(a)">
                 <!-- 확인이 필요한 줄은 왼쪽 세로선으로 표시한다(정상인 줄은 선이 없다) -->
-                <td class="td border-l-2" :class="a.questionState === 'CHECK' ? 'border-l-bad' : 'border-l-transparent'">
+                <td class="td border-l-2" :class="isQ && a.questionState === 'CHECK' ? 'border-l-bad' : 'border-l-transparent'">
                   <span class="flex items-center gap-1 whitespace-nowrap font-semibold">{{ a.name }}<Lock v-if="a.closed" :size="12" class="shrink-0 text-faint" :aria-label="closedTip(a)" /></span>
                   <span class="block whitespace-nowrap text-[0.84rem] tabular-nums text-faint">{{ a.applicantNo }}</span>
                 </td>
@@ -263,6 +280,7 @@ const infoSummary = (a) => {
                   <span class="block max-w-[150px] truncate" :title="a.jobCategory">{{ a.jobCategory }}</span>
                   <span class="block max-w-[150px] truncate text-[0.84rem] text-faint" :title="`${a.applyDivision} · ${a.jobGroup}`">{{ a.applyDivision }} · {{ a.jobGroup }}</span>
                 </td>
+                <template v-if="!isQ">
                 <td class="td">
                   <span class="block whitespace-nowrap">{{ a.majorField }}</span>
                   <span class="block text-[0.84rem] text-faint">{{ a.finalEducation }}</span>
@@ -275,7 +293,8 @@ const infoSummary = (a) => {
                     <span class="block text-[0.82rem] text-faint">{{ infoSummary(a).missing.length }}가지 없음</span>
                   </template>
                 </td>
-                <td class="td">
+                </template>
+                <td v-else class="td">
                   <QuestionResultBadges :items="a.questions" />
                   <span v-if="a.questionState === 'CHECK'" class="mt-1 flex items-start gap-2">
                     <button v-if="!closed" type="button" class="btn btn-sm h-7 shrink-0 px-2 text-[0.82rem]" :disabled="busy" :title="neverMade(a) ? '눌러서 이 지원자의 질문과 사전 리포트를 만듭니다' : `${reasonOf(a)} 눌러서 확인이 필요한 면접 종류의 질문을 다시 만듭니다`" @click.stop="regenerateRow(a)"><RefreshCw :size="13" />{{ neverMade(a) ? '질문 만들기' : '다시 만들기' }}</button>
@@ -296,17 +315,24 @@ const infoSummary = (a) => {
           <EmptyState v-else-if="total" title="찾는 지원자가 없습니다" hint="유형과 지원부문, 지원자명을 다시 확인해 주세요.">
             <template #icon><Users :size="22" /></template>
           </EmptyState>
+          <EmptyState v-else-if="isQ" title="아직 지원자가 없습니다" :hint="closed ? '마감한 채용 시즌이라 지원자 파일을 올릴 수 없습니다.' : '지원자 파일을 올리면 밤 자동 생성이 질문을 만듭니다.'">
+            <template #icon><ListChecks :size="22" /></template>
+            <button type="button" class="btn" @click="goApplicants"><Users :size="16" />지원자 탭으로</button>
+          </EmptyState>
           <EmptyState v-else title="등록된 지원자가 없습니다" :hint="closed ? '마감한 채용 시즌이라 지원자 파일을 올릴 수 없습니다.' : baseMissing ? '기본사항 파일을 올려야 지원자가 목록에 나옵니다.' : '지원자 파일 올리기를 눌러 엑셀 파일 8개를 올려 주세요.'">
             <template #icon><Users :size="22" /></template>
             <button type="button" class="btn" :disabled="closed" @click="openUpload"><Upload :size="16" />지원자 파일 올리기</button>
           </EmptyState>
         </template>
-        <p v-if="!failed && list.items.length" class="help-note border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">기본사항 파일에 있는 지원자가 목록에 나옵니다. ‘올라온 정보’는 나머지 일곱 파일 가운데 그 지원자의 줄이 있는 파일의 수입니다(마우스를 올리면 줄 수가 보입니다). ‘질문’은 면접 종류마다 만들어진 질문의 수이고, 지원자를 누르면 사전 리포트와 질문이 보입니다.</p>
+        <p v-if="!failed && list.items.length" class="help-note border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">
+          <template v-if="isQ">‘질문’은 면접 종류마다 만들어진 질문의 수입니다. 확인이 필요한 지원자는 왼쪽에 빨간 선이 있고, 그 줄에서 바로 다시 만들 수 있습니다. 지원자를 누르면 사전 리포트와 질문이 보입니다.</template>
+          <template v-else>기본사항 파일에 있는 지원자가 목록에 나옵니다. ‘올라온 정보’는 나머지 일곱 파일 가운데 그 지원자의 줄이 있는 파일의 수입니다(마우스를 올리면 줄 수가 보입니다). 지원자를 누르면 사전 리포트와 질문이 보입니다.</template>
+        </p>
       </section>
 
       <div class="flex flex-col gap-4">
-      <QuestionStatusCard v-if="total" :summary="summary" :night="night" :night-failed="nightFailed" />
-      <section class="card">
+      <QuestionStatusCard v-if="isQ" :summary="summary" :night="night" :night-failed="nightFailed" />
+      <section v-else class="card">
         <CardHead :icon="Upload" title="지원자 파일"><span v-if="files" class="text-[0.86rem] tabular-nums text-faint">{{ uploadedCount }} / {{ files.items.length }}개</span></CardHead>
         <div v-if="files" class="space-y-3 p-4">
           <p class="flex items-center gap-2 text-[0.95rem]">
