@@ -366,6 +366,7 @@ const fresh = computed(() => allNeverMade(summary.value))
       v-if="openId && isQ"
       :detail="detail"
       :initial-type="kind"
+      questions-only
       :sub="detail ? `${detail.applicant.applicantNo} · ${detail.applicant.jobCategory} · ${detail.applicant.applyDivision}` : ''"
       :index="page * SIZE + Math.max(0, openIndex)"
       :total="list.total"
