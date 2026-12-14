@@ -89,7 +89,7 @@ export const experiencedApi = {
   runApplicantSync: () => http.post('/experienced/applicant-sync'), // 지금 불러온다(새 지원자만 받고 면접 일정은 갱신한다). 끝나면 위와 같은 모양. 불러오는 중이면 409 IMPORT_RUNNING
   // { q, applicantType, needsCheck('Y' 면 질문이나 첨부파일에 확인이 필요한 지원자만), page, size } → 줄마다 questions[] · questionState · attachments{ total, ok, low, failed, running, check, state }, 응답에 questionSummary · attachmentSummary · checkCount
   applicants: (params) => http.get('/experienced/applicants', params),
-  applicant: (applicantId) => http.get(`/experienced/applicants/${applicantId}`), // 지원자 팝업: { applicant, brief, interviews[면접 종류마다 생성 결과와 질문], questionState, attachments[첨부파일마다 추출 결과와 뽑힌 글], attachmentState }
+  applicant: (applicantId, personaId) => http.get(`/experienced/applicants/${applicantId}`, personaId ? { personaId } : undefined), // 지원자 팝업: { applicant, brief, interviews[면접 종류마다 생성 결과와 질문, personas[페르소나 칩]], questionState, attachments[첨부파일마다 추출 결과와 뽑힌 글], attachmentState }
   // 그 지원자의 질문을 다시 만든다. interviewType 을 주면 그 면접 종류(정상이어도), 안 주면 확인이 필요한 면접 종류 모두. 답은 applicant 와 같은 모양
   // questionIds 를 주면 그 면접 종류에서 고른 질문만 요청 안에서 다시 만든다(사전 리포트는 그대로. API 명세 11.3. 2026-12-06). 지금 질문이 아니면 409 QUESTION_CHANGED
   regenerateBrief: (applicantId) => http.post(`/experienced/applicants/${applicantId}/pre-interview-report/regenerate`), // 사전 리포트만 다시 만든다(질문은 그대로. 2026-12-09). 답은 지원자 팝업과 같은 모양. 409 BRIEF_LOCKED · BRIEF_RUNNING

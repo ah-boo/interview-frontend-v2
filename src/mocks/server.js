@@ -2618,9 +2618,10 @@ const routes = [
     const res = applicantsWithQuestions('EXPERIENCED', rows, (r) => r.applicant_id, (r) => r.applicant_type, (r) => ({ ...expApplicantRow(r), attachments: brief.get(r.applicant_id) }), params, exPeople())
     return { ...res, attachmentSummary: attachmentSummary(), checkCount: exRows('exp_applicant').filter(anyCheck).length }
   }],
-  ['GET', '/experienced/applicants/:id', ([id]) => {
+  ['GET', '/experienced/applicants/:id', ([id], { params }) => {
     adminOnly()
-    return applicantDetail('EXPERIENCED', id)
+    // 페르소나 칩 · personaId(API 명세 11.2 "페르소나 질문". 2026-12-15. 신입과 같다)
+    return withPersonas(applicantDetail('EXPERIENCED', id), txt(params?.personaId) || null)
   }],
   // { interviewType, questionIds } 를 주면 그 면접 종류에서 고른 질문만(요청 안에서. API 명세 11.3)
   ['POST', '/experienced/applicants/:id/questions/regenerate', async ([id], { body }) => {
