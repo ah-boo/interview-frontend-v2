@@ -735,9 +735,24 @@ function withBriefLock(track, id, d) {
   d.interviews = d.interviews.map((x) => {
     const job = db.questionJobs.get(questionKey(track, id, x.interviewType))
     // 새 사전 리포트가 다 만들어진 뒤부터(서버도 끝난 리포트만 '지금 쓰는 것'으로 본다)
-    return { ...x, briefChanged: !!bj && bj.startedAt + bj.runMs <= Date.now() && !!x.questions.length && (!job || job.startedAt < bj.startedAt) }
+    const out = { ...x, briefChanged: !!bj && bj.startedAt + bj.runMs <= Date.now() && !!x.questions.length && (!job || job.startedAt < bj.startedAt) }
+    return track === 'NEW_GRAD' ? withKindSummary(out, bj && Date.now() < bj.startedAt + bj.runMs) : out
   })
   return d
+}
+/**
+ * 신입 면접 종류별 리포트(요약 + 확인할 점)와 질문마다의 확인할 점(API 명세 10.2. 2026-12-14).
+ * 견본: 대체 질문이 아닌 질문의 질문 유형마다 요약 한 칸 + 확인할 점 하나. 사전 리포트를 다시 만드는 동안은 이것도 만드는 중이다.
+ */
+const KIND_FACTS = ['4인 팀 캡스톤에서 팀장을 맡아 일정 조율을 했다고 적었다.', '학부 연구생으로 6개월 동안 측정 데이터 정리를 맡았다고 적었다.',
+  '전공 과목 재수강 뒤 학점을 올렸다고 적었다.', '동아리에서 교내 행사 준비를 이끌었다고 적었다.', '인턴 기간에 자동화 도구 개선을 맡았다고 적었다.']
+function withKindSummary(x, running) {
+  const made = x.questions.filter((q) => !q.fallback)
+  const point = (name) => ({ title: `${name}에서 본인이 한 범위`, detail: `${name}와 관계있는 경험에서 본인이 직접 맡은 일과 그 결과를 확인합니다.` })
+  const items = [...new Map(made.map((q, i) => [q.typeName, { questionTypeName: q.typeName, summary: KIND_FACTS[i % KIND_FACTS.length], sources: q.basis.length ? q.basis : ['자기소개서.내용'], checkPoint: point(q.typeName) }])).values()]
+  const kindSummary = { status: running ? 'RUNNING' : made.length ? 'SUCCEEDED' : 'NONE', generatedAt: made.length ? x.generatedAt : null, reason: '', items }
+  const questions = x.questions.map((q) => ({ ...q, checkPoint: q.fallback ? null : point(q.typeName) }))
+  return { ...x, kindSummary, questions }
 }
 /** 경력 지원자 정보(테이블 7개)로 만든 사전 리포트 */
 function expBrief(applicantId) {

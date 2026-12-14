@@ -326,7 +326,7 @@ const fresh = computed(() => allNeverMade(summary.value))
         </template>
         <p v-if="!failed && list.items.length" class="help-note border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">
           <template v-if="isQ">‘질문’은 면접 종류마다 만들어진 질문의 수입니다. 확인이 필요한 지원자는 왼쪽에 빨간 선이 있고, 그 줄에서 바로 다시 만들 수 있습니다. 지원자를 누르면 사전 리포트와 질문이 보입니다.</template>
-          <template v-else>기본사항 파일에 있는 지원자가 목록에 나옵니다. ‘사전 리포트’ · ‘질문’은 밤 자동 생성이 만든 것이고, ‘질문’과 ‘면접 일정’은 면접 종류를 모두 합쳐 보입니다(마우스를 올리면 면접 종류마다 보입니다). 지원자를 누르면 지원자 상세(지원자 정보 · 사전 리포트 · 질문)가 뜹니다.</template>
+          <template v-else>기본사항 파일에 있는 지원자가 목록에 나옵니다. ‘사전 리포트’ · ‘질문’은 밤 자동 생성이 만든 것이고, ‘질문’과 ‘면접 일정’은 면접 종류를 모두 합쳐 보입니다(마우스를 올리면 면접 종류마다 보입니다). 지원자를 누르면 지원자 상세(사전 리포트 · 확인할 점과 질문)가 뜹니다.</template>
         </p>
       </section>
 

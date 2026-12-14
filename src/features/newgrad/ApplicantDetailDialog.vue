@@ -8,8 +8,10 @@
 //       ① 학력 · 경력 요약(공통): 한 줄 요약 + 이력 가운데 학력 · 경력
 //       ② 면접 종류별 요약: 직무 "전문지식 · 실무역량 요약", 인성 "경험기반 행동 · 역량 요약"
 //       ③ 면접 중 핵심 검증사항(면접 종류별): 그 면접 종류 질문의 확인할 점
-//     ② · ③ 은 면접 종류 탭을 따라 바뀐다. 사용자 결정 "화면 부터 수정하자": 데이터(사전 리포트의 면접 종류 줄 · 확인할 점)는 다음 단계에서
-//     API · backend · DB · agent 를 바꿔 채운다. 그 전에는 "아직 만들지 않았습니다"로 비어 있다(지금 응답의 핵심(points) · 확인할 점(checks)은 보이지 않는다).
+//     ② · ③ 은 면접 종류 버튼을 따라 바뀐다. 둘 다 API 명세 10.2 의 interviews[].kindSummary(면접 종류별 리포트)에서 온다:
+//     items 가 질문 유형마다 한 칸이고 ② 는 그 칸의 summary, ③ 은 그 칸의 checkPoint 제목이다(2026-12-14 사용자 결정: 요약과 핵심 검증사항을
+//     면접 종류별 리포트 한 묶음에 둔다. 만드는 순서는 공통 부분 → 요약 + 확인할 점 → 질문).
+//     공통 줄의 핵심(points) · 확인할 점(checks)은 여기서는 보이지 않는다(질문 탭 지원자 팝업에는 그대로 있다).
 //     다시 만들기 · 잠김은 질문 탭 팝업과 같은 규칙.
 //   - 오른쪽 "확인할 점과 질문": 질문마다 위에 확인할 점, 아래 회색 상자에 질문. 읽기만 하고 "질문 탭에서 보기"로 질문 탭에 간다.
 //   - 넓은 화면(lg 이상)에서는 두 칸의 높이를 팝업에 맞추고 칸마다 따로 내린다. 지원자를 넘기거나 탭을 바꾸면 맨 위로.
@@ -64,10 +66,19 @@ const careerLines = computed(() => (brief.value?.history || []).filter((h) => h.
 // ② 면접 종류별 요약의 제목(사용자 결정의 이름). 그 밖의 면접 종류는 "<면접 종류> 요약"
 const SUMMARY_TITLE = { JOB: '전문지식 · 실무역량 요약', PERSONALITY: '경험기반 행동 · 역량 요약' }
 const summaryTitle = computed(() => SUMMARY_TITLE[set.value?.interviewType] || `${kindLabel.value} 요약`)
-// ② 의 내용: 사전 리포트의 면접 종류 줄(items[{ questionTypeName, summary }]). 다음 단계에서 응답에 들어온다
-const summaryItems = computed(() => brief.value?.byKind?.[set.value?.interviewType]?.items || [])
-// ③ 면접 중 핵심 검증사항: 그 면접 종류 질문의 확인할 점(제목). 다음 단계에서 질문마다 들어온다
-const checkItems = computed(() => (set.value?.questions || []).filter((q) => q.checkPoint).map((q) => ({ id: q.id, title: q.checkPoint.title })))
+// ② 의 내용: 면접 종류별 리포트의 칸(kindSummary.items[{ questionTypeName, summary, sources, checkPoint }])
+const kind = computed(() => set.value?.kindSummary || null)
+const summaryItems = computed(() => kind.value?.items || [])
+const summaryEmpty = computed(() => {
+  const k = kind.value
+  if (!k || k.status === 'NONE') return '아직 만들지 않았습니다. 질문을 만들 때 함께 만들어집니다.'
+  if (k.status === 'RUNNING' || k.status === 'RETRY') return '만드는 중입니다. 끝나면 저절로 바뀝니다.'
+  if (k.status === 'FAILED') return `만들지 못했습니다.${k.reason ? ` (${k.reason})` : ''}`
+  return '이 지원자에게 해당하는 질문 유형이 없습니다.'
+})
+// ③ 면접 중 핵심 검증사항: 같은 칸의 확인할 점(질문 유형마다 하나. 질문으로 쓰지 않은 것도 보인다)
+const checkItems = computed(() => summaryItems.value.filter((x) => x.checkPoint).map((x) => ({ typeName: x.questionTypeName, title: x.checkPoint.title, detail: x.checkPoint.detail })))
+const checkEmpty = computed(() => (summaryItems.value.length ? '확인할 점을 만들지 못했습니다.' : summaryEmpty.value))
 
 // 사전 리포트 다시 만들기(질문 탭 팝업과 같은 규칙)
 const briefRunning = computed(() => ['RUNNING', 'PENDING', 'RETRY'].includes(props.detail?.briefInfo?.status))
@@ -153,17 +164,17 @@ const emptyText = computed(() => {
               <div>
                 <p class="label mb-1">{{ summaryTitle }}<span class="ml-1.5 font-normal">{{ kindLabel }}</span></p>
                 <ul v-if="summaryItems.length" class="space-y-2 text-[0.9rem] leading-snug">
-                  <li v-for="(x, i) in summaryItems" :key="i"><span class="badge tone-neutral mr-1.5">{{ x.questionTypeName }}</span>{{ x.summary }}</li>
+                  <li v-for="(x, i) in summaryItems" :key="i" :title="x.sources?.length ? `근거: ${x.sources.join(', ')}` : ''"><span class="badge tone-neutral mr-1.5">{{ x.questionTypeName }}</span>{{ x.summary }}</li>
                 </ul>
-                <p v-else class="rounded-md bg-sunken p-3 text-[0.86rem] text-faint">아직 만들지 않았습니다.</p>
+                <p v-else class="rounded-md bg-sunken p-3 text-[0.86rem] text-faint">{{ summaryEmpty }}</p>
               </div>
               <!-- ③ 면접 중 핵심 검증사항(탭을 따라 바뀐다) -->
               <div>
                 <p class="label mb-1">면접 중 핵심 검증사항<span class="ml-1.5 font-normal">{{ kindLabel }}</span></p>
                 <ul v-if="checkItems.length" class="space-y-1 rounded-md bg-warn-soft p-3 text-[0.88rem] leading-snug text-warn">
-                  <li v-for="x in checkItems" :key="x.id">{{ x.title }}</li>
+                  <li v-for="(x, i) in checkItems" :key="i" :title="x.detail"><span class="font-semibold">{{ x.typeName }}</span> · {{ x.title }}</li>
                 </ul>
-                <p v-else class="rounded-md bg-sunken p-3 text-[0.86rem] text-faint">아직 만들지 않았습니다.</p>
+                <p v-else class="rounded-md bg-sunken p-3 text-[0.86rem] text-faint">{{ checkEmpty }}</p>
               </div>
               <p v-if="brief.excluded?.length" class="text-[0.78rem] leading-snug text-faint">요약과 질문에서 제외한 항목: {{ brief.excluded.join(', ') }}</p>
             </template>
@@ -194,7 +205,7 @@ const emptyText = computed(() => {
               </li>
             </ol>
             <p v-else class="rounded-md bg-sunken p-3 text-[0.88rem] leading-snug text-sub">{{ emptyText }}</p>
-            <p class="help-note text-[0.8rem] leading-snug text-faint">여기서는 읽기만 합니다. 다시 만드는 것은 질문 탭에서 합니다. 확인할 점은 다음 단계에서 질문마다 붙습니다(그 전에는 질문 유형만 보입니다).</p>
+            <p class="help-note text-[0.8rem] leading-snug text-faint">여기서는 읽기만 합니다. 다시 만드는 것은 질문 탭에서 합니다. 확인할 점이 생기기 전에 만든 질문은 질문 유형만 보입니다.</p>
           </div>
         </section>
       </div>
