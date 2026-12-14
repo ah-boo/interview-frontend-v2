@@ -1777,7 +1777,22 @@ function applicantsWithQuestions(track, rows, idOf, typeOf, toRow, params, peopl
   const withSets = rows.map((r) => ({ r, sets: kindsFor(track, typeOf(r)).map((type) => questionSet(track, idOf(r), typeOf(r), type)) }))
   const kept = params?.questionState === 'CHECK' ? withSets.filter((x) => questionStateOf(x.sets) === 'CHECK') : withSets
   const res = paged(kept, params)
-  return { ...res, items: res.items.map((x) => ({ ...toRow(x.r), questions: x.sets.map(questionBrief), questionState: questionStateOf(x.sets) })), questionSummary: questionSummary(track, people) }
+  return { ...res, items: res.items.map((x) => ({ ...toRow(x.r), questions: x.sets.map(questionBrief), questionState: questionStateOf(x.sets), ...(track === 'NEW_GRAD' ? ngApplicantState(idOf(x.r), x.sets) : {}) })), questionSummary: questionSummary(track, people) }
+}
+/**
+ * 신입 지원자 탭의 지원자 상태(API 명세 10.2. 2026-12-14 사용자 결정, 목업 f658ab4)
+ * - briefState: RUNNING(다시 만드는 중) · NONE(모든 면접 종류의 질문이 만들기 전 = 밤 자동 생성이 아직 이 지원자를 만들지 않았다) · READY.
+ *   가짜 서버는 사전 리포트를 질문과 함께 만든다고 보고 이렇게 센다(서버는 사전 리포트 표로 정하고 FAILED 도 있다)
+ * - schedules: 면접 종류마다 그 일정 파일의 면접일(다른 면접 종류의 날로 대신하지 않는다). scheduleState: ALL · PARTIAL · NONE
+ */
+function ngApplicantState(no, sets) {
+  const schedules = sets.map((s) => ({ interviewType: s.interviewType, name: s.interviewTypeName || ngKindName(s.interviewType), date: (NG_KINDS.some((k) => k.code === s.interviewType) && ngDateMap(s.interviewType).get(no)) || null }))
+  const have = schedules.filter((x) => x.date).length
+  return {
+    briefState: briefJobRunning('NEW_GRAD', no) ? 'RUNNING' : sets.length && sets.every((s) => s.status === 'NONE') ? 'NONE' : 'READY',
+    scheduleState: !have ? 'NONE' : have === schedules.length ? 'ALL' : 'PARTIAL',
+    schedules,
+  }
 }
 /** 지원자 팝업: 지원자 한 줄 + 사전 리포트 + 면접 종류마다 질문 */
 function applicantDetail(track, id) {

@@ -61,6 +61,30 @@ export const QUESTION_RESULT = code('QUESTION_RESULT', {
   SKIPPED: { label: '만들지 않음', tone: 'idle' },
 })
 
+// 신입 지원자 탭의 지원자 상태 세 칸(2026-12-14 사용자 결정 "Y/N보다는 생성/미생성 같은 텍스트로", 글은 목업 f658ab4 의 권장안).
+// API 명세 10.2 의 briefState · questionState · scheduleState. 'idle' 은 main.css 에 없는 이름이라 회색 점이 나온다(세 칸 모두 점 있는 배지로 맞춘다)
+export const BRIEF_STATE = {
+  READY: { label: '있음', tone: 'ok' },
+  RUNNING: { label: '만드는 중', tone: 'brand' },
+  FAILED: { label: '실패', tone: 'bad' }, // 목업에 없는 값: 만들지 못했고 지금 쓰는 사전 리포트가 없다(개발에서 더함)
+  NONE: { label: '만들기 전', tone: 'idle' },
+}
+// 지원자 한 명의 질문(면접 종류를 모두 합쳐서). CHECK 는 개수 부족 · 대체 질문 · 실패가 있거나 일부 면접 종류만 만들기 전. 모든 면접 종류가 만들기 전이면 NONE(화면이 정한다)
+// FAILED(화면이 정한다. 2026-12-14 사용자 결정 "1번으로"): 서버는 OK 인데 정상이 아닌 면접 종류가 있다 = 면접일이 지나 잠겨 다시 만들 수 없는 실패 · 개수 부족 · 대체 질문 · 만들기 전
+export const APPLICANT_QUESTION_STATE = {
+  OK: { label: '정상', tone: 'ok' },
+  CHECK: { label: '확인 필요', tone: 'bad' },
+  FAILED: { label: '실패', tone: 'bad' },
+  RUNNING: { label: '만드는 중', tone: 'brand' },
+  NONE: { label: '만들기 전', tone: 'idle' },
+}
+// 면접 일정(면접 종류를 모두 합쳐서). PARTIAL: 일정이 있는 면접 종류와 없는 면접 종류가 섞였다
+export const SCHEDULE_STATE = {
+  ALL: { label: '있음', tone: 'ok' },
+  PARTIAL: { label: '일부 없음', tone: 'warn' },
+  NONE: { label: '없음', tone: 'idle' },
+}
+
 // 경력 첨부파일의 글자 추출 결과(지원자 · 질문 탭의 "첨부파일" 칸, 지원자 팝업의 첨부파일 탭)
 export const EXTRACT_RESULT = code('ATTACHMENT_STATUS', {
   OK: { label: '정상', tone: 'ok' },
