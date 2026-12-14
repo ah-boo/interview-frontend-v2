@@ -28,6 +28,7 @@
 //   상태 줄은 배지 · 만든 때 · 질문 n개. "전체 선택" 줄 대신 아래 단추 줄이 "사전 리포트 다시 만들기 · 질문 다시 만들기"이고, 질문을 고르면 "고른 질문 n개 다시 만들기"로 바뀐다.
 //   "질문 다시 만들기": 확인이 필요하거나 질문이 없으면 그 면접 종류를 통째로, 정상이면 모든 질문을 고른 것과 같다(서버는 정상인 묶음의 통째 다시 만들기를 받지 않는다).
 //   2026-12-15(2-A): 질문 카드를 펼치면 질문 선정 근거(바탕 확인할 점) · 우선순위 · 참고한 지원자 정보(PreparedQuestionList 의 expandable).
+//   2026-12-15(2-B): 질문이 둘 이상이고 첫 질문 지수가 있으면 "정렬: 우선순위 순 / 첫 질문 지수 순"(화면에서만. 번호는 그대로). 지수가 없는 질문은 뒤로.
 //   이전 · 다음 지원자는 v9 에 없지만 남겼다(면접 종류 탭 오른쪽에 작게). 자리 · 기능만 v9 에서 옮겼고 모양은 개발 화면의 것이다. 경력과 신입 지원자 탭은 그대로다.
 // 이 부품은 서버를 부르지 않는다. 읽기와 다시 만들기 · 다시 추출은 부모(탭)가 하고 결과를 detail 로 내려 준다.
 import { computed, ref, watch } from 'vue'
@@ -151,6 +152,14 @@ function footRegen() {
   confirmingPick.value = true
 }
 const shortMeta = computed(() => [set.value?.generatedAt ? `만든 때 ${mdhm(set.value.generatedAt)}${set.value.round ? ` (다시 만듦${set.value.regeneratedBy ? ` · ${set.value.regeneratedBy}` : ''})` : ''}` : '', set.value?.questions.length ? `질문 ${set.value.questions.length}개` : ''].filter(Boolean).join(' · '))
+// 질문 정렬(questionsOnly. 2026-12-15): 'priority'(서버 순서) · 'score'(첫 질문 지수가 높은 것부터)
+const sortBy = ref('priority')
+const canSort = computed(() => (set.value?.questions.length || 0) > 1 && set.value.questions.some((q) => q.firstScore != null))
+const shownQuestions = computed(() => {
+  const qs = set.value?.questions || []
+  if (!props.questionsOnly || sortBy.value !== 'score' || !canSort.value) return qs
+  return [...qs].sort((a, b) => (b.firstScore ?? -1) - (a.firstScore ?? -1) || a.order - b.order)
+})
 function regenerate() {
   clearPicks()
   // 지워지는 질문이 있으면 한 번 더 묻는다
@@ -295,7 +304,11 @@ function regenerate() {
             <button type="button" class="btn btn-sm" @click="confirmingPick = false">취소</button>
             <button type="button" class="btn btn-primary btn-sm" :disabled="busy" @click="regeneratePicked">다시 만들기</button>
           </div>
-          <PreparedQuestionList v-model="picked" :questions="set.questions" :selectable="pickable" :disabled="busy || confirmingPick" :running-ids="partialIds" :expandable="questionsOnly" />
+          <div v-if="questionsOnly && canSort" class="flex items-center gap-2 border-b border-line px-1 py-2 text-[0.84rem]" role="radiogroup" aria-label="질문 정렬">
+            <span class="text-faint">정렬</span>
+            <button v-for="[k, label] in [['priority', '우선순위 순'], ['score', '첫 질문 지수 순']]" :key="k" type="button" role="radio" :aria-checked="sortBy === k" class="btn btn-sm h-7 px-2.5" :class="sortBy === k ? 'border-ink bg-sunken font-semibold' : 'text-sub'" @click="sortBy = k">{{ label }}</button>
+          </div>
+          <PreparedQuestionList v-model="picked" :questions="shownQuestions" :selectable="pickable" :disabled="busy || confirmingPick" :running-ids="partialIds" :expandable="questionsOnly" />
         </template>
         </template>
       </section>

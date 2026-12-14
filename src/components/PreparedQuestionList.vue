@@ -11,9 +11,10 @@
 // runningIds(2026-12-09): 고른 질문을 다시 만드는 동안 그 질문에 "다시 만드는 중"을 붙인다(서버는 어느 질문인지 주지 않아 팝업이 기억해 넘긴다).
 // expandable(2026-12-15. 신입 질문 탭의 "질문 상세", v9 목업의 질문 카드 펼치기): 질문을 누르거나 오른쪽 화살표를 누르면 카드 아래에
 //   질문 선정 근거(바탕 확인할 점 checkPoint 의 제목 · 내용) · 질문 우선순위(n순위 · 유형) · 참고한 지원자 정보를 펼친다. 예상 꼬리 질문은 고를 수 있게 늘 보인다.
-//   v9 의 첫 질문 지수 · 예상 답변 유형 · 평가 가이드는 아직 데이터가 없다(문서 레포 29-question-detail-v9-plan-2026-12-15.md 의 2-B).
+//   2026-12-15(2-B): 펼친 칸에 첫 질문 지수(막대) · 예상 답변 유형(배지) · 평가 가이드(체크 줄)도 보인다(API 명세 10.2 의 firstScore · answerTypes · guide).
+//     값이 없는 질문(대체 질문 · 칸을 더하기 전에 만든 질문)은 그 줄을 그리지 않는다. 메타 줄에도 "첫 질문 지수 n".
 import { ref } from 'vue'
-import { ChevronDown, CornerDownRight, RefreshCw } from 'lucide-vue-next'
+import { Check, ChevronDown, CornerDownRight, RefreshCw } from 'lucide-vue-next'
 import PersonaBadge from '@/components/PersonaBadge.vue'
 
 const props = defineProps({
@@ -54,6 +55,7 @@ const followRunning = (q, i) => props.runningIds.includes(q.id) || props.running
           <PersonaBadge v-if="q.persona && !runningIds.includes(q.id)" :persona="q.persona" />
           <span class="badge tone-neutral">{{ q.typeName }}</span>
           <span v-if="q.priority">우선순위 {{ q.priority }}</span>
+          <span v-if="expandable && q.firstScore != null">· 첫 질문 지수 <b class="font-semibold tabular-nums text-sub">{{ q.firstScore }}</b></span>
           <span v-if="q.basis.length && !expandable">· 참고한 지원자 정보: {{ q.basis.join(', ') }}</span>
           <span v-if="q.fallback" class="badge tone-warn">대체 질문</span>
           <span v-if="runningIds.includes(q.id)" class="badge tone-brand">다시 만드는 중</span>
@@ -68,7 +70,16 @@ const followRunning = (q, i) => props.runningIds.includes(q.id) || props.running
           </span>
           <span class="flex flex-wrap gap-x-8 gap-y-2">
             <span class="block"><span class="label block">질문 우선순위</span><span class="mt-0.5 block"><b class="font-semibold">{{ q.priority }}순위</b> · {{ q.typeName }}</span></span>
+            <span v-if="q.firstScore != null" class="block min-w-[180px]"><span class="label block">첫 질문 지수</span>
+              <span class="mt-1 flex items-center gap-2"><span class="h-1.5 w-28 overflow-hidden rounded-full bg-line" role="img" :aria-label="`첫 질문 지수 ${q.firstScore}`"><span class="block h-full rounded-full bg-brand" :style="{ width: `${q.firstScore}%` }" /></span><b class="font-semibold tabular-nums">{{ q.firstScore }}</b></span>
+            </span>
             <span v-if="q.basis.length" class="block"><span class="label block">참고한 지원자 정보</span><span class="mt-0.5 block text-sub">{{ q.basis.join(', ') }}</span></span>
+          </span>
+          <span v-if="q.answerTypes?.length" class="block"><span class="label block">예상 답변 유형</span>
+            <span class="mt-1 flex flex-wrap gap-1.5"><span v-for="a in q.answerTypes" :key="a" class="badge tone-neutral">{{ a }}</span></span>
+          </span>
+          <span v-if="q.guide?.length" class="block"><span class="label block">평가 가이드</span>
+            <span v-for="g in q.guide" :key="g" class="mt-0.5 flex items-start gap-1.5 leading-snug"><Check :size="14" class="mt-0.5 shrink-0 text-ok" />{{ g }}</span>
           </span>
         </span>
         <span v-for="(f, i) in q.followUps" :key="i" class="mt-1.5 flex items-start gap-1.5 text-[0.9rem] leading-snug text-sub">

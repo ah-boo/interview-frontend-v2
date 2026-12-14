@@ -733,6 +733,8 @@ function withBriefLock(track, id, d) {
  * 신입 면접 종류별 리포트(요약 + 확인할 점)와 질문마다의 확인할 점(API 명세 10.2. 2026-12-14).
  * 견본: 대체 질문이 아닌 질문의 질문 유형마다 요약 한 칸 + 확인할 점 하나. 사전 리포트를 다시 만드는 동안은 이것도 만드는 중이다.
  */
+const MOCK_ANSWER_TYPES = ['자기소개서에 쓴 내용을 다시 말함', '판단 근거를 새로 덧붙여 설명', '팀 성과 위주로 설명']
+const MOCK_GUIDE = ['자기소개서에 없던 판단 근거를 설명하는가', '행동이 구체적이고 일관된가', '결과를 숫자나 사실로 말하는가']
 const KIND_FACTS = ['4인 팀 캡스톤에서 팀장을 맡아 일정 조율을 했다고 적었다.', '학부 연구생으로 6개월 동안 측정 데이터 정리를 맡았다고 적었다.',
   '전공 과목 재수강 뒤 학점을 올렸다고 적었다.', '동아리에서 교내 행사 준비를 이끌었다고 적었다.', '인턴 기간에 자동화 도구 개선을 맡았다고 적었다.']
 function withKindSummary(x, running) {
@@ -740,7 +742,10 @@ function withKindSummary(x, running) {
   const point = (name) => ({ title: `${name}에서 본인이 한 범위`, detail: `${name}와 관계있는 경험에서 본인이 직접 맡은 일과 그 결과를 확인합니다.` })
   const items = [...new Map(made.map((q, i) => [q.typeName, { questionTypeName: q.typeName, summary: KIND_FACTS[i % KIND_FACTS.length], sources: q.basis.length ? q.basis : ['자기소개서.내용'], checkPoint: point(q.typeName) }])).values()]
   const kindSummary = { status: running ? 'RUNNING' : made.length ? 'SUCCEEDED' : 'NONE', generatedAt: made.length ? x.generatedAt : null, reason: '', items }
-  const questions = x.questions.map((q) => ({ ...q, checkPoint: q.fallback ? null : point(q.typeName) }))
+  // 첫 질문 지수 · 예상 답변 유형 · 평가 가이드(API 명세 10.2. 2026-12-15): 확인할 점에서 만든 질문만. 지수는 질문 글로 정한다(다시 읽어도 같게)
+  const score = (q) => 40 + ([...q.text].reduce((n, c) => n + c.charCodeAt(0), 0) % 56)
+  const extra = (q) => (q.fallback ? { firstScore: null, answerTypes: [], guide: [] } : { firstScore: score(q), answerTypes: MOCK_ANSWER_TYPES, guide: MOCK_GUIDE })
+  const questions = x.questions.map((q) => ({ ...q, checkPoint: q.fallback ? null : point(q.typeName), ...extra(q) }))
   return { ...x, kindSummary, questions }
 }
 /** 경력 지원자 정보(테이블 7개)로 만든 사전 리포트 */
