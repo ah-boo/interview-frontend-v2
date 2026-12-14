@@ -48,10 +48,7 @@ const db = {
   // 경력: 면접 id → 리포트 · 메일 작업의 견본(언제 시작해 몇 번 실패하는지). 가져올 때 만든다
   expJobs: new Map(),
   expMyQuestions: new Map(), // 경력 면접 전에 면접위원이 다시 만든 질문: "면접ID:사번" → { personaId, reasons, note, at, round }
-  // 신입 조 면접: "조:접수번호:면접 종류:사번" → 그 면접위원이 질문을 다시 만든 기록 { personaId, reasons[], note, at, round }
-  ngMyQuestions: new Map(),
   // "처음 질문으로" 돌아가기 전까지 다시 만든 횟수(같은 키). 다시 만든 묶음은 지우지 않고 지난 묶음으로 남으므로 다음에 다시 만들면 이어서 센다(API 명세 12.1 · 12.2. 2026-12-07)
-  ngMyRounds: new Map(),
   expMyRounds: new Map(),
   ngAsked: new Map(), // 신입 조 면접의 내 물었음 표시: '면접 종류:조:사번' → { 접수번호: { 열쇠: true } }
   // 경력 면접 방: 면접 id → { id, interviewId, startedAt, endedAt, startedBy, endedBy, audioBy(마이크를 맡은 면접위원의 사번 = 메인 면접위원),
@@ -1167,9 +1164,9 @@ function expSync(by) {
 // ---- 신입 채용 시즌(2026-12-03 사용자 결정) ----
 // 목업은 시즌마다 신입 데이터를 따로 들고, 요청이 온 시즌의 것을 db 에 펼쳐서(activateSeason) 지금까지의 신입 코드를 그대로 쓴다.
 // 실제로는 모든 신입 표에 시즌 번호(recruitment_id)가 있고 요청의 시즌 번호로 거른다(DB 설계 3.40).
-const NG_SEASON_KEYS = ['newGradTables', 'newGradSchedule', 'ngGroupMeta', 'ngGroupStamp', 'ngRegenPlan', 'ngMyQuestions', 'ngMyRounds', 'ngAsked']
+const NG_SEASON_KEYS = ['newGradTables', 'newGradSchedule', 'ngGroupMeta', 'ngGroupStamp', 'ngRegenPlan', 'ngAsked']
 const NG_SEASON_MAPS = ['questionJobs', 'frozenQuestions'] // 경력과 함께 쓰는 기록. NEW_GRAD: 로 시작하는 것만 시즌을 따라간다
-const freshSeasonData = () => ({ newGradTables: {}, newGradSchedule: {}, ngGroupMeta: new Map(), ngGroupStamp: new Map(), ngRegenPlan: null, ngMyQuestions: new Map(), ngMyRounds: new Map(), ngAsked: new Map(), maps: {} })
+const freshSeasonData = () => ({ newGradTables: {}, newGradSchedule: {}, ngGroupMeta: new Map(), ngGroupStamp: new Map(), ngRegenPlan: null, ngAsked: new Map(), maps: {} })
 /** 그 시즌의 데이터를 db 에 펼친다(앞의 시즌 것은 따로 넣어 둔다) */
 function activateSeason(id) {
   if (id == null || db.ngActive === id) return
@@ -1416,7 +1413,7 @@ const ngAskedOf = (type, code) => {
 const ngAskedView = (type, code) => ({ items: Object.fromEntries(Object.entries(ngAskedOf(type, code)).map(([no, m]) => [no, Object.keys(m)]).filter(([, ks]) => ks.length)) })
 /**
  * 조 면접에서 지원자 한 명의 사전 리포트와 질문(기본 질문). personaId 를 주면 그 페르소나의 말투로 바꾼 질문(2026-12-15 C-5. API 명세 12.1).
- * 면접위원의 신입 질문 다시 만들기는 없앴다(앞에 만든 db.ngMyQuestions 는 보지 않는다).
+ * 면접위원의 신입 질문 다시 만들기와 그 묶음은 없앴다(2026-12-15).
  */
 function ngApplicantView(type, code, no, personaId = null) {
   const g = myGroup(type, code)
@@ -3050,7 +3047,8 @@ const routes = [
     const p = db.personas.find((x) => x.id === id)
     if (!p) throw new ApiError(404, 'PERSONA_NOT_FOUND', '페르소나를 찾을 수 없습니다.')
     // 면접위원이 이 페르소나로 만든 질문이 있으면 지우지 못한다(2026-12-04 DB 대조 점검 C-5, DB 3.22 규칙 2). 더 쓰지 않으려면 사용을 끈다
-    const inUse = [...db.ngMyQuestions.values(), ...db.expMyQuestions.values()].some((m) => m.personaId === p.id || m.fixed.some((q) => q.persona?.id === p.id || q.followPersonas.some((x) => x?.id === p.id)))
+    // 신입은 면접위원 묶음을 없앴다(2026-12-15). 경력의 면접위원 질문만 본다
+    const inUse = [...db.expMyQuestions.values()].some((m) => m.personaId === p.id || m.fixed.some((q) => q.persona?.id === p.id || q.followPersonas.some((x) => x?.id === p.id)))
     if (inUse) throw new ApiError(409, 'PERSONA_IN_USE', '면접위원이 이 페르소나로 만든 질문이 있어 삭제할 수 없습니다. 더 쓰지 않으려면 사용을 꺼 주세요.')
     db.personas = db.personas.filter((x) => x.id !== id)
     return null
