@@ -27,6 +27,7 @@
 //   사전 리포트 칸을 빼고 질문만 한 칸(사전 리포트는 지원자 탭의 지원자 상세에서 본다). 면접 종류 탭을 맨 위에 두고 확인이 필요한 면접 종류에 빨간 점.
 //   상태 줄은 배지 · 만든 때 · 질문 n개. "전체 선택" 줄 대신 아래 단추 줄이 "사전 리포트 다시 만들기 · 질문 다시 만들기"이고, 질문을 고르면 "고른 질문 n개 다시 만들기"로 바뀐다.
 //   "질문 다시 만들기": 확인이 필요하거나 질문이 없으면 그 면접 종류를 통째로, 정상이면 모든 질문을 고른 것과 같다(서버는 정상인 묶음의 통째 다시 만들기를 받지 않는다).
+//   2026-12-15(2-A): 질문 카드를 펼치면 질문 선정 근거(바탕 확인할 점) · 우선순위 · 참고한 지원자 정보(PreparedQuestionList 의 expandable).
 //   이전 · 다음 지원자는 v9 에 없지만 남겼다(면접 종류 탭 오른쪽에 작게). 자리 · 기능만 v9 에서 옮겼고 모양은 개발 화면의 것이다. 경력과 신입 지원자 탭은 그대로다.
 // 이 부품은 서버를 부르지 않는다. 읽기와 다시 만들기 · 다시 추출은 부모(탭)가 하고 결과를 detail 로 내려 준다.
 import { computed, ref, watch } from 'vue'
@@ -294,7 +295,7 @@ function regenerate() {
             <button type="button" class="btn btn-sm" @click="confirmingPick = false">취소</button>
             <button type="button" class="btn btn-primary btn-sm" :disabled="busy" @click="regeneratePicked">다시 만들기</button>
           </div>
-          <PreparedQuestionList v-model="picked" :questions="set.questions" :selectable="pickable" :disabled="busy || confirmingPick" :running-ids="partialIds" />
+          <PreparedQuestionList v-model="picked" :questions="set.questions" :selectable="pickable" :disabled="busy || confirmingPick" :running-ids="partialIds" :expandable="questionsOnly" />
         </template>
         </template>
       </section>

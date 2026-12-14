@@ -9,7 +9,11 @@
 // 2026-12-10(목업 2026-12-09 "질문별로 적용된 페르소나를 표시". API 명세 12.1 의 persona · followPersonas[]): 면접위원이 페르소나를 골라 다시 만든 질문에는
 //   "다시 만듦" 대신 그 페르소나의 배지가 질문 유형 배지 앞에, 예상 꼬리 질문에는 "예상 꼬리 n" 글자 뒤에 붙는다(관리자 화면의 질문에는 이 값이 없다).
 // runningIds(2026-12-09): 고른 질문을 다시 만드는 동안 그 질문에 "다시 만드는 중"을 붙인다(서버는 어느 질문인지 주지 않아 팝업이 기억해 넘긴다).
-import { CornerDownRight, RefreshCw } from 'lucide-vue-next'
+// expandable(2026-12-15. 신입 질문 탭의 "질문 상세", v9 목업의 질문 카드 펼치기): 질문을 누르거나 오른쪽 화살표를 누르면 카드 아래에
+//   질문 선정 근거(바탕 확인할 점 checkPoint 의 제목 · 내용) · 질문 우선순위(n순위 · 유형) · 참고한 지원자 정보를 펼친다. 예상 꼬리 질문은 고를 수 있게 늘 보인다.
+//   v9 의 첫 질문 지수 · 예상 답변 유형 · 평가 가이드는 아직 데이터가 없다(문서 레포 29-question-detail-v9-plan-2026-12-15.md 의 2-B).
+import { ref } from 'vue'
+import { ChevronDown, CornerDownRight, RefreshCw } from 'lucide-vue-next'
 import PersonaBadge from '@/components/PersonaBadge.vue'
 
 const props = defineProps({
@@ -18,6 +22,7 @@ const props = defineProps({
   modelValue: { type: Array, default: () => [] },
   disabled: Boolean,
   runningIds: { type: Array, default: () => [] },
+  expandable: Boolean,
 })
 const emit = defineEmits(['update:modelValue'])
 const fKey = (q, i) => `${q.id}#f${i}`
@@ -30,6 +35,10 @@ function toggle(q) {
 }
 const toggleFollow = (q, i) => emit('update:modelValue', has(fKey(q, i)) ? props.modelValue.filter((k) => k !== fKey(q, i)) : [...props.modelValue, fKey(q, i)])
 // 다시 만드는 중인가: 질문을 고른 것이면 그 꼬리 질문도
+// 펼친 질문 id
+const opened = ref([])
+const isOpen = (q) => opened.value.includes(q.id)
+const toggleOpen = (q) => (opened.value = isOpen(q) ? opened.value.filter((x) => x !== q.id) : [...opened.value, q.id])
 const followRunning = (q, i) => props.runningIds.includes(q.id) || props.runningIds.includes(fKey(q, i))
 </script>
 
@@ -39,15 +48,28 @@ const followRunning = (q, i) => props.runningIds.includes(q.id) || props.running
       <input v-if="selectable" type="checkbox" class="mt-1.5 h-4 w-4 shrink-0 accent-[rgb(var(--brand))]" :checked="has(q.id)" :disabled="disabled" :aria-label="`${q.order}번 질문 고르기`" @change="toggle(q)" />
       <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sunken text-[0.86rem] font-bold tabular-nums text-sub">{{ q.order }}</span>
       <span class="min-w-0 flex-1">
-        <span class="block text-[1rem] font-semibold leading-snug">{{ q.text }}</span>
+        <button v-if="expandable" type="button" class="block w-full text-left text-[1rem] font-semibold leading-snug hover:text-brand" :aria-expanded="isOpen(q)" :title="isOpen(q) ? '선정 근거 접기' : '눌러서 질문 선정 근거 보기'" @click="toggleOpen(q)">{{ q.text }}</button>
+        <span v-else class="block text-[1rem] font-semibold leading-snug">{{ q.text }}</span>
         <span class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.82rem] text-faint">
           <PersonaBadge v-if="q.persona && !runningIds.includes(q.id)" :persona="q.persona" />
           <span class="badge tone-neutral">{{ q.typeName }}</span>
           <span v-if="q.priority">우선순위 {{ q.priority }}</span>
-          <span v-if="q.basis.length">· 참고한 지원자 정보: {{ q.basis.join(', ') }}</span>
+          <span v-if="q.basis.length && !expandable">· 참고한 지원자 정보: {{ q.basis.join(', ') }}</span>
           <span v-if="q.fallback" class="badge tone-warn">대체 질문</span>
           <span v-if="runningIds.includes(q.id)" class="badge tone-brand">다시 만드는 중</span>
           <span v-else-if="q.regenerated && !q.persona" class="badge tone-brand">다시 만듦</span>
+        </span>
+        <!-- 펼친 내용(expandable): 질문 선정 근거 · 질문 우선순위 · 참고한 지원자 정보 -->
+        <span v-if="expandable && isOpen(q)" class="mt-2 block space-y-2 rounded-md bg-sunken px-3 py-2.5 text-[0.88rem]">
+          <span class="block">
+            <span class="label block">질문 선정 근거</span>
+            <template v-if="q.checkPoint"><span class="mt-0.5 block font-semibold leading-snug">{{ q.checkPoint.title }}</span><span v-if="q.checkPoint.detail" class="mt-0.5 block leading-snug text-sub">{{ q.checkPoint.detail }}</span></template>
+            <span v-else class="mt-0.5 block text-faint">{{ q.fallback ? '대체 질문이라 바탕이 된 확인할 점이 없습니다.' : '확인할 점 없이 만든 질문입니다.' }}</span>
+          </span>
+          <span class="flex flex-wrap gap-x-8 gap-y-2">
+            <span class="block"><span class="label block">질문 우선순위</span><span class="mt-0.5 block"><b class="font-semibold">{{ q.priority }}순위</b> · {{ q.typeName }}</span></span>
+            <span v-if="q.basis.length" class="block"><span class="label block">참고한 지원자 정보</span><span class="mt-0.5 block text-sub">{{ q.basis.join(', ') }}</span></span>
+          </span>
         </span>
         <span v-for="(f, i) in q.followUps" :key="i" class="mt-1.5 flex items-start gap-1.5 text-[0.9rem] leading-snug text-sub">
           <input v-if="selectable" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 accent-[rgb(var(--brand))]" :checked="has(q.id) || has(fKey(q, i))" :disabled="disabled || has(q.id)" :title="has(q.id) ? '질문을 다시 만들면 꼬리 질문도 함께 다시 만듭니다' : undefined" :aria-label="`${q.order}번 질문의 예상 꼬리 ${i + 1} 고르기`" @change="toggleFollow(q, i)" />
@@ -56,6 +78,7 @@ const followRunning = (q, i) => props.runningIds.includes(q.id) || props.running
           <span v-else><span class="mr-1.5 text-[0.8rem] font-semibold text-faint">예상 꼬리 {{ i + 1 }}</span><PersonaBadge v-if="q.followPersonas?.[i]" :persona="q.followPersonas[i]" class="mr-1.5 align-middle" />{{ f }}<span v-if="q.followRegenerated?.[i] && !q.followPersonas?.[i]" class="badge tone-brand ml-1.5 align-middle">다시 만듦</span></span>
         </span>
       </span>
+      <button v-if="expandable" type="button" class="btn btn-ghost btn-sm h-8 shrink-0 px-2 text-faint" :aria-expanded="isOpen(q)" :aria-label="`${q.order}번 질문의 선정 근거 ${isOpen(q) ? '접기' : '펼치기'}`" @click="toggleOpen(q)"><ChevronDown :size="17" class="transition-transform" :class="{ 'rotate-180': isOpen(q) }" /></button>
     </li>
   </ol>
 </template>
