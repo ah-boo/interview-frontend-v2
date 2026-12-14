@@ -1,6 +1,7 @@
 <script setup>
-// 신입 조 준비 · 조 면접의 페르소나 칩(2026-12-15 C-5. 12/14 설계 6-4, API 명세 12.1 의 personas[]).
-// "기본"과 사용 중인 페르소나마다 칩 하나. 칩을 누르면 그 페르소나의 말투로 바꾼 질문을 읽는다(useNewGradGroup.js 의 pickPersona).
+// 면접위원 화면의 페르소나 칩: 신입 조 준비 · 조 면접(2026-12-15 C-5. 12/14 설계 6-4, API 명세 12.1 의 personas[])과
+// 경력 사전 리포트 · 면접 방(2026-12-15 E4. API 명세 12.2 · 17.1).
+// "기본"과 사용 중인 페르소나마다 칩 하나. 칩을 누르면 그 페르소나의 말투로 바꾼 질문을 읽는다(useNewGradGroup.js · experiencedPersona.js).
 // 모양은 관리자 질문 상세(ApplicantQuestionDialog.vue)의 칩과 같다.
 import { badgeStyle } from '@/lib/badge-colors.js'
 

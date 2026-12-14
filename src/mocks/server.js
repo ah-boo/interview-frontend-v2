@@ -49,7 +49,6 @@ const db = {
   expJobs: new Map(),
   expMyQuestions: new Map(), // 경력 면접 전에 면접위원이 다시 만든 질문: "면접ID:사번" → { personaId, reasons, note, at, round }
   // "처음 질문으로" 돌아가기 전까지 다시 만든 횟수(같은 키). 다시 만든 묶음은 지우지 않고 지난 묶음으로 남으므로 다음에 다시 만들면 이어서 센다(API 명세 12.1 · 12.2. 2026-12-07)
-  expMyRounds: new Map(),
   ngAsked: new Map(), // 신입 조 면접의 내 물었음 표시: '면접 종류:조:사번' → { 접수번호: { 열쇠: true } }
   // 경력 면접 방: 면접 id → { id, interviewId, startedAt, endedAt, startedBy, endedBy, audioBy(마이크를 맡은 면접위원의 사번 = 메인 면접위원),
   //   asked(사번 → 질문 id → { asked, askedAtSeq }), revealed(사번 → 추천해서 보이게 된 예상 꼬리 질문 id), adopted(사번 → [채택한 꼬리 질문]), utterances[], followUps[{ …, usedBy[사번] }] }
@@ -819,49 +818,47 @@ function withPersonas(d, personaId) {
 /** 면접위원 한 사람의 그 면접 기록(메모 · 다시 만든 질문)의 키. 면접위원마다 따로다(4차 미팅: 한 면접에 여러 페르소나) */
 const myPersonaKey = (r) => `${r.interview_id}:${me().employeeNo}`
 /**
- * 면접위원 한 사람(사번)의 그 면접 질문(2026-11-27 사용자 결정: "내 페르소나"를 빼고 신입처럼 "질문 다시 만들기"로 페르소나를 입힌다).
- * 다시 만들지 않았으면 관리자 화면의 생성 결과를 에이전트의 기본 페르소나 말투로, 다시 만들었으면 그 사람이 다시 만든 질문(고른 페르소나의 말투)
+ * 그 면접의 질문(기본 질문). 2026-12-15(E4. API 명세 12.2): 면접위원의 다시 만들기를 없애 모든 면접위원이 관리자 화면의 생성 결과를 본다.
+ * 페르소나 칩은 myExpInterviewView(personaId) · expRoomQuestions(personaId)가 글만 바꿔 준다.
  */
-function expQuestionsFor(r, employeeNo) {
-  const mineQ = db.expMyQuestions.get(`${r.interview_id}:${employeeNo}`) || null
-  const agentDefault = null // 에이전트의 기본 페르소나는 2026-12-05에 뺐다
-  // 마지막으로 다시 만들 때 고른 페르소나(화면은 질문마다의 것을 쓴다. 2026-12-10)
-  const persona = mineQ ? db.personas.find((p) => p.id === mineQ.personaId && p.enabled) || null : agentDefault
+function expQuestionsFor(r) {
   const qset = questionSet('EXPERIENCED', r.applicant_id, expApplicantRef(r.applicant_id).applicantType, r.interview_type)
-  // mineQ.fixed: 내가 다시 만든 질문(그때의 질문을 그대로 둔다). 질문 · 예상 꼬리 질문마다 그때 고른 페르소나가 붙어 있다
-  return { mineQ, persona, agentDefault, qset, questions: mineQ ? myQuestionsView(mineQ.fixed) : myDefaultQuestions(qset.questions).map((q) => ({ ...q, baseText: q.text, rewritten: false, checkPoint: q.fallback ? null : kindPoint(q.typeName), ...kindExtra(q) })) }
+  return { qset, questions: qset.questions.map((q) => ({ ...q, defaultQuestionId: null, baseText: q.text, rewritten: false, checkPoint: q.fallback ? null : kindPoint(q.typeName), ...kindExtra(q) })) }
 }
-function myExpInterviewView(r) {
+function myExpInterviewView(r, personaId = null) {
   const now = Date.now()
   const row = expInterviewRow(r, now)
   const s = expJobState(r, now)
   const body = expReportBody(r, s)
   const a = expAgentOf(r)
-  const { mineQ, persona, agentDefault, qset, questions } = expQuestionsFor(r, me().employeeNo)
+  const { qset, questions } = expQuestionsFor(r)
+  // 페르소나 칩(API 명세 12.2 "페르소나 칩". 관리자 지원자 상세와 같은 withPersonas)
+  const chip = withPersonas({ interviews: [{ questions, kindOff: false, status: qset.status }] }, personaId).interviews[0]
   const mine = r.interviewers.findIndex((v) => v.employee_no === me().employeeNo)
   return {
     ...row, agent: body.agent,
     // 날짜 규칙으로 지금 면접을 시작할 수 있는가(면접일에만. POST /rooms/:id/start 의 INTERVIEW_NOT_TODAY 와 같은 규칙)
     startableToday: r.interview_date === todayYmd(),
     brief: expBrief(r.applicant_id),
-    // 지금 질문에 쓰인 페르소나(다시 만들 때 고른 것, 아니면 에이전트의 기본 페르소나). 면접 방의 제목 줄에 보인다
-    myPersona: persona ? { id: persona.id, name: persona.name, tone: persona.tone } : null,
-    defaultPersona: agentDefault,
-    // 내가 다시 만든 기록. 없으면 null
-    regen: mineQ ? myRegenBrief(mineQ) : null,
+    // 기본 질문은 페르소나 없이 만든다(2026-12-15). 면접위원의 다시 만들기를 없애 regen 은 늘 null
+    myPersona: null,
+    defaultPersona: null,
+    regen: null,
+    personas: chip.personas,
+    personaId: chip.personaId,
+    personaStale: false,
     durationMinutes: Math.round((expIvAt(r, r.end_time) - expIvAt(r, r.start_time)) / 60000),
     // 면접 방의 꼬리 질문 추천: pick = 한 번에 추천하는 수(에이전트의 꼬리 질문 추천 설정), max = 질문 하나에 자동으로 추천하는 횟수
     followUp: { pick: a ? followUpOf(a).count : 0, max: EXP_FOLLOWUP_MAX },
     myMemo: db.expMemo.get(myPersonaKey(r))?.memo || '',
-    // 면접이 시작되면(진행 중 · 완료) 질문을 다시 만들 수 없다
+    // 면접이 시작됐다(진행 중 · 완료). 화면은 쓰지 않는다(2026-12-15)
     regenLocked: row.status !== 'SCHEDULED',
-    // 준비된 질문: 다시 만들지 않았으면 관리자 화면(경력 > 지원자 · 질문)의 생성 결과와 같은 것이다. 만들지 못했으면 비어 있고 questionNote 에 까닭이 온다
-    questions,
-    questionNote: mineQ ? '' : questionNote(qset),
+    // 준비된 질문: 관리자 화면(경력 > 지원자 · 질문)의 생성 결과와 같은 것이다(페르소나를 고르면 그 말투). 없으면 questionNote 에 까닭이 온다
+    questions: chip.questions.map((q) => ({ ...q, baseText: q.text })),
+    questionNote: chip.note || questionNote(qset),
     // 끝난 면접에만: AI 리포트와 내게 보내는 메일
     report: row.status === 'DONE' ? body.report : null,
     myMail: row.status === 'DONE' ? jobView(s.mails[mine]) : null,
-    // 내가 다시 만든 뒤에 기본 질문이 새로 만들어졌는가(목업은 흉내 내지 않는다)
     defaultRenewed: false,
     // 끝난 면접에만: 그 에이전트의 리포트 항목마다 내가 적은 평가(나만 본다)
     myEvaluation: row.status === 'DONE' ? myExpEvaluationView(r, a) : null,
@@ -913,19 +910,20 @@ const perPerson = (map, employeeNo, make) => {
   if (!map.has(employeeNo)) map.set(employeeNo, make())
   return map.get(employeeNo)
 }
-function expRoomQuestions(r, employeeNo = me().employeeNo) {
+function expRoomQuestions(r, employeeNo = me().employeeNo, personaId = null) {
+  const rw = expRoomRewrite(personaId) // 글만 바꾼다. id · 물었음 · 채택은 기본 질문 그대로(2026-12-15)
   const room = db.expRooms.get(r.interview_id)
   const live = !!expAgentOf(r)?.liveEnabled
   const asked = room?.asked.get(employeeNo)
   const revealed = room?.revealed.get(employeeNo)
   const st = (id) => asked?.get(id) || { asked: false, askedAtSeq: null }
   const out = []
-  expQuestionsFor(r, employeeNo).questions.forEach((q) => {
+  expQuestionsFor(r).questions.forEach((q) => {
     const id = expQid(r, `q${q.id.split('-')[1]}`)
-    out.push({ id, interviewId: r.interview_id, source: 'QUESTION_TYPE', category: q.typeName, intent: q.basis.length ? `참고한 지원자 정보: ${q.basis.join(', ')}` : '', text: q.text, orderNo: q.order, fallback: q.fallback, expected: false, hidden: false, parentQuestionId: null, ...st(id) })
+    out.push({ id, interviewId: r.interview_id, source: 'QUESTION_TYPE', category: q.typeName, intent: q.basis.length ? `참고한 지원자 정보: ${q.basis.join(', ')}` : '', text: rw ? rw.main(q.text) : q.text, orderNo: q.order, fallback: q.fallback, expected: false, hidden: false, parentQuestionId: null, ...st(id) })
     q.followUps.forEach((text, i) => {
       const fid = expQid(r, `q${q.id.split('-')[1]}.f${i + 1}`)
-      out.push({ id: fid, interviewId: r.interview_id, source: 'FOLLOW_UP', category: '예상 꼬리 질문', intent: '', text, orderNo: i + 1, fallback: false, expected: true, hidden: live && !revealed?.has(fid), parentQuestionId: id, ...st(fid) })
+      out.push({ id: fid, interviewId: r.interview_id, source: 'FOLLOW_UP', category: '예상 꼬리 질문', intent: '', text: rw ? rw.follow(text) : text, orderNo: i + 1, fallback: false, expected: true, hidden: live && !revealed?.has(fid), parentQuestionId: id, ...st(fid) })
     })
   })
   ;(room?.adopted.get(employeeNo) || []).forEach((q) => out.push({ ...q, ...st(q.id) }))
@@ -968,7 +966,7 @@ function expReportBasis(r) {
   const askedAny = new Set()
   r.interviewers.forEach((v) => {
     const mine = room?.asked.get(v.employee_no)
-    expQuestionsFor(r, v.employee_no).questions.forEach((q) => {
+    expQuestionsFor(r).questions.forEach((q) => {
       const key = `q${q.id.split('-')[1]}`
       all.add(key)
       if (mine?.get(expQid(r, key))?.asked) askedAny.add(key) // 물었음 표시의 열쇠는 질문 ID(EQI)다
@@ -1341,68 +1339,12 @@ function seedForInterviewer() {
   if (!exRows('exp_applicant').length) expSync(admin)
 }
 
-// ---- 면접위원이 다시 만든 내 질문(2026-12-10. API 명세 12.1 · 12.2): 고른 질문 · 예상 꼬리 질문마다 그때 고른 페르소나가 붙는다 ----
-// 내 기록: { at, round, personaId(마지막에 고른 것), fixed(그때의 질문을 그대로 둔 것. followAlone 은 꼬리 질문만 따로 다시 만든 것으로, 화면에는 주지 않는다) }
-function myPersonaBrief(id) {
-  const x = id ? db.personas.find((v) => v.id === id && v.enabled) : null
-  return x ? { id: x.id, name: x.name, tone: x.tone } : null
-}
-/** 다시 만들기 요청의 페르소나: 없거나 null 이면 페르소나 없이. 쓰지 않는 페르소나면 400 */
-function myRegenPersona(body) {
-  const personaId = body?.personaId == null || body.personaId === '' ? null : String(body.personaId)
-  if (personaId != null && !db.personas.some((v) => v.id === personaId && v.enabled)) throw new ApiError(400, 'PERSONA_NOT_AVAILABLE', '쓸 수 없는 페르소나입니다.')
-  return personaId
-}
-/** 고른 것이 지금 보이는 질문("질문 id") · 꼬리 순번("질문 id#f순번")인가 */
-const myPickKnown = (questions, k) => {
-  const [id, f] = k.split('#f')
-  const q = questions.find((v) => String(v.id) === id)
-  return !!q && (f === undefined || (/^\d+$/.test(f) && Number(f) < q.followUps.length))
-}
-/** 질문을 모두 그 페르소나로 다시 만든 묶음(요청에 questionIds 가 없을 때. 화면은 쓰지 않는다) */
-function myAllQuestions(sample, personaId) {
-  const persona = myPersonaBrief(personaId)
-  const rewrite = (persona && PERSONA_REWRITE[persona.id]) || null
-  return sample.map((q) => ({ ...q, baseText: q.text, text: rewrite ? rewrite(q.text) : q.text, rewritten: !!rewrite, regenerated: true, persona, followRegenerated: q.followUps.map(() => true), followPersonas: q.followUps.map(() => persona), followAlone: q.followUps.map(() => false) }))
-}
-/** 지금 보이는 질문에서 고른 질문 · 꼬리 질문만 바꾼 새 묶음. pool: 바꿔 넣을 견본 질문. 꼬리 질문만 고른 것은 그 글만 바꾼다 */
-function applyMyPicks(questions, ids, personaId, pool, round) {
-  const persona = myPersonaBrief(personaId)
-  const rewrite = (persona && PERSONA_REWRITE[persona.id]) || null
-  const L = GENERIC_FOLLOWUPS.length
-  const used = new Set(questions.flatMap((q) => q.followUps))
-  let n = 0
-  return questions.map((q) => {
-    if (ids.includes(String(q.id))) {
-      const g = pool[n++ % pool.length]
-      return { ...g, id: `${q.id}-p${round}`, order: q.order, baseText: g.text, text: rewrite ? rewrite(g.text) : g.text, rewritten: !!rewrite, regenerated: true, persona, followRegenerated: g.followUps.map(() => true), followPersonas: g.followUps.map(() => persona), followAlone: g.followUps.map(() => false) }
-    }
-    const out = { ...q, followUps: [...q.followUps], regenerated: !!q.regenerated, persona: q.persona || null, followRegenerated: q.followUps.map((_, i) => !!q.followRegenerated?.[i]), followPersonas: q.followUps.map((_, i) => q.followPersonas?.[i] || null), followAlone: q.followUps.map((_, i) => !!q.followAlone?.[i]) }
-    q.followUps.forEach((_, i) => {
-      if (!ids.includes(`${q.id}#f${i}`)) return
-      let at = (q.order * 3 + i + round * 4 + 1) % L
-      for (let k = 0; k < L && used.has(GENERIC_FOLLOWUPS[at]); k += 1) at = (at + 1) % L
-      out.followUps[i] = GENERIC_FOLLOWUPS[at]
-      used.add(GENERIC_FOLLOWUPS[at])
-      out.followRegenerated[i] = true
-      out.followPersonas[i] = persona
-      out.followAlone[i] = true
-    })
-    return out
-  })
-}
-/** 화면에 주는 내 질문 */
-const myQuestionsView = (fixed) => fixed.map((q) => {
-  const o = { ...q }
-  delete o.followAlone
-  return o
-})
-/** 처음 질문(내가 다시 만든 것이 없다): 관리자가 고른 질문만 다시 만든 표시는 여기서 뺀다 */
-const myDefaultQuestions = (questions) => questions.map((q) => ({ ...q, regenerated: false, persona: null, followRegenerated: q.followUps.map(() => false), followPersonas: q.followUps.map(() => null) }))
-/** 띠의 기록: 마지막으로 만든 때, 횟수, 다시 만든 질문 수(mains), 꼬리 질문만 따로 다시 만든 수(follows). 페르소나 세 칸은 마지막에 고른 것(화면은 쓰지 않는다) */
-function myRegenBrief(mine) {
-  const x = myPersonaBrief(mine.personaId)
-  return { at: mine.at, round: mine.round, mains: mine.fixed.filter((q) => q.regenerated).length, follows: mine.fixed.reduce((sum, q) => sum + q.followAlone.filter(Boolean).length, 0), personaId: x ? x.id : null, personaName: x ? x.name : '', personaTone: x ? x.tone : null, reasons: [], note: '' }
+/** 경력 면접 방의 페르소나 글(API 명세 17.1. 2026-12-15): 고른 페르소나의 말투로 바꾸는 함수 둘(질문, 예상 꼬리 질문). 없거나 쓰지 않는 페르소나면 null(기본 글) */
+function expRoomRewrite(personaId) {
+  const p = personaId ? db.personas.find((x) => x.id === personaId && x.enabled) : null
+  if (!p) return null
+  const main = PERSONA_REWRITE[p.id] || ((t) => `[${p.name}] ${t}`)
+  return { main, follow: PERSONA_REWRITE[p.id] ? (t) => t : (t) => `[${p.name}] ${t}` }
 }
 
 // ---- 면접위원 > 신입 조 면접: 지원자의 사전 리포트와 질문(견본) ----
@@ -2800,47 +2742,10 @@ const routes = [
       }).sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt)),
     }
   }],
-  // 경력 면접 하나(내가 면접위원인 면접만): 사전 리포트, 준비된 질문(내가 다시 만든 질문 포함), 끝난 뒤에는 AI 리포트
-  ['GET', '/me/experienced/interviews/:id', ([id]) => {
+  // 경력 면접 하나(내가 면접위원인 면접만): 사전 리포트, 준비된 질문, 끝난 뒤에는 AI 리포트. personaId: 그 페르소나의 질문(2026-12-15)
+  ['GET', '/me/experienced/interviews/:id', ([id], { params }) => {
     seedForInterviewer()
-    return myExpInterviewView(myExpInterview(id))
-  }],
-  // 경력 면접 전: 그 면접의 질문을 나만 다시 만든다(페르소나를 입히고, 이유를 참고해서. 신입 조 면접과 같다). 같은 면접의 다른 면접위원에게는 처음 질문이 그대로 보인다
-  ['POST', '/me/experienced/interviews/:id/questions/regenerate', async ([id], { body }) => {
-    const r = myExpInterview(id)
-    if (expIvStatus(r, Date.now()) !== 'SCHEDULED') throw new ApiError(409, 'REGEN_LOCKED', '면접이 시작된 뒤에는 질문을 다시 만들 수 없습니다.')
-    const a = expAgentOf(r)
-    if (!a || !a.enabled) throw new ApiError(409, 'REGEN_NO_AGENT', '질문을 만들 에이전트가 없습니다.')
-    // questionIds: 고른 질문 · 예상 꼬리 질문("질문 id#f순번")만 요청의 페르소나로(없으면 페르소나 없이) 다시 만든다. 보이는 것이 아니면 409(API 명세 12.2. 2026-12-10)
-    const ids = Array.isArray(body?.questionIds) ? [...new Set(body.questionIds.map(String))] : []
-    const personaId = myRegenPersona(body)
-    const key = myPersonaKey(r)
-    const { mineQ, questions } = expQuestionsFor(r, me().employeeNo)
-    const round = (mineQ?.round || db.expMyRounds.get(key) || 0) + 1
-    const seed = Number(String(r.applicant_id).slice(-4))
-    if (ids.length) {
-      if (ids.some((k) => !myPickKnown(questions, k))) throw new ApiError(409, 'QUESTION_CHANGED', '질문이 바뀌었습니다. 화면을 새로 읽어 주세요.')
-      await wait(1200)
-      const shown = new Set(questions.map((q) => q.baseText))
-      const sample = sampleQuestions(a, seed + 53 + round * 3, false, prepSetting(a))
-      const pool = sample.some((q) => !shown.has(q.text)) ? sample.filter((q) => !shown.has(q.text)) : sample
-      if (!pool.length) throw new ApiError(502, 'REGEN_FAILED', '질문을 다시 만들지 못했습니다. 잠시 뒤에 다시 해 주세요.')
-      db.expMyQuestions.set(key, { personaId, at: new Date().toISOString(), round, fixed: applyMyPicks(mineQ ? mineQ.fixed : questions, ids, personaId, pool, round) })
-      return myExpInterviewView(r)
-    }
-    await wait(1200) // AI가 다시 만드는 시간 흉내
-    // 모두 다시 만든다(화면은 쓰지 않는다. 2026-12-10)
-    db.expMyQuestions.set(key, { personaId, at: new Date().toISOString(), round, fixed: myAllQuestions(sampleQuestions(a, seed + 7 + round * 2, false, prepSetting(a)), personaId) })
-    return myExpInterviewView(r)
-  }],
-  // 다시 만든 것을 내려놓고 처음 질문으로 돌아간다(다시 만든 횟수는 남겨 다음에 이어서 센다)
-  ['POST', '/me/experienced/interviews/:id/questions/reset', ([id]) => {
-    const r = myExpInterview(id)
-    if (expIvStatus(r, Date.now()) !== 'SCHEDULED') throw new ApiError(409, 'REGEN_LOCKED', '면접이 시작된 뒤에는 질문을 바꿀 수 없습니다.')
-    const key = myPersonaKey(r)
-    if (db.expMyQuestions.has(key)) db.expMyRounds.set(key, db.expMyQuestions.get(key).round)
-    db.expMyQuestions.delete(key)
-    return myExpInterviewView(r)
+    return myExpInterviewView(myExpInterview(id), txt(params?.personaId) || null)
   }],
   // 끝난 면접에 내 평가를 적는다. 보낸 항목만 바꾸고, 글을 다 지운 항목은 지운다. 지금 리포트 항목에 없는 itemId 는 버린다
   ['PUT', '/me/experienced/interviews/:id/evaluation', ([id], { body }) => {
@@ -2920,7 +2825,7 @@ const routes = [
     }
     throw new ApiError(404, 'FOLLOW_UP_NOT_FOUND', '꼬리 질문을 찾을 수 없습니다.')
   }],
-  ['GET', '/interviews/:id/questions', ([id]) => ({ items: expRoomQuestions(roomExpInterview(id)) })],
+  ['GET', '/interviews/:id/questions', ([id], { params }) => ({ items: expRoomQuestions(roomExpInterview(id), undefined, txt(params?.personaId) || null) })],
   // 물었음 표시(내 것만). 면접 키(interviewId)를 꼭 보낸다. 그 면접의 내 질문 목록에 없는 ID(EQI · EFR)면 404
   ['PATCH', '/questions/:id', ([id], { body }) => {
     const key = typeof body?.interviewId === 'string' ? body.interviewId.trim() : ''

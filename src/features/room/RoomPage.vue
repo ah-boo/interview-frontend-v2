@@ -26,6 +26,8 @@ import QuestionTreePane from './QuestionTreePane.vue'
 import BriefCard from '@/components/BriefCard.vue'
 import FloatModePick from '@/components/FloatModePick.vue'
 import { useRoom } from './use-room.js'
+import PersonaChips from '@/features/interviewer/PersonaChips.vue'
+import { readExperiencedPersona, saveExperiencedPersona } from '@/features/interviewer/experiencedPersona.js'
 import { statusNotice } from './room-state.js'
 import { useMicrophone } from './use-microphone.js'
 import { usePcSound } from './use-pc-sound.js'
@@ -63,7 +65,24 @@ const today = computed(() => it.value?.startableToday ?? isToday(it.value?.sched
 const keepsAudio = import.meta.env.VITE_AUDIO_KEEP === 'true'
 const canPip = typeof window !== 'undefined' && 'documentPictureInPicture' in window
 
-const { state, room, connection, audioOwner, audioFree, takeOverAudio, load, connect, disconnect, sendAudio, send, setRole, fixSpeaker, toggleAsked, adoptFollowUp } = useRoom(props.id)
+// 페르소나 칩(2026-12-15. API 명세 17.1): 사전 리포트 화면에서 고른 칩을 그대로 쓰고 여기서도 바꿀 수 있다. 질문의 글만 바뀐다(id · 물었음 · 채택은 그대로)
+const personaId = ref(readExperiencedPersona())
+const { state, room, connection, audioOwner, audioFree, takeOverAudio, load, restyle, connect, disconnect, sendAudio, send, setRole, fixSpeaker, toggleAsked, adoptFollowUp } = useRoom(props.id, personaId)
+const chips = computed(() => it.value?.personas || [])
+const pickedPersona = computed(() => chips.value.find((c) => c.id === personaId.value) || null)
+const restyling = ref(false)
+async function pickPersona(id) {
+  personaId.value = id || null
+  saveExperiencedPersona(personaId.value)
+  restyling.value = true
+  try {
+    await restyle()
+  } catch (e) {
+    ui.fail(e)
+  } finally {
+    restyling.value = false
+  }
+}
 // 목업(가짜 데이터로 도는 빌드)은 마이크를 요청하지 않고 소리 막대만 움직인다
 const mic = useMicrophone((pcm) => sendAudio(pcm), { simulate: isMock })
 // 화상 면접: 지원자 목소리를 이 노트북에서 나는 소리(화상 회의 소리)로 받아 마이크와 같은 갈래에 섞는다
@@ -85,13 +104,18 @@ const roles = [
   { key: 'INTERVIEWER', label: labelOf(SPEAKER, 'INTERVIEWER'), hint: '지금부터 면접위원의 말로 기록' },
   { key: 'CANDIDATE', label: labelOf(SPEAKER, 'CANDIDATE'), hint: '지금부터 지원자의 말로 기록' },
 ]
-const sub = computed(() => (it.value ? [kindName(it.value.interviewType, it.value.interviewTypeName), it.value.room, it.value.myPersona ? `${it.value.regen ? '내 페르소나' : '기본 페르소나'} ${it.value.myPersona.name}` : ''].filter(Boolean).join(' · ') : ''))
+const sub = computed(() => (it.value ? [kindName(it.value.interviewType, it.value.interviewTypeName), it.value.room, pickedPersona.value ? `페르소나 ${pickedPersona.value.name}` : ''].filter(Boolean).join(' · ') : ''))
 
 let ticker = null
 onMounted(async () => {
   try {
     const [detail, m] = await Promise.all([myApi.experiencedInterview(props.id), interviewApi.myMemo(props.id).catch(() => null)])
     it.value = detail
+    // 고른 페르소나를 지웠거나 껐으면 기본으로(칩에 없는 페르소나)
+    if (personaId.value && !chips.value.some((c) => c.id === personaId.value)) {
+      personaId.value = null
+      saveExperiencedPersona(null)
+    }
     memo.value = m?.memo || ''
     savedMemo = memo.value
     await load()
@@ -514,6 +538,7 @@ async function closeFloat() {
                 <BriefCard person="none" :name="it.applicant.name" :brief="it.brief" ready />
               </div>
             </template>
+            <PersonaChips v-if="chips.length" v-show="!float || floatTab === 'questions'" class="shrink-0 border-b border-line px-4 py-2" :class="float ? 'rounded-md border' : ''" :chips="chips" :model-value="personaId" :disabled="restyling" @update:model-value="pickPersona" />
             <QuestionTreePane
               v-show="!float || floatTab === 'questions'"
               class="min-h-0 flex-1"

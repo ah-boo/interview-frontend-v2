@@ -11,9 +11,13 @@ import { FINAL_CLOSE_CODES, openRoomSocket } from './room-socket.js'
  * 면접 방 하나의 데이터와 연결을 맡는다.
  * - 백엔드: 방 · 질문 · 받아 적은 말 · 꼬리 질문(새로 고침 · 재접속 복구)
  * - Agent 소켓: 실시간 이벤트. 끊기면 입장권을 새로 받아 다시 붙는다.
+ * - 페르소나 칩(2026-12-15. API 명세 17.1): personaId(ref)를 주면 질문의 글만 그 페르소나의 것으로 읽는다. id 는 기본 질문 그대로라
+ *   물었음 · 채택 · Agent 의 질문 맞추기는 바뀌지 않는다. 서버가 돌려주는 질문 한 줄(물었음 · 채택)은 기본 글이라 고른 글을 다시 입힌다.
  */
-export function useRoom(interviewId) {
+export function useRoom(interviewId, personaId = ref(null)) {
   const state = reactive(createRoomState())
+  const styled = new Map() // 질문 id → 고른 페르소나의 글(기본이면 비어 있다)
+  const styleOf = (q) => (q && styled.has(q.id) ? { ...q, text: styled.get(q.id) } : q)
   const room = ref(null)
   const connection = ref('idle') // idle | connecting | open | reconnecting | closed
   const audioOwner = ref(true) // 이 단말이 마이크를 보내는가
@@ -29,10 +33,11 @@ export function useRoom(interviewId) {
   async function load() {
     room.value = await roomApi.open(interviewId)
     const [qs, us, fs] = await Promise.all([
-      interviewApi.questions(interviewId),
+      interviewApi.questions(interviewId, personaId.value),
       roomApi.utterances(room.value.id, 0),
       roomApi.followUps(room.value.id).catch(() => ({ items: [] })),
     ])
+    remember(qs.items)
     state.questions = qs.items
     us.items.forEach((u) => upsertUtterance(state, u))
     // 저장된 꼬리 질문을 추천한 묶음별로 되살린다(한 번에 추천한 것이 한 묶음. 저장된 순서가 추천한 순서다)
@@ -171,6 +176,7 @@ export function useRoom(interviewId) {
       throw e
     }
     // 미리 만든 예상 꼬리 질문은 숨긴 채로 목록에 이미 있다. 그때는 보이게 바꾸고, 새 질문이면 목록에 더한다
+    q = styleOf(q)
     const i = state.questions.findIndex((x) => x.id === q.id)
     if (i >= 0) state.questions[i] = { ...state.questions[i], ...q }
     else state.questions.push(q)
@@ -197,5 +203,18 @@ export function useRoom(interviewId) {
     disconnect()
   })
 
-  return { state, room, connection, audioOwner, audioFree, takeOverAudio, load, connect, disconnect, sendAudio, send, setRole, fixSpeaker, toggleAsked, adoptFollowUp }
+  function remember(items) {
+    styled.clear()
+    if (personaId.value) items.forEach((q) => styled.set(q.id, q.text))
+  }
+
+  /** 칩을 바꿨다: 질문의 글만 새로 읽어 바꾼다(물었음 · 숨김 · 채택은 지금 화면의 것 그대로) */
+  async function restyle() {
+    const qs = await interviewApi.questions(interviewId, personaId.value)
+    remember(qs.items)
+    const text = new Map(qs.items.map((q) => [q.id, q.text]))
+    state.questions = state.questions.map((q) => (text.has(q.id) ? { ...q, text: text.get(q.id) } : q))
+  }
+
+  return { state, room, connection, audioOwner, audioFree, takeOverAudio, load, restyle, connect, disconnect, sendAudio, send, setRole, fixSpeaker, toggleAsked, adoptFollowUp }
 }

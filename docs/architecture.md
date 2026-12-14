@@ -46,7 +46,7 @@ features/room/use-pc-sound.js ── use-microphone.js 의 mixIn (화상 면접:
 
 | 단계 | 화면 | 읽는 것 | 쓰는 것 |
 | --- | --- | --- | --- |
-| 면접 전 | `features/interviewer/PrepPage.vue` | 내 면접 하나(사전 리포트, 준비된 질문, 예상 꼬리 질문) | 내 질문 다시 만들기 · 처음 질문으로(`RegenerateDialog.vue`, `RegenBand.vue`) |
+| 면접 전 | `features/interviewer/PrepPage.vue` | 내 면접 하나(사전 리포트, 준비된 질문, 예상 꼬리 질문) | 페르소나 칩(`PersonaChips.vue`, 고른 칩은 `experiencedPersona.js` 가 브라우저에 기억. 2026-12-15 에 내 질문 다시 만들기를 없앴다) |
 | 면접 중 | `features/room/RoomPage.vue` | 방, 질문, 받아 적은 말, 꼬리 질문 + 소켓 이벤트 | 방 시작·종료, 내 메모(자동 저장), 질문 "물음" 표시, 꼬리 질문 채택 |
 | 면접 후 | `features/interviewer/ReviewPage.vue` | AI 리포트, 내 평가(리포트 항목마다 글), 글로벌인재포털 바로가기(`lib/links.js`) | 내 평가 저장 `PUT /me/experienced/interviews/{id}/evaluation` |
 
