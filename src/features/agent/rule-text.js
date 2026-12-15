@@ -5,7 +5,7 @@
 //   - 시스템 계산: 여러 줄의 날짜를 이어 계산하는 값(공백 기간 등)은 AI가 자주 틀려서 서버가 미리 계산해 넣는다. 「시스템 계산.최대 공백 기간(개월)」처럼 쓴다.
 // 바꾼 낱말: "이력서 항목" → "지원자 정보 항목", "LLM" → "AI", "데이터 연결에서 관리" → 뺌(우리 화면에는 DB 이름을 보이지 않는다).
 // 2026-12-04 DB 대조 점검(C-8): 지원자 정보 · 항목 목록(값 종류 · 시스템 계산 포함)은 서버가 준다(GET /agents/:id/applicant-sources). 아래 함수는 받은 목록 groups 를 인자로 받는다.
-//   groups: [{ key, name, rows('one' | 'many' | 'calc'), fields[{ key, name, type, hint }] }]
+//   groups: [{ key, name, rows('one' | 'many' | 'calc'), toAgent(false 면 AI 가 아직 보지 않는다), fields[{ key, name, type, hint }] }]
 
 export const TOKEN_RE = /「([^」.]+)\.([^」]+)」/g
 export const CALC_SOURCE = '시스템 계산' // 서버가 주는 시스템 계산 묶음의 이름
@@ -28,7 +28,7 @@ export function tokensOf(rule, groups = []) {
     let why = ''
     if (!g) why = L === CALC_SOURCE ? '없는 계산 항목입니다' : '이 구분의 지원자 정보에 없는 이름입니다'
     else if (!f) why = g.rows === 'calc' ? '이 구분에서 쓸 수 없는 계산 항목입니다' : `‘${L}’에 없는 항목입니다`
-    out.push({ L, c, ok: !why, why, source: g?.key || '', field: f?.key || '', type: f?.type || '', hint: f?.hint || '' }) // 목록을 아직 받지 못했으면(groups 가 빔) 모두 못 쓰는 것으로 나온다
+    out.push({ L, c, ok: !why, why, source: g?.key || '', field: f?.key || '', type: f?.type || '', hint: f?.hint || '', unsent: g?.toAgent === false }) // 목록을 아직 받지 못했으면(groups 가 빔) 모두 못 쓰는 것으로 나온다
   }
   return out
 }
@@ -46,7 +46,8 @@ export function ambig(rule) {
   const a = []
   if (/공백|속하지 않는 기간|빈 기간/.test(r)) {
     if (!/\d+\s*(개월|년)/.test(r)) a.push({ q: '공백을 몇 개월 이상으로 볼지 정해지지 않았습니다.', opts: ['3개월 이상', '6개월 이상', '12개월 이상'], add: ['공백은 3개월 이상으로 본다.', '공백은 6개월 이상으로 본다.', '공백은 12개월 이상으로 본다.'] })
-    if (!/군/.test(r)) a.push({ q: '군 복무 기간을 공백으로 볼지 정해지지 않았습니다.', opts: ['공백으로 보지 않음', '공백으로 봄'], add: ['군 복무 기간은 공백으로 보지 않는다.', '군 복무 기간도 공백으로 본다.'] })
+    // 시스템 계산의 공백 기간은 군 복무를 공백으로 세지 않는다고 정해져 있다
+    if (!/군/.test(r) && !r.includes(`「${CALC_SOURCE}.`)) a.push({ q: '군 복무 기간을 공백으로 볼지 정해지지 않았습니다.', opts: ['공백으로 보지 않음', '공백으로 봄'], add: ['군 복무 기간은 공백으로 보지 않는다.', '군 복무 기간도 공백으로 본다.'] })
   } else if (/툴|도구/.test(r)) {
     if (!/하나|개 이상|모두|전부|절반/.test(r)) a.push({ q: '툴이 몇 개 겹쳐야 일치로 볼지 정해지지 않았습니다.', opts: ['하나 이상 겹치면', '절반 이상 겹치면', '모두 같으면'], add: ['툴이 하나 이상 겹치면 일치로 본다.', '툴이 절반 이상 겹치면 일치로 본다.', '툴이 모두 같으면 일치로 본다.'] })
   }
@@ -77,6 +78,8 @@ export function checkRule(rule, groups) {
   if (text.trim() && !tokens.length) notes.push('지원자 정보 항목을 넣지 않았습니다. 오른쪽에서 항목을 누르면 글에 들어가고, AI가 그 값을 먼저 봅니다.')
   const dateish = tokens.some((t) => /학력|경력|근무/.test(t.L)) && /공백|빈 기간|속하지 않는/.test(text) && !tokens.some((t) => t.L === CALC_SOURCE)
   if (dateish) notes.push(`여러 줄의 날짜를 이어 계산하는 일은 AI가 자주 틀립니다. ${token(CALC_SOURCE, '최대 공백 기간(개월)')}처럼 서버가 미리 계산한 값을 쓰면 정확해집니다.`)
+  const unsent = [...new Set(tokens.filter((t) => t.unsent).map((t) => t.L))]
+  if (unsent.length) notes.push(`${unsent.join(' · ')}은 아직 AI가 보지 않습니다. 이 조건은 ‘판단이 애매하면’에서 고른 대로 처리됩니다.`)
   return { tokens, bad, asks, notes }
 }
 

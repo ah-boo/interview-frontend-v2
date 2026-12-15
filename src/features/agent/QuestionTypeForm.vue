@@ -171,7 +171,7 @@ const answer = (a, k) => (item.value.rule = appendSentence(item.value.rule, a.ad
     <div class="mt-2"><SearchBox v-model="fq" placeholder="항목 이름으로 찾기" /></div>
     <div class="mt-2 max-h-[560px] space-y-3 overflow-y-auto pr-1">
       <div v-for="g in groups" :key="g.source">
-        <p class="flex items-center justify-between gap-2 pb-1 text-[0.8rem] font-semibold text-sub"><span>{{ g.source }}</span><span class="font-normal text-faint">{{ ROWS[g.rows] }}</span></p>
+        <p class="flex items-center justify-between gap-2 pb-1 text-[0.8rem] font-semibold text-sub"><span>{{ g.source }}</span><span class="font-normal" :class="g.toAgent === false ? 'text-warn' : 'text-faint'">{{ g.toAgent === false ? '아직 AI가 보지 않음' : ROWS[g.rows] }}</span></p>
         <div class="flex flex-wrap gap-1">
           <button
             v-for="f in g.fields"
