@@ -38,7 +38,7 @@ const readEx = () => read(ex, myApi.experiencedInterviews)
 onMounted(() => Promise.all([readNg(), readEx()]))
 
 // ---- 신입: 조 ----
-const groupName = (g) => `${(g.interviewTypeName || '').replace(/ 면접$/, '')} ${g.groupCode}조`
+const groupName = (g) => `${(g.interviewTypeName || '').replace(/ 면접$/, '')} ${g.groupCode} 조`
 const ngToday = computed(() => ng.items.filter((g) => g.date === today))
 const ngUpcoming = computed(() => ng.items.filter((g) => g.date && g.date > today))
 const ngApplicants = computed(() => ngToday.value.reduce((n, g) => n + (g.applicants?.length || 0), 0))
@@ -72,7 +72,7 @@ const go = (c) => router.push({ name: c.to })
   <div class="mx-auto max-w-6xl space-y-6">
     <header>
       <p class="text-[0.95rem] font-medium tabular-nums text-sub">{{ md(new Date().toISOString()) }}</p>
-      <h1 class="mt-1 text-[1.6rem] font-bold tracking-tight">{{ auth.user?.name }}님의 면접 일정</h1>
+      <h1 class="h-page mt-1">{{ auth.user?.name }}님의 면접 일정</h1>
       <p class="mt-1 text-[0.93rem] text-sub">신입 또는 경력을 골라 맡은 면접을 확인하세요</p>
     </header>
 
@@ -80,8 +80,8 @@ const go = (c) => router.push({ name: c.to })
       <section
         v-for="c in cards"
         :key="c.key"
-        class="group cursor-pointer rounded-lg border border-line border-t-[3px] bg-surface p-6 transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-        :class="c.box.failed ? 'border-t-line' : c.any ? 'border-t-brand' : 'border-t-line opacity-70'"
+        class="cursor-pointer rounded-lg border border-line border-t-[3px] bg-surface p-6 transition-colors hover:bg-sunken/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        :class="c.box.failed ? 'border-t-line' : c.any ? 'border-t-brand' : 'border-t-line'"
         role="link"
         tabindex="0"
         :aria-label="`${c.title} 화면으로 가기`"
@@ -91,12 +91,12 @@ const go = (c) => router.push({ name: c.to })
         <div class="flex items-center gap-3">
           <span class="flex h-12 w-12 items-center justify-center rounded-lg bg-sunken text-brand"><component :is="c.icon" :size="24" /></span>
           <h2 class="text-[1.25rem] font-bold">{{ c.title }}</h2>
-          <span v-if="!c.box.loading && !c.box.failed && c.todayCount" class="badge tone-bad">오늘 면접 있음</span>
-          <ChevronRight :size="20" class="ml-auto text-faint transition-transform group-hover:translate-x-0.5" />
+          <span v-if="!c.box.loading && !c.box.failed && c.todayCount" class="badge tone-brand">오늘 면접 있음</span>
+          <ChevronRight :size="20" class="ml-auto text-faint" />
         </div>
 
         <div v-if="c.box.loading" class="mt-6 grid grid-cols-2 gap-6"><div v-for="n in 2" :key="n" class="h-20 animate-pulse rounded-md bg-sunken" /></div>
-        <div v-else-if="c.box.failed" class="mt-4" @click.stop>
+        <div v-else-if="c.box.failed" class="mt-4" @click.stop @keydown.enter.stop>
           <LoadFailed :title="`${c.title} 일정을 불러오지 못했습니다`" :busy="c.box.loading" @retry="c.retry()" />
         </div>
         <p v-else-if="!c.any" class="mt-6 text-[0.95rem] text-sub">맡은 면접이 없습니다</p>
@@ -106,7 +106,7 @@ const go = (c) => router.push({ name: c.to })
             <p class="mt-1"><span class="text-[2.1rem] font-extrabold leading-none tabular-nums">{{ c.todayCount }}</span><span class="ml-1 text-[0.95rem] text-sub">{{ c.unit }}</span></p>
             <p class="mt-2 text-[0.88rem] leading-snug text-sub">{{ c.todayLine }}</p>
           </div>
-          <div class="min-w-0">
+          <div class="min-w-0 border-l border-line pl-6">
             <p class="text-[0.84rem] font-semibold text-faint">다가오는 면접</p>
             <p class="mt-1"><span class="text-[2.1rem] font-extrabold leading-none tabular-nums">{{ c.upCount }}</span><span class="ml-1 text-[0.95rem] text-sub">{{ c.unit }}</span></p>
             <p class="mt-2 text-[0.88rem] leading-snug text-sub">{{ c.upLine }}</p>

@@ -22,11 +22,11 @@ const failText = computed(() => `${r.value.attempts}번 시도했지만 리포�
     <p v-if="r.status === 'SKIPPED'" class="rounded-md bg-sunken p-3 text-[0.9rem] leading-snug text-sub">이 면접은 AI 리포트를 만들지 않습니다. {{ labelOf(REPORT_SKIP, r.skipReason, '') }}</p>
     <p v-else-if="r.status === 'PENDING'" class="text-[0.9rem] text-sub">아직 만들기 시작하지 않았습니다.</p>
     <p v-else-if="r.status === 'RUNNING'" class="flex items-center gap-2 text-[0.93rem]"><RefreshCw :size="16" class="animate-spin text-brand" />리포트를 만드는 중입니다{{ r.attempts > 1 ? ` (${r.attempts}번째 시도)` : '' }}. 끝나면 이 화면이 저절로 바뀝니다.</p>
-    <div v-else-if="r.status === 'RETRY'" class="flex items-start gap-2 rounded-md border border-warn bg-warn-soft p-3 text-[0.88rem] text-warn">
+    <div v-else-if="r.status === 'RETRY'" class="flex items-start gap-2 border-l-2 border-warn py-1 pl-3 text-[0.88rem] text-warn">
       <TriangleAlert :size="16" class="mt-0.5 shrink-0" />
       <span>{{ failText }} {{ hm(r.nextRetryAt) }}에 다시 시도합니다({{ r.attempts + 1 }} / {{ r.maxAttempts }}번째).</span>
     </div>
-    <div v-else-if="r.status === 'FAILED'" class="flex items-start gap-2 rounded-md border border-bad bg-bad-soft p-3 text-[0.88rem] text-bad">
+    <div v-else-if="r.status === 'FAILED'" class="flex items-start gap-2 border-l-2 border-bad py-1 pl-3 text-[0.88rem] text-bad">
       <TriangleAlert :size="16" class="mt-0.5 shrink-0" />
       <span>{{ failText }} 더 시도하지 않습니다. 관리자에게 알려 주세요.</span>
     </div>

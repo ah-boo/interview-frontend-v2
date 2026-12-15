@@ -219,8 +219,8 @@ export const MODEL_SLOT = {
 }
 // AI 리포트를 만들지 않는 까닭(서버의 skipReason)을 풀어 쓴 안내 글. 목록의 짧은 이름은 REPORT_SKIP_REASON
 export const REPORT_SKIP = {
-  LIVE_OFF: { label: '이 면접의 에이전트는 면접 AI 사용 여부가 N이라 녹음을 하지 않습니다.' },
-  AGENT_OFF: { label: '이 면접의 에이전트는 사용 여부가 N입니다.' },
+  LIVE_OFF: { label: '이 면접은 면접 AI를 사용하지 않아 녹음을 하지 않습니다.' },
+  AGENT_OFF: { label: '이 면접의 면접 종류는 사용하지 않습니다.' },
   NO_AGENT: { label: '이 지원자의 유형과 면접 종류에 맞는 에이전트가 없습니다.' },
   // 백엔드가 주는 값: 메일을 보내는 기능이 아직 연결되지 않았다(리포트는 만들어진다)
   MAIL_OFF: { label: '메일 발송 기능이 아직 연결되지 않았습니다.' },
@@ -285,6 +285,6 @@ export const RULE_UNSURE = {
 // 질문 준비 목록에서 질문 유형 이름 옆에 붙는 상태(화면이 대상 조건 글을 검사해 정한다. features/agent/rule-text.js 의 ruleStatus)
 export const RULE_STATUS = {
   ALL: { label: '모든 지원자', tone: 'brand' },
-  FIX: { label: '수정 필요', tone: 'bad' },
+  FIX: { label: '고칠 것 있음', tone: 'bad' },
   ASK: { label: '기준 확인 필요', tone: 'warn' },
 }

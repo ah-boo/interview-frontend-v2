@@ -84,19 +84,24 @@ const openGlobal = () => window.open(GLOBAL_TALENT_PORTAL_URL || 'about:blank', 
 
       <!-- AI 리포트 · 대화 기록을 탭으로 나눈다(2026-12-16). 단계 탭의 밑줄이 위쪽 선이 된다 -->
       <div v-else class="!mt-0 border-b border-line">
-        <div class="flex items-center justify-between gap-3 border-b border-line pr-1" role="tablist">
-          <div class="flex">
+        <div class="flex items-center justify-between gap-3 border-b border-line pr-1">
+          <nav class="flex" role="tablist" aria-label="면접 후에 볼 것">
             <button type="button" role="tab" class="tab" :class="{ 'tab-on': view === 'report' }" :aria-selected="view === 'report'" @click="view = 'report'">
-              <FileText :size="15" />AI 리포트<StatusBadge class="ml-1" :map="REPORT_JOB" :value="it.report.status" />
+              <FileText :size="15" />AI 리포트<StatusBadge v-if="it.report" class="ml-1" :map="REPORT_JOB" :value="it.report.status" />
             </button>
             <button type="button" role="tab" class="tab" :class="{ 'tab-on': view === 'talk' }" :aria-selected="view === 'talk'" @click="view = 'talk'">
               <AudioLines :size="15" />대화 기록<span class="ml-1 text-[0.8rem] font-medium tabular-nums text-faint">{{ (it.transcript || []).length }}마디</span>
             </button>
-          </div>
+          </nav>
           <button type="button" class="btn btn-sm" title="새 창에서 글로벌인재포털을 엽니다" @click="openGlobal">글로벌인재포털 바로가기<ExternalLink :size="15" /></button>
         </div>
 
-        <div v-if="view === 'report'" class="p-4"><AiReportView :report="it.report" :agent-name="agentLabel(it.agent)" /></div>
+        <div v-if="view === 'report'" class="p-4">
+          <AiReportView v-if="it.report" :report="it.report" :agent-name="agentLabel(it.agent)" />
+          <EmptyState v-else title="AI 리포트가 없습니다" hint="이 면접에는 만들어진 리포트가 없습니다. 대화 기록 탭에서 받아 적은 대화를 볼 수 있습니다.">
+            <template #icon><FileText :size="22" /></template>
+          </EmptyState>
+        </div>
 
         <!-- 대화 기록(면접 방에서 받아 적은 말. 다시 받아 적었으면 그것) -->
         <template v-else>

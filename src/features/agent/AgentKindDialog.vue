@@ -7,8 +7,10 @@ import { computed, ref, watch } from 'vue'
 import { Info, Plus } from 'lucide-vue-next'
 import Modal from '@/components/Modal.vue'
 import ToggleSwitch from '@/components/ToggleSwitch.vue'
+import UnsavedDialog from '@/components/UnsavedDialog.vue'
 import { agentApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
+import { useUnsavedGuard } from '@/lib/unsaved.js'
 import { APPLICANT_TYPE, TRACK, kindName, labelOf } from '@/lib/labels.js'
 
 const props = defineProps({
@@ -56,6 +58,9 @@ const codeError = computed(() => {
 })
 const ready = computed(() => !!name.value.trim() && !nameError.value && (!exp.value || (!!code.value.trim() && !codeError.value)) && (mode.value === 'BLANK' || (!!from.value && parts.value.length > 0)))
 const busy = ref(false)
+// 적던 이름 · 코드가 있는데 닫으려 하면 묻는다
+const guard = useUnsavedGuard(computed(() => !!(name.value.trim() || code.value.trim())))
+const close = () => busy.value || guard.ask(() => emit('close'))
 async function submit() {
   if (!ready.value || busy.value) return
   busy.value = true
@@ -64,6 +69,7 @@ async function submit() {
       track: props.track, applicantType: props.applicantType, name: name.value.trim(), ...(exp.value ? { code: code.value.trim().toUpperCase() } : {}),
       liveEnabled: live.value, copyFrom: mode.value === 'COPY' ? { agentId: from.value.id, parts: parts.value } : null,
     })
+    guard.release()
     emit('added', a)
   } catch (e) {
     ui.fail(e)
@@ -75,9 +81,9 @@ const sourceLabel = (a) => `${labelOf(APPLICANT_TYPE, a.applicantType)} · ${kin
 </script>
 
 <template>
-  <Modal :title="`${labelOf(APPLICANT_TYPE, applicantType)}에 면접 종류 추가`" wide @close="!busy && emit('close')">
+  <Modal :title="`${labelOf(APPLICANT_TYPE, applicantType)}에 면접 종류 추가`" wide @close="close">
     <div class="space-y-4">
-      <p class="text-[0.9rem] leading-relaxed text-sub">{{ labelOf(TRACK, track) }} · {{ labelOf(APPLICANT_TYPE, applicantType) }} 유형에 면접 종류를 더합니다. 이 유형의 지원자는 사용 여부가 Y인 면접 종류마다 질문을 받습니다.</p>
+      <p class="text-[0.9rem] leading-relaxed text-sub">{{ labelOf(TRACK, track) }} · {{ labelOf(APPLICANT_TYPE, applicantType) }} 유형에 면접 종류를 추가합니다. 이 유형의 지원자는 사용 중인 면접 종류마다 질문을 받습니다.</p>
       <div class="grid gap-4" :class="exp ? 'sm:grid-cols-2' : ''">
         <div>
           <label class="label mb-1 block" for="kind-name">면접 종류 이름</label>
@@ -124,11 +130,12 @@ const sourceLabel = (a) => `${labelOf(APPLICANT_TYPE, a.applicantType)} · ${kin
         <span class="font-semibold">면접 AI 사용 여부</span>
         <span class="text-sub">{{ live ? '녹음 · 실시간 꼬리 질문 · AI 리포트' : '끔 · 미리 만든 질문과 예상 꼬리 질문으로 면접' }}</span>
       </div>
-      <p class="flex gap-1.5 border-l-2 border-line pl-3.5 text-[0.84rem] leading-snug text-sub"><Info :size="15" class="mt-0.5 shrink-0 text-faint" /><span>처음에는 <b class="font-semibold text-ink">사용 여부 N</b>으로 만듭니다. 설정을 확인한 뒤 사용 여부를 켜면 그때부터 이 유형의 지원자에게 이 면접 종류의 질문을 만듭니다.</span></p>
+      <p class="flex gap-1.5 border-l-2 border-line pl-3.5 text-[0.84rem] leading-snug text-sub"><Info :size="15" class="mt-0.5 shrink-0 text-faint" /><span>처음에는 <b class="font-semibold text-ink">사용 안 함</b>으로 만듭니다. 설정을 확인한 뒤 사용 여부를 켜면 그때부터 이 유형의 지원자에게 이 면접 종류의 질문을 만듭니다.</span></p>
     </div>
     <template #footer>
-      <button type="button" class="btn" :disabled="busy" @click="emit('close')">취소</button>
-      <button type="button" class="btn btn-primary" :disabled="!ready || busy" @click="submit"><Plus :size="16" />{{ busy ? '더하는 중…' : '추가' }}</button>
+      <button type="button" class="btn" :disabled="busy" @click="close">취소</button>
+      <button type="button" class="btn btn-primary" :disabled="!ready || busy" @click="submit"><Plus :size="16" />{{ busy ? '추가하는 중…' : '추가' }}</button>
     </template>
   </Modal>
+  <UnsavedDialog :guard="guard" message="적던 면접 종류를 추가하지 않았습니다. 버리면 적던 내용이 사라집니다." />
 </template>

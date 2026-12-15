@@ -24,7 +24,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { ArrowLeft, ArrowRight, ChevronRight, CornerDownRight, FileText, ListChecks, Lock, RefreshCw } from 'lucide-vue-next'
 import Modal from '@/components/Modal.vue'
 import CardHead from '@/components/CardHead.vue'
-import SegmentedButtons from '@/components/SegmentedButtons.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import PreReport from '@/components/PreReport.vue'
 import { hm, initials, md } from '@/lib/format.js'
 import { APPLICANT_TYPE, kindName, labelOf } from '@/lib/labels.js'
@@ -108,7 +108,9 @@ const emptyText = computed(() => {
           <p class="truncate text-[0.84rem] tabular-nums text-faint" :title="sub">{{ sub }}</p>
         </div>
         <!-- 면접 종류: 왼쪽 사전 리포트의 ② · ③ 과 오른쪽 질문을 함께 바꾼다 -->
-        <SegmentedButtons v-if="kindOptions.length" v-model="type" :options="kindOptions" label="면접 종류" size="lg" />
+        <nav v-if="kindOptions.length" class="flex border-b border-line" role="tablist" aria-label="면접 종류">
+          <button v-for="o in kindOptions" :key="o.value" type="button" role="tab" class="tab" :class="{ 'tab-on': type === o.value }" :aria-selected="type === o.value" :title="o.title" @click="type = o.value">{{ o.label }}</button>
+        </nav>
       </div>
 
       <!-- 넓은 화면에서는 두 칸의 높이를 팝업에 맞추고 칸마다 따로 내린다 -->
@@ -125,11 +127,6 @@ const emptyText = computed(() => {
               </template>
             </span>
           </CardHead>
-          <div v-if="confirmingBrief && !briefRunning" class="flex flex-wrap items-center gap-2 border-b border-l-2 border-line border-l-warn px-4 py-2.5 text-[0.88rem] text-warn" role="alert">
-            <span class="min-w-0 flex-1 font-medium">사전 리포트를 새로 만듭니다. 질문은 그대로 둡니다. 되돌릴 수 없습니다.</span>
-            <button type="button" class="btn btn-sm" @click="confirmingBrief = false">취소</button>
-            <button type="button" class="btn btn-primary btn-sm" :disabled="busy" @click="regenerateBrief">다시 만들기</button>
-          </div>
           <div ref="leftEl" class="space-y-4 p-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">
             <div v-if="briefLoading" class="space-y-2"><div v-for="n in 3" :key="n" class="h-10 animate-pulse rounded-md bg-sunken" /></div>
             <p v-else-if="!brief" class="rounded-md bg-sunken p-3 text-[0.88rem] leading-snug text-sub">이 지원자의 지원자 정보가 없어 사전 리포트를 만들지 못했습니다. 지원자 정보가 들어오면 여기에 보입니다.</p>
@@ -145,7 +142,7 @@ const emptyText = computed(() => {
           <div v-if="set" ref="listEl" class="space-y-3 p-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">
             <ol v-if="set.questions.length" class="space-y-3">
               <li v-for="(q, i) in set.questions" :key="q.id" class="flex gap-3">
-                <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-sunken text-[0.82rem] font-bold tabular-nums text-sub">{{ i + 1 }}</span>
+                <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-sunken text-[0.82rem] font-bold tabular-nums text-sub">{{ i + 1 }}</span>
                 <!-- 주 질문과 예상 꼬리 질문만(2026-12-15) -->
                 <div class="min-w-0 flex-1 space-y-1.5">
                   <p class="pt-0.5 text-[0.95rem] font-semibold leading-snug">{{ q.text }}</p>
@@ -166,4 +163,8 @@ const emptyText = computed(() => {
       <button type="button" class="btn" @click="emit('close')">닫기</button>
     </template>
   </Modal>
+
+  <ConfirmDialog v-if="confirmingBrief && !briefRunning" title="사전 리포트를 다시 만들까요?" confirm-label="다시 만들기" :busy="busy" @confirm="regenerateBrief" @cancel="confirmingBrief = false">
+    <p>사전 리포트를 새로 만듭니다. 질문은 그대로 둡니다. <b class="text-ink">되돌릴 수 없습니다.</b></p>
+  </ConfirmDialog>
 </template>

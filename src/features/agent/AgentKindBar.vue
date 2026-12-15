@@ -7,8 +7,10 @@ import { computed, ref } from 'vue'
 import { Pencil, Trash2, TriangleAlert } from 'lucide-vue-next'
 import Modal from '@/components/Modal.vue'
 import ToggleSwitch from '@/components/ToggleSwitch.vue'
+import UnsavedDialog from '@/components/UnsavedDialog.vue'
 import { agentApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
+import { useUnsavedGuard } from '@/lib/unsaved.js'
 import { APPLICANT_TYPE, kindName, labelOf } from '@/lib/labels.js'
 
 const props = defineProps({
@@ -27,7 +29,7 @@ async function set(field, value) {
   busy.value = field
   try {
     await agentApi.update(props.agent.id, { [field]: value })
-    ui.toast(field === 'liveEnabled' ? (value ? '면접 AI 사용을 켰습니다. 꼬리 질문 추천 · 리포트 작성 탭이 다시 보입니다.' : '면접 AI 사용을 껐습니다. 꼬리 질문 추천 · 리포트 작성 탭을 숨겼습니다(설정은 그대로 남습니다).') : `사용 여부를 ${value ? 'Y로' : 'N으로'} 바꿨습니다.${value ? ' 이 유형의 지원자에게 이 면접 종류의 질문을 만듭니다.' : ''}`, 'ok')
+    ui.toast(field === 'liveEnabled' ? (value ? '면접 AI 사용을 켰습니다. 꼬리 질문 추천 · 리포트 작성 탭이 다시 보입니다.' : '면접 AI 사용을 껐습니다. 꼬리 질문 추천 · 리포트 작성 탭을 숨겼습니다(설정은 그대로 남습니다).') : `${value ? '사용' : '사용 안 함'}으로 바꿨습니다.${value ? ' 이 유형의 지원자에게 이 면접 종류의 질문을 만듭니다.' : ''}`, 'ok')
     emit('changed')
   } catch (e) {
     ui.fail(e)
@@ -54,6 +56,10 @@ const editChanges = computed(() => {
   if (exp.value && !codeBlock.value && code && code !== props.agent.interviewType) out.code = code
   return out
 })
+// 고치던 이름 · 코드를 저장하지 않고 닫으려 하면 묻는다(비운 칸도 고친 것으로 본다)
+const editDirty = computed(() => editing.value && (draft.value.name.trim() !== curName.value || (exp.value && !codeBlock.value && draft.value.code.trim().toUpperCase() !== props.agent.interviewType)))
+const guard = useUnsavedGuard(editDirty, { reset: () => (editing.value = false) })
+const closeEdit = () => busy.value === 'edit' || guard.ask(() => (editing.value = false))
 const editOk = computed(() => !!draft.value.name.trim() && (!exp.value || !!draft.value.code.trim()) && Object.keys(editChanges.value).length > 0)
 async function saveEdit() {
   if (!editOk.value || busy.value) return
@@ -75,7 +81,7 @@ async function saveEdit() {
 const use = computed(() => props.agent.use || { applicants: 0, interviews: 0, any: false })
 const deleteBlock = computed(() => {
   if (props.agent.last) return '유형마다 면접 종류가 하나는 있어야 해서 지울 수 없습니다.'
-  if (use.value.any) return `${[use.value.applicants && `이 면접 종류로 만든 질문(${use.value.applicants}명)`, use.value.interviews && `면접 일정(${use.value.interviews}건)`].filter(Boolean).join(' · ')}이 있어 지울 수 없습니다. 대신 사용 여부를 N으로 바꿔 주세요.`
+  if (use.value.any) return `${[use.value.applicants && `이 면접 종류로 만든 질문(${use.value.applicants}명)`, use.value.interviews && `면접 일정(${use.value.interviews}건)`].filter(Boolean).join(' · ')}이 있어 지울 수 없습니다. 대신 사용 여부를 꺼 주세요.`
   return ''
 })
 const codeBlock = computed(() => (use.value.any ? '이 면접 종류로 만든 질문이나 면접 일정이 있어 코드를 바꿀 수 없습니다.' : ''))
@@ -121,13 +127,13 @@ async function remove() {
       <button type="button" class="btn btn-ghost btn-sm text-bad disabled:text-faint" :disabled="!!deleteBlock || !!busy" @click="confirmDelete = true"><Trash2 :size="14" />면접 종류 지우기</button>
     </span>
   </div>
-  <div v-if="!agent.enabled" class="mx-4 mt-3 flex items-start gap-2 border-l-2 border-warn pl-3.5 text-[0.88rem] leading-snug text-warn" role="status">
+  <div v-if="!agent.enabled" class="mx-4 mt-3 flex items-start gap-2 border-l-2 border-warn pl-3 text-[0.88rem] leading-snug text-warn" role="status">
     <TriangleAlert :size="16" class="mt-0.5 shrink-0" />
     <!-- 한 번도 쓰지 않은 것과 쓰다가 끈 것을 나누지 않는다(2026-12-15. 켠 적이 있는가 everUsed 를 없앴다) -->
-    <span>사용 여부가 N인 면접 종류입니다. 새로 질문을 만들지 않고, 이미 만든 질문이 있으면 그대로 보입니다. 설정을 확인한 뒤 사용 여부를 켜면 이 유형의 지원자에게 이 면접 종류의 질문을 만듭니다.</span>
+    <span>사용하지 않는 면접 종류입니다. 새로 질문을 만들지 않고, 이미 만든 질문이 있으면 그대로 보입니다. 설정을 확인한 뒤 사용 여부를 켜면 이 유형의 지원자에게 이 면접 종류의 질문을 만듭니다.</span>
   </div>
 
-  <Modal v-if="editing" title="면접 종류 고치기" @close="busy !== 'edit' && (editing = false)">
+  <Modal v-if="editing" title="면접 종류 고치기" @close="closeEdit">
     <div class="space-y-4">
       <div>
         <label class="label mb-1 block" for="kind-edit-name">면접 종류 이름</label>
@@ -141,10 +147,12 @@ async function remove() {
       </div>
     </div>
     <template #footer>
-      <button type="button" class="btn" :disabled="busy === 'edit'" @click="editing = false">취소</button>
+      <button type="button" class="btn" :disabled="busy === 'edit'" @click="closeEdit">취소</button>
       <button type="button" class="btn btn-primary" :disabled="!editOk || busy === 'edit'" @click="saveEdit">{{ busy === 'edit' ? '저장하는 중…' : '저장' }}</button>
     </template>
   </Modal>
+
+  <UnsavedDialog :guard="guard" message="고치던 면접 종류 이름이나 코드를 저장하지 않았습니다. 버리면 고치던 내용이 사라집니다." />
 
   <Modal v-if="confirmDelete" title="면접 종류를 지울까요?" @close="busy !== 'delete' && (confirmDelete = false)">
     <p class="text-[0.93rem] leading-relaxed"><b class="font-semibold">‘{{ typeName }} · {{ kindName(agent.interviewType, agent.name) }}’</b> 면접 종류와 그 설정(질문 유형 {{ agent.questionTypes?.length || 0 }}개, 꼬리 질문 추천, 리포트 작성)을 지웁니다. 되돌릴 수 없습니다.</p>

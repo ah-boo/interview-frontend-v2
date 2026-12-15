@@ -162,7 +162,7 @@ const typeLabel = (t) => (t ? labelOf(APPLICANT_TYPE, t) : '유형 없음')
           <span v-if="!failed" class="ml-auto pr-1 text-[0.88rem] tabular-nums text-faint">{{ data?.matched ?? data?.items.length ?? 0 }}건</span>
         </div>
         <!-- 면접일 탭은 날이 많아 도구 줄 아래 한 줄을 따로 쓴다. 넘치면 옆으로 민다 -->
-        <div v-if="synced && dayTabs.length > 1" class="overflow-x-auto border-b border-line px-1">
+        <div v-if="synced && dayTabs.length > 1" class="overflow-x-auto border-b border-line px-1 pb-px">
           <FilterTabs v-model="date" :options="dayTabs" label="면접일" />
         </div>
 
@@ -205,7 +205,7 @@ const typeLabel = (t) => (t ? labelOf(APPLICANT_TYPE, t) : '유형 없음')
                 <td class="td">
                   <span class="block whitespace-nowrap">{{ kindName(x.interviewType, x.interviewTypeName) }}</span>
                   <span v-if="unmatched(x)" class="badge mt-0.5" :class="`tone-${toneOf(SCHEDULE_MATCH, x.matchStatus)}`" :title="`${SCHEDULE_MATCH[x.matchStatus]?.tip || ''} 면접이 만들어지지 않아 면접위원에게 보이지 않습니다.`">{{ labelOf(SCHEDULE_MATCH, x.matchStatus, '맞추지 못함') }}</span>
-                  <span v-else-if="x.kindMissing" class="badge tone-bad mt-0.5" :title="`면접 종류 코드 ${x.interviewType}와 맞는 면접 종류가 없습니다. 에이전트 관리에서 이 유형에 그 코드의 면접 종류를 더하거나 사용 여부를 켜 주세요.`">확인 필요</span>
+                  <span v-else-if="x.kindMissing" class="badge tone-bad mt-0.5" :title="`면접 종류 코드 ${x.interviewType}와 맞는 면접 종류가 없습니다. 에이전트 관리에서 이 유형에 그 코드의 면접 종류를 추가하거나 사용 여부를 켜 주세요.`">확인 필요</span>
                   <span class="block whitespace-nowrap text-[0.84rem] text-faint">{{ typeLabel(x.applicant.applicantType) }}</span>
                 </td>
                 <td class="td whitespace-nowrap">{{ x.room }}</td>
@@ -247,8 +247,8 @@ const typeLabel = (t) => (t ? labelOf(APPLICANT_TYPE, t) : '유형 없음')
                 <span class="tabular-nums text-sub">{{ t.count }}건</span>
               </li>
             </ul>
-            <p v-if="synced && data.kindMissing" class="flex items-start gap-2 text-[0.84rem] leading-snug text-bad"><TriangleAlert :size="15" class="mt-0.5 shrink-0" />면접 종류 코드와 맞는 면접 종류가 없는 일정이 {{ data.kindMissing }}건 있습니다. 그 면접의 면접위원에게는 질문이 보이지 않습니다. 에이전트 관리에서 그 코드의 면접 종류를 더하거나 사용 여부를 켜 주세요.</p>
-            <p v-if="synced && alerts" class="flex items-start gap-2 text-[0.84rem] leading-snug text-bad"><TriangleAlert :size="15" class="mt-0.5 shrink-0" />면접 종류에 맞추지 못한 일정이 {{ alerts }}건 있습니다(마지막으로 가져온 때 기준). 그 일정은 면접이 만들어지지 않아 면접위원에게 보이지 않고 질문도 만들지 않습니다.</p>
+            <p v-if="synced && data.kindMissing" class="flex items-start gap-2 text-[0.84rem] leading-snug text-bad"><TriangleAlert :size="15" class="mt-0.5 shrink-0" />면접 종류 코드와 맞는 면접 종류가 없는 일정이 있습니다. 그 면접의 면접위원에게는 질문이 보이지 않습니다. 에이전트 관리에서 그 코드의 면접 종류를 추가하거나 사용 여부를 켜 주세요.</p>
+            <p v-if="synced && alerts" class="flex items-start gap-2 text-[0.84rem] leading-snug text-bad"><TriangleAlert :size="15" class="mt-0.5 shrink-0" />면접 종류에 맞추지 못한 일정이 있습니다(마지막으로 가져온 때 기준). 그 일정은 면접이 만들어지지 않아 면접위원에게 보이지 않고 질문도 만들지 않습니다.</p>
             <p v-if="synced && data.interviewerCount" class="flex items-start gap-2 text-[0.86rem] leading-snug text-sub"><ShieldCheck :size="15" class="mt-0.5 shrink-0 text-ok" />면접위원 {{ data.interviewerCount }}명에게 권한을 주었습니다. 만료일은 각자 마지막 면접일 + 3일입니다.</p>
             <p v-if="synced" class="text-[0.86rem] tabular-nums text-sub">마지막으로 가져온 때 {{ mdhm(data.lastSync.at) }} · {{ data.lastSync.by }}</p>
             <p class="help-note text-[0.78rem] leading-snug text-faint">면접의 상태(예정 · 진행 중 · 완료)는 면접위원이 면접 방에서 시작하고 종료한 대로 바뀝니다. 시간이 지났는데 시작하지 않은 면접은 ‘지남 · 열리지 않음’으로 표시합니다.</p>
@@ -256,7 +256,7 @@ const typeLabel = (t) => (t ? labelOf(APPLICANT_TYPE, t) : '유형 없음')
         </section>
 
         <section v-if="data?.unscheduled.length" class="card">
-          <CardHead :icon="UserX" title="일정이 없는 지원자"><span class="text-[0.86rem] tabular-nums text-warn">{{ data.unscheduled.length }}명</span></CardHead>
+          <CardHead :icon="UserX" title="일정이 없는 지원자" />
           <ul>
             <!-- 2026-12-07: 많을 때 느려지지 않게 처음에는 8명까지(위쪽 명단과 같은 펼치기를 쓴다) -->
             <li v-for="a in unscheduledOpen ? data.unscheduled : data.unscheduled.slice(0, UNSCHEDULED_MAX)" :key="a.applicantId" class="row-line px-4 py-2.5">

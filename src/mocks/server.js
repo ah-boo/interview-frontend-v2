@@ -1590,7 +1590,7 @@ function questionSetBase(track, id, applicantType, interviewType) {
   }
   if (!a) return { ...base, status: 'FAILED', reason: `맞는 면접 종류가 없습니다(면접 종류 코드 ${interviewType}).` }
   // 사용 여부가 N이면 만들지 않는다. 다만 이미 만든 질문이 있으면 그대로 보여 준다(kindOff. 다시 만들 수 없다. 2026-11-27 사용자 결정, 2026-12-15 기준을 "만든 질문이 있는가"로)
-  if (!shownKind(a)) return { ...base, status: 'SKIPPED', reason: '면접 종류의 사용 여부가 N이라 질문을 만들지 않습니다.' }
+  if (!shownKind(a)) return { ...base, status: 'SKIPPED', reason: '면접 종류를 사용하지 않아 질문을 만들지 않습니다.' }
   if (!a.enabled) base.kindOff = true
   const now = Date.now()
   if (job && now < job.startedAt + job.runMs) return { ...base, status: 'RUNNING' }

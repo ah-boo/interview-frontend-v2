@@ -60,7 +60,7 @@ async function logout() {
 <template>
   <div class="flex h-screen overflow-hidden">
     <aside class="flex w-[76px] shrink-0 flex-col items-center border-r border-line bg-sunken/50 py-3">
-      <RouterLink :to="{ name: viewHome }" class="mb-4 flex h-9 w-9 items-center justify-center rounded-md bg-brand text-[0.84rem] font-extrabold tracking-tight text-white dark:text-[#0d0f16]" aria-label="DSInterview 홈">
+      <RouterLink :to="{ name: viewHome }" class="mb-4 flex h-9 w-9 items-center justify-center rounded-md bg-brand text-[0.84rem] font-extrabold tracking-tight text-on-tone" aria-label="DSInterview 홈">
         DS
       </RouterLink>
       <nav class="flex flex-1 flex-col gap-1" aria-label="주 메뉴">

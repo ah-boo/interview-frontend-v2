@@ -86,7 +86,7 @@ async function onSaved() {
       </div>
       <div class="flex items-center gap-2">
         <button class="btn" :disabled="!enabled.length" :title="enabled.length ? '같은 질문을 사용 중인 페르소나별로 바꿔 봅니다' : '사용 중인 페르소나가 없습니다'" @click="testing = true"><FlaskConical :size="16" />테스트</button>
-        <button class="btn btn-primary" @click="dialog = { persona: null }"><Plus :size="16" />페르소나 추가</button>
+        <button class="btn btn-primary" :disabled="failed" @click="dialog = { persona: null }"><Plus :size="16" />페르소나 추가</button>
       </div>
     </div>
 
@@ -94,7 +94,7 @@ async function onSaved() {
       <section class="card min-w-0">
         <header class="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
           <h2 class="h-sec">페르소나 목록</h2>
-          <span class="text-[0.86rem] tabular-nums text-faint">사용 {{ enabled.length }} / 5개 · 전체 {{ personas.length }}개</span>
+          <span v-if="!failed" class="text-[0.86rem] tabular-nums text-faint">사용 {{ enabled.length }} / 5개 · 전체 {{ personas.length }}개</span>
         </header>
         <table v-if="personas.length" class="w-full table-fixed">
           <thead>
@@ -120,7 +120,7 @@ async function onSaved() {
               <td class="td whitespace-nowrap py-3 align-top text-[0.9rem]" :class="p.enabled ? '' : 'opacity-60'">{{ lengthOf(p.questionLength) }}</td>
               <td class="td py-3 align-top"><ToggleSwitch :model-value="p.enabled" :label="`${p.name} 사용`" :disabled="busy === p.id" @update:model-value="(v) => setEnabled(p, v)" /></td>
               <td class="td whitespace-nowrap py-3 align-top text-right">
-                <button class="btn btn-ghost btn-icon btn-sm" :aria-label="`${p.name} 편집`" title="편집" @click="dialog = { persona: p }"><Pencil :size="15" /></button>
+                <button class="btn btn-ghost btn-icon btn-sm" :aria-label="`${p.name} 고치기`" title="고치기" @click="dialog = { persona: p }"><Pencil :size="15" /></button>
               </td>
             </tr>
           </tbody>
@@ -129,7 +129,7 @@ async function onSaved() {
         <EmptyState v-else-if="loaded" title="페르소나가 없습니다" hint="첫 페르소나를 만들어 보세요. 페르소나 추가에서 견본을 골라 시작할 수 있습니다.">
           <template #icon><Drama :size="22" /></template>
         </EmptyState>
-        <p v-if="personas.length" class="help-note border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">편집을 누르면 칸을 고치고 미리보기로 바뀐 질문을 확인할 수 있습니다. 삭제는 편집 창에서 합니다.</p>
+        <p v-if="personas.length" class="help-note border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">고치기(연필)를 누르면 칸을 고치고 미리보기로 바뀐 질문을 확인할 수 있습니다. 지우기는 그 창에서 합니다.</p>
       </section>
 
       <section>

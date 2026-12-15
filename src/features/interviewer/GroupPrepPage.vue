@@ -20,9 +20,10 @@
 // 데이터는 조 면접 화면과 같다(useNewGradGroup.js). API 는 명세 12.1(myApi.newGradGroup · newGradGroupApplicant).
 import { onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowLeft, ArrowRight, CornerDownRight, DoorOpen, Info, ListChecks, RefreshCw, Users } from 'lucide-vue-next'
+import { ArrowLeft, ArrowRight, CornerDownRight, DoorOpen, Info, ListChecks, Users } from 'lucide-vue-next'
 import BriefCard from '@/components/BriefCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import LoadFailed from '@/components/LoadFailed.vue'
 import FloatModePick from '@/components/FloatModePick.vue'
 import PersonaChips from './PersonaChips.vue'
 import { useNewGradGroup } from './useNewGradGroup.js'
@@ -80,7 +81,7 @@ onBeforeUnmount(() => setTimeout(() => takeFloat()?.win.close(), 3000))
         <!-- 조의 지원자: 순번대로 고른다(밑줄 탭) -->
         <div class="flex flex-wrap border-b border-line" role="tablist" aria-label="조의 지원자">
           <button v-for="a in applicants" :key="a.applicantNo" type="button" role="tab" :aria-selected="a.applicantNo === currentNo" class="tab" :class="{ 'tab-on': a.applicantNo === currentNo }" @click="pick(a.applicantNo)">
-            <span class="flex h-5 w-5 items-center justify-center rounded-full text-[0.78rem] font-bold tabular-nums" :class="a.applicantNo === currentNo ? 'bg-ink text-surface' : 'bg-sunken text-sub'">{{ a.order }}</span>
+            <span class="flex h-5 w-5 items-center justify-center rounded-md text-[0.78rem] font-bold tabular-nums" :class="a.applicantNo === currentNo ? 'bg-ink text-surface' : 'bg-sunken text-sub'">{{ a.order }}</span>
             {{ a.name }}
           </button>
         </div>
@@ -104,15 +105,11 @@ onBeforeUnmount(() => setTimeout(() => takeFloat()?.win.close(), 3000))
 
           <section class="min-w-0">
             <div class="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
-              <h2 class="h-sec flex items-center gap-2 px-1"><ListChecks :size="17" class="text-brand" />질문과 예상 꼬리 질문</h2>
+              <h2 class="h-sec flex items-center gap-2 px-1"><ListChecks :size="17" class="text-faint" />질문과 예상 꼬리 질문</h2>
               <span class="ml-auto text-[0.88rem] tabular-nums text-faint">질문 {{ questions.length }}개</span>
             </div>
 
-            <div v-if="detailError" class="flex flex-col items-center gap-2 px-4 py-10 text-center" role="alert">
-              <p class="font-semibold">{{ current.name }} 지원자의 질문을 불러오지 못했습니다</p>
-              <p class="text-[0.9rem] text-sub">네트워크를 확인한 뒤 다시 읽어 주세요. 다른 지원자의 내용은 보이지 않게 비워 두었습니다.</p>
-              <button type="button" class="btn btn-sm mt-1" @click="loadDetail"><RefreshCw :size="14" />다시 읽기</button>
-            </div>
+            <LoadFailed v-if="detailError" :title="`${current.name} 지원자의 질문을 불러오지 못했습니다`" hint="네트워크를 확인한 뒤 다시 읽어 주세요. 다른 지원자의 내용은 보이지 않게 비워 두었습니다." @retry="loadDetail" />
             <div v-else-if="loadingDetail || !detail" class="space-y-2 p-4"><div v-for="n in 4" :key="n" class="h-16 animate-pulse rounded-md bg-sunken" /></div>
             <template v-else>
               <p v-if="interview?.agent" class="border-b border-line px-4 py-2 text-[0.82rem] text-faint">{{ agentLabel(interview.agent) }} 에이전트의 질문 유형으로 미리 만든 질문입니다{{ personaId ? '. 고른 페르소나의 말투로 바꿔 보여 줍니다' : '' }}</p>
@@ -121,7 +118,7 @@ onBeforeUnmount(() => setTimeout(() => takeFloat()?.win.close(), 3000))
               <EmptyState v-if="!interview?.agent" title="맞는 면접 종류가 없습니다" hint="이 지원자의 유형에 맞는 면접 종류를 찾지 못했습니다. 관리자에게 알려 주세요.">
                 <template #icon><ListChecks :size="22" /></template>
               </EmptyState>
-              <EmptyState v-else-if="!interview.agent.enabled && !questions.length" title="이 면접 종류는 사용하지 않습니다" hint="면접 종류의 사용 여부가 N이라 질문을 만들지 않았습니다.">
+              <EmptyState v-else-if="!interview.agent.enabled && !questions.length" title="이 면접 종류는 사용하지 않습니다" hint="면접 종류를 사용하지 않아 질문을 만들지 않았습니다.">
                 <template #icon><ListChecks :size="22" /></template>
               </EmptyState>
               <EmptyState v-else-if="!questions.length" title="미리 만든 질문이 없습니다" :hint="interview.note || '에이전트에 사용 중인 질문 유형이 없어 질문을 만들지 못했습니다.'">
@@ -132,7 +129,7 @@ onBeforeUnmount(() => setTimeout(() => takeFloat()?.win.close(), 3000))
               <ol>
                 <li v-for="q in questions" :key="q.id" class="border-b border-line px-4 py-3 last:border-0">
                   <div class="flex items-start gap-3">
-                    <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sunken text-[0.86rem] font-bold tabular-nums text-sub">{{ q.order }}</span>
+                    <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-sunken text-[0.86rem] font-bold tabular-nums text-sub">{{ q.order }}</span>
                     <span class="min-w-0 flex-1">
                       <span class="block text-[1.05rem] font-semibold leading-snug">{{ q.text }}</span>
                       <span class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.82rem] text-faint">

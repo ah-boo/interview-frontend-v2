@@ -116,7 +116,7 @@ async function remove() {
   busy.value = true
   try {
     await personaApi.remove(p.id)
-    ui.toast(`‘${p.name}’ 페르소나를 삭제했습니다.`, 'ok')
+    ui.toast(`‘${p.name}’ 페르소나를 지웠습니다.`, 'ok')
     confirmDelete.value = false
     guard.release()
     emit('saved')
@@ -130,7 +130,7 @@ async function remove() {
 </script>
 
 <template>
-  <Modal :title="isNew ? '페르소나 추가' : `페르소나 수정 · ${p.name}`" max-width="1080px" @close="close">
+  <Modal :title="isNew ? '페르소나 추가' : `페르소나 고치기 · ${p.name}`" max-width="1080px" @close="close">
     <p class="mb-3 text-[0.86rem] text-sub">이미 만든 질문을 지원자에게 어떻게 물을지 정합니다. 질문 유형의 의도는 바꾸지 않습니다.</p>
     <div class="grid items-start gap-x-6 gap-y-5 lg:grid-cols-[minmax(0,1fr)_340px]">
       <section class="min-w-0 space-y-6">
@@ -261,14 +261,14 @@ async function remove() {
       </section>
     </div>
     <template #footer>
-      <button v-if="!isNew" type="button" class="btn btn-ghost mr-auto text-bad" :disabled="busy" @click="confirmDelete = true"><Trash2 :size="15" />페르소나 삭제</button>
+      <button v-if="!isNew" type="button" class="btn btn-ghost mr-auto text-bad" :disabled="busy" @click="confirmDelete = true"><Trash2 :size="15" />페르소나 지우기</button>
       <button type="button" class="btn" :disabled="busy" @click="close">취소</button>
       <button type="button" class="btn btn-primary" :disabled="!ok || busy" @click="save">{{ busy ? '저장하는 중…' : isNew ? '페르소나 추가' : '저장' }}</button>
     </template>
   </Modal>
-  <ConfirmDialog v-if="confirmDelete" title="페르소나를 삭제할까요?" confirm-label="삭제" danger :busy="busy" @confirm="remove" @cancel="confirmDelete = false">
-    <p>‘{{ p.name }}’ 페르소나를 삭제합니다. 삭제한 뒤에는 되돌릴 수 없습니다.</p>
-    <p>이 페르소나의 말투로 바꾼 질문은 면접위원 화면의 페르소나 칩에서 더 이상 보이지 않습니다. 잠시 쓰지 않으려면 삭제 대신 사용을 꺼 주세요.</p>
+  <ConfirmDialog v-if="confirmDelete" title="페르소나를 지울까요?" confirm-label="지우기" danger :busy="busy" @confirm="remove" @cancel="confirmDelete = false">
+    <p>‘{{ p.name }}’ 페르소나를 지웁니다. 지운 뒤에는 되돌릴 수 없습니다.</p>
+    <p>이 페르소나의 말투로 바꾼 질문은 면접위원 화면의 페르소나 칩에서 더 이상 보이지 않습니다. 잠시 쓰지 않으려면 지우는 대신 사용을 꺼 주세요.</p>
   </ConfirmDialog>
   <UnsavedDialog :guard="guard" message="저장하지 않고 닫으면 고치던 내용이 사라집니다." />
 </template>

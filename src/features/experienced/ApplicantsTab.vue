@@ -223,12 +223,12 @@ function confirmBulk() {
     <div v-if="isQ && qKinds.length" class="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line">
       <nav class="flex" role="tablist" aria-label="면접 종류">
         <button v-for="k in qKinds" :key="k.interviewType" type="button" role="tab" :aria-selected="kind === k.interviewType" class="tab" :class="{ 'tab-on': kind === k.interviewType }" @click="setKind(k.interviewType)">
-          {{ k.name }}<span class="text-[0.82rem] font-medium tabular-nums" :class="k.check ? 'text-bad' : 'text-faint'">{{ k.check ? `확인 필요 ${k.check}명` : `${k.total}명` }}</span>
+          {{ k.name }}<span class="text-[0.82rem] font-medium tabular-nums text-faint">{{ k.total }}명</span><span v-if="k.check" class="h-1.5 w-1.5 rounded-full bg-bad" :title="`${k.name} 질문의 확인이 필요한 지원자가 있습니다`" role="img" aria-label="확인 필요" />
         </button>
       </nav>
     </div>
 
-    <!-- 고른 면접 종류의 요약 카드 셋: 대상 지원자 · 질문 상태 비율 · 확인 필요 -->
+    <!-- 고른 면접 종류의 요약 한 줄: 대상 지원자 · 질문 상태 비율 · 확인 필요 -->
     <QuestionKindStats v-if="isQ && total && kindSum" :kind="kindSum" />
 
     <!-- 지원자 탭: 알림 줄(오른쪽 카드 대신) -->
@@ -247,7 +247,7 @@ function confirmBulk() {
           <option v-for="t in TYPE_TABS" :key="t.value || 'all'" :value="t.value">{{ t.value ? t.label : '유형 전체' }}</option>
         </select>
         <SearchBox v-model="q" placeholder="이름 또는 지원자ID" />
-        <button v-if="isQ" type="button" class="btn btn-sm" :aria-pressed="onlyCheck" :class="onlyCheck ? 'border-ink bg-sunken' : ''" :disabled="!kindSum?.check && !onlyCheck" :title="`${kindSum?.name || ''} 질문이 정상적으로 만들어지지 않은 지원자만 봅니다`" @click="onlyCheck = !onlyCheck">확인 필요만<span v-if="kindSum?.check" class="tabular-nums">{{ kindSum.check }}</span></button>
+        <button v-if="isQ" type="button" class="btn btn-sm" :aria-pressed="onlyCheck" :class="onlyCheck ? 'border-ink bg-sunken' : ''" :disabled="!kindSum?.check && !onlyCheck" :title="`${kindSum?.name || ''} 질문이 정상적으로 만들어지지 않은 지원자만 봅니다`" @click="onlyCheck = !onlyCheck">확인 필요만</button>
         <span v-if="!failed" class="ml-auto pr-1 text-[0.88rem] tabular-nums text-faint">{{ list.total }}명</span>
       </div>
 
@@ -324,7 +324,7 @@ function confirmBulk() {
         </EmptyState>
         <EmptyState v-else title="가져온 지원자가 없습니다" hint="지원자 정보 가져오기를 눌러 채용 시스템에서 경력 지원자 정보를 가져와 주세요.">
           <template #icon><Users :size="22" /></template>
-          <button type="button" class="btn btn-primary" :disabled="importing" @click="runSync"><RefreshCw :size="16" :class="{ 'animate-spin': importing }" />{{ importing ? '가져오는 중…' : '지원자 정보 가져오기' }}</button>
+          <button type="button" class="btn" :disabled="importing" @click="runSync"><RefreshCw :size="16" :class="{ 'animate-spin': importing }" />{{ importing ? '가져오는 중…' : '지원자 정보 가져오기' }}</button>
         </EmptyState>
       </template>
       <p v-if="!failed && list.items.length" class="help-note border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">

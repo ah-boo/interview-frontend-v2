@@ -37,7 +37,6 @@ defineProps({
 <template>
   <section :class="flat ? '' : 'card'">
     <CardHead :icon="FileText" title="사전 리포트"><slot name="side"><span v-if="side" class="text-[0.86rem] tabular-nums text-faint">{{ side }}</span></slot></CardHead>
-    <slot name="notice" />
     <div class="space-y-3 p-4">
       <div v-if="person === 'full'" class="flex items-center gap-3">
         <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-sunken text-[1rem] font-bold text-sub">{{ initials(name) }}</span>

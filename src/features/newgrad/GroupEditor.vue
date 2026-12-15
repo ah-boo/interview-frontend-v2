@@ -150,7 +150,7 @@ watch(() => `${props.interviewType}:${code.value}`, () => {
       <p class="mb-1 flex items-center gap-2 text-[0.86rem] font-semibold text-sub"><Users :size="15" />지원자 {{ group.applicants.length }}명 <span class="font-normal text-faint">순번대로</span></p>
       <ol v-if="group.applicants.length">
         <li v-for="(a, i) in group.applicants" :key="a.applicantNo" class="row-line flex items-center gap-3 py-2">
-          <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sunken text-[0.86rem] font-semibold tabular-nums text-sub">{{ i + 1 }}</span>
+          <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-sunken text-[0.86rem] font-semibold tabular-nums text-sub">{{ i + 1 }}</span>
           <span class="min-w-0 flex-1">
             <span class="flex flex-wrap items-baseline gap-2"><span class="font-semibold">{{ a.name }}</span><span class="text-[0.84rem] tabular-nums text-faint">{{ a.applicantNo }}</span><span v-if="!a.known" class="badge tone-warn">지원자 목록에 없음</span></span>
             <span class="block truncate text-[0.84rem] text-sub">{{ a.jobCategory }} · {{ a.majorField }} · {{ a.applyDivision }}</span>

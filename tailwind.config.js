@@ -29,6 +29,7 @@ export default {
         warn: { DEFAULT: v('warn'), soft: v('warn-soft') },
         bad: { DEFAULT: v('bad'), soft: v('bad-soft') },
         live: { DEFAULT: v('live'), soft: v('live-soft') },
+        'on-tone': v('on-tone'),
         pole: { a: v('pole-a'), b: v('pole-b') },
       },
       boxShadow: {

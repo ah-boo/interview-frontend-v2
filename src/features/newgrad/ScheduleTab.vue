@@ -347,13 +347,13 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
 
         <template v-else>
           <!-- 날짜 띠. 끝에 "조 없음"(조가 없는 지원자가 있을 때) -->
-          <div class="flex items-center gap-1.5 overflow-x-auto border-b border-line px-3 py-2.5" role="tablist" aria-label="면접일">
+          <div class="flex items-center overflow-x-auto border-b border-line px-1 pb-px" role="tablist" aria-label="면접일">
             <button
               v-for="d in days"
               :key="d.date || 'none'"
               type="button"
-              class="btn btn-sm shrink-0 gap-1.5"
-              :class="!noGroup && d.date === date ? 'border-brand bg-brand-soft/40 text-brand' : ''"
+              class="tab h-9 shrink-0 whitespace-nowrap"
+              :class="{ 'tab-on': !noGroup && d.date === date }"
               role="tab"
               :aria-selected="!noGroup && d.date === date"
               :title="d.groups[0]?.locked ? '면접일이 지나 고칠 수 없습니다' : ''"
@@ -365,7 +365,7 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
               <span class="font-normal">· {{ d.letters }}조</span>
               <span v-if="d.problems" class="badge tone-warn">확인 {{ d.problems }}</span>
             </button>
-            <button v-if="unassigned.length" type="button" class="btn btn-sm shrink-0 gap-1.5" :class="noGroup ? 'border-brand bg-brand-soft/40 text-brand' : ''" role="tab" :aria-selected="noGroup" title="지원자 목록에는 있는데 어느 조에도 들어 있지 않은 지원자" @click="noGroup = true">
+            <button v-if="unassigned.length" type="button" class="tab h-9 shrink-0 whitespace-nowrap" :class="{ 'tab-on': noGroup }" role="tab" :aria-selected="noGroup" title="지원자 목록에는 있는데 어느 조에도 들어 있지 않은 지원자" @click="noGroup = true">
               <UserX :size="14" class="text-warn" />조 없음<span class="badge tone-warn tabular-nums">{{ unassigned.length }}명</span>
             </button>
           </div>
@@ -482,7 +482,7 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
                   <p class="mb-1 flex items-center gap-2 text-[0.86rem] font-semibold text-sub"><Users :size="15" />지원자 {{ group.applicants.length }}명 <span class="font-normal text-faint">순번대로</span></p>
                   <ol v-if="group.applicants.length">
                     <li v-for="a in group.applicants" :key="a.applicantNo" class="row-line flex items-center gap-3 py-2">
-                      <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sunken text-[0.86rem] font-semibold tabular-nums text-sub">{{ a.order }}</span>
+                      <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-sunken text-[0.86rem] font-semibold tabular-nums text-sub">{{ a.order }}</span>
                       <span class="min-w-0 flex-1">
                         <span class="flex flex-wrap items-baseline gap-2"><span class="font-semibold">{{ a.name }}</span><span class="text-[0.84rem] tabular-nums text-faint">{{ a.applicantNo }}</span></span>
                         <span class="block truncate text-[0.84rem] text-sub">{{ a.jobCategory }} · {{ a.majorField }} · {{ a.applyDivision }}</span>

@@ -394,8 +394,8 @@ const COMMON = ['같은 경험이나 영역에 질문이 몰리지 않게 한다
   <ConfirmDialog v-if="removing" title="질문 유형 지우기" confirm-label="지우기" danger :busy="removeBusy" @cancel="removing = null" @confirm="removeType">
     <p>‘{{ removing.name }}’ 질문 유형을 {{ agentLabel(agent) }}에서 지웁니다. 이미 만든 질문은 그대로 남습니다. 되돌릴 수 없습니다.</p>
   </ConfirmDialog>
-  <ConfirmDialog v-if="askRule" title="대상 조건에 확인할 곳이 있습니다" cancel-label="돌아가서 수정" confirm-label="그대로 저장" :busy="saving" @cancel="askRule = null" @confirm="write">
-    <p v-if="askRule.bad.length">쓸 수 없는 지원자 정보 항목이 들어 있습니다: {{ askRule.bad.join(', ') }}. 이대로 저장하면 목록에 ‘수정 필요’로 표시됩니다.</p>
+  <ConfirmDialog v-if="askRule" title="대상 조건에 확인할 곳이 있습니다" cancel-label="돌아가서 고치기" confirm-label="그대로 저장" :busy="saving" @cancel="askRule = null" @confirm="write">
+    <p v-if="askRule.bad.length">쓸 수 없는 지원자 정보 항목이 들어 있습니다: {{ askRule.bad.join(', ') }}. 이대로 저장하면 목록에 ‘고칠 것 있음’으로 표시됩니다.</p>
     <p v-if="askRule.asks.length">기준이 모호한 표현이 있습니다: {{ askRule.asks.join(', ') }}. AI가 지원자마다 다르게 판단할 수 있습니다.</p>
   </ConfirmDialog>
   <UnsavedDialog :guard="guard" :message="isTypes ? '저장하지 않은 질문 유형 · 순서가 있습니다. 버리면 고치던 내용이 사라집니다.' : '저장하지 않은 생성 설정 · 공통 금지 질문이 있습니다. 버리면 고치던 내용이 사라집니다.'" />

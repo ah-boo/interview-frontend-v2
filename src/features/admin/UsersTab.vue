@@ -24,8 +24,10 @@ import Modal from '@/components/Modal.vue'
 import Pager from '@/components/Pager.vue'
 import SearchBox from '@/components/SearchBox.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import UnsavedDialog from '@/components/UnsavedDialog.vue'
 import { adminApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
+import { useUnsavedGuard } from '@/lib/unsaved.js'
 import { GRANT_SOURCE, GRANT_STATE, ROLE, labelOf } from '@/lib/labels.js'
 import { mdOf, todayYmd, withRo, ymd } from '@/lib/format.js'
 
@@ -105,6 +107,9 @@ const editingDept = ref(null) // 관리자 부서 줄
 const saving = ref(false)
 const openRow = (u) => (isDept(u) ? (editingDept.value = u) : (editing.value = { user: u, role: u.role }))
 // 부서로만 관리자 권한을 받은 사람은 여기서 바꾸지 않는다(부서 줄을 빼야 한다)
+// 고른 역할을 저장하지 않고 닫으려 하면 묻는다
+const roleGuard = useUnsavedGuard(computed(() => !!editing.value && editing.value.role !== editing.value.user.role), { reset: () => (editing.value = null) })
+const closeRole = () => saving.value || roleGuard.ask(() => (editing.value = null))
 const byDept = (u) => u.adminVia === 'DEPARTMENT'
 async function saveRole() {
   const { user, role: next } = editing.value
@@ -207,7 +212,7 @@ async function create() {
   <div class="space-y-4">
     <AdminHead tab="users">
       <template #actions>
-        <button class="btn btn-primary" @click="openAdd"><Plus :size="16" />관리자 추가</button>
+        <button class="btn btn-primary" :disabled="failed" @click="openAdd"><Plus :size="16" />관리자 추가</button>
       </template>
     </AdminHead>
 
@@ -278,7 +283,7 @@ async function create() {
     </section>
 
     <!-- 역할 바꾸기 -->
-    <Modal v-if="editing" title="역할 바꾸기" @close="editing = null">
+    <Modal v-if="editing" title="역할 바꾸기" @close="closeRole">
       <div class="min-w-0">
         <p class="flex items-center gap-2 text-[1.1rem] font-bold">{{ editing.user.name }}<StatusBadge :map="ROLE" :value="editing.user.role" /></p>
         <p class="text-[0.86rem] tabular-nums text-faint">{{ editing.user.department }} · {{ editing.user.employeeNo }}</p>
@@ -297,13 +302,15 @@ async function create() {
       <p v-if="editing.user.grant && editing.user.grant.state !== 'NONE'" class="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3 text-[0.88rem]"><span class="label">권한 기간</span><StatusBadge :map="GRANT_STATE" :value="editing.user.grant.state" /><span class="tabular-nums text-sub">{{ grantLine(editing.user.grant) }}</span><span v-if="editing.user.grant.sources.length > 1" class="w-full tabular-nums text-faint">{{ sourceLines(editing.user.grant) }}</span></p>
       <p class="mt-3 text-[0.82rem] leading-snug text-faint">바꾼 역할은 그 사용자가 다음에 로그인할 때부터 적용됩니다. 여기서는 관리자 권한을 주고 뺍니다. 면접위원 권한은 면접 일정으로만 생기고, 권한 기간도 여기서 고칠 수 없습니다. 관리자이면서 면접 일정에 든 사람은 관리자로 보이고 기한이 없습니다.</p>
       <template #footer>
-        <button class="btn" :disabled="saving" @click="editing = null">취소</button>
+        <button class="btn" :disabled="saving" @click="closeRole">취소</button>
         <button class="btn btn-primary" :disabled="editing.user.me || byDept(editing.user) || editing.role === editing.user.role || saving" @click="saveRole">{{ saving ? '저장하는 중…' : '저장' }}</button>
       </template>
     </Modal>
 
+    <UnsavedDialog :guard="roleGuard" message="고른 역할을 저장하지 않았습니다. 버리면 역할이 바뀌지 않습니다." />
+
     <!-- 관리자 부서: 빼기 = 그 부서의 관리자 권한을 뺀다 -->
-    <Modal v-if="editingDept" title="관리자 부서" @close="editingDept = null">
+    <Modal v-if="editingDept" title="관리자 부서" @close="saving || (editingDept = null)">
       <div class="min-w-0">
         <p class="flex items-center gap-2 text-[1.1rem] font-bold"><Building2 :size="18" class="text-faint" />{{ editingDept.name }}<StatusBadge :map="ROLE" value="ADMIN" /></p>
         <p class="text-[0.86rem] tabular-nums text-faint">{{ editingDept.code }} · 이 부서에 든 {{ editingDept.memberCount }}명 · {{ date(editingDept.roleAt) }} {{ editingDept.roleBy }} 추가</p>
@@ -312,12 +319,12 @@ async function create() {
       <p class="mt-4 text-[0.88rem] leading-relaxed text-sub">이 부서에 든 사람은 모두 관리자입니다. 하위 부서는 들지 않습니다. 빼면 이 부서로 받은 관리자 권한이 없어집니다. 사람으로 받은 관리자 권한과 면접 일정으로 받은 면접위원 권한은 그대로입니다. 바뀐 권한은 그 사람이 다음에 로그인할 때부터 적용됩니다.</p>
       <template #footer>
         <button class="btn" :disabled="saving" @click="editingDept = null">취소</button>
-        <button class="btn btn-danger" :disabled="saving" @click="removeDept">{{ saving ? '빼는 중…' : '빼기' }}</button>
+        <button class="btn btn-danger" :disabled="saving || editingDept.me" @click="removeDept">{{ saving ? '빼는 중…' : '빼기' }}</button>
       </template>
     </Modal>
 
     <!-- 관리자 추가: 사람 / 부서 -->
-    <Modal v-if="adding" title="관리자 추가" @close="adding = null">
+    <Modal v-if="adding" title="관리자 추가" @close="saving || (adding = null)">
       <p class="label mb-1">추가할 대상</p>
       <div class="mb-4 flex w-fit overflow-hidden rounded-md border border-line" role="radiogroup" aria-label="추가할 대상">
         <button v-for="k in ADD_KINDS" :key="k.key" type="button" role="radio" :aria-checked="adding.kind === k.key" class="h-8 px-3 text-[0.86rem] font-semibold transition-colors" :class="adding.kind === k.key ? 'bg-brand-soft text-brand-ink' : 'text-sub hover:bg-sunken'" @click="adding.kind = k.key; adding.err = ''">{{ k.label }}</button>

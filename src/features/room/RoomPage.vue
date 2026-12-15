@@ -347,7 +347,7 @@ async function closeFloat() {
       <div class="flex shrink-0 items-center gap-2 whitespace-nowrap">
         <template v-if="live">
           <FloatModePick :disabled="!!float" />
-          <button type="button" class="btn btn-sm" :aria-pressed="!!float" @click="float ? closeFloat() : openFloat()"><PictureInPicture2 :size="15" />{{ float ? '질문 창 되돌리기' : '질문 창 띄우기' }}</button>
+          <button type="button" class="btn btn-sm" :aria-pressed="!!float" @click="float ? closeFloat() : openFloat()"><PictureInPicture2 :size="15" />{{ float ? '질문 창 닫기' : '질문 창 띄우기' }}</button>
           <template v-if="locked">
             <span class="badge tone-neutral gap-1" title="이 면접은 녹음과 실시간 꼬리 질문 추천을 쓰지 않습니다"><Lock :size="12" />실시간 기록 잠김</span>
           </template>
@@ -508,7 +508,7 @@ async function closeFloat() {
             />
             <!-- 창 안의 알림: 본문의 알림은 창에 가려 보이지 않을 수 있다 -->
             <div v-if="float && ui.toasts.length" class="pointer-events-none fixed inset-x-3 bottom-3 z-10 flex flex-col items-center gap-1.5">
-              <p v-for="t in ui.toasts" :key="t.id" class="animate-rise rounded-md px-3 py-2 text-[0.86rem] font-semibold shadow-pop" :class="t.tone === 'bad' ? 'bg-bad text-white' : t.tone === 'ok' ? 'bg-ok text-white' : 'bg-ink text-surface'" role="status">{{ t.message }}</p>
+              <p v-for="t in ui.toasts" :key="t.id" class="animate-rise rounded-md px-3 py-2 text-[0.86rem] font-semibold shadow-pop" :class="t.tone === 'bad' ? 'bg-bad text-on-tone' : t.tone === 'ok' ? 'bg-ok text-on-tone' : 'bg-ink text-surface'" role="status">{{ t.message }}</p>
             </div>
           </div>
         </Teleport>

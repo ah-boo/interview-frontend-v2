@@ -90,7 +90,7 @@ function pickPersona(id) {
           <EmptyState v-if="it.kindMissing" title="맞는 면접 종류가 없습니다" hint="이 면접에 맞는 면접 종류가 없습니다. 관리자에게 알려 주세요.">
             <template #icon><ListChecks :size="22" /></template>
           </EmptyState>
-          <EmptyState v-else-if="!it.agent.enabled && !it.questions.length" title="이 면접 종류는 사용하지 않습니다" hint="면접 종류의 사용 여부가 N이라 질문을 만들지 않았습니다.">
+          <EmptyState v-else-if="!it.agent.enabled && !it.questions.length" title="이 면접 종류는 사용하지 않습니다" hint="면접 종류를 사용하지 않아 질문을 만들지 않았습니다.">
             <template #icon><ListChecks :size="22" /></template>
           </EmptyState>
           <EmptyState v-else-if="!it.questions.length" title="미리 만든 질문이 없습니다" :hint="it.questionNote || '에이전트에 사용 중인 질문 유형이 없어 질문을 만들지 못했습니다.'">
@@ -102,7 +102,7 @@ function pickPersona(id) {
           <p v-if="it.questions.length" class="help-note flex gap-2 border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">
             <Info :size="14" class="mt-0.5 shrink-0" />
             <span v-if="it.agent?.liveEnabled">가지는 질문을 만들 때 미리 붙인 예상 꼬리 질문입니다. 면접 중에는 답변을 듣고 실시간 꼬리 질문을 따로 추천합니다(면접 방).</span>
-            <span v-else>가지는 질문을 만들 때 미리 붙인 예상 꼬리 질문입니다. 이 면접의 에이전트는 면접 AI 사용 여부가 N이라, 녹음과 실시간 꼬리 질문 추천 없이 이 질문들로 면접합니다. 면접 뒤 AI 리포트도 만들지 않습니다.</span>
+            <span v-else>가지는 질문을 만들 때 미리 붙인 예상 꼬리 질문입니다. 이 면접은 면접 AI를 사용하지 않아, 녹음과 실시간 꼬리 질문 추천 없이 이 질문들로 면접합니다. 면접 뒤 AI 리포트도 만들지 않습니다.</span>
           </p>
         </section>
       </div>

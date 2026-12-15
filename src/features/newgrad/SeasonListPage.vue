@@ -124,7 +124,7 @@ function created(s) {
       <EmptyState v-else-if="items.length" title="찾는 채용 시즌이 없습니다" hint="검색어나 상태를 바꿔 보세요." />
       <EmptyState v-else title="등록된 채용 시즌이 없습니다" hint="채용 시즌을 등록한 뒤 그 시즌의 지원자 파일과 면접 일정 파일을 올립니다.">
         <template #icon><CalendarRange :size="22" /></template>
-        <button type="button" class="btn btn-primary" @click="creating = true"><Plus :size="16" />채용 시즌 등록</button>
+        <button type="button" class="btn" @click="creating = true"><Plus :size="16" />채용 시즌 등록</button>
       </EmptyState>
       <p v-if="items.length" class="help-note border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">상태는 면접 날짜로 바뀝니다: 면접 시작일 전에는 면접 준비, 면접 기간에는 면접 진행, 종료일 다음 날 자동으로 마감됩니다. 마감한 시즌은 보기만 할 수 있고, 종료일 + 30일이 지나면 저절로 지워져 이 목록에 나오지 않습니다.</p>
     </section>

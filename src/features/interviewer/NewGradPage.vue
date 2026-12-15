@@ -1,5 +1,5 @@
 <script setup>
-// 면접위원 > 신입: 내가 평가위원으로 들어가는 평가위원조와 그 조의 지원자를 본다. 면접위원 메뉴는 신입 · 경력 둘이다(2026-11-27 사용자 결정).
+// 면접위원 > 신입: 내가 면접위원으로 들어가는 평가위원조와 그 조의 지원자를 본다. 면접위원 메뉴는 신입 · 경력 둘이다(2026-11-27 사용자 결정).
 // 가져온 곳: 기존 목업(interview-mockup-2026-w53.html)의 면접관 "오늘" 화면의 구성(제목 줄의 숫자, 맨 위 "다음 면접" 카드, 왼쪽 일정 · 오른쪽 좁은 목록).
 //            화면 파일은 개발팀 원본 TodayPage.vue 를 고친 것의 모양을 따라 새로 썼다(그 파일은 2026-11-27 지웠다).
 // 바꾼 것(4차 미팅):
@@ -123,7 +123,7 @@ const openPrep = (x, applicantNo) => router.push({ name: 'group-prep', params: p
       <LoadFailed title="맡은 신입 면접을 불러오지 못했습니다" @retry="load" />
     </section>
     <section v-else-if="!groups.length" class="card">
-      <EmptyState title="맡은 신입 면접이 없습니다" hint="관리자가 신입 면접 일정 파일을 올리면, 내가 평가위원으로 들어 있는 조가 여기에 보입니다.">
+      <EmptyState title="맡은 신입 면접이 없습니다" hint="관리자가 신입 면접 일정 파일을 올리면, 내가 면접위원으로 들어 있는 조가 여기에 보입니다.">
         <template #icon><CalendarClock :size="22" /></template>
       </EmptyState>
     </section>
@@ -169,7 +169,7 @@ const openPrep = (x, applicantNo) => router.push({ name: 'group-prep', params: p
               </thead>
               <tbody>
                 <tr v-for="a in list" :key="a.applicantNo" class="row-line cursor-pointer" tabindex="0" title="눌러서 조 준비 화면에서 이 지원자의 사전 리포트와 질문 보기" @click="openPrep(g, a.applicantNo)" @keydown.enter="openPrep(g, a.applicantNo)">
-                  <td class="td pl-4"><span class="flex h-7 w-7 items-center justify-center rounded-full bg-sunken text-[0.86rem] font-bold tabular-nums text-sub">{{ a.order }}</span></td>
+                  <td class="td pl-4"><span class="flex h-7 w-7 items-center justify-center rounded-md bg-sunken text-[0.86rem] font-bold tabular-nums text-sub">{{ a.order }}</span></td>
                   <td class="td">
                     <span class="block truncate font-semibold">{{ a.name }}</span>
                     <span class="block text-[0.84rem] tabular-nums text-faint">{{ a.applicantNo }}</span>

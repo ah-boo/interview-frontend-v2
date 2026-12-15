@@ -139,7 +139,7 @@ async function copyFrom(other) {
               <textarea v-model="answer" class="input" rows="4" aria-label="샘플 답변" placeholder="예: 프로젝트에서 성능 문제를 맡아 응답 시간을 많이 줄였습니다." />
               <button type="button" class="btn btn-sm w-full" :disabled="!answer.trim()" @click="runTest"><Sparkles :size="15" />꼬리 질문 만들어 보기</button>
               <!-- AI가 만든 글은 색 면이 아니라 왼쪽 세로선 -->
-              <div v-if="result" class="space-y-1 border-l-2 border-brand pl-3.5 text-[0.9rem]">
+              <div v-if="result" class="space-y-1 border-l-2 border-brand pl-3 text-[0.9rem]">
                 <p v-for="(x, i) in result" :key="i" class="leading-relaxed">{{ i + 1 }}. {{ x }}</p>
               </div>
               <p class="text-[0.78rem] leading-snug text-faint">추천 개수는 ‘한 번에 추천할 꼬리 질문 수’를 따릅니다.</p>

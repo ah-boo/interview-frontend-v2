@@ -25,6 +25,7 @@ import { ArrowLeft, ArrowRight, Check, FileText, Flag, Info, ListChecks, Lock, P
 import BriefCard from '@/components/BriefCard.vue'
 import PersonaChips from './PersonaChips.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import LoadFailed from '@/components/LoadFailed.vue'
 import FloatModePick from '@/components/FloatModePick.vue'
 import { useNewGradGroup } from './useNewGradGroup.js'
 import { myApi } from '@/api/index.js'
@@ -40,6 +41,7 @@ const ui = useUi()
 // 2026-12-05부터 서버에 둔다(DB new_grad_question_asked_mark. 면접위원마다 따로). 전에는 이 브라우저 창(sessionStorage)에만 두었다.
 // 조를 읽으면 그 조의 내 표시를 받고, 누를 때마다 서버에 보낸 뒤 서버의 답으로 맞춘다(꼬리 질문 ↔ 위 질문 규칙도 서버가 한다)
 const asked = reactive({})
+const askedFailed = ref(false) // 내 표시를 읽지 못했다(0개로 보이지 않게 적는다)
 const { group, detail, loadingDetail, detailError, applicants, currentNo, index, current, last, typeBadge, interview, questions, chips, personaId, closed, dayLabel, params, pick, prev, next, loadDetail, pickPersona } = useNewGradGroup(props, 'group-room', {
   onGroup: () => restoreAsked(),
   // 질문 창이 떠 있으면 다른 지원자로 넘어갈 때 사전 리포트부터 보여 준다(2026-11-27 사용자 결정)
@@ -52,6 +54,7 @@ const { group, detail, loadingDetail, detailError, applicants, currentNo, index,
 })
 /** 서버의 답({ items: { 접수번호: [열쇠] } })으로 화면의 표시를 맞춘다 */
 function setAsked(r) {
+  askedFailed.value = false
   Object.keys(asked).forEach((k) => delete asked[k])
   Object.entries(r.items || {}).forEach(([no, ks]) => ks.forEach((k) => (asked[`${no}:${k}`] = true)))
 }
@@ -59,6 +62,7 @@ async function restoreAsked() {
   try {
     setAsked(await myApi.newGradAsked(props.season, props.kind, props.code))
   } catch (e) {
+    askedFailed.value = true
     ui.fail(e)
   }
 }
@@ -190,7 +194,7 @@ async function finish() {
         <!-- 조의 지원자: 순번대로 고른다(밑줄 탭). 물은 질문이 있으면 순번 자리에 초록 체크 -->
         <div class="flex flex-wrap border-b border-line" role="tablist" aria-label="조의 지원자">
           <button v-for="a in applicants" :key="a.applicantNo" type="button" role="tab" :aria-selected="a.applicantNo === currentNo" class="tab" :class="{ 'tab-on': a.applicantNo === currentNo }" @click="pick(a.applicantNo)">
-            <span class="flex h-5 w-5 items-center justify-center rounded-full text-[0.78rem] font-bold tabular-nums" :class="touched(a.applicantNo) ? 'bg-ok-soft text-ok' : a.applicantNo === currentNo ? 'bg-ink text-surface' : 'bg-sunken text-sub'"><Check v-if="touched(a.applicantNo)" :size="12" /><template v-else>{{ a.order }}</template></span>
+            <span class="flex h-5 w-5 items-center justify-center rounded-md text-[0.78rem] font-bold tabular-nums" :class="touched(a.applicantNo) ? 'bg-ok-soft text-ok' : a.applicantNo === currentNo ? 'bg-ink text-surface' : 'bg-sunken text-sub'"><Check v-if="touched(a.applicantNo)" :size="12" /><template v-else>{{ a.order }}</template></span>
             {{ a.name }}<span v-if="touched(a.applicantNo)" class="sr-only">(물은 질문 있음)</span>
           </button>
         </div>
@@ -224,7 +228,7 @@ async function finish() {
           <Teleport :to="float?.root || 'body'" :disabled="!float">
             <div v-if="float" class="space-y-2">
               <div class="flex items-center gap-2.5">
-                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sunken text-[0.9rem] font-bold tabular-nums text-sub">{{ current.order }}</span>
+                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-sunken text-[0.9rem] font-bold tabular-nums text-sub">{{ current.order }}</span>
                 <span class="min-w-0 flex-1">
                   <b class="block truncate text-[1.2rem] leading-tight tracking-tight">{{ current.name }}</b>
                   <span class="block truncate text-[0.8rem] tabular-nums text-faint">{{ group.groupCode }} 조 · {{ index + 1 }} / {{ applicants.length }} · {{ current.jobCategory }}</span>
@@ -246,15 +250,12 @@ async function finish() {
             </p>
             <section v-show="!float || floatTab === 'questions'" class="min-w-0" :class="float ? 'card' : ''">
               <div class="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
-                <h2 class="h-sec flex items-center gap-2 px-1"><ListChecks :size="17" class="text-brand" />질문과 예상 꼬리 질문</h2>
-                <span class="ml-auto text-[0.88rem] tabular-nums text-faint">물은 것 <b class="font-semibold" :class="askedCount ? 'text-ok' : 'text-faint'">{{ askedCount }}</b> / {{ questions.length }}<template v-if="followCount"> · 꼬리 질문 {{ followCount }}</template></span>
+                <h2 class="h-sec flex items-center gap-2 px-1"><ListChecks :size="17" class="text-faint" />질문과 예상 꼬리 질문</h2>
+                <span v-if="askedFailed" class="ml-auto flex items-center gap-2 text-[0.88rem] text-bad" role="alert">물었음 표시를 불러오지 못했습니다<button type="button" class="btn btn-sm" @click="restoreAsked"><RefreshCw :size="14" />다시 읽기</button></span>
+                <span v-else class="ml-auto text-[0.88rem] tabular-nums text-faint">물었음 <b class="font-semibold" :class="askedCount ? 'text-ok' : 'text-faint'">{{ askedCount }}</b> / {{ questions.length }}<template v-if="followCount"> · 꼬리 질문 {{ followCount }}</template></span>
               </div>
 
-              <div v-if="detailError" class="flex flex-col items-center gap-2 px-4 py-10 text-center" role="alert">
-                <p class="font-semibold">{{ current.name }} 지원자의 질문을 불러오지 못했습니다</p>
-                <p class="text-[0.9rem] text-sub">네트워크를 확인한 뒤 다시 읽어 주세요. 다른 지원자의 내용은 보이지 않게 비워 두었습니다.</p>
-                <button type="button" class="btn btn-sm mt-1" @click="loadDetail"><RefreshCw :size="14" />다시 읽기</button>
-              </div>
+              <LoadFailed v-if="detailError" :title="`${current.name} 지원자의 질문을 불러오지 못했습니다`" hint="네트워크를 확인한 뒤 다시 읽어 주세요. 다른 지원자의 내용은 보이지 않게 비워 두었습니다." @retry="loadDetail" />
               <div v-else-if="loadingDetail || !detail" class="space-y-2 p-4"><div v-for="n in 4" :key="n" class="h-16 animate-pulse rounded-md bg-sunken" /></div>
               <template v-else>
                 <p v-if="interview?.agent" class="border-b border-line px-4 py-2 text-[0.82rem] text-faint">{{ agentLabel(interview.agent) }} 에이전트의 질문 유형으로 미리 만든 질문입니다{{ personaId ? '. 고른 페르소나의 말투로 바꿔 보여 줍니다' : '' }}</p>
@@ -263,7 +264,7 @@ async function finish() {
                 <EmptyState v-if="!interview?.agent" title="맞는 면접 종류가 없습니다" hint="이 지원자의 유형에 맞는 면접 종류를 찾지 못했습니다. 관리자에게 알려 주세요.">
                   <template #icon><ListChecks :size="22" /></template>
                 </EmptyState>
-                <EmptyState v-else-if="!interview.agent.enabled && !questions.length" title="이 면접 종류는 사용하지 않습니다" hint="면접 종류의 사용 여부가 N이라 질문을 만들지 않았습니다.">
+                <EmptyState v-else-if="!interview.agent.enabled && !questions.length" title="이 면접 종류는 사용하지 않습니다" hint="면접 종류를 사용하지 않아 질문을 만들지 않았습니다.">
                   <template #icon><ListChecks :size="22" /></template>
                 </EmptyState>
                 <EmptyState v-else-if="!questions.length" title="미리 만든 질문이 없습니다" :hint="interview.note || '에이전트에 사용 중인 질문 유형이 없어 질문을 만들지 못했습니다.'">
@@ -276,7 +277,7 @@ async function finish() {
                   <li v-for="q in questions" :key="q.id" class="row-line px-4 py-3">
                     <label class="flex cursor-pointer items-start gap-3">
                       <input type="checkbox" class="mt-1.5 h-4 w-4 shrink-0 cursor-pointer accent-[rgb(var(--ok))]" :checked="!!asked[key(q)]" :aria-label="`${q.order}번 질문 물었음`" @change="toggle(q)" />
-                      <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sunken text-[0.86rem] font-bold tabular-nums text-sub">{{ q.order }}</span>
+                      <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-sunken text-[0.86rem] font-bold tabular-nums text-sub">{{ q.order }}</span>
                       <span class="min-w-0 flex-1">
                         <span class="block text-[1.05rem] font-semibold leading-snug">{{ q.text }}</span>
                         <span class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.82rem] text-faint">

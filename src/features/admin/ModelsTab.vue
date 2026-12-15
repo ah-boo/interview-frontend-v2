@@ -8,6 +8,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { Info, RefreshCw, TriangleAlert } from 'lucide-vue-next'
 import AdminHead from './AdminHead.vue'
+import LoadFailed from '@/components/LoadFailed.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { modelApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
@@ -43,10 +44,7 @@ const fakeCount = computed(() => items.value.filter((m) => m.fake).length)
   <div class="space-y-4">
     <AdminHead tab="models" />
 
-    <section v-if="failed && !data" class="card flex items-center justify-between gap-3 px-5 py-5">
-      <p class="font-semibold">AI 모델 정보를 불러오지 못했습니다.</p>
-      <button class="btn btn-sm" :disabled="loading" @click="load">다시 불러오기</button>
-    </section>
+    <LoadFailed v-if="failed && !data" title="AI 모델 정보를 불러오지 못했습니다" :busy="loading" @retry="load" />
     <div v-else-if="!data" class="space-y-2"><div v-for="n in 4" :key="n" class="h-14 animate-pulse rounded-md bg-sunken" /></div>
 
     <template v-else>
@@ -60,7 +58,7 @@ const fakeCount = computed(() => items.value.filter((m) => m.fake).length)
           <h2 class="h-sec">지금 쓰는 모델</h2>
           <span class="flex items-center gap-2 text-[0.82rem] text-faint">
             <span v-if="data.checkedAt" class="tabular-nums">{{ hm(data.checkedAt) }} 확인</span>
-            <button class="btn btn-sm" :disabled="loading" @click="load"><RefreshCw :size="14" />다시 불러오기</button>
+            <button class="btn btn-sm" :disabled="loading" @click="load"><RefreshCw :size="14" />다시 읽기</button>
           </span>
         </header>
 

@@ -98,7 +98,7 @@ function removed() {
 }
 function added(a) {
   adding.value = false
-  ui.toast(`‘${a.name}’ 면접 종류를 더했습니다. 설정을 확인한 뒤 사용 여부를 켜면 질문을 만들기 시작합니다.`, 'ok')
+  ui.toast(`‘${a.name}’ 면접 종류를 추가했습니다. 설정을 확인한 뒤 사용 여부를 켜면 질문을 만들기 시작합니다.`, 'ok')
   load().then(() => go({ track: a.track, type: a.applicantType, id: a.id, sub: 'types' }))
 }
 </script>
@@ -110,7 +110,7 @@ function added(a) {
         <h1 class="h-page">에이전트 관리</h1>
         <p class="text-[0.9rem] text-sub">유형과 면접 종류를 고르고, 그 아래에서 질문 유형 · 생성 설정 · 꼬리 질문 · 리포트를 바로 고칩니다</p>
       </div>
-      <button v-if="type" type="button" class="btn" :title="`${labelOf(APPLICANT_TYPE, type.key)} 유형에 면접 종류를 더합니다`" @click="adding = true"><Plus :size="16" />면접 종류 추가</button>
+      <button v-if="type" type="button" class="btn" :title="`${labelOf(APPLICANT_TYPE, type.key)} 유형에 면접 종류를 추가합니다`" @click="adding = true"><Plus :size="16" />면접 종류 추가</button>
     </div>
 
     <!-- 구분(바꾸기 단추) · 유형(칩) -->
