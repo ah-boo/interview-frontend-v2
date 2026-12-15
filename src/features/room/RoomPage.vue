@@ -1,7 +1,8 @@
 <script setup>
-// 면접위원 > 경력 > 면접 방(면접 중): 한 화면(스크롤 없음)에 사전 리포트 · 메모 · 질문과 꼬리 질문 · 대화. 1366×768 노트북을 기준으로 잡았다.
-// 가운데에 질문과 꼬리 질문 나무, 왼쪽에 사전 리포트와 메모, 대화는 접어 두고 필요할 때 펼친다.
-// 왼쪽 위는 예전 "지원자 요약"(요약 · 확인할 점 · 이력 탭) 대신 면접 전 화면과 같은 사전 리포트(BriefCard)다(2026-11-27 사용자 요청). 메모는 그대로.
+// 면접위원 > 경력 > 면접 방(면접 중): 한 화면(스크롤 없음)에 사전 리포트 · 질문과 꼬리 질문 · 대화. 1366×768 노트북을 기준으로 잡았다.
+// 가운데에 질문과 꼬리 질문 나무, 왼쪽에 사전 리포트, 대화는 접어 두고 필요할 때 펼친다.
+// 2026-12-16 사용자 요청으로 왼쪽 아래의 내 메모를 없앴다(API · 표도 없앰). 사전 리포트가 왼쪽 칸을 다 쓴다.
+// 왼쪽 위는 예전 "지원자 요약"(요약 · 확인할 점 · 이력 탭) 대신 면접 전 화면과 같은 사전 리포트(BriefCard)다(2026-11-27 사용자 요청).
 // [디자인 시안 2026-11-29] 위쪽 줄의 "연결됨"을 흐린 글자로 낮추고(끊겼을 때만 주황), 마이크 단추에 이름(aria-label)을 붙였다. 동작과 데이터는 그대로다.
 // 2026-11-29 사용자 지시: (1) 질문 창의 머리에서 말하는 사람을 손으로 바꾸면 배지에 밀려 지원자 이름이 거의 안 보였다. 이름 칸에 최소 폭을 주고 "…의 말로 기록 중"은 아래 줄로 내렸다.
 //   (2) 마이크가 꺼졌을 때 위쪽 줄에 색만 있고 글자가 없었다. 꺼져 있으면 "마이크 꺼짐"이라고 적는다(받아 적기가 멈춘 것을 놓치지 않게).
@@ -11,7 +12,7 @@
 // 가져온 곳: 개발팀 interview-frontend 의 features/room/RoomPage.vue(11/18 회의를 반영한 배치)와 기존 목업(interview-mockup-2026-w53.html)의 면접 방.
 // 기존 목업에서 더해진 것을 함께 가져왔다: 면접일에만 시작, 질문 창(항상 위 창)과 늦게 들어왔을 때의 안내, 다른 면접위원이 종료했을 때 넘어가기, 꼬리 질문 추천 규칙(한 번에 n개 · 질문 하나에 m번 · 출처 배지).
 // 바꾼 것(4차 미팅과 새 목업의 구조):
-//   - 평가가 없다. 메모는 내 평가가 아니라 면접 방의 내 메모로 따로 저장한다. 끝내면 "평가 화면"이 아니라 면접 후(AI 리포트) 화면으로 간다.
+//   - 평가 · 메모가 없다. 끝내면 "평가 화면"이 아니라 면접 후(AI 리포트) 화면으로 간다.
 //   - 실시간 기능을 쓰는지는 신입 · 경력이 아니라 그 면접의 에이전트(면접 AI 사용 여부 · 사용 여부)로 정한다.
 //   - 페르소나는 면접위원마다 따로다. 머리에 내 페르소나를 보여 주고, 질문은 내 페르소나의 표현으로 나온다.
 //   - 대면 / 화상, "N차 면접 이름"이 없다(가져온 일정에 그 값이 없다). 장소를 보여 준다.
@@ -19,7 +20,7 @@
 //   - 질문 창 안에 탭(질문 / 사전 리포트)을 두었다(신입 조 면접의 질문 창과 같게).
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowLeft, AudioLines, FileText, ListChecks, ListTree, Lock, Mic, MicOff, MonitorSpeaker, NotebookPen, PanelRightClose, PanelRightOpen, PictureInPicture2, Play, Square, TriangleAlert, Wifi, WifiOff } from 'lucide-vue-next'
+import { ArrowLeft, AudioLines, FileText, ListChecks, ListTree, Lock, Mic, MicOff, MonitorSpeaker, PanelRightClose, PanelRightOpen, PictureInPicture2, Play, Square, TriangleAlert, Wifi, WifiOff } from 'lucide-vue-next'
 import Modal from '@/components/Modal.vue'
 import TranscriptPane from './TranscriptPane.vue'
 import QuestionTreePane from './QuestionTreePane.vue'
@@ -31,7 +32,7 @@ import { readExperiencedPersona, saveExperiencedPersona } from '@/features/inter
 import { statusNotice } from './room-state.js'
 import { useMicrophone } from './use-microphone.js'
 import { usePcSound } from './use-pc-sound.js'
-import { interviewApi, myApi, roomApi } from '@/api/index.js'
+import { myApi, roomApi } from '@/api/index.js'
 import { isMock } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
 import { usePolling } from '@/lib/poll.js'
@@ -44,13 +45,11 @@ const ui = useUi()
 const router = useRouter()
 
 const it = ref(null) // 면접 하나(지원자, 일정, 에이전트, 사전 리포트, 내 페르소나, 꼬리 질문 추천 설정)
-const memo = ref('')
 const phase = ref('loading') // loading | ready(시작 전) | live | ending
 const role = ref('AUTO')
 const confirmEnd = ref(false)
 const startedAt = ref(null)
 const now = ref(Date.now())
-const saveState = ref('idle')
 const requesting = ref(false)
 const starting = ref(false) // "면접 시작"을 누른 뒤 연결이 끝날 때까지(두 번 누름 막기)
 const confirmLeave = ref(false)
@@ -109,15 +108,12 @@ const sub = computed(() => (it.value ? [kindName(it.value.interviewType, it.valu
 let ticker = null
 onMounted(async () => {
   try {
-    const [detail, m] = await Promise.all([myApi.experiencedInterview(props.id), interviewApi.myMemo(props.id).catch(() => null)])
-    it.value = detail
+    it.value = await myApi.experiencedInterview(props.id)
     // 고른 페르소나를 지웠거나 껐으면 기본으로(칩에 없는 페르소나)
     if (personaId.value && !chips.value.some((c) => c.id === personaId.value)) {
       personaId.value = null
       saveExperiencedPersona(null)
     }
-    memo.value = m?.memo || ''
-    savedMemo = memo.value
     await load()
     if (room.value.status === 'ENDED') return router.replace({ name: 'review', params: { id: props.id } })
     if (room.value.status === 'LIVE') {
@@ -141,7 +137,6 @@ onMounted(async () => {
 })
 onBeforeUnmount(() => {
   clearInterval(ticker)
-  flushMemo() // 마지막에 친 메모를 버리지 않는다
   window.removeEventListener('keydown', onKey)
   window.removeEventListener('beforeunload', onUnload)
   float.value?.win.close()
@@ -201,12 +196,11 @@ function askLeave() {
 }
 async function leave() {
   confirmLeave.value = false
-  await flushMemo()
   router.push({ name: 'prep', params: { id: props.id } })
 }
 // 진행 중에 탭을 닫거나 새로 고치려 하면 브라우저가 한 번 묻게 한다
 function onUnload(e) {
-  if (!live.value && memo.value === savedMemo) return
+  if (!live.value) return
   e.preventDefault()
   e.returnValue = ''
 }
@@ -217,7 +211,6 @@ async function end() {
   mic.stop()
   pc.stop()
   await closeFloat()
-  await flushMemo()
   try {
     await roomApi.end(room.value.id)
     disconnect()
@@ -236,7 +229,6 @@ usePolling(async () => {
   mic.stop()
   pc.stop()
   await closeFloat()
-  await flushMemo()
   disconnect()
   router.replace({ name: 'review', params: { id: props.id } })
 }, { interval: 5000, when: () => phase.value === 'live' && !!room.value })
@@ -262,37 +254,6 @@ function requestFollowUp() {
 }
 watch(() => state.followUps[0]?.basedOnSeq, () => (requesting.value = false))
 
-// 메모 자동 저장(입력이 1초 멈추면). 나만 본다
-// "저장됨"은 마지막으로 서버에 보낸 글과 지금 글이 같을 때만 보인다. 저장하는 동안 더 친 글은 이어서 다시 보낸다
-let memoTimer = null
-let savedMemo = '' // 서버에 저장된 글
-let flushing = null // 저장이 도는 중이면 그 약속
-function onMemo(text) {
-  memo.value = text
-  saveState.value = 'saving'
-  clearTimeout(memoTimer)
-  memoTimer = setTimeout(flushMemo, 1000)
-}
-function flushMemo() {
-  clearTimeout(memoTimer)
-  flushing ||= (async () => {
-    try {
-      while (memo.value !== savedMemo) {
-        const text = memo.value
-        saveState.value = 'saving'
-        await interviewApi.saveMyMemo(props.id, text)
-        savedMemo = text
-      }
-      if (saveState.value === 'saving') saveState.value = 'saved'
-    } catch {
-      saveState.value = 'error'
-    } finally {
-      flushing = null
-    }
-  })()
-  return flushing
-}
-
 function onKey(e) {
   if (!live.value || e.ctrlKey || e.metaKey) return
   const typing = ['INPUT', 'TEXTAREA'].includes(e.target.tagName)
@@ -311,7 +272,7 @@ const notice = computed(() => {
   if (locked.value) return ''
   if (mic.error.value) return mic.error.value
   if (pc.error.value) return pc.error.value
-  if (connection.value === 'reconnecting') return '서버와 연결이 끊겼습니다. 다시 연결하는 중입니다. 메모는 계속 쓸 수 있습니다.'
+  if (connection.value === 'reconnecting') return '서버와 연결이 끊겼습니다. 다시 연결하는 중입니다. 준비된 질문은 계속 볼 수 있습니다.'
   const model = statusNotice(state.status)
   if (model) return model
   const last = state.notices[state.notices.length - 1]
@@ -455,31 +416,17 @@ async function closeFloat() {
       <button type="button" class="btn btn-ghost btn-sm" @click="lateHint = false">이 화면에서 보기</button>
     </p>
 
-    <!-- 왼쪽 사전 리포트 · 메모 / 가운데 질문과 꼬리 질문 / (펼쳤을 때) 오른쪽 대화 -->
+    <!-- 왼쪽 사전 리포트 / 가운데 질문과 꼬리 질문 / (펼쳤을 때) 오른쪽 대화 -->
     <div
       v-if="phase !== 'loading'"
       class="grid min-h-0 flex-1 gap-px bg-line"
       :class="talkOpen && !locked ? 'grid-cols-[minmax(230px,20%)_minmax(0,1fr)_minmax(300px,30%)]' : 'grid-cols-[minmax(260px,24%)_minmax(0,1fr)]'"
     >
       <div class="flex min-h-0 flex-col bg-surface">
-        <!-- 사전 리포트(면접 전 화면과 같은 부품). 칸 높이의 60%까지 쓰고 넘치면 스크롤. 아래 40%는 메모 -->
-        <div class="min-h-0 flex-[3] overflow-y-auto border-b border-line">
+        <!-- 사전 리포트(면접 전 화면과 같은 부품). 칸을 다 쓰고 넘치면 스크롤 -->
+        <div class="min-h-0 flex-1 overflow-y-auto">
           <BriefCard flat person="none" :name="it.applicant.name" :brief="it.brief" :kind="it.kindSummary || null" :interview-type="it.interviewType || ''" :kind-label="it.interviewTypeName || ''" compact ready />
         </div>
-        <section class="flex min-h-0 flex-[2] flex-col">
-          <header class="flex h-10 shrink-0 items-center justify-between px-3.5">
-            <h2 class="flex items-center gap-2 text-[0.93rem] font-bold"><NotebookPen :size="16" class="text-faint" />내 메모</h2>
-            <span class="text-[0.76rem]" :class="saveState === 'error' ? 'text-bad' : 'text-faint'">{{ { saving: '저장하는 중…', saved: '저장됨', error: '저장 실패' }[saveState] || '자동 저장' }}</span>
-          </header>
-          <textarea
-            class="min-h-0 flex-1 resize-none bg-transparent px-3.5 pb-3 text-[0.95rem] leading-relaxed placeholder:text-faint focus:outline-none"
-            placeholder="면접 중 떠오른 것을 적어 두세요. 나만 볼 수 있고, 면접 후 화면에서 다시 볼 수 있습니다."
-            aria-label="내 메모"
-            :value="memo"
-            :readonly="phase === 'ending'"
-            @input="onMemo($event.target.value)"
-          />
-        </section>
       </div>
 
       <div class="relative flex min-h-0 flex-col bg-surface">

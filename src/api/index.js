@@ -17,9 +17,7 @@ export const interviewApi = {
   // 경력 면접 방의 내 질문(API 명세 17장의 Question). 준비된 질문 · 예상 꼬리 질문 · 채택한 꼬리 질문이 한 목록이다
   questions: (id, personaId) => http.get(`/interviews/${id}/questions`, personaId ? { personaId } : undefined), // personaId(2026-12-15): 글만 그 페르소나의 것으로(id 는 기본 질문 그대로. API 명세 17.1)
   patchQuestion: (questionId, body) => http.patch(`/questions/${encodeURIComponent(questionId)}`, body), // { interviewId(꼭. 면접 키 EIV), asked, askedAtSeq? } 내 물었음만
-  // 면접 방의 내 메모(API 명세 8장). 적은 사람만 읽고 쓴다. 자르지 않는다
-  myMemo: (id) => http.get(`/interviews/${id}/my-memo`), // { memo, savedAt }
-  saveMyMemo: (id, memo) => http.put(`/interviews/${id}/my-memo`, { memo }),
+  // 면접 방의 내 메모는 2026-12-16 에 없앴다(API 명세 8장)
 }
 
 // 경력 면접 방(API 명세 17장 · 3장). id 는 방 ERM…
@@ -186,8 +184,7 @@ export const myApi = {
   // body: { interviewType, questionId, followUp(꼬리 질문 순번 | null), asked }. 꼬리 질문을 켜면 위 질문도, 위 질문을 끄면 꼬리 질문도. 답은 위와 같은 모양
   markNewGradAsked: (season, type, code, applicantNo, body) => http.put(`/me/new-grad/seasons/${season}/groups/${type}/${encodeURIComponent(code)}/applicants/${applicantNo}/asked`, body),
   experiencedInterviews: () => http.get('/me/experienced/interviews'), // { items[면접 + report(끝난 면접의 AI 리포트 작업 상태)] }
-  experiencedInterview: (id, personaId) => http.get(`/me/experienced/interviews/${id}`, personaId ? { personaId } : undefined), // 면접 하나: { …면접, agent, brief, myPersona, defaultPersona, regen(늘 null), personas[페르소나 칩], personaId, personaStale, questions, report, myMail, myEvaluation }. personaId: 그 페르소나의 질문(2026-12-15)
-  saveExperiencedEvaluation: (id, items) => http.put(`/me/experienced/interviews/${id}/evaluation`, { items }), // 끝난 면접에 내 평가를 적는다. items[{ itemId, result }] → 면접 하나
+  experiencedInterview: (id, personaId) => http.get(`/me/experienced/interviews/${id}`, personaId ? { personaId } : undefined), // 면접 하나: { …면접, agent, brief, myPersona, defaultPersona, regen(늘 null), personas[페르소나 칩], personaId, personaStale, questions, report, myMail, transcript(끝난 면접의 대화 전체. 2026-12-16) }. personaId: 그 페르소나의 질문(2026-12-15)
 }
 
 // 시스템 상태(API 명세 2.13)

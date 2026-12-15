@@ -53,9 +53,6 @@ const db = {
   // 면접위원이 면접 방을 열 때 만든다. 방이 없는 면접은 면접 시간으로 상태를 정한다(견본)
   expRooms: new Map(),
   expQids: new Map(), // 면접 키.자리 → 방의 질문 ID(EQI. API 명세 17장)
-  // 경력 면접 방의 내 메모: "면접 id:사번" → { memo, savedAt }
-  expMemo: new Map(),
-  expEvaluations: new Map(), // 경력 면접 후 내 평가: "면접ID:사번" → { results: Map(리포트 항목 id → { name, result }), savedAt }
   // 질문 다시 만들기 작업: "구분:지원자 번호:면접 종류" → { round(몇 번째 다시 만들기), startedAt, runMs, by }. 끝나는 때(startedAt + runMs)가 지나면 다시 만든 질문이 나온다
   questionJobs: new Map(),
   partialJobs: new Map(), // 고른 질문만 다시 만드는 중(2026-12-09. 3초 뒤에 끝난다). 열쇠 questionKey → { readyAt, job }
@@ -837,8 +834,6 @@ function withPersonas(d, personaId) {
   })
   return d
 }
-/** 면접위원 한 사람의 그 면접 기록(메모 · 다시 만든 질문)의 키. 면접위원마다 따로다(4차 미팅: 한 면접에 여러 페르소나) */
-const myPersonaKey = (r) => `${r.interview_id}:${me().employeeNo}`
 /**
  * 그 면접의 질문(기본 질문). 2026-12-15(E4. API 명세 12.2): 면접위원의 다시 만들기를 없애 모든 면접위원이 관리자 화면의 생성 결과를 본다.
  * 페르소나 칩은 myExpInterviewView(personaId) · expRoomQuestions(personaId)가 글만 바꿔 준다.
@@ -874,7 +869,6 @@ function myExpInterviewView(r, personaId = null) {
     durationMinutes: Math.round((expIvAt(r, r.end_time) - expIvAt(r, r.start_time)) / 60000),
     // 면접 방의 꼬리 질문 추천: pick = 한 번에 추천하는 수(에이전트의 꼬리 질문 추천 설정), max = 질문 하나에 자동으로 추천하는 횟수
     followUp: { pick: a ? followUpOf(a).count : 0, max: EXP_FOLLOWUP_MAX },
-    myMemo: db.expMemo.get(myPersonaKey(r))?.memo || '',
     // 면접이 시작됐다(진행 중 · 완료). 화면은 쓰지 않는다(2026-12-15)
     regenLocked: row.status !== 'SCHEDULED',
     // 준비된 질문: 관리자 화면(경력 > 지원자 · 질문)의 생성 결과와 같은 것이다(페르소나를 고르면 그 말투). 없으면 questionNote 에 까닭이 온다
@@ -883,21 +877,36 @@ function myExpInterviewView(r, personaId = null) {
     // 끝난 면접에만: AI 리포트와 내게 보내는 메일
     report: row.status === 'DONE' ? body.report : null,
     myMail: row.status === 'DONE' ? jobView(s.mails[mine]) : null,
+    // 끝난 면접에만: 대화 전체(API 명세 12.2. 2026-12-16)
+    transcript: row.status === 'DONE' ? expTranscript(r, questions) : null,
     defaultRenewed: false,
-    // 끝난 면접에만: 그 에이전트의 리포트 항목마다 내가 적은 평가(나만 본다)
-    myEvaluation: row.status === 'DONE' ? myExpEvaluationView(r, a) : null,
   }
 }
-/** 내 평가(API 명세 12.2): 지금 리포트 항목마다 적은 글, 지금은 없는 항목에 적어 둔 글(past), 마지막으로 저장한 때 */
-function myExpEvaluationView(r, a) {
-  const saved = db.expEvaluations.get(myPersonaKey(r)) || { results: new Map(), savedAt: null }
-  const items = a ? reportOf(a).items : []
-  const ids = new Set(items.map((x) => x.id))
-  return {
-    items: items.map((x) => ({ itemId: x.id, name: x.name, description: x.description || '', result: saved.results.get(x.id)?.result || '' })),
-    past: [...saved.results].filter(([id, v]) => !ids.has(id) && v.result).map(([, v]) => ({ name: v.name, result: v.result })),
-    savedAt: saved.savedAt,
-  }
+// 대화 전체: 면접 방에서 받아 적은 말. 견본으로 끝난 면접(방에서 말이 없던 면접)은 준비된 질문과 견본 답으로 만든다(목업 전용)
+const SAMPLE_ANSWERS = [
+  '그 일은 제가 담당자였습니다. 처음에는 원인을 찾지 못해 조건을 세 가지로 나눠 하나씩 바꿔 가며 비교했고, 두 번째 조건에서 차이가 났습니다.',
+  '일정이 두 주밖에 없어 유관 부서 세 곳에 먼저 자료를 돌리고 회의를 잡았습니다. 반대하는 쪽도 있었지만 측정한 데이터를 보여 주고 합의했습니다.',
+  '결과로 불량률이 절반쯤으로 줄었고, 그 뒤로 같은 문제가 다시 나오지 않았습니다. 다른 라인에 적용하는 일은 자리를 옮긴 뒤에 진행됐습니다.',
+  '저 혼자 정한 것이 아니라 팀에서 함께 정했습니다. 저는 두 가지 방법의 비교 자료를 만들었고, 비용이 덜 드는 쪽을 제안했습니다.',
+]
+function expTranscript(r, questions) {
+  const room = db.expRooms.get(r.interview_id)
+  if (room?.utterances.length) return room.utterances.map((u) => ({ ...u }))
+  const out = []
+  let ms = 5000
+  questions.slice(0, 5).forEach((q, i) => {
+    const say = (speaker, text, len) => {
+      out.push({ seq: out.length + 1, speaker, speakerMethod: speaker === 'INTERVIEWER' ? 'QUESTION_MATCH' : 'LLM', rawText: text, refinedText: text, startMs: ms, endMs: ms + len, matchedQuestionId: speaker === 'INTERVIEWER' ? q.id : null, source: 'POST' })
+      ms += len + 2000
+    }
+    say('INTERVIEWER', q.text, 8000)
+    say('CANDIDATE', SAMPLE_ANSWERS[(i + Number(String(r.interview_id).slice(-2))) % SAMPLE_ANSWERS.length], 40000)
+    if (q.followUps?.[0]) {
+      say('INTERVIEWER', q.followUps[0], 6000)
+      say('CANDIDATE', SAMPLE_ANSWERS[(i + 2) % SAMPLE_ANSWERS.length], 30000)
+    }
+  })
+  return out
 }
 
 // ---- 면접위원 > 경력 > 면접 방 ----
@@ -2710,21 +2719,6 @@ const routes = [
     seedForInterviewer()
     return myExpInterviewView(myExpInterview(id), txt(params?.personaId) || null)
   }],
-  // 끝난 면접에 내 평가를 적는다. 보낸 항목만 바꾸고, 글을 다 지운 항목은 지운다. 지금 리포트 항목에 없는 itemId 는 버린다
-  ['PUT', '/me/experienced/interviews/:id/evaluation', ([id], { body }) => {
-    const r = myExpInterview(id)
-    if (expIvStatus(r, Date.now()) !== 'DONE') throw new ApiError(409, 'EVAL_NOT_DONE', '면접이 끝난 뒤에 평가를 적을 수 있습니다.')
-    const a = expAgentOf(r)
-    const items = new Map((a ? reportOf(a).items : []).map((x) => [x.id, x]))
-    const sent = (Array.isArray(body?.items) ? body.items : []).filter((x) => items.has(x?.itemId)).map((x) => ({ itemId: x.itemId, result: txt(x.result).trim() }))
-    if (sent.some((x) => x.result.length > 1000)) throw new ApiError(400, 'EVAL_TOO_LONG', '평가는 항목마다 1,000자까지 적을 수 있습니다.')
-    const key = myPersonaKey(r)
-    const saved = db.expEvaluations.get(key) || { results: new Map(), savedAt: null }
-    sent.forEach((x) => (x.result ? saved.results.set(x.itemId, { name: saved.results.get(x.itemId)?.name || items.get(x.itemId).name, result: x.result }) : saved.results.delete(x.itemId)))
-    saved.savedAt = new Date().toISOString()
-    db.expEvaluations.set(key, saved)
-    return myExpInterviewView(r)
-  }],
 
   // ---- 경력 면접 방(경로와 이름은 개발팀 API 명세 그대로). 내가 면접위원인 면접만 ----
   // 방 열기: 없으면 만든다
@@ -2798,13 +2792,6 @@ const routes = [
     if (!q) throw new ApiError(404, 'QUESTION_NOT_FOUND', '질문을 찾을 수 없습니다.')
     if (typeof body?.asked === 'boolean') markExpAsked(expRoomOf(r), me().employeeNo, id, body.asked, body.askedAtSeq ?? undefined)
     return expRoomQuestions(r).find((x) => x.id === id)
-  }],
-  // 면접 방의 내 메모(API 명세 8장). 나만 본다. 자르지 않는다
-  ['GET', '/interviews/:id/my-memo', ([id]) => db.expMemo.get(myPersonaKey(myExpInterview(id))) || { memo: '', savedAt: null }],
-  ['PUT', '/interviews/:id/my-memo', ([id], { body }) => {
-    const key = myPersonaKey(myExpInterview(id))
-    db.expMemo.set(key, { memo: String(body?.memo ?? ''), savedAt: new Date().toISOString() })
-    return db.expMemo.get(key)
   }],
 
   ['GET', '/system/status', () => D.systemStatus()],

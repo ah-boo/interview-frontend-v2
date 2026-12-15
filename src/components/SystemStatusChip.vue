@@ -39,7 +39,7 @@ const text = computed(() => {
 
   <Modal v-if="open && status" title="시스템 상태" @close="open = false">
     <SystemStatusPanel :status="status" />
-    <p class="mt-3 text-[0.8rem] leading-snug text-faint">AI가 늦거나 멈춰도 면접은 계속할 수 있습니다. 준비된 질문과 메모는 그대로 쓸 수 있고, 밀린 작업은 상태가 풀리면 이어서 처리됩니다.</p>
+    <p class="mt-3 text-[0.8rem] leading-snug text-faint">AI가 늦거나 멈춰도 면접은 계속할 수 있습니다. 준비된 질문은 그대로 쓸 수 있고, 밀린 작업은 상태가 풀리면 이어서 처리됩니다.</p>
     <template #footer><button class="btn btn-primary" @click="open = false">닫기</button></template>
   </Modal>
 </template>
