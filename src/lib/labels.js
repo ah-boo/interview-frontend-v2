@@ -29,11 +29,6 @@ export const INTERVIEW_TYPE = {
   JOB: { label: '직무 면접' },
 }
 
-// 채용 시즌의 반기. 시즌을 만들 때 고른다
-export const RECRUITMENT_HALF = {
-  H1: { label: '상반기' },
-  H2: { label: '하반기' },
-}
 // 신입 채용 시즌의 상태(API 명세 10.4). 마감하면 보기만 한다
 export const SEASON_STATUS = {
   READY: { label: '준비 중', tone: 'idle' },

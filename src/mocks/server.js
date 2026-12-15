@@ -70,7 +70,7 @@ const db = {
   ngGroupStamp: new Map(),
   ngRegenPlan: null, // 시각을 정해 예약한 "확인 필요 모두 다시 만들기" { startAt, requestedAt, requestedBy }
   // 신입 채용 시즌(API 명세 10.4). 신입의 지원자 · 면접 일정 · 면접위원 매칭 · 질문은 모두 시즌 아래에 있다.
-  // { id(글자. NGR…), name, year, half(H1 상반기 · H2 하반기), status(READY 준비 중 · OPEN 진행 중 · CLOSED 마감), autoClosed, closedOn(마감한 날), isDeleted, deletedAt, deletedBy, createdAt, createdBy, updatedAt, updatedBy }
+  // { id(글자. NGR…), name, applicantType, status(READY 준비 중 · OPEN 진행 중 · CLOSED 마감), autoClosed, closedOn(직접 마감한 날. 그날이 마감일이 된다)(마감한 날), isDeleted, deletedAt, deletedBy, createdAt, createdBy, updatedAt, updatedBy }
   ngSeasons: [],
   // 시즌 번호 → 그 시즌의 신입 데이터(NG_SEASON_KEYS 와 NEW_GRAD 로 시작하는 작업 기록). 지금 쓰는 시즌(ngActive)의 것은 db 의 newGradTables 등에 펼쳐 둔다
   ngSeasonData: new Map(),
@@ -1167,7 +1167,6 @@ const openSeasons = () => liveSeasons().filter((s) => s.status === 'OPEN')
 const newestFirst = (a, b) => String(b.createdAt).localeCompare(String(a.createdAt))
 /** 시즌 주소가 없는 요청(에이전트 화면 등)이 쓰는 시즌: 가장 최근에 만든 진행 중 시즌 */
 const defaultSeasonId = () => openSeasons().sort(newestFirst)[0]?.id ?? null
-const HALF = { H1: '상반기', H2: '하반기' }
 /** 지난 시즌의 견본 데이터: 지원자 여덟 정보와 일정 네 칸. 면접일은 shift 일 옮긴다(7의 배수라 요일이 같다) */
 function pastSeasonData(shift, at, admin) {
   const past = freshSeasonData()
@@ -1181,19 +1180,19 @@ function pastSeasonData(shift, at, admin) {
 }
 /**
  * 처음 한 번: 견본 시즌 셋.
- *  NGR…01 지난 상반기: 면접일을 26주 앞으로 옮긴 견본. 자동 마감했고 마감 후 30일이 지나 목록에서 빠진다(주소로는 열린다)
+ *  NGR…01 지난 상반기: 면접일을 26주 앞으로 옮긴 견본. 자동 마감했고 마감일 + 30일이 지나 저절로 지워진다(2026-12-15)
  *  NGR…02 이번 하반기: 진행 중. 지금 db 에 있는 신입 데이터(면접위원 화면의 조도 이 시즌)
  *  NGR…03 하반기 추가 채용: 면접일을 3주 앞으로 옮긴 견본. 자동 마감했고 아직 30일이 안 되어 목록에 "마감"으로 보인다
- * 01 · 03 은 진행 중으로 넣고 autoCloseSeasons 가 마감한다
+ * 01 · 03 은 진행 중으로 넣고 autoCloseSeasons 가 마감(01 은 지우기까지)한다
  */
 function ensureSeasons() {
   if (db.ngSeasons.length) return
   const admin = db.users.find((u) => u.role === 'ADMIN')?.name || ''
   const base = { isDeleted: false, deletedAt: null, deletedBy: null, status: 'OPEN', autoClosed: false, closedOn: null, createdBy: admin, updatedBy: admin }
   const [s1, s2, s3] = ['NGR2026030200000001', 'NGR2026090100000002', 'NGR2026091500000003']
-  db.ngSeasons.push({ ...base, id: s1, name: '2026년 상반기 신입 채용', year: 2026, half: 'H1', applicantType: 'OPEN', createdAt: '2026-03-02T09:00:00', updatedAt: '2026-05-20T10:00:00' })
-  db.ngSeasons.push({ ...base, id: s2, name: '2026년 하반기 신입 채용', year: 2026, half: 'H2', applicantType: 'OPEN', createdAt: '2026-09-01T09:00:00', updatedAt: '2026-09-01T09:00:00' })
-  db.ngSeasons.push({ ...base, id: s3, name: '2026년 하반기 신입 추가 채용', year: 2026, half: 'H2', applicantType: 'OPEN', createdAt: '2026-09-15T09:00:00', updatedAt: '2026-10-20T10:00:00' })
+  db.ngSeasons.push({ ...base, id: s1, name: '2026년 상반기 신입 채용', applicantType: 'OPEN', createdAt: '2026-03-02T09:00:00', updatedAt: '2026-05-20T10:00:00' })
+  db.ngSeasons.push({ ...base, id: s2, name: '2026년 하반기 신입 채용', applicantType: 'OPEN', createdAt: '2026-09-01T09:00:00', updatedAt: '2026-09-01T09:00:00' })
+  db.ngSeasons.push({ ...base, id: s3, name: '2026년 하반기 신입 추가 채용', applicantType: 'OPEN', createdAt: '2026-09-15T09:00:00', updatedAt: '2026-10-20T10:00:00' })
   db.ngActive = s2
   db.ngSeasonData.set(s1, pastSeasonData(-182, '2026-05-20T10:00:00', admin))
   db.ngSeasonData.set(s3, pastSeasonData(-21, '2026-10-20T10:00:00', admin))
@@ -1201,32 +1200,35 @@ function ensureSeasons() {
 }
 /** 시즌의 마지막 면접일(인성 · 직무 합쳐서). 일정이 없으면 null */
 const seasonLastDate = (s) => withSeason(s.id, () => scheduleGroups().map((g) => g.date).filter(Boolean).sort().pop() || null)
-/** 마감일 = 마지막 면접일 + 3일(API 명세 10.4). 일정이 없으면 null */
-const CLOSE_DAYS_AFTER_LAST = 3
-const closeDate = (last) => (last ? ymdAdd(last, CLOSE_DAYS_AFTER_LAST) : null)
+/** 마감일 = 마지막 면접일(API 명세 10.4. 2026-12-15 사용자 결정. 그전에는 + 3일). 직접 마감하면 그날. 일정이 없으면 null */
+const closeDate = (s) => s.closedOn || seasonLastDate(s)
 /**
- * 자동 마감: 마감일(마지막 면접일 + 3일)이 지난 시즌을 마감한다(마감일 다음 날부터 마감). 일정이 없는 시즌은 마감하지 않는다.
+ * 자동 마감: 마감일(마지막 면접일)이 지난 진행 중인 시즌을 마감한다(마감일 다음 날부터 마감). 일정이 없는 시즌은 마감하지 않는다.
+ * 자동 삭제(2026-12-15): 마감한 시즌은 마감일 + 30일이 지나면 지운다(시즌 줄의 지움 표시만. 관리자의 지우기와 같다).
  * 실제로는 매일 0시의 자동 작업이 한다. 모의 서버는 요청이 올 때마다 본다
  */
 function autoCloseSeasons() {
   const today = todayYmd()
   let closed = false
-  for (const s of liveSeasons().filter((x) => x.status !== 'CLOSED')) {
-    const until = closeDate(seasonLastDate(s))
+  for (const s of liveSeasons().filter((x) => x.status === 'OPEN')) {
+    const until = closeDate(s)
     if (!until || until >= today) continue
     const on = ymdAdd(until, 1)
-    Object.assign(s, { status: 'CLOSED', autoClosed: true, closedOn: on, updatedAt: `${on}T00:00:00`, updatedBy: null })
+    Object.assign(s, { status: 'CLOSED', autoClosed: true, closedOn: until, updatedAt: `${on}T00:00:00`, updatedBy: null })
     withSeason(s.id, () => { db.ngRegenPlan = null }) // 예약해 둔 "모두 다시 만들기"는 없앤다(손으로 마감할 때와 같다)
+    closed = true
+  }
+  for (const s of liveSeasons().filter((x) => listUntil(x) && listUntil(x) < today)) {
+    Object.assign(s, { isDeleted: true, deletedAt: new Date().toISOString(), deletedBy: null, updatedAt: `${ymdAdd(listUntil(s), 1)}T00:00:00`, updatedBy: null })
     closed = true
   }
   if (closed) syncGrants()
 }
 /**
- * 마감 후 30일이 지나면 채용 시즌 목록에서 빠진다. 마감한 날 + 30일까지 보이고 그다음 날부터 빠진다.
- * 지우기(삭제 표시)와 달리 데이터는 그대로이고 주소로는 열린다(보기만). 손으로 마감한 시즌도 같다
+ * 마감한 시즌은 마감일 + 30일까지 보이고, 그다음 날 저절로 지운다(2026-12-15. 그전에는 마감한 날 + 30일에 목록에서만 뺐다)
  */
 const LIST_DAYS_AFTER_CLOSE = 30
-const listUntil = (s) => (s.status === 'CLOSED' && s.closedOn ? ymdAdd(s.closedOn, LIST_DAYS_AFTER_CLOSE) : null)
+const listUntil = (s) => (s.status === 'CLOSED' && closeDate(s) ? ymdAdd(closeDate(s), LIST_DAYS_AFTER_CLOSE) : null)
 const listed = (s) => !listUntil(s) || todayYmd() <= listUntil(s)
 const SEASON_STATUS_NAME = { READY: '준비 중', OPEN: '진행 중', CLOSED: '마감' }
 /** 목록 · 시즌 화면 머리에 보일 것: 지원자 수(유형), 조 · 면접위원 수, 면접 기간, 면접이 남은 지원자 수(지울 때 알린다) */
@@ -1237,9 +1239,9 @@ function seasonSummary(s) {
     const dates = groups.map((g) => g.date).filter(Boolean).sort()
     const today = todayYmd()
     return {
-      id: s.id, name: s.name, year: s.year, half: s.half, halfName: HALF[s.half] || '', applicantType: s.applicantType, status: s.status, statusName: SEASON_STATUS_NAME[s.status],
-      // closedAt 은 마감한 때가 아니라 마감일(마지막 면접일 + 3일)이다. 마감한 때 · 사람은 수정 칸(updatedAt · updatedBy)에서 읽는다
-      closedAt: closeDate(dates[dates.length - 1]), autoClosed: !!s.autoClosed, listUntil: listUntil(s),
+      id: s.id, name: s.name, applicantType: s.applicantType, status: s.status, statusName: SEASON_STATUS_NAME[s.status],
+      // closedAt 은 마감일(마지막 면접일. 직접 마감하면 그날)이다. 마감한 때 · 사람은 수정 칸(updatedAt · updatedBy)에서 읽는다
+      closedAt: s.closedOn || dates[dates.length - 1] || null, autoClosed: !!s.autoClosed, listUntil: listUntil(s),
       createdAt: s.createdAt, createdBy: s.createdBy, updatedAt: s.updatedAt, updatedBy: s.updatedBy,
       applicants: rows.length,
       applicantTypes: NG_TYPES.filter((t) => rows.some((r) => (r.applicant_type || 'OPEN') === t)),
@@ -1258,12 +1260,9 @@ const seasonOf = (id) => {
 }
 function createSeason(body) {
   const name = txt(body?.name)
-  const year = Number(body?.year)
-  const half = String(body?.half || '')
   if (!name) throw new ApiError(400, 'SEASON_NAME_REQUIRED', '채용 시즌 이름을 적어 주세요.')
   if (name.length > 60) throw new ApiError(400, 'SEASON_NAME_TOO_LONG', '채용 시즌 이름은 60자까지 적을 수 있습니다.')
-  if (!(year >= 2000 && year <= 2100)) throw new ApiError(400, 'SEASON_YEAR_INVALID', '연도를 골라 주세요.')
-  if (!HALF[half]) throw new ApiError(400, 'SEASON_HALF_INVALID', '상반기 · 하반기를 골라 주세요.')
+  // 연도 · 반기는 2026-12-15 에 없앴다(사용자 결정: 등록 팝업에서 뺐다)
   // 유형 하나(2026-12-14 사용자 결정 "중복선택이 불가하게"). 신입 유형이어야 한다.
   const applicantType = String(body?.applicantType || '')
   if (!NG_TYPES.includes(applicantType)) throw new ApiError(400, 'SEASON_TYPE_INVALID', '유형을 골라 주세요.')
@@ -1271,7 +1270,7 @@ function createSeason(body) {
   if (same) throw new ApiError(409, 'SEASON_NAME_TAKEN', listed(same) ? `"${name}"은 이미 있는 채용 시즌 이름입니다. 다른 이름을 적어 주세요.` : `"${name}"은 목록에서 빠진 지난 채용 시즌(마감 후 30일이 지남)의 이름입니다. 다른 이름을 적어 주세요.`)
   const now = new Date().toISOString()
   // 만들면 준비 중이다. 기본사항 파일을 올리면 진행 중이 된다. ID: NGR + 날짜 8자리 + 번호 8자리
-  const s = { id: datedId('NGR'), name, year, half, applicantType, status: 'READY', autoClosed: false, closedOn: null, isDeleted: false, deletedAt: null, deletedBy: null, createdAt: now, createdBy: me().name, updatedAt: now, updatedBy: me().name }
+  const s = { id: datedId('NGR'), name, applicantType, status: 'READY', autoClosed: false, closedOn: null, isDeleted: false, deletedAt: null, deletedBy: null, createdAt: now, createdBy: me().name, updatedAt: now, updatedBy: me().name }
   db.ngSeasons.push(s)
   return s
 }
@@ -2198,7 +2197,7 @@ const routes = [
   // 목록: 지우지 않은 시즌을 최근에 만든 것부터. 시즌마다 seasonSummary
   ['GET', '/new-grad/seasons', () => {
     adminOnly()
-    return { items: liveSeasons().filter(listed).sort(newestFirst).map(seasonSummary) } // 마감 후 30일이 지난 시즌은 빠진다
+    return { items: liveSeasons().filter(listed).sort(newestFirst).map(seasonSummary) } // 마감일 + 30일이 지난 시즌은 빠진다(지워진다)
   }],
   // 등록: { name, year, half } → 준비 중인 새 시즌
   ['POST', '/new-grad/seasons', (_, { body }) => {
