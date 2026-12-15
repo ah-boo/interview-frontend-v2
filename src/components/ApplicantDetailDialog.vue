@@ -1,7 +1,7 @@
 <script setup>
 // 지원자 상세: 지원자 탭에서 지원자를 누르면 뜬다(질문 탭에서는 components/ApplicantQuestionDialog.vue).
 // 2026-12-15 사용자 결정 "경력 채용 화면도 신입 채용 화면과 동일한 구성으로": 신입 폴더에서 여기로 옮겨 신입 · 경력이 같이 쓴다.
-//   다른 것은 부모가 준다: 머리 한 줄(sub), 경력의 첨부파일 목록(#brief-extra 칸. 사전 리포트 칸 맨 아래). 이력 줄은 학력 · 경력 · 근무경력 · 연구경력을 보인다.
+//   다른 것은 부모가 준다: 머리 한 줄(sub), 경력의 첨부파일 단추(#head-extra 칸. 이름과 유형 배지 옆. 2026-12-16 사용자 결정: 사전 리포트 칸에서 뺀다). 이력 줄은 학력 · 경력 · 근무경력 · 연구경력을 보인다.
 // 근거: 목업 dfe806a · e73dbe8(2026-12-14 사용자 결정 → 시안 Ⓑ 두 칸 1240px + 짝 모양 ① 확인할 점이 위, 그 아래 질문). 개발은 "1번(팝업 틀)부터"(2026-12-14).
 //   - 머리: 첫 글자 타일 + 이름 + 유형 배지 + 한 줄. 오른쪽에 면접 종류 버튼 묶음(SegmentedButtons) 하나가 두 칸을 함께 바꾼다
 //     (2026-12-14 사용자 결정 "인성 면접/직무 면접 탭을 이름 옆쪽으로" → 버튼 묶음 모양. 두 칸이 한 줄만큼 길어진다).
@@ -104,7 +104,7 @@ const emptyText = computed(() => {
       <div class="flex flex-wrap items-center gap-3">
         <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-sunken text-[1rem] font-bold text-sub">{{ initials(a.name) }}</span>
         <div class="min-w-0 flex-1">
-          <p class="flex flex-wrap items-center gap-2 font-semibold">{{ a.name }}<span class="badge tone-neutral">{{ labelOf(APPLICANT_TYPE, a.applicantType, '유형 없음') }}</span></p>
+          <p class="flex flex-wrap items-center gap-2 font-semibold">{{ a.name }}<span class="badge tone-neutral">{{ labelOf(APPLICANT_TYPE, a.applicantType, '유형 없음') }}</span><slot name="head-extra" /></p>
           <p class="truncate text-[0.84rem] tabular-nums text-faint" :title="sub">{{ sub }}</p>
         </div>
         <!-- 면접 종류: 왼쪽 사전 리포트의 ② · ③ 과 오른쪽 질문을 함께 바꾼다 -->
@@ -130,7 +130,7 @@ const emptyText = computed(() => {
           <div ref="leftEl" class="space-y-4 p-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">
             <div v-if="briefLoading" class="space-y-2"><div v-for="n in 3" :key="n" class="h-10 animate-pulse rounded-md bg-sunken" /></div>
             <p v-else-if="!brief" class="rounded-md bg-sunken p-3 text-[0.88rem] leading-snug text-sub">이 지원자의 지원자 정보가 없어 사전 리포트를 만들지 못했습니다. 지원자 정보가 들어오면 여기에 보입니다.</p>
-            <PreReport v-else :brief="brief" :kind="set?.kindSummary || null" :interview-type="set?.interviewType || ''" :kind-label="kindLabel"><slot name="brief-extra" /></PreReport>
+            <PreReport v-else :brief="brief" :kind="set?.kindSummary || null" :interview-type="set?.interviewType || ''" :kind-label="kindLabel" />
           </div>
         </section>
 

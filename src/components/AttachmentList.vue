@@ -1,5 +1,5 @@
 <script setup>
-// 첨부파일 목록(지원자 팝업의 "첨부파일" 탭): 파일마다 추출 결과를 보고, 눌러서 뽑힌 글을 읽고, 잘못 뽑혔으면 다시 추출한다(2026-11-27 사용자 요청).
+// 첨부파일 목록(경력 지원자 상세의 "첨부파일" 단추로 여는 창): 파일마다 추출 결과를 보고, 눌러서 뽑힌 글을 읽고, 잘못 뽑혔으면 다시 추출한다(2026-11-27 사용자 요청).
 // 채용 시스템은 원본 파일(워드 · PPT · PDF · 이미지 등)을 넘겨주고, 우리 시스템이 글자를 뽑는다(워드 · PPT · PDF는 텍스트 추출, 이미지와 스캔한 PDF는 OCR). 뽑힌 글은 질문 생성과 사전 리포트에 쓴다.
 // 원본 파일을 보거나 내려받는 기능은 없다(2026-11-27 사용자 결정). 이 부품은 서버를 부르지 않는다. 다시 추출은 부모가 한다.
 // files: [{ attachmentId, seq, docType, fileName, fileSize, kind, method, status, extractionStatus, reason, text, chars, check, locked, round, reextractedBy, extractedAt }]
