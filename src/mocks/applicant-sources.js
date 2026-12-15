@@ -2,15 +2,16 @@
 // 2026-12-04 DB 대조 점검(C-8)으로 화면(features/agent/applicant-sources.js)에서 가짜 서버로 옮겼다.
 // 화면은 GET /agents/:id/applicant-sources 로 받아 쓴다(대상 조건 테스트는 2026-12-15 에 없앴다). 항목의 값 종류 · 시스템 계산 값도 서버가 준다.
 // 2026-11-26 사용자가 준 지원자 DB 구조를 그대로 옮겼다. 구분마다 구조가 다르다:
-//  - 신입: docs/schema-newgrad-applicant.sql (테이블 8개, 접수번호 applicant_no 로 연결)
-//  - 경력: docs/schema-experienced-applicant.sql (테이블 7개, 지원자ID applicant_id 로 연결, 테이블 이름이 exp_ 로 시작)
+//  - 신입: 지원자 엑셀 파일 8개(접수번호 applicant_no 로 연결. 열 키는 백엔드 newgrad-columns.yml, 저장하는 표는 설계 SQL new-grad-db.sql 의 new_grad_applicant*)
+//  - 경력: 채용 시스템에서 받는 정보 7개(지원자ID applicant_id 로 연결, 이름이 exp_ 로 시작. 저장하는 표는 설계 SQL experienced-db.sql 의 experienced_applicant*)
+//  - 백엔드 ApplicantSources 와 같은 목록이다(2026-12-16 대조)
 //  - 지원자 정보 = 테이블. key 는 테이블 이름, name 은 테이블의 한글 이름.
 //  - 항목 = 칸. key 는 칸 이름, name 은 칸의 한글 이름(COMMENT 에서 괄호 설명을 뺀 것).
 //  - 저장과 연결은 key 로 하고 화면에는 name 을 보여 준다.
 //  - rows: 지원자 한 명에 한 줄(one)인지 여러 줄(many)인지.
 // 고를 수 없게 뺀 칸
 //  - 신입: 접수번호 · 순서 · ID(연결용 키), 이름 · 생년월일(사람을 가리는 값), 유형 applicant_type(에이전트가 이미 유형마다 따로 있다)
-//  - 경력: 지원자ID · 순번 · ID(연결용 키), 이름 · 성별(사람을 가리는 값), 경력유형 career_type(유형이다. 2026-11-26 사용자 확인),
+//  - 경력: 지원자ID · 순번 · ID(연결용 키), 이름 · 성별(사람을 가리는 값), 경력유형 applicant_type(유형이다. 서버가 학력 · 근무경력으로 정한다),
 //          지원부서코드 · 채용담당자코드 · 데이터기준일(관리용 값), 파일명 · 파일크기(파일 관리 값)
 //  - 블라인드 칸(2026-12-04 DB 대조 점검 C-2. DB는 이 칸들을 저장하지도 AI에 주지도 않는다): 신입의 국적 · 학교지역, 경력의 국적.
 //    병역(신입 8칸 · 경력 병역구분 · 병역기간)은 2026-12-15 부터 DB 에 저장만 하고 AI 에는 주지 않아 여기에도 없다

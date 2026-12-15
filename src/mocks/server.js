@@ -88,6 +88,23 @@ const personaStamp = (p) => {
   return p
 }
 const datedId = (prefix) => `${prefix}${new Date().toISOString().slice(0, 10).replace(/-/g, '')}${String(nextId()).padStart(8, '0')}`
+// 질문 ID(설계 new_grad_question · exp_question 의 check_2: NGI · EQI + 날짜 8자리 + 번호 8자리. 2026-12-16).
+// 견본 질문은 열쇠(지원자 · 에이전트 · 질문 유형 · 회차, 페르소나 · 다시 만든 회차)마다 처음 볼 때 한 번 정하고, 같은 열쇠는 같은 ID 를 쓴다.
+// 질문 유형 · 짝인 기본 질문은 ID 로 찾는다(앞에는 ID 글자를 쪼개 읽었다)
+const qIds = new Map() // 열쇠 → ID
+const qMeta = new Map() // ID → { typeId, base }
+function questionId(prefix, key, meta = {}) {
+  let id = qIds.get(key)
+  if (!id) {
+    id = `${prefix}20261201${String(qIds.size + 1).padStart(8, '0')}`
+    qIds.set(key, id)
+    qMeta.set(id, meta)
+  }
+  return id
+}
+const typeIdOfQuestion = (id) => qMeta.get(String(id))?.typeId || ''
+const baseOfQuestion = (id) => qMeta.get(String(id))?.base || null
+const qPrefix = (track) => (track === 'EXPERIENCED' ? 'EQI' : 'NGI')
 const nextPersonaId = () => datedId('PSN')
 
 // ---- 면접위원 권한(2026-11-27 사용자 결정) ----
@@ -413,7 +430,8 @@ function attachmentView(row, now = Date.now()) {
   // 글자 적음의 견본: 앞의 두 줄만, 군데군데 읽지 못한 글자(□)로
   const text = s.status === 'OK' ? full : s.status === 'LOW' ? (s.why === 'SHORT' ? full : full.split('\n').slice(0, 2).join('\n').replace(/[가-힣]/g, (c, k) => (k % 3 === 1 ? '□' : c))) : ''
   return {
-    attachmentId: `EXA${String(row.applicant_id).replace(/\D/g, '').padStart(12, '0')}${String(row.seq).padStart(4, '0')}`,
+    // 첨부파일 ID(설계 sequences.sql): EXA + 날짜 8자리 + 번호 8자리. 견본은 다시 읽어도 같게 지원자 번호와 순번으로 번호를 정한다
+    attachmentId: `EXA20261201${String(Number(String(row.applicant_id).replace(/\D/g, '').slice(-4)) * 10 + row.seq).padStart(8, '0')}`,
     seq: row.seq, docType: row.doc_type, fileName: row.file_name, fileSize: row.file_size, kind: s.kind, method: extractMethod(row, s.kind),
     status: s.status, extractionStatus: s.status, reason: EXTRACT_REASON[s.why] || '', text, chars: text.replace(/\s/g, '').length, check: s.status === 'LOW' || s.status === 'FAILED',
     round: s.job ? s.job.round : 0, reextractedBy: s.job ? s.job.by : '', extractedAt: s.redone ? iso(s.doneAt) : s.status === 'RUNNING' ? null : db.expApplicantSync?.at || null,
@@ -815,7 +833,7 @@ function withPersonas(d, personaId) {
     if (!has) return { ...base, questions: [], note: '아직 기본 질문이 없습니다.' }
     const p = db.personas.find((v) => v.id === personaId)
     const rewrite = PERSONA_REWRITE[p.id] || ((t) => `[${p.name}] ${t}`)
-    return { ...base, questions: x.questions.map((q) => ({ ...q, id: `${q.id}P${p.id.slice(-2)}`, defaultQuestionId: q.id, text: rewrite(q.text), followUps: PERSONA_REWRITE[p.id] ? q.followUps : q.followUps.map((f) => `[${p.name}] ${f}`) })) }
+    return { ...base, questions: x.questions.map((q) => ({ ...q, id: questionId(String(q.id).slice(0, 3), `${q.id}|${p.id}`, { typeId: typeIdOfQuestion(q.id), base: q.id }), defaultQuestionId: q.id, text: rewrite(q.text), followUps: PERSONA_REWRITE[p.id] ? q.followUps : q.followUps.map((f) => `[${p.name}] ${f}`) })) }
   })
   return d
 }
@@ -925,10 +943,10 @@ function expRoomQuestions(r, employeeNo = me().employeeNo, personaId = null) {
   const st = (id) => asked?.get(id) || { asked: false, askedAtSeq: null }
   const out = []
   expQuestionsFor(r).questions.forEach((q) => {
-    const id = expQid(r, `q${q.id.split('-')[1]}`)
+    const id = expQid(r, `q${typeIdOfQuestion(q.id)}`)
     out.push({ id, interviewId: r.interview_id, source: 'QUESTION_TYPE', category: q.typeName, intent: q.basis.length ? `참고한 지원자 정보: ${q.basis.join(', ')}` : '', text: rw ? rw.main(q.text) : q.text, orderNo: q.order, fallback: q.fallback, expected: false, hidden: false, parentQuestionId: null, ...st(id) })
     q.followUps.forEach((text, i) => {
-      const fid = expQid(r, `q${q.id.split('-')[1]}.f${i + 1}`)
+      const fid = expQid(r, `q${typeIdOfQuestion(q.id)}.f${i + 1}`)
       out.push({ id: fid, interviewId: r.interview_id, source: 'FOLLOW_UP', category: '예상 꼬리 질문', intent: '', text: rw ? rw.follow(text) : text, orderNo: i + 1, fallback: false, expected: true, hidden: live && !revealed?.has(fid), parentQuestionId: id, ...st(fid) })
     })
   })
@@ -973,7 +991,7 @@ function expReportBasis(r) {
   r.interviewers.forEach((v) => {
     const mine = room?.asked.get(v.employee_no)
     expQuestionsFor(r).questions.forEach((q) => {
-      const key = `q${q.id.split('-')[1]}`
+      const key = `q${typeIdOfQuestion(q.id)}`
       all.add(key)
       if (mine?.get(expQid(r, key))?.asked) askedAny.add(key) // 물었음 표시의 열쇠는 질문 ID(EQI)다
     })
@@ -1045,7 +1063,7 @@ function scheduleGroups(type) {
 function ngMemberPool() {
   const pool = new Map()
   schedRows(null, 'INTERVIEWER').forEach((r) => pool.has(r.employee_no) || pool.set(r.employee_no, { employeeNo: r.employee_no, name: r.name, department: r.department, company: r.company, knoxId: r.knox_id }))
-  ;[...D.users.filter((u) => u.role === 'INTERVIEWER'), ...D.hrDirectory].forEach((u) => pool.has(u.employeeNo) || pool.set(u.employeeNo, { employeeNo: u.employeeNo, name: u.name, department: u.department, company: '삼성전자', knoxId: '' }))
+  ;[...D.users.filter((u) => u.role === 'INTERVIEWER'), ...D.hrDirectory].forEach((u) => pool.has(u.employeeNo) || pool.set(u.employeeNo, { employeeNo: u.employeeNo, name: u.name, department: u.department, company: '', knoxId: '' }))
   return [...pool.values()]
 }
 /** 조에 넣을 수 있는 지원자: 지원자 목록(기본사항) + 일정 파일에만 있는 지원자 */
@@ -1100,13 +1118,12 @@ function saveNgGroup(type, code, body) {
   const fileOf = (kind) => db.newGradSchedule[slotKey(type, kind)] || { fileName: '화면에서 만듦', rows: [], ...stamp }
   // 면접위원 파일: 이 조의 줄을 새로 쓴다
   const mf = fileOf('INTERVIEWER')
-  // 이 조에 있던 사람의 구분 칸(파일에서 읽은 값)은 그대로 둔다
-  const keptCategory = new Map(mf.rows.filter((r) => r.group_code === code).map((r) => [r.employee_no, r.category || '']))
+  // 구분 · 평가위원아이디 같은 칸은 저장하지 않는다(설계 new_grad_interviewer_schedule. 2026-12-16)
   const memberRows = [
     ...mf.rows.filter((r) => r.group_code !== code),
     ...members.map((m, i) => {
       const p = memberPool.get(m.employeeNo)
-      return { no: 0, interview_type: type, group_code: code, member_no: i + 1, member_id: `${code}-${i + 1}`, category: keptCategory.get(p.employeeNo) || '', employee_no: p.employeeNo, name: p.name, birth_date: '', company: p.company || '삼성전자', department: p.department, last_logout: '', closed: 'N', knox_id: p.knoxId || '' }
+      return { no: 0, interview_type: type, group_code: code, member_no: i + 1, member_id: '', category: '', employee_no: p.employeeNo, name: p.name, birth_date: '', company: p.company || '', department: p.department, last_logout: '', closed: '', knox_id: p.knoxId || '' }
     }),
   ].sort((x, y) => x.group_code.localeCompare(y.group_code, 'ko', { numeric: true }) || x.member_no - y.member_no).map((r, i) => ({ ...r, no: i + 1 }))
   db.newGradSchedule[slotKey(type, 'INTERVIEWER')] = { ...mf, rows: memberRows, ...stamp }
@@ -1464,7 +1481,7 @@ const GENERIC_FOLLOWUPS = [
   '그때 본인이 직접 한 일은 무엇이었나요?', '결과를 어떻게 확인했나요?', '다시 한다면 무엇을 다르게 하겠습니까?', '그 경험에서 배운 것을 이후에 어디에 썼나요?',
   '그 판단의 근거는 무엇이었나요?', '주변에서는 어떻게 반응했나요?', '가장 예상과 달랐던 점은 무엇이었나요?', '같은 상황이 지금 온다면 무엇부터 하겠습니까?',
 ]
-function sampleQuestions(a, seed, onlyFallback = false, setting = PREP_DEFAULT) {
+function sampleQuestions(a, seed, onlyFallback = false, setting = PREP_DEFAULT, owner = '') {
   const names = Object.fromEntries([...NG.APPLICANT_TABLES, ...EX.EXP_TABLES].map((t) => [t.key, t.name]))
   // 2026-12-14: 순위(rank) 순. 같은 순위 묶음 안에서는 지원자마다 고르는 차례가 다르다(실제로는 지원서와 관련이 큰 것부터). "모자랄 때만"은 맨 뒤
   const ranked = prepOf(a).items.map((t, i) => ({ ...t, priority: t.rank || i + 1, idx: i })).filter((t) => t.enabled).filter((t) => (seed + t.idx) % 4 !== 3)
@@ -1478,7 +1495,7 @@ function sampleQuestions(a, seed, onlyFallback = false, setting = PREP_DEFAULT) 
     const at = (i * 3) % GENERIC_FOLLOWUPS.length
     const follow = [...lines.slice(1), ...GENERIC_FOLLOWUPS.slice(at), ...GENERIC_FOLLOWUPS.slice(0, at)].slice(0, setting.maxFollowUps)
     return {
-      id: `${a.id}-${t.id}`, order: i + 1, text: fallback ? t.fallback : lines[0], followUps: fallback ? [] : follow,
+      id: questionId(qPrefix(a.track), `${owner}|${a.id}|${seed}|${onlyFallback ? 'F' : ''}|${t.id}`, { typeId: t.id }), order: i + 1, text: fallback ? t.fallback : lines[0], followUps: fallback ? [] : follow,
       typeName: t.name, priority: t.priority, basis: [...new Set((t.conditions || []).map((c) => names[c.source] || c.source))], fallback, // 질문 유형의 대상 조건이 글(rule)로 바뀐 뒤로는 conditions 가 없다
     }
   }).filter((q) => q.text)
@@ -1577,7 +1594,7 @@ function questionSetBase(track, id, applicantType, interviewType) {
   // 잠긴 질문(면접일부터)은 처음 읽을 때의 것을 굳혀 둔다. 그 뒤에 질문 유형을 고치거나 지워도 바뀌지 않는다(2026-11-27 전체 점검. freezeLocked 가 고치기 전에 굳힌다)
   const key = questionKey(track, id, interviewType)
   // job.fixed: 고른 질문만 다시 만든 묶음(그때의 질문을 그대로 둔다. 2026-12-06)
-  let questions = lock.locked && db.frozenQuestions.has(key) ? db.frozenQuestions.get(key) : job?.fixed || sampleQuestions(a, seed + (job ? job.round * 2 + 1 : 0), issue === 'FALLBACK', setting)
+  let questions = lock.locked && db.frozenQuestions.has(key) ? db.frozenQuestions.get(key) : job?.fixed || sampleQuestions(a, seed + (job ? job.round * 2 + 1 : 0), issue === 'FALLBACK', setting, key)
   if (lock.locked && !db.frozenQuestions.has(key)) db.frozenQuestions.set(key, questions)
   if (issue === 'SHORT') questions = questions.slice(0, Math.max(1, base.target - 2))
   // 만든 때: 다시 만들었으면 그때, 아니면 지난 자동 생성. 면접일이 있으면 면접일 이틀 전의 자동 생성보다 늦지 않게 한다(지난 면접의 질문이 면접 뒤에 만들어진 것으로 보이지 않게)
@@ -1680,7 +1697,7 @@ function regeneratePickedQuestions(track, id, applicantType, interviewType, ids)
   const prev = db.questionJobs.get(key)
   const round = (prev?.round || 0) + 1
   const shown = new Set(s.questions.map((q) => q.text))
-  const sample = sampleQuestions(a, Number(String(id).slice(-4)) + 41 + round * 3, false, prepSetting(a))
+  const sample = sampleQuestions(a, Number(String(id).slice(-4)) + 41 + round * 3, false, prepSetting(a), `${key}|pool`)
   const pool = sample.some((q) => !shown.has(q.text)) ? sample.filter((q) => !shown.has(q.text)) : sample
   if (!pool.length) throw new ApiError(502, 'REGEN_FAILED', '질문을 다시 만들지 못했습니다. 잠시 뒤에 다시 해 주세요.')
   let n = 0
@@ -1688,7 +1705,7 @@ function regeneratePickedQuestions(track, id, applicantType, interviewType, ids)
   const redo = ['그 결정을 다시 내린다면 무엇을 바꾸시겠습니까?', '함께 일한 사람은 그 일을 어떻게 평가했나요?', '그 경험에서 가장 크게 배운 점은 무엇인가요?', '비슷한 일이 다시 생기면 어떻게 하시겠습니까?']
   let r = round
   const fixed = s.questions.map((q) => {
-    if (ids.includes(String(q.id))) { const g = pool[n++ % pool.length]; return { ...g, id: `${q.id}-p${round}`, order: q.order, regenerated: true, followRegenerated: g.followUps.map(() => true) } }
+    if (ids.includes(String(q.id))) { const g = pool[n++ % pool.length]; return { ...g, id: questionId(String(q.id).slice(0, 3), `${q.id}|p${round}`, { typeId: typeIdOfQuestion(q.id) }), order: q.order, regenerated: true, followRegenerated: g.followUps.map(() => true) } }
     const flags = q.followUps.map((_, i) => ids.includes(`${q.id}#f${i}`))
     const followUps = q.followUps.map((f, i) => (flags[i] ? redo[r++ % redo.length] : f))
     return { ...q, followUps, regenerated: false, followRegenerated: flags }
@@ -2660,10 +2677,10 @@ const routes = [
     const g = decodeURIComponent(code)
     const view = ngApplicantView(type, g, no)
     if (body?.interviewType && body.interviewType !== type) throw new ApiError(400, 'INTERVIEW_TYPE_INVALID', '면접 종류를 골라 주세요.')
-    // 표시는 늘 기본 질문에 붙는다: 페르소나 질문의 id(기본 질문 id + "P" + 두 자리)면 짝인 기본 질문으로(2026-12-15)
+    // 표시는 늘 기본 질문에 붙는다: 페르소나 질문의 id 면 짝인 기본 질문으로(2026-12-15)
     const qs = view.interviews.find((x) => x.interviewType === type)?.questions || []
     const id = String(body?.questionId ?? '')
-    const q = qs.find((x) => String(x.id) === id) || qs.find((x) => String(x.id) === id.replace(/P\d{2}$/, ''))
+    const q = qs.find((x) => String(x.id) === id) || qs.find((x) => String(x.id) === baseOfQuestion(id))
     const fi = body?.followUp == null ? null : Number(body.followUp)
     if (!q || (fi != null && !(fi >= 0 && fi < q.followUps.length))) throw new ApiError(409, 'QUESTION_CHANGED', '질문이 바뀌었습니다. 화면을 새로 읽어 주세요.')
     const m = (ngAskedOf(type, g)[no] ||= {})
