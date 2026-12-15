@@ -1,5 +1,5 @@
 // 질문 유형의 대상 조건에서 고르는 "지원자 정보"와 그 항목(가짜 서버의 값).
-// 2026-12-04 DB 대조 점검(C-8, db-rules.md 2절 8번)으로 화면(features/agent/applicant-sources.js)에서 가짜 서버로 옮겼다.
+// 2026-12-04 DB 대조 점검(C-8)으로 화면(features/agent/applicant-sources.js)에서 가짜 서버로 옮겼다.
 // 화면은 GET /agents/:id/applicant-sources 로 받아 쓴다(대상 조건 테스트는 2026-12-15 에 없앴다). 항목의 값 종류 · 시스템 계산 값도 서버가 준다.
 // 2026-11-26 사용자가 준 지원자 DB 구조를 그대로 옮겼다. 구분마다 구조가 다르다:
 //  - 신입: docs/schema-newgrad-applicant.sql (테이블 8개, 접수번호 applicant_no 로 연결)
