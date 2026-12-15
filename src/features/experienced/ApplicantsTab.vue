@@ -3,7 +3,8 @@
 // 신입(features/newgrad/ApplicantsTab.vue)처럼 "지원자 · 질문" 탭 하나를 둘로 나눴다. 목록 읽기와 질문 확인은 같고, 보이는 것만 다르다.
 //   - 지원자(view 'applicants', 처음 탭): 단추 "지원자 정보 가져오기" · "첨부파일 n명 다시 추출", 목록 위 알림 줄(가져오기 결과 · 실패 · 유형 없음 · 첨부파일 확인 필요),
 //     목록 열 지원자 · 유형 · 지원부서 · 학력 · 대표 경력 · 첨부파일 · 사전 리포트 · 질문 · 면접 일정, 거르기 유형 · 검색.
-//     줄을 누르면 지원자 상세(components/ApplicantDetailDialog.vue. 신입과 같은 팝업)가 뜨고, 사전 리포트 칸 맨 아래에 첨부파일(뽑힌 글 · 다시 추출)이 있다.
+//     줄을 누르면 지원자 상세(components/ApplicantDetailDialog.vue. 신입과 같은 팝업)가 뜬다. 첨부파일(뽑힌 글 · 다시 추출)은 이름 옆 단추로 따로 창을 열어 본다
+//     (2026-12-16 사용자 결정: 사전 리포트에 넣지 않고, 탭도 늘리지 않는다).
 //     그전의 오른쪽 카드 셋(질문 상태 · 첨부파일 상태 · 가져온 지원자 정보)은 뺐다. 가져오기 결과는 알림 줄 한 줄로 적는다(새로 받은 지원자 명단은 보이지 않는다).
 //   - 질문(view 'questions', ?tab=questions): 단추 "질문 n명 다시 만들기", 면접 종류 탭(?kind=) + 요약 카드 셋(components/QuestionKindStats.vue),
 //     목록 열 지원자 · 유형 · 지원부서 · 질문 상태 · 질문 수 · 만든 때 · 확인할 내용, 거르기 검색 · 확인 필요만(그 면접 종류의 것). 줄을 누르면 "질문 상세"(ApplicantQuestionDialog questionsOnly).
@@ -14,11 +15,12 @@
 // (나누기 전의 기록은 git 이력에 있다: 2026-11-27 첫 화면, 11-29 숫자 줄 시안, 12-05 새 DB 구상 11.2 · 11.3)
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ChevronRight, CircleCheckBig, ListChecks, Lock, RefreshCw, ScanText, TriangleAlert, Users } from 'lucide-vue-next'
+import { ChevronRight, CircleCheckBig, ListChecks, Lock, Paperclip, RefreshCw, ScanText, TriangleAlert, Users } from 'lucide-vue-next'
 import ExperiencedHead from './ExperiencedHead.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import LoadFailed from '@/components/LoadFailed.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import Modal from '@/components/Modal.vue'
 import SearchBox from '@/components/SearchBox.vue'
 import Pager from '@/components/Pager.vue'
 import QuestionKindStats from '@/components/QuestionKindStats.vue'
@@ -60,6 +62,12 @@ const { summary, attachmentSummary, onlyCheck, busy, openId, detail, openIndex, 
     reextract: experiencedApi.reextractAttachments, reextractCheck: experiencedApi.reextractCheckAttachments,
   },
 })
+// 지원자 상세의 첨부파일 창: 이름 옆 단추로 연다. 지원자가 바뀌거나 상세를 닫으면 같이 닫는다
+const filesOpen = ref(false)
+const files = computed(() => detail.value?.attachments || [])
+const filesRunning = computed(() => files.value.some((f) => f.status === 'RUNNING'))
+const filesCheck = computed(() => files.value.filter((f) => f.check).length)
+watch(openId, () => (filesOpen.value = false))
 // 질문 탭의 면접 종류 탭: 목록 응답의 interviewKinds(면접 종류마다의 요약). 고른 것은 ?kind=
 const qKinds = computed(() => list.value.interviewKinds || [])
 const kind = computed(() => (qKinds.value.find((k) => k.interviewType === String(route.query.kind || '')) || qKinds.value[0])?.interviewType || '')
@@ -349,13 +357,17 @@ function confirmBulk() {
       @to-questions="toQuestions"
       @close="close"
     >
-      <template #brief-extra>
-        <div v-if="detail?.attachments">
-          <p class="label mb-1">첨부파일</p>
-          <AttachmentList :files="detail.attachments" :owner="detail.applicant.applicantId" :busy="busy" @reextract="reextractOne" />
-        </div>
+      <template #head-extra>
+        <button type="button" class="btn btn-sm" :disabled="!files.length" :title="files.length ? '첨부파일에서 추출한 글을 보고 다시 추출합니다' : '채용 시스템에서 넘어온 첨부파일이 없습니다'" @click="filesOpen = true">
+          <Paperclip :size="14" />{{ files.length ? `첨부파일 ${files.length}` : '첨부파일 없음' }}<span v-if="filesRunning" class="text-sub">추출 중</span><span v-else-if="filesCheck" class="text-bad">확인 필요 {{ filesCheck }}</span>
+        </button>
       </template>
     </ApplicantDetailDialog>
+    <Modal v-if="filesOpen && openId && !isQ && detail" :title="`${detail.applicant.name} 첨부파일`" max-width="760px" @close="filesOpen = false">
+      <p v-if="!detail.applicant.closed" class="mb-2 text-[0.84rem] leading-snug text-faint">다시 추출이 끝나면 사전 리포트와 질문을 저절로 다시 만듭니다. 면접일이 오늘이거나 지난 면접 종류의 질문은 그대로 둡니다.</p>
+      <AttachmentList :files="files" :owner="detail.applicant.applicantId" :busy="busy" @reextract="reextractOne" />
+      <template #footer><button type="button" class="btn" @click="filesOpen = false">닫기</button></template>
+    </Modal>
     <ApplicantQuestionDialog
       v-if="openId && isQ"
       :detail="detail"
@@ -373,7 +385,6 @@ function confirmBulk() {
       @regenerate="regenerateOne"
       @regenerate-picked="regeneratePicked"
       @regenerate-brief="regenerateBrief"
-      @reextract="reextractOne"
       @close="close"
     />
 

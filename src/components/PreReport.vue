@@ -6,7 +6,6 @@
 //   ② 면접 종류별 요약: 직무 "전문지식 · 실무역량 요약", 인성 "경험기반 행동 · 역량 요약"(kind.items 의 summary)
 //   ③ 면접 중 핵심 검증사항: 같은 칸의 확인할 점 제목(kind.items 의 checkPoint)
 // compact(면접 중 화면. 칸이 좁다): ③ 을 맨 위에 펼쳐 두고, 최종학력 · 총경력 아래의 ① · ② 는 접어 둔다(누르면 펼친다).
-// 기본 칸(slot)은 제외한 항목 위에 그린다(관리자 경력 지원자 상세의 첨부파일).
 // props: brief(API 명세 10.2 · 11.2 의 brief. null 이면 만들지 못함), kind(interviews[].kindSummary · 12.2 의 kindSummary. 없으면 null), interviewType · kindLabel(② 의 제목)
 import { computed } from 'vue'
 
@@ -85,7 +84,6 @@ const checkEmpty = computed(() => (summaryItems.value.length ? '확인할 점을
       </ul>
       <p v-else class="rounded-md bg-sunken p-3 text-[0.86rem] text-faint">{{ checkEmpty }}</p>
     </div>
-    <slot />
     <p v-if="brief.excluded?.length" class="text-[0.78rem] leading-snug text-faint">요약과 질문에서 제외한 항목: {{ brief.excluded.join(', ') }}</p>
   </div>
 </template>
