@@ -39,9 +39,9 @@ import EmptyState from '@/components/EmptyState.vue'
 import LoadFailed from '@/components/LoadFailed.vue'
 import SearchBox from '@/components/SearchBox.vue'
 import Pager from '@/components/Pager.vue'
-import QuestionKindStats from './QuestionKindStats.vue'
+import QuestionKindStats from '@/components/QuestionKindStats.vue'
 import ApplicantQuestionDialog from '@/components/ApplicantQuestionDialog.vue'
-import ApplicantDetailDialog from './ApplicantDetailDialog.vue'
+import ApplicantDetailDialog from '@/components/ApplicantDetailDialog.vue'
 import RegenerateAllDialog from './RegenerateAllDialog.vue'
 import { newGradApi } from '@/api/index.js'
 import { allNeverMade, useQuestionCheck } from '@/lib/question-check.js'
@@ -54,10 +54,11 @@ const isQ = computed(() => props.view === 'questions')
 const route = useRoute()
 const router = useRouter()
 const goApplicants = () => router.push({ name: 'newgrad-season', params: route.params })
-// 지원자 상세의 "질문 탭에서 보기"(2026-12-14): 팝업을 닫고 질문 탭으로
-function toQuestions() {
+// 지원자 상세의 "질문 탭에서 보기"(2026-12-14): 팝업을 닫고 질문 탭으로. 2026-12-15: 그 면접 종류 탭에서 그 지원자의 팝업을 연다(?kind= · ?applicant=)
+function toQuestions(interviewType) {
+  const applicant = detail.value?.applicant?.applicantNo || ''
   close()
-  router.push({ name: 'newgrad-season', params: route.params, query: { tab: 'questions' } })
+  router.push({ name: 'newgrad-season', params: route.params, query: { tab: 'questions', ...(interviewType ? { kind: interviewType } : {}), ...(applicant ? { applicant } : {}) } })
 }
 const ui = useUi()
 const files = ref(null) // { items[{ table, name, upload }], applicantCount, orphanRows }
@@ -129,10 +130,19 @@ const readList = () =>
       failed.value = true
       ui.fail(e)
     })
-// 마감한 채용 시즌이면 보기만 한다. 준비 중인 시즌은 지원자 파일을 처음 올리면 진행 중이 되므로 머리를 새로 읽는다(목업 2026-12-05. 2026-12-09 옮김)
+// 마감한 채용 시즌이면 보기만 한다. 올린 뒤 머리를 새로 읽는다(지원자 수 등. 상태는 2026-12-15 부터 면접 날짜로만 바뀐다)(목업 2026-12-05. 2026-12-09 옮김)
 const { closed, season, reload: reloadSeason } = inject('ngSeason')
 onMounted(reload)
 onMounted(loadPlan)
+// 질문 탭으로 왔을 때 ?applicant= 가 있으면 그 지원자의 팝업을 연다. 다시 읽어도 또 열리지 않게 주소에서 뺀다
+onMounted(() => {
+  const no = String(route.query.applicant || '')
+  if (!isQ.value || !no) return
+  const rest = { ...route.query }
+  delete rest.applicant
+  router.replace({ query: rest })
+  open({ applicantNo: no })
+})
 // 질문 탭의 면접 종류 탭(2026-12-14): 목록 응답의 interviewKinds(면접 종류마다의 요약). 고른 것은 ?kind=
 const qKinds = computed(() => list.value.interviewKinds || [])
 const kind = computed(() => (qKinds.value.find((k) => k.interviewType === String(route.query.kind || '')) || qKinds.value[0])?.interviewType || '')
@@ -226,12 +236,12 @@ const fresh = computed(() => allNeverMade(summary.value))
     <div v-if="isQ && qKinds.length" class="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line">
       <nav class="flex" role="tablist" aria-label="면접 종류">
         <button v-for="k in qKinds" :key="k.interviewType" type="button" role="tab" :aria-selected="kind === k.interviewType" class="tab" :class="{ 'tab-on': kind === k.interviewType }" @click="setKind(k.interviewType)">
-          {{ k.name }}<span class="text-[0.82rem] font-medium tabular-nums" :class="k.check ? 'text-bad' : 'text-faint'">{{ k.check ? `확인 필요 ${k.check}명` : `${k.total}명` }}</span>
+          {{ k.name }}<span class="text-[0.82rem] font-medium tabular-nums text-faint">{{ k.total }}명</span><span v-if="k.check" class="h-1.5 w-1.5 rounded-full bg-bad" :title="`${k.name} 질문의 확인이 필요한 지원자가 있습니다`" role="img" aria-label="확인 필요" />
         </button>
       </nav>
     </div>
 
-    <!-- 고른 면접 종류의 요약 카드 셋: 대상 지원자 · 질문 상태 비율 · 확인 필요 -->
+    <!-- 고른 면접 종류의 요약 한 줄: 대상 지원자 · 질문 상태 비율 · 확인 필요 -->
     <QuestionKindStats v-if="isQ && total && kindSum" :kind="kindSum" />
 
     <!-- 파일 경고: 빠진 파일 · 기본사항 없음 · 기본사항에 없는 접수번호(지원자 탭에서만) -->
@@ -248,7 +258,7 @@ const fresh = computed(() => allNeverMade(summary.value))
             <option v-for="d in divisions" :key="d" :value="d">{{ d }}</option>
           </select>
           <SearchBox v-model="q" placeholder="지원자명 또는 접수번호" />
-          <button v-if="isQ" type="button" class="btn btn-sm" :aria-pressed="onlyCheck" :class="onlyCheck ? 'border-ink bg-sunken' : ''" :disabled="!kindSum?.check && !onlyCheck" :title="`${kindSum?.name || ''} 질문이 정상적으로 만들어지지 않은 지원자만 봅니다`" @click="onlyCheck = !onlyCheck">확인 필요만<span v-if="kindSum?.check" class="tabular-nums">{{ kindSum.check }}</span></button>
+          <button v-if="isQ" type="button" class="btn btn-sm" :aria-pressed="onlyCheck" :class="onlyCheck ? 'border-ink bg-sunken' : ''" :disabled="!kindSum?.check && !onlyCheck" :title="`${kindSum?.name || ''} 질문이 정상적으로 만들어지지 않은 지원자만 봅니다`" @click="onlyCheck = !onlyCheck">확인 필요만</button>
           <span v-if="!failed" class="ml-auto pr-1 text-[0.88rem] tabular-nums text-faint">{{ list.total }}명</span>
         </div>
 
@@ -276,7 +286,7 @@ const fresh = computed(() => allNeverMade(summary.value))
               </tr>
             </thead>
             <tbody>
-              <tr v-for="a in list.items" :key="a.applicantNo" class="row-line cursor-pointer" tabindex="0" :title="`${a.closed ? `${closedTip(a)} · ` : ''}${isQ ? '눌러서 사전 리포트와 면접 질문 보기' : '눌러서 지원자 상세 보기'}`" @click="open(a)" @keydown.enter="open(a)">
+              <tr v-for="a in list.items" :key="a.applicantNo" class="row-line cursor-pointer" tabindex="0" :title="`${a.closed ? `${closedTip(a)} · ` : ''}${isQ ? '눌러서 질문 상세 보기' : '눌러서 지원자 상세 보기'}`" @click="open(a)" @keydown.enter="open(a)">
                 <!-- 확인이 필요한 줄은 왼쪽 세로선으로 표시한다(정상인 줄은 선이 없다) -->
                 <td class="td border-l-2" :class="isQ && kindQ(a)?.check ? 'border-l-bad' : 'border-l-transparent'">
                   <span class="flex items-center gap-1 whitespace-nowrap font-semibold">{{ a.name }}<Lock v-if="a.closed" :size="12" class="shrink-0 text-faint" :aria-label="closedTip(a)" /></span>
@@ -324,7 +334,7 @@ const fresh = computed(() => allNeverMade(summary.value))
           </EmptyState>
         </template>
         <p v-if="!failed && list.items.length" class="help-note border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">
-          <template v-if="isQ">‘질문 수’는 만든 질문 수 / 정한 질문 수입니다. {{ kindSum?.name }} 질문의 확인이 필요한 지원자는 왼쪽에 빨간 선이 있습니다. 지원자를 누르면 사전 리포트와 {{ kindSum?.name }} 질문이 보이고, 거기서 다시 만들 수 있습니다.</template>
+          <template v-if="isQ">‘질문 수’는 만든 질문 수 / 정한 질문 수입니다. {{ kindSum?.name }} 질문의 확인이 필요한 지원자는 왼쪽에 빨간 선이 있습니다. 지원자를 누르면 {{ kindSum?.name }} 질문이 보이고, 거기서 다시 만들 수 있습니다.</template>
           <template v-else>기본사항 파일에 있는 지원자가 목록에 나옵니다. ‘사전 리포트’ · ‘질문’은 밤 자동 생성이 만든 것이고, ‘질문’과 ‘면접 일정’은 면접 종류를 모두 합쳐 보입니다(마우스를 올리면 면접 종류마다 보입니다). 지원자를 누르면 지원자 상세(사전 리포트 · 확인할 점과 질문)가 뜹니다.</template>
         </p>
       </section>
@@ -351,6 +361,7 @@ const fresh = computed(() => allNeverMade(summary.value))
     <ApplicantDetailDialog
       v-if="openId && !isQ"
       :detail="detail"
+      :sub="detail ? `${detail.applicant.applicantNo} · ${detail.applicant.jobCategory} · ${detail.applicant.applyDivision}` : ''"
       :index="page * SIZE + Math.max(0, openIndex)"
       :total="list.total"
       :can-prev="openIndex > 0"

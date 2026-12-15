@@ -17,14 +17,16 @@ const routes = [
   { path: '/agent', name: 'agent', component: () => import('@/features/agent/AgentPage.vue'), meta: { admin: true } },
   { path: '/agent/:id', name: 'agent-detail', redirect: (to) => ({ name: 'agent', query: { id: to.params.id, sub: { 'follow-up': 'follow-up', report: 'report' }[to.query.tab] || 'types' } }) },
   { path: '/personas', name: 'personas', component: () => import('@/features/personas/PersonaPage.vue'), meta: { admin: true } },
-  // 시스템 관리의 탭(사용자와 권한 · AI 모델 · 시스템 상태 · 질문 은행)은 ?tab= 으로 나눈다
+  // 시스템 관리의 탭(사용자와 권한 · AI 모델 · 시스템 상태)은 ?tab= 으로 나눈다
   { path: '/admin', name: 'admin', component: () => import('@/features/admin/AdminPage.vue'), meta: { admin: true } },
 
   // 면접위원 메뉴(2026-11-27 사용자 결정: 신입 · 경력 둘로 나눈다). 관리자의 신입 · 경력과 주소가 다르다
+  // 면접위원의 첫 화면(2026-12-16): 신입 · 경력 카드 둘로 오늘 · 다가오는 면접을 보고 골라 들어간다
+  { path: '/interviewer', name: 'iv-home', component: () => import('@/features/interviewer/HomePage.vue'), meta: { interviewer: true } },
   { path: '/interviewer/new-grad', name: 'iv-newgrad', component: () => import('@/features/interviewer/NewGradPage.vue'), meta: { interviewer: true } },
   { path: '/interviewer/experienced', name: 'iv-experienced', component: () => import('@/features/interviewer/ExperiencedPage.vue'), meta: { interviewer: true } },
   // 신입 조 면접: 조의 지원자를 순번대로 넘기며 사전 리포트와 질문을 본다. 보고 있는 지원자는 ?applicant= 에 남긴다
-  // 조는 시즌 · 면접 종류 · 조 코드로 가린다(진행 중인 시즌이 여럿일 수 있다)
+  // 조는 시즌 · 면접 종류 · 조 코드로 가린다(마감하지 않은 시즌이 여럿일 수 있다)
   // 신입 조: 준비(면접 전)와 면접(면접 중)을 나눴다(목업 2026-12-03 사용자 지시. 2026-12-05 옮김). 둘 다 왼쪽 메뉴가 있는 화면이고 구성이 같다
   { path: '/interviewer/new-grad/groups/:season/:kind/:code', name: 'group-prep', component: () => import('@/features/interviewer/GroupPrepPage.vue'), props: true, meta: { interviewer: true } },
   { path: '/interviewer/new-grad/groups/:season/:kind/:code/room', name: 'group-room', component: () => import('@/features/interviewer/GroupRoomPage.vue'), props: true, meta: { interviewer: true } },

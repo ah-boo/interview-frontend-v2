@@ -5,7 +5,7 @@
 // 2026-12-03 사용자 지시: 면접 일정 탭 옆의 "현재 · 이전 · 방 배치 · 이전 · 달력" 고르기(2026-11-28에 넣은 비교용)를 지웠다. 달력은 면접 일정의 "달력" 보기로 옮겼다.
 // 2026-12-03 사용자 결정(채용 시즌): 제목을 "신입"에서 시즌 이름으로 바꾸고, 제목 옆에 상태 배지와 "마감" · "지우기"를 둔다(다시 열기는 없다. API 명세 10.4).
 //   마감한 시즌이면 탭 줄 아래에 "보기만 할 수 있습니다" 한 줄(왼쪽 세로선)을 둔다. 시즌은 NewGradPage.vue 가 provide 한다.
-// 마감일(마지막 면접일 + 3일) 다음 날 자동으로 마감되고, 마감 후 30일이 지나면 채용 시즌 목록에서 빠진다.
+// 상태는 면접 날짜로 바뀐다(2026-12-15): 면접 종료일 다음 날 자동으로 마감되고(직접 마감하면 상태만 바뀐다), 종료일 + 30일이 지나면 저절로 지워진다.
 //   마감 줄에 자동 마감인지(autoClosed), 아니면 마감한 때 · 사람(수정 칸)과 목록에 보이는 마지막 날을 적는다.
 // 시즌 단추의 자리(목업 2026-12-09 사용자 결정 "시안 ②". 2026-12-09 옮김): 제목 옆의 글자 단추 "마감" · "지우기"는 상태 배지처럼 보여,
 //   맨 윗줄("← 채용 시즌 목록" 줄)의 오른쪽 끝에 테두리 있는 작은 단추 "시즌 마감" · "시즌 지우기"로 옮겼다. 제목 옆에는 상태 배지만 남는다.
@@ -58,8 +58,8 @@ const go = (key) => {
     <p v-if="closed" class="flex items-center gap-2 border-l-2 border-line pl-3.5 text-[0.88rem] text-sub" role="status">
       <Lock :size="15" class="shrink-0 text-faint" />
       <span>
-        마감한 채용 시즌입니다<template v-if="season.autoClosed">(마감일 다음 날 자동 마감)</template><template v-else-if="season.updatedBy">({{ mdhm(season.updatedAt) }} · {{ season.updatedBy }})</template>. 보기만 할 수 있습니다.
-        <template v-if="season.listUntil"> 채용 시즌 목록에는 {{ md(`${season.listUntil}T00:00:00`) }}까지 보이고, 그 뒤에는 빠집니다.</template>
+        마감한 채용 시즌입니다<template v-if="season.autoClosed">(면접 종료일 다음 날 자동 마감)</template><template v-else-if="season.updatedBy">({{ mdhm(season.updatedAt) }} · {{ season.updatedBy }})</template>. 보기만 할 수 있습니다.
+        <template v-if="season.listUntil"> {{ md(`${season.listUntil}T00:00:00`) }}까지 보이고, 그다음 날 저절로 지워집니다.</template>
       </span>
     </p>
   </div>

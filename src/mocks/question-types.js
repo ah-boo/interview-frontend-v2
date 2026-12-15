@@ -1,7 +1,7 @@
 // 에이전트의 질문 유형 견본. 2026-12-14 사용자 요청("샘플 데이터를 v9 기준으로 만들자")으로 참고 목업 v9 의 질문 유형 데이터와 같게 했다
 // (처음은 2026-11-26 "에이전트마다 6개 이상, 전문가가 쓴 것처럼"). 에이전트 = 구분 · 유형 · 면접 종류. 묶음은 파일 맨 아래 SETS.
 // backend 의 로컬 견본(src/main/resources/seed/question-types.json)도 같은 데이터다.
-// 대상 조건의 source · fields 는 지원자 DB 구조의 키다. 신입은 docs/schema-newgrad-applicant.sql, 경력은 docs/schema-experienced-applicant.sql
+// 대상 조건의 source · fields 는 지원자 정보의 키다(mocks/applicant-sources.js · 백엔드 ApplicantSources)
 // (목록은 mocks/applicant-sources.js. 2026-12-04 화면에서 가짜 서버로 옮겼다). 견본을 글로 바꿀 때 화면 이름을 그 목록에서 가져온다(실제로는 서버가 견본을 글로 갖고 있다).
 // 쓰는 원칙:
 //  - 질문 생성 기준은 "무엇을 확인하는가"와 "어떻게 묻는가"를 함께 적는다. 경험을 묻는 질문은 상황 → 과제 → 행동 → 결과 순서로, '우리'가 아니라 '본인'이 한 일을 가려낸다.
@@ -16,7 +16,7 @@ const cond = (source, fields, condition) => ({ source, fields, condition })
 // 2026-12-02 대상 조건을 글 한 덩이로 적는 방식으로 바꿨다(features/agent/rule-text.js). 견본은 처음 쓴 조건(지원자 정보 · 항목 · 조건 글)을 그대로 두고 여기서 글로 바꾼다:
 //  - 조건 글에 항목 이름이 나오면 처음 나온 곳을 「지원자 정보.항목」으로 바꾼다. 나오지 않은 항목은 끝에 "(함께 볼 항목: …)"으로 붙인다(하나도 나오지 않으면 "(볼 항목: …)").
 //  - 조건이 여럿이면 모두 만족(AND)은 " 그리고 ", 하나라도 만족(OR)은 " 또는 "으로 잇는다.
-//  - 견본은 테스트를 마친 것으로 둔다(testedRule = rule). 판단이 애매하면 질문을 만들지 않는다(SKIP).
+//  - 판단이 애매하면 질문을 만들지 않는다(SKIP).
 const token = (L, c) => `「${L}.${c}」`
 function ruleOf(conditions, mode) {
   const parts = conditions.map(({ source, fields, condition }) => {
@@ -42,7 +42,7 @@ function ruleOf(conditions, mode) {
 const q = (name, description, criteria, conditions, examples, fallback, extra = {}) => {
   const rule = ruleOf(conditions, extra.mode || 'AND')
   return {
-    name, description, criteria, target: 'RULE', rule, unsure: 'SKIP', testedRule: rule,
+    name, description, criteria, target: 'RULE', rule, unsure: 'SKIP',
     examples: examples.join('\n'), fallback, ban: extra.ban || '', enabled: extra.enabled !== false,
     purpose: extra.purpose || '', group: '', onlyFill: false,
   }
@@ -147,7 +147,7 @@ function newGradJob() {
           ['(직무별 필수 지식 목록에서 지원직군에 맞는 항목을 골라 질문을 만듭니다)'],
           '지원하신 직무에서 가장 기본이 된다고 생각하는 기술 원리 하나를 골라 설명해 주세요.',
         ),
-        { target: 'ALL', rule: '', testedRule: '' },
+        { target: 'ALL', rule: '' },
       )),
     ranked(2, '학업 · 연구 · 프로젝트 경험 검증형', '수행 역할, 지식 활용, 기술적 판단',
       q(
@@ -218,7 +218,7 @@ function experiencedPersonality() {
 
 // ====================================================================
 // 경력 (2026-11-26 사용자 요청: "경력도 전문가답게 질문 유형을 만들어줘")
-// 대상 조건은 경력 지원자 DB 구조의 키를 쓴다(docs/schema-experienced-applicant.sql. 테이블 이름이 exp_ 로 시작).
+// 대상 조건은 경력 지원자 정보의 키를 쓴다(mocks/applicant-sources.js. 이름이 exp_ 로 시작).
 // 경력 면접에서 더 조심할 것: 전 직장의 영업 비밀 · 미공개 기술 · 특정인 평가를 캐묻지 않는다.
 // 성과는 "팀이 낸 숫자"가 아니라 "본인이 내린 결정과 그 근거"로 확인한다.
 // ====================================================================

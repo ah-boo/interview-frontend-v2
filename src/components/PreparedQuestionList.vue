@@ -47,7 +47,7 @@ const followRunning = (q, i) => props.runningIds.includes(q.id) || props.running
   <ol>
     <li v-for="q in questions" :key="q.id" class="row-line flex items-start gap-3 px-4 py-3" :class="{ 'bg-brand-soft/40': selectable && has(q.id) }">
       <input v-if="selectable" type="checkbox" class="mt-1.5 h-4 w-4 shrink-0 accent-[rgb(var(--brand))]" :checked="has(q.id)" :disabled="disabled" :aria-label="`${q.order}번 질문 고르기`" @change="toggle(q)" />
-      <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sunken text-[0.86rem] font-bold tabular-nums text-sub">{{ q.order }}</span>
+      <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-sunken text-[0.86rem] font-bold tabular-nums text-sub">{{ q.order }}</span>
       <span class="min-w-0 flex-1">
         <button v-if="expandable" type="button" class="block w-full text-left text-[1rem] font-semibold leading-snug hover:text-brand" :aria-expanded="isOpen(q)" :title="isOpen(q) ? '선정 근거 접기' : '눌러서 질문 선정 근거 보기'" @click="toggleOpen(q)">{{ q.text }}</button>
         <span v-else class="block text-[1rem] font-semibold leading-snug">{{ q.text }}</span>

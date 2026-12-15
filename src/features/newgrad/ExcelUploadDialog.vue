@@ -120,7 +120,7 @@ const close = () => !busy.value && emit('close')
       >
         <input type="file" accept=".xlsx,.xls" multiple class="sr-only" @change="pick($event.target.files); $event.target.value = ''" />
         <span class="flex h-12 w-12 items-center justify-center rounded-lg bg-sunken text-sub"><UploadCloud :size="24" /></span>
-        <p class="font-semibold">{{ picked.length ? '파일을 더 끌어다 놓거나 눌러서 더하세요' : '엑셀 파일을 끌어다 놓거나 눌러서 고르세요' }}</p>
+        <p class="font-semibold">{{ picked.length ? '파일을 더 끌어다 놓거나 눌러서 추가하세요' : '엑셀 파일을 끌어다 놓거나 눌러서 고르세요' }}</p>
         <p v-if="hint" class="text-[0.86rem] text-sub">{{ hint }}</p>
       </label>
 

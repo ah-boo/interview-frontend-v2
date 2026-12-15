@@ -30,16 +30,17 @@ features/room/use-pc-sound.js ── use-microphone.js 의 mixIn (화상 면접:
 
 | 역할 | 메뉴 | 폴더 | 화면 |
 | --- | --- | --- | --- |
-| 관리자 | 신입 | `features/newgrad/` | 채용 시즌 목록(`SeasonListPage.vue`) → 시즌 하나(`NewGradPage.vue`. 주소 `/new-grad/seasons/{시즌 ID}`). 탭 둘: 지원자 · 질문(`ApplicantsTab.vue`), 면접 일정(`ScheduleTab.vue`. 인성 · 직무 면접마다 조가 따로) |
-| 관리자 | 경력 | `features/experienced/` | 탭 셋: 지원자 · 질문, 면접 일정(`ScheduleTab.vue`. 처음에는 오늘, 오늘 면접이 없으면 다음 면접일. 일정은 100건씩 쪽으로 받는다. 2026-12-07), 면접 평가(`ReportTab.vue`) |
-| 관리자 | 에이전트 관리 | `features/agent/` | 한 화면(`AgentPage.vue`. 2026-12-14): 구분 · 유형 칩 · 면접 종류 탭 → 면접 종류 줄(`AgentKindBar.vue`) → 아래 탭(질문 유형 · 생성 설정 `AgentQuestionTab.vue` + `QuestionTypeForm.vue`, 꼬리 질문 추천, 리포트 작성). 저장은 탭마다 아래 저장 줄(`SaveBar.vue`) |
-| 관리자 | 페르소나 | `features/personas/` | `PersonaPage.vue`(목록), `PersonaDialog.vue`(추가 · 수정, 배지 색), `PersonaCompare.vue`(테스트), `persona-examples.js`(견본 틀 · 예시 질문) |
-| 관리자 | 시스템 관리 | `features/admin/` | 탭 다섯: 사용자와 권한, AI 모델, 시스템 상태, 질문 은행, 코드 관리. 여기에 제안 탭 '시스템 상태(합친 안)'(`SystemOverviewTab.vue`: AI 모델과 시스템 상태를 한 화면에. 비교용)이 하나 더 있다 |
+| 관리자 | 신입 | `features/newgrad/` | 채용 시즌 목록(`SeasonListPage.vue`) → 시즌 하나(`NewGradPage.vue`. 주소 `/new-grad/seasons/{시즌 ID}`). 탭 셋: 지원자 · 질문(둘 다 `ApplicantsTab.vue`. 2026-12-14 나눔), 면접 일정(`ScheduleTab.vue`. 인성 · 직무 면접마다 조가 따로) |
+| 관리자 | 경력 | `features/experienced/` | 탭 넷: 지원자 · 질문(둘 다 `ApplicantsTab.vue`. 2026-12-15 신입과 같은 구성으로 나눔. 시즌은 없다), 면접 일정(`ScheduleTab.vue`. 처음에는 오늘, 오늘 면접이 없으면 다음 면접일. 일정은 100건씩 쪽으로 받는다. 2026-12-07), 면접 평가(`ReportTab.vue`) |
+| 관리자 | 에이전트 관리 | `features/agent/` | 한 화면(`AgentPage.vue`. 2026-12-14): 구분 · 유형 칩 · 면접 종류 탭 → 면접 종류 줄(`AgentKindBar.vue`. 이름 · 코드는 "면접 종류 고치기" 창, 면접 AI 스위치는 경력만. 2026-12-15) → 아래 탭(질문 유형 · 생성 설정 `AgentQuestionTab.vue`(탭마다 따로 저장. 2026-12-15) + `QuestionTypeForm.vue`, 꼬리 질문 추천, 리포트 작성). 저장은 탭마다 아래 저장 줄(`SaveBar.vue`) |
+| 관리자 | 페르소나 | `features/personas/` | `PersonaPage.vue`(목록), `PersonaDialog.vue`(추가 · 수정, 배지 색. 사용 중 다섯 개가 차 있으면 사용 안 함으로 저장하고 안내. 2026-12-15), `PersonaCompare.vue`(테스트), `persona-examples.js`(견본 틀 · 예시 질문) |
+| 관리자 | 시스템 관리 | `features/admin/` | 탭 셋: 사용자와 권한, AI 모델, 시스템 상태(코드 관리 · 질문 은행 탭은 2026-12-15 에 없앴다). 여기에 제안 탭 '시스템 상태(합친 안)'(`SystemOverviewTab.vue`: AI 모델과 시스템 상태를 한 화면에. 비교용)이 하나 더 있다 |
+| 면접위원 | 첫 화면 | `features/interviewer/` | 면접 일정(`HomePage.vue`. 2026-12-16): 신입 · 경력 카드에 오늘 · 다가오는 면접을 세어 보이고, 눌러 그쪽 화면으로 간다. `GET /me/new-grad/groups` · `GET /me/experienced/interviews` 를 함께 읽는다 |
 | 면접위원 | 신입 | `features/interviewer/` | 내 조(`NewGradPage.vue`) → 조 준비(`GroupPrepPage.vue`. 페르소나 칩. 질문 다시 만들기는 2026-12-15 에 없앴다) → 조 면접(`GroupRoomPage.vue`. 물었음 표시 · 질문 창 · 페르소나 칩). 조 읽기는 `useNewGradGroup.js`. 물었음 표시는 서버에 둔다(면접위원마다 따로) |
 | 면접위원 | 경력 | `features/interviewer/`, `features/room/` | 내 면접(`ExperiencedPage.vue`) → 면접 전(`PrepPage.vue`) → 면접 방(`room/RoomPage.vue`) → 면접 후(`ReviewPage.vue`) |
 
 - 탭이 있는 화면은 탭을 주소의 `?tab=`에 남긴다.
-- 신입과 경력의 "지원자 · 질문" 탭은 같은 움직임을 `lib/question-check.js`로 같이 쓴다(질문이 제대로 만들어졌는지의 요약, 다시 만들기, 지원자 팝업). 지원자 팝업에서는 사전 리포트만 다시 만들 수 있고, 질문과 예상 꼬리 질문을 골라 다시 만든다("전체 다시 만들기"는 없앴다. 2026-12-09). 서버가 기다리지 않고 돌려주므로(`partialRunning`) 화면은 "다시 만드는 중"을 보이며 5초마다 다시 읽다가 끝을 알린다. 화면의 부품도 `components/`의 것을 같이 쓴다(`ApplicantQuestionDialog.vue`, `QuestionStatusCard.vue`, `QuestionResultBadges.vue`, `BriefCard.vue`).
+- 신입과 경력의 지원자 탭 · 질문 탭은 같은 움직임을 `lib/question-check.js`로 같이 쓴다(질문이 제대로 만들어졌는지의 요약, 다시 만들기, 지원자 팝업). 지원자 팝업에서는 사전 리포트만 다시 만들 수 있고, 질문과 예상 꼬리 질문을 골라 다시 만든다("전체 다시 만들기"는 없앴다. 2026-12-09). 서버가 기다리지 않고 돌려주므로(`partialRunning`) 화면은 "다시 만드는 중"을 보이며 5초마다 다시 읽다가 끝을 알린다. 화면의 부품도 `components/`의 것을 같이 쓴다(지원자 탭의 지원자 상세 `ApplicantDetailDialog.vue`, 질문 탭의 질문 상세 `ApplicantQuestionDialog.vue`, 면접 종류 요약 카드 `QuestionKindStats.vue`, `QuestionResultBadges.vue`, `BriefCard.vue`).
 - 경력 면접 한 건의 세 화면(면접 전 · 면접 방 · 면접 후) 위에는 같은 머리(`features/interviewer/InterviewHead.vue`)가 있어 지금 어느 단계인지 보인다.
 
 ## 한 면접의 세 화면 (면접위원 > 경력)
@@ -47,10 +48,10 @@ features/room/use-pc-sound.js ── use-microphone.js 의 mixIn (화상 면접:
 | 단계 | 화면 | 읽는 것 | 쓰는 것 |
 | --- | --- | --- | --- |
 | 면접 전 | `features/interviewer/PrepPage.vue` | 내 면접 하나(사전 리포트, 준비된 질문, 예상 꼬리 질문) | 페르소나 칩(`PersonaChips.vue`, 고른 칩은 `experiencedPersona.js` 가 브라우저에 기억. 2026-12-15 에 내 질문 다시 만들기를 없앴다) |
-| 면접 중 | `features/room/RoomPage.vue` | 방, 질문, 받아 적은 말, 꼬리 질문 + 소켓 이벤트 | 방 시작·종료, 내 메모(자동 저장), 질문 "물음" 표시, 꼬리 질문 채택 |
-| 면접 후 | `features/interviewer/ReviewPage.vue` | AI 리포트, 내 평가(리포트 항목마다 글), 글로벌인재포털 바로가기(`lib/links.js`) | 내 평가 저장 `PUT /me/experienced/interviews/{id}/evaluation` |
+| 면접 중 | `features/room/RoomPage.vue` | 방, 질문, 받아 적은 말, 꼬리 질문 + 소켓 이벤트 | 방 시작·종료, 질문 "물음" 표시, 꼬리 질문 채택 |
+| 면접 후 | `features/interviewer/ReviewPage.vue` | 탭 둘: AI 리포트(핵심 검증사항이 확인됐는지 포함), 대화 기록(API 명세 12.2 의 `transcript`). 글로벌인재포털 바로가기(`lib/links.js`) | 없음(보기만) |
 
-- 평가는 점수 · 등급 · 제출 없이 **리포트 항목마다 글로만** 적는다(2026-12-05. API 명세 12.2 의 `myEvaluation`. 2026-11-25 회의에서 뺐던 평가 기능을 새 목업 · 새 DB 구상에서 이 모양으로 되살렸다). 적은 사람만 본다.
+- 면접위원이 면접 후에 평가를 적는 곳은 없다(2026-12-16 사용자 요청으로 "내 평가"를 없앴다. API 명세 12.2).
 - 면접 방을 실시간으로 쓰는지는 신입 · 경력이 아니라 그 면접의 에이전트(면접 AI 사용 여부)로 정한다([realtime-room.md](realtime-room.md)).
 - 신입은 면접 한 건이 아니라 조 단위다. 면접 전에는 조 준비 화면(`GroupPrepPage.vue`), 면접 중에는 조 면접 화면(`GroupRoomPage.vue`)에서 지원자를 순번대로 넘기며 사전 리포트와 질문을 본다(2026-12-05 둘로 나눔). 녹음과 실시간 꼬리 질문은 쓰지 않는다.
 

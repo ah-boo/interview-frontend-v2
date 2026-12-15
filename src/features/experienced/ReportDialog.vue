@@ -87,13 +87,13 @@ const mailLine = computed(() => {
       <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
         <!-- AI 리포트 -->
         <section class="min-w-0 rounded-md border border-line">
-          <CardHead :icon="FileText" title="AI 리포트"><StatusBadge :map="REPORT_JOB" :value="r.status" /></CardHead>
+          <CardHead :icon="FileText" title="AI 리포트" />
           <div class="p-4"><AiReportView :report="r" :agent-name="agentLabel(d.agent)" /></div>
         </section>
 
         <!-- 메일 발송 -->
         <section class="rounded-md border border-line">
-          <CardHead :icon="Mail" title="메일 발송"><span class="text-[0.86rem] tabular-nums text-faint">{{ d.mail.sent }} / {{ d.mail.total }}명</span></CardHead>
+          <CardHead :icon="Mail" title="메일 발송" />
           <div class="space-y-3 p-4">
             <p class="text-[0.86rem] leading-relaxed text-sub">AI 리포트가 만들어지면 이 면접의 면접위원에게 한 통씩 보냅니다.</p>
             <ul class="overflow-hidden rounded-md bg-sunken text-[0.88rem]">

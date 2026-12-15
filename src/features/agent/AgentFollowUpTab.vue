@@ -11,7 +11,6 @@ import CopySettingsCard from './CopySettingsCard.vue'
 import LoadFailed from '@/components/LoadFailed.vue'
 import UnsavedDialog from '@/components/UnsavedDialog.vue'
 import NumberStepper from '@/components/NumberStepper.vue'
-import ToggleSwitch from '@/components/ToggleSwitch.vue'
 import { agentApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
 import { agentLabel } from '@/lib/labels.js'
@@ -23,7 +22,7 @@ defineEmits(['changed'])
 
 const ui = useUi()
 const failed = ref(false) // 지침을 읽지 못했다
-const form = ref(null) // { prompt, count, usePersonaTone, ban, updatedAt, updatedBy }
+const form = ref(null) // { prompt, count, ban, updatedAt, updatedBy }. 페르소나 반영(usePersonaTone)은 2026-12-15 에 없앴다: 면접 중 추천은 질문 묶음의 페르소나를 늘 따른다
 const saved = ref('') // 저장된 값(되돌리기 · 바뀜 확인용)
 const busy = ref(false)
 const answer = ref('')
@@ -84,8 +83,8 @@ async function loadDefault() {
 }
 async function copyFrom(other) {
   try {
-    const { prompt, count, usePersonaTone, ban } = await agentApi.followUp(other.id)
-    form.value = { prompt, count, usePersonaTone, ban, ...keep() }
+    const { prompt, count, ban } = await agentApi.followUp(other.id)
+    form.value = { prompt, count, ban, ...keep() }
     ui.toast(`${agentLabel(other)}의 설정을 가져왔습니다. 저장을 눌러야 반영됩니다.`, 'ok')
   } catch (e) {
     ui.fail(e)
@@ -123,13 +122,6 @@ async function copyFrom(other) {
                 <NumberStepper v-model="form.count" :min="1" :max="3" />
                 <p class="mt-1 text-[0.82rem] leading-snug text-faint">면접위원 화면에 한 번에 보여 줄 개수입니다. (1~3)</p>
               </div>
-              <div class="flex items-start justify-between gap-3">
-                <div>
-                  <p class="label">페르소나 지침 반영</p>
-                  <p class="mt-1 text-[0.82rem] leading-snug text-faint">질문을 만들 때 고른 페르소나의 말투와 방식을 꼬리 질문에도 따릅니다.</p>
-                </div>
-                <ToggleSwitch v-model="form.usePersonaTone" label="페르소나 지침 반영" />
-              </div>
               <div>
                 <label class="label mb-1 block" for="fu-ban">금지 질문 (면접 중)<span class="ml-1 font-normal text-faint">(선택)</span></label>
                 <textarea id="fu-ban" v-model="form.ban" class="input" rows="3" maxlength="1000" placeholder="예: 전 직장의 영업 비밀에 해당하는 내용은 묻지 않는다" />
@@ -147,7 +139,7 @@ async function copyFrom(other) {
               <textarea v-model="answer" class="input" rows="4" aria-label="샘플 답변" placeholder="예: 프로젝트에서 성능 문제를 맡아 응답 시간을 많이 줄였습니다." />
               <button type="button" class="btn btn-sm w-full" :disabled="!answer.trim()" @click="runTest"><Sparkles :size="15" />꼬리 질문 만들어 보기</button>
               <!-- AI가 만든 글은 색 면이 아니라 왼쪽 세로선 -->
-              <div v-if="result" class="space-y-1 border-l-2 border-brand pl-3.5 text-[0.9rem]">
+              <div v-if="result" class="space-y-1 border-l-2 border-brand pl-3 text-[0.9rem]">
                 <p v-for="(x, i) in result" :key="i" class="leading-relaxed">{{ i + 1 }}. {{ x }}</p>
               </div>
               <p class="text-[0.78rem] leading-snug text-faint">추천 개수는 ‘한 번에 추천할 꼬리 질문 수’를 따릅니다.</p>

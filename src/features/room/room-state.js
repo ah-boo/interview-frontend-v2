@@ -98,7 +98,7 @@ export function applyEvent(state, e) {
 export function statusNotice(status) {
   const stt = status?.stt
   const llm = status?.llm
-  if (stt === 'DOWN') return '음성 인식이 멈췄습니다. 음성은 계속 받고 있어 면접 뒤에 글로 바뀝니다. 그동안 메모를 써 주세요.'
+  if (stt === 'DOWN') return '음성 인식이 멈췄습니다. 음성은 계속 받고 있어 면접 뒤에 글로 바뀝니다.'
   if (llm === 'DOWN') return '꼬리 질문 추천과 문장 다듬기가 멈췄습니다. 받아 적기와 준비한 질문은 그대로 쓸 수 있습니다.'
   if (stt === 'DEGRADED') return '음성 인식이 밀리고 있습니다. 글이 평소보다 늦게 나타납니다.'
   return ''

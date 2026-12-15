@@ -16,7 +16,7 @@ const router = useRouter()
 const STEPS = [
   { key: 'prep', no: 1, label: '면접 전', note: '사전 리포트 · 질문' },
   { key: 'room', no: 2, label: '면접 중', note: '면접 방' },
-  { key: 'review', no: 3, label: '면접 후', note: 'AI 리포트 · 평가' }, // 면접 후 화면에 평가 입력이 있다(목업 2026-12-03)
+  { key: 'review', no: 3, label: '면접 후', note: 'AI 리포트 · 대화 기록' }, // 면접 후 화면의 평가 입력은 2026-12-16 에 없앴다
 ]
 </script>
 
@@ -40,7 +40,7 @@ const STEPS = [
       <template v-for="(s, i) in STEPS" :key="s.key">
         <ChevronRight v-if="i" :size="15" class="shrink-0 text-faint" aria-hidden="true" />
         <RouterLink :to="{ name: s.key, params: { id: it.interviewId } }" class="tab" :class="{ 'tab-on': step === s.key }" :aria-current="step === s.key ? 'page' : undefined">
-          <span class="flex h-5 w-5 items-center justify-center rounded-full text-[0.76rem] font-bold tabular-nums" :class="step === s.key ? 'bg-ink text-surface' : 'bg-sunken text-sub'">{{ s.no }}</span>{{ s.label }}<span class="font-medium text-faint">· {{ s.note }}</span>
+          <span class="flex h-5 w-5 items-center justify-center rounded-md text-[0.76rem] font-bold tabular-nums" :class="step === s.key ? 'bg-ink text-surface' : 'bg-sunken text-sub'">{{ s.no }}</span>{{ s.label }}<span class="font-medium text-faint">· {{ s.note }}</span>
         </RouterLink>
       </template>
     </nav>

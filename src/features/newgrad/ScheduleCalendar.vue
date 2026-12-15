@@ -136,8 +136,8 @@ const TEXT = { warn: 'text-warn', bad: 'text-bad' }
           >
             <span class="flex w-full items-center justify-between" :class="c.inMonth ? '' : 'opacity-50'">
               <span
-                class="flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-1 text-[0.84rem] tabular-nums"
-                :class="c.key === today ? 'bg-brand font-bold text-white dark:text-[#0d0f16]' : c.weekday === 0 ? 'text-bad' : c.key < today ? 'text-faint' : 'font-medium text-sub'"
+                class="flex h-[22px] min-w-[22px] items-center justify-center rounded-md px-1 text-[0.84rem] tabular-nums"
+                :class="c.key === today ? 'bg-brand font-bold text-on-tone' : c.weekday === 0 ? 'text-bad' : c.key < today ? 'text-faint' : 'font-medium text-sub'"
               >{{ c.day }}</span>
               <span v-if="c.count" class="text-[1.05rem] font-bold leading-none tabular-nums tracking-tight" :class="c.key < today ? 'text-sub' : 'text-brand-ink'">{{ c.count }}<span class="text-[0.76rem] font-semibold">명</span></span>
             </span>

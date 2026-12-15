@@ -52,7 +52,7 @@ const meta = (f) => [
           <ChevronDown :size="17" class="mt-1 shrink-0 text-faint transition-transform" :class="{ 'rotate-180': opened === f.seq }" />
         </button>
         <span v-if="f.locked" class="mt-1 flex shrink-0 items-center gap-1 text-[0.84rem] font-semibold text-faint" title="면접일이 지난 지원자의 첨부파일은 다시 추출할 수 없습니다"><Lock :size="13" />잠김</span>
-        <button v-else type="button" class="btn btn-sm shrink-0" :class="{ 'btn-primary': f.check }" :disabled="busy || f.status === 'RUNNING'" title="이 파일의 글자를 다시 추출합니다" @click="emit('reextract', f.seq)">
+        <button v-else type="button" class="btn btn-sm shrink-0" :disabled="busy || f.status === 'RUNNING'" title="이 파일의 글자를 다시 추출합니다" @click="emit('reextract', f.seq)">
           <RefreshCw :size="14" :class="{ 'animate-spin': f.status === 'RUNNING' }" />{{ f.extractionStatus === 'WAITING' ? '받는 중…' : f.status === 'RUNNING' ? '추출 중…' : '다시 추출' }}
         </button>
       </div>

@@ -50,7 +50,7 @@ async function submit() {
     <div class="grid w-full max-w-[940px] items-center gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,1fr)_420px]">
       <div>
         <div class="flex items-center gap-3">
-          <span class="flex h-11 w-11 items-center justify-center rounded-md bg-brand text-[1rem] font-extrabold tracking-tight text-white dark:text-[#0d0f16]">
+          <span class="flex h-11 w-11 items-center justify-center rounded-md bg-brand text-[1rem] font-extrabold tracking-tight text-on-tone">
             DS
           </span>
           <h1 class="text-xl font-extrabold tracking-[-0.02em]">DS<span class="text-brand">Interview</span></h1>

@@ -30,7 +30,7 @@ const loaded = ref(false)
 const failed = ref(false)
 const adding = ref(false)
 
-// 탭 이름은 코드 표에서 읽는다: 코드가 늦게 와도 바뀌도록 computed 로 둔다
+// 탭 이름은 lib/labels.js 에서 읽는다
 const TRACKS = computed(() => [
   { key: 'NEW_GRAD', label: labelOf(TRACK, 'NEW_GRAD'), icon: GraduationCap },
   { key: 'EXPERIENCED', label: labelOf(TRACK, 'EXPERIENCED'), icon: Briefcase },
@@ -98,7 +98,7 @@ function removed() {
 }
 function added(a) {
   adding.value = false
-  ui.toast(`‘${a.name}’ 면접 종류를 더했습니다. 설정을 확인한 뒤 사용 여부를 켜면 질문을 만들기 시작합니다.`, 'ok')
+  ui.toast(`‘${a.name}’ 면접 종류를 추가했습니다. 설정을 확인한 뒤 사용 여부를 켜면 질문을 만들기 시작합니다.`, 'ok')
   load().then(() => go({ track: a.track, type: a.applicantType, id: a.id, sub: 'types' }))
 }
 </script>
@@ -110,7 +110,7 @@ function added(a) {
         <h1 class="h-page">에이전트 관리</h1>
         <p class="text-[0.9rem] text-sub">유형과 면접 종류를 고르고, 그 아래에서 질문 유형 · 생성 설정 · 꼬리 질문 · 리포트를 바로 고칩니다</p>
       </div>
-      <button v-if="type" type="button" class="btn" :title="`${labelOf(APPLICANT_TYPE, type.key)} 유형에 면접 종류를 더합니다`" @click="adding = true"><Plus :size="16" />면접 종류 추가</button>
+      <button v-if="type" type="button" class="btn" :title="`${labelOf(APPLICANT_TYPE, type.key)} 유형에 면접 종류를 추가합니다`" @click="adding = true"><Plus :size="16" />면접 종류 추가</button>
     </div>
 
     <!-- 구분(바꾸기 단추) · 유형(칩) -->
@@ -143,8 +143,8 @@ function added(a) {
           <component :is="s.icon" :size="15" />{{ s.label }}
         </button>
       </nav>
-      <!-- 질문 유형 · 생성 설정은 한 부품이 같은 고치던 값을 들고 있다(탭을 옮겨도 남는다) -->
-      <AgentQuestionTab v-if="sub === 'types' || sub === 'setting'" :key="`q:${agent.id}`" :agent="agent" :view="sub" @changed="load" />
+      <!-- 질문 유형 · 생성 설정은 한 부품을 탭마다 따로 띄운다(2026-12-15. 저장도 탭마다 따로. 옮기기 전에 저장하지 않은 값을 묻는다) -->
+      <AgentQuestionTab v-if="sub === 'types' || sub === 'setting'" :key="`q:${agent.id}:${sub}`" :agent="agent" :view="sub" @changed="load" />
       <div v-else class="p-4">
         <AgentFollowUpTab v-if="sub === 'follow-up'" :key="`f:${agent.id}`" :agent="agent" @changed="load" />
         <AgentReportTab v-else :key="`r:${agent.id}`" :agent="agent" @changed="load" />

@@ -1,13 +1,15 @@
 <script setup>
 // AI 리포트 한 건의 본문: 작업 상태에 따른 안내(만드는 중 · 다시 시도 예정 · 실패)와, 만들어진 뒤의 내용(한 줄 요약, 전체 의견, 리포트 항목별 정리).
 // 관리자의 경력 > 면접 평가 상세 팝업과 면접위원의 면접 후 화면이 같이 쓴다(같은 리포트를 두 곳에서 같은 모양으로 보여 준다).
-// report: { status, attempts, maxAttempts, doneAt, error, nextRetryAt, skipReason, model, content: { headline, overall, items[], basis? } | null }
+// report: { status, attempts, maxAttempts, doneAt, error, nextRetryAt, skipReason, model, content: { headline, overall, checks[], items[], basis? } | null }
+// checks: [{ title, typeName, status, finding, quote }] — 면접 전에 만든 핵심 검증사항이 면접에서 확인됐는가(2026-12-16). 없으면(옛 리포트 포함) 그 칸을 그리지 않는다
 // basis: { interviewers, questions, asked } — 리포트가 참고한 모든 면접위원의 질문(2026-11-27 사용자 결정). 있으면 각주에 한 줄로 적는다
 // 점수나 등급은 없다(4차 미팅: 평가 기능 제외).
 import { computed } from 'vue'
 import { Info, RefreshCw, TriangleAlert } from 'lucide-vue-next'
 import { hm, mdhm } from '@/lib/format.js'
-import { REPORT_SKIP, labelOf } from '@/lib/labels.js'
+import { CHECK_RESULT, REPORT_SKIP, labelOf } from '@/lib/labels.js'
+import StatusBadge from '@/components/StatusBadge.vue'
 import { useAuth } from '@/stores/auth.js'
 
 const props = defineProps({ report: { type: Object, required: true }, agentName: { type: String, default: '' } })
@@ -22,11 +24,11 @@ const failText = computed(() => `${r.value.attempts}번 시도했지만 리포�
     <p v-if="r.status === 'SKIPPED'" class="rounded-md bg-sunken p-3 text-[0.9rem] leading-snug text-sub">이 면접은 AI 리포트를 만들지 않습니다. {{ labelOf(REPORT_SKIP, r.skipReason, '') }}</p>
     <p v-else-if="r.status === 'PENDING'" class="text-[0.9rem] text-sub">아직 만들기 시작하지 않았습니다.</p>
     <p v-else-if="r.status === 'RUNNING'" class="flex items-center gap-2 text-[0.93rem]"><RefreshCw :size="16" class="animate-spin text-brand" />리포트를 만드는 중입니다{{ r.attempts > 1 ? ` (${r.attempts}번째 시도)` : '' }}. 끝나면 이 화면이 저절로 바뀝니다.</p>
-    <div v-else-if="r.status === 'RETRY'" class="flex items-start gap-2 rounded-md border border-warn bg-warn-soft p-3 text-[0.88rem] text-warn">
+    <div v-else-if="r.status === 'RETRY'" class="flex items-start gap-2 border-l-2 border-warn py-1 pl-3 text-[0.88rem] text-warn">
       <TriangleAlert :size="16" class="mt-0.5 shrink-0" />
       <span>{{ failText }} {{ hm(r.nextRetryAt) }}에 다시 시도합니다({{ r.attempts + 1 }} / {{ r.maxAttempts }}번째).</span>
     </div>
-    <div v-else-if="r.status === 'FAILED'" class="flex items-start gap-2 rounded-md border border-bad bg-bad-soft p-3 text-[0.88rem] text-bad">
+    <div v-else-if="r.status === 'FAILED'" class="flex items-start gap-2 border-l-2 border-bad py-1 pl-3 text-[0.88rem] text-bad">
       <TriangleAlert :size="16" class="mt-0.5 shrink-0" />
       <span>{{ failText }} 더 시도하지 않습니다. 관리자에게 알려 주세요.</span>
     </div>
@@ -37,6 +39,20 @@ const failText = computed(() => `${r.value.attempts}번 시도했지만 리포�
       <div>
         <p class="label mb-1">전체 의견</p>
         <p class="text-[0.93rem] leading-relaxed">{{ c.overall }}</p>
+      </div>
+      <div v-if="c.checks?.length">
+        <p class="label mb-1">핵심 검증사항 확인 결과</p>
+        <p class="mb-2 text-[0.82rem] text-faint">면접 전에 만든 핵심 검증사항 {{ c.checks.length }}개가 이번 면접에서 확인됐는지입니다.</p>
+        <ul class="divide-y divide-line rounded-md border border-line">
+          <li v-for="(k, i) in c.checks" :key="i" class="flex gap-3 px-3 py-2.5">
+            <span class="w-[84px] shrink-0"><StatusBadge :map="CHECK_RESULT" :value="k.status" /></span>
+            <div class="min-w-0 space-y-1">
+              <p><b class="font-semibold">{{ k.title }}</b><span v-if="k.typeName" class="ml-2 text-[0.82rem] text-faint">{{ k.typeName }}</span></p>
+              <p class="text-[0.9rem] leading-snug">{{ k.finding }}</p>
+              <p v-if="k.quote" class="text-[0.86rem] leading-snug text-sub">“{{ k.quote }}”</p>
+            </div>
+          </li>
+        </ul>
       </div>
       <div>
         <p class="label mb-1">리포트 항목별 정리</p>

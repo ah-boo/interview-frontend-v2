@@ -1,7 +1,9 @@
-// 경력 지원자의 견본 데이터(지원자 60명). 경력 지원자 DB 구조(docs/schema-experienced-applicant.sql)의 테이블 7개를 같은 모양으로 만든다.
+// 경력 지원자의 견본 데이터(지원자 60명). 채용 시스템에서 받는 정보 9종(지원자 기본 ~ 지원동기, 첨부파일, 면접 일정)을 만든다.
 // 그 뒤에 면접 일정(제안 값)과 AI 리포트의 견본 글이 있다.
 // 경력은 엑셀을 올리지 않고 채용 시스템에서 API로 가져온다(2026-11-26 사용자 결정). 목업은 실제로 부르지 않고,
-// "가져오기"를 누르면 이 견본이 테이블에 들어간다. 칸 이름은 DB의 칸 이름(snake_case) 그대로다.
+// "가져오기"를 누르면 이 견본이 테이블에 들어간다. 칸 이름은 채용 시스템에서 받는 줄의 이름이다(백엔드 견본 FakeExperiencedSource 와 같다).
+// 저장되는 표 · 칸은 백엔드 설계 SQL(docs/db-v2/20261204/experienced-db.sql 의 experienced_applicant* 표)에 있다. 성별 · 국적은 받지만 저장하지 않고, 병역은 저장만 한다.
+// 유형(applicant_type)은 받지 않고 서버가 학력(졸업한 학위) · 근무경력으로 정한다(API 명세 11.3). 견본도 같은 규칙으로 정한다(2026-12-16).
 
 /** 경력 지원자 정보의 테이블 7개. key = 테이블 이름, name = 화면 이름 */
 export const EXP_TABLES = [
@@ -11,7 +13,7 @@ export const EXP_TABLES = [
   { key: 'exp_research_career', name: '연구경력' },
   { key: 'exp_language_cert', name: '어학자격' },
   { key: 'exp_activity', name: '면담/지원활동' },
-  { key: 'exp_motivation', name: '지원동기' }, // 2026-12-05 더함(API 명세 11.2). 견본에는 줄이 없다
+  { key: 'exp_motivation', name: '지원동기' }, // 2026-12-05 더함(API 명세 11.2). 견본은 지원자마다 두 줄(2026-12-16. 백엔드 견본과 같다)
   { key: 'exp_attachment', name: '첨부파일' }, // 테이블 이름은 첨부문서(exp_attachment). 화면에는 첨부파일(용어표)
   // 면접 일정: 받은 DB 구조에는 없다. 지원자 정보를 가져올 때 함께 온다고 보고 만든 제안 값이다(2026-11-27 사용자 말 "지원자 API 호출 시 면접 일정이 함께 전송")
   { key: 'exp_interview', name: '면접 일정' },
@@ -20,10 +22,10 @@ export const EXP_TABLES = [
 const SAMPLE_COUNT = 60
 const SURNAMES = ['김', '이', '박', '최', '정', '강', '조', '윤', '장', '임', '한', '오', '서', '신', '권', '황', '안', '송', '전', '홍']
 const GIVEN = ['태현', '수진', '동욱', '미경', '성민', '지혜', '재훈', '은정', '상우', '혜진', '준영', '소영', '현철', '유리', '민호', '경아', '승현', '보람', '정훈', '나래', '기현', '선영', '용준', '세라', '진우', '다혜', '형준', '아름', '석진', '윤아']
-// 지원부서: [코드, 이름]. 4차 미팅: 경력은 사업부 단위로 관리한다
+// 지원부서: [코드, 이름]. 4차 미팅: 경력은 사업부 단위로 관리한다. 이름은 지어낸 것이다(2026-12-16. 백엔드 people/sample-departments.tsv 와 같다)
 export const DEPARTMENTS = [
-  ['D110', '메모리사업부 Flash개발실'], ['D120', '메모리사업부 DRAM개발실'], ['D210', '시스템LSI사업부 SOC개발실'], ['D310', '파운드리사업부 공정개발팀'],
-  ['D410', '반도체연구소 공정개발실'], ['D510', 'AI센터'], ['D610', 'TSP총괄 패키지개발팀'], ['D710', '설비기술연구소'],
+  ['D110', '가상사업부 저장소자개발실'], ['D210', '견본사업부 회로개발실'], ['D310', '예시사업부 공정개발팀'],
+  ['D410', '예시연구소 공정개발실'], ['D510', '가상AI센터'], ['D610', '견본총괄 패키지개발팀'],
 ]
 // 유형(경력유형 applicant_type): 열두 명 가운데 기업경력 6 · 신입박사 3 · 기업경력+석사 2 · 기업경력+박사 1
 const TYPES = ['CAREER', 'PHD', 'CAREER', 'CAREER_MASTER', 'CAREER', 'PHD', 'CAREER_PHD', 'CAREER', 'CAREER_MASTER', 'CAREER', 'PHD', 'CAREER']
@@ -66,8 +68,25 @@ function applicantRows() {
     military_status: p.i % 3 === 1 ? '비대상' : pick(['군필', '군필', '면제'], p.i),
     military_period: p.i % 3 === 1 || p.i % 3 === 2 ? '' : `${2008 + (p.i % 6)}-03 ~ ${2009 + (p.i % 6)}-12`,
     sourcing_channel: pick(CHANNELS, p.i), apply_dept_code: p.dept[0], apply_dept_name: p.dept[1],
-    recruiter_code: `R${100 + (p.i % 4)}`, applicant_type: p.type, data_base_date: '2026-11-20',
+    // 채용담당자 사번: 사람 정보 견본(백엔드 people/sample-people.tsv)에 있는 사번(2026-12-16)
+    recruiter_code: pick(['E1001', 'E1009', 'E1010', 'E1011'], p.i), applicant_type: typeOf(p.id), data_base_date: '2026-11-20',
   }))
+}
+/** 유형 정하기(API 명세 11.3): 박사 졸업(석박사통합 포함) · 석사 졸업 · 근무경력으로. 맞는 유형이 없으면 '' */
+let typeCache = null
+function typeOf(id) {
+  if (!typeCache) {
+    const edus = educationRows()
+    const works = new Set(workRows().map((w) => w.applicant_id))
+    typeCache = new Map(PEOPLE.map((p) => {
+      const done = edus.filter((e) => e.applicant_id === p.id && e.graduation_status === '졸업')
+      const phd = done.some((e) => e.edu_level === '박사' || e.is_integrated_phd === 'Y')
+      const masters = done.some((e) => e.edu_level === '석사')
+      const work = works.has(p.id)
+      return [p.id, work ? (phd ? 'CAREER_PHD' : masters ? 'CAREER_MASTER' : 'CAREER') : phd ? 'PHD' : '']
+    }))
+  }
+  return typeCache.get(id) || ''
 }
 
 function educationRows() {
@@ -123,10 +142,9 @@ function researchRows() {
 }
 
 function certRows() {
-  let id = 0
   return PEOPLE.flatMap((p) => {
-    const rows = [{ cert_id: ++id, applicant_id: p.id, category: '어학', cert_name: p.i % 2 ? 'OPIc' : 'TOEIC', language: '영어', grade_score: p.i % 2 ? pick(['IH', 'AL', 'IM3'], p.i) : String(780 + ((p.i * 23) % 200)) }]
-    if (p.i % 4 === 0) rows.push({ cert_id: ++id, applicant_id: p.id, category: '자격증', cert_name: pick(['정보처리기사', '반도체설계기사', '품질경영기사'], p.i), language: '', grade_score: '' })
+    const rows = [{ applicant_id: p.id, seq: 1, category: '어학', cert_name: p.i % 2 ? 'OPIc' : 'TOEIC', language: '영어', grade_score: p.i % 2 ? pick(['IH', 'AL', 'IM3'], p.i) : String(780 + ((p.i * 23) % 200)) }]
+    if (p.i % 4 === 0) rows.push({ applicant_id: p.id, seq: 2, category: '자격증', cert_name: pick(['정보처리기사', '반도체설계기사', '품질경영기사'], p.i), language: '', grade_score: '' })
     return rows
   })
 }
@@ -185,7 +203,7 @@ const SLOTS = ['09:00', '10:00', '11:00', '13:30', '14:30', '15:30', '16:30']
 // 장소는 건물 · 호실로 적는다(2026-11-27 사용자 지시): 직무 면접 A동 301 ~ 303호, 인성 면접 B동 501 · 502호
 // 직무 면접의 면접위원(지원부서의 실무자), 인성 면접의 면접위원. 이름에 직급을 붙이지 않는다(2026-11-27 사용자 지시)
 const JOB_INTERVIEWERS = ['강민수', '윤서현', '장우석', '임하늘', '한도겸', '오세린', '서준기', '신다은', '권태오', '황보영', '안재석', '송이나', '전우람', '홍세영', '문지환', '배수아', '남궁현', '류소민', '차민규', '표은서', '도현우', '엄지수', '국승호', '진아름']
-const EXEC_INTERVIEWERS = [['고영철', '메모리사업부'], ['민경숙', '인사팀'], ['변상호', '시스템LSI사업부'], ['설은주', '인사팀'], ['탁재윤', '파운드리사업부'], ['함정민', '반도체연구소']]
+const EXEC_INTERVIEWERS = [['고영철', '가상사업부'], ['민경숙', '인사팀'], ['변상호', '견본사업부'], ['설은주', '인사팀'], ['탁재윤', '예시사업부'], ['함정민', '예시연구소']]
 /** 오늘에서 평일로 n일 떨어진 날(주말은 건너뛴다). n이 0이면 오늘 */
 function bizDay(n) {
   const d = new Date()
@@ -201,7 +219,7 @@ function bizDay(n) {
 // 하루 일곱 칸(SLOTS) 가운데 박준호는 2 · 4 · 6번째, 이하린은 1 · 3 · 5번째, 최민재는 2 · 5 · 7번째 칸의 직무 면접에 들어간다(오늘도 세 건씩).
 // 다음 평일 하루는 뺀다(신입 견본에서 셋이 A1 조에 들어가는 날)
 const DEMO_SEATS = [
-  { seat: 0, slots: [1, 3, 5], who: ['E1002', '박준호', 'SW개발1그룹', 'junho.park'] },
+  { seat: 0, slots: [1, 3, 5], who: ['E1002', '박준호', 'SW개발1팀', 'junho.park'] },
   { seat: 0, slots: [0, 2, 4], who: ['E1003', '이하린', 'HW설계팀', 'harin.lee'] },
   { seat: 1, slots: [1, 4, 6], who: ['E1004', '최민재', 'AI연구소', 'minjae.choi'] },
 ]
@@ -326,8 +344,15 @@ export function expReportSample(applicantId, interviewType, items, include, ques
   }
 }
 
+/** 지원동기: 문항마다 한 줄(순번은 오지 않는다. 백엔드 견본과 같은 두 문항) */
+function motivationRows() {
+  return PEOPLE.flatMap((p) => [
+    { applicant_id: p.id, item_name: '지원 동기', content: `${p.dept[1]}의 과제가 지금까지 해 온 ${p.field[1]} 분야의 일과 맞닿아 있어 지원했습니다.` },
+    { applicant_id: p.id, item_name: '입사 후 하고 싶은 일', content: `${p.field[3]}에서 얻은 경험을 양산 과제에 적용해 보고 싶습니다.` },
+  ])
+}
 const BUILDERS = {
-  exp_applicant: applicantRows, exp_education: educationRows, exp_work_career: workRows, exp_research_career: researchRows,
+  exp_applicant: applicantRows, exp_motivation: motivationRows, exp_education: educationRows, exp_work_career: workRows, exp_research_career: researchRows,
   exp_language_cert: certRows, exp_activity: activityRows, exp_attachment: attachmentRows, exp_interview: interviewRows,
 }
 /** 그 테이블의 견본 행 */

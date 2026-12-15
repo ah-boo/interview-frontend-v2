@@ -65,7 +65,7 @@ watch(
 <template>
   <section class="flex min-h-0 flex-col">
     <header class="flex min-h-11 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line px-4 py-1.5">
-      <h2 class="flex items-center gap-2 text-[0.93rem] font-bold"><ListTree :size="16" class="text-faint" />질문과 꼬리 질문 <span class="font-medium tabular-nums text-faint">{{ askedCount }} / {{ roots.length }} 물음</span></h2>
+      <h2 class="flex items-center gap-2 text-[0.93rem] font-bold"><ListTree :size="16" class="text-faint" />질문과 꼬리 질문 <span class="font-medium tabular-nums text-faint">물었음 {{ askedCount }} / {{ roots.length }}</span></h2>
       <div class="flex items-center gap-3">
         <label v-if="!float" class="flex cursor-pointer items-center gap-1.5 text-[0.8rem] font-medium text-sub">
           <input v-model="hideAsked" type="checkbox" class="h-3.5 w-3.5 accent-[rgb(var(--brand))]" />남은 것만
@@ -85,7 +85,7 @@ watch(
         :class="n.q.id === tree.currentId ? 'border-l-brand bg-brand-soft/40' : 'border-l-transparent'"
       >
         <button type="button" class="flex w-full gap-3 py-3 pl-3.5 pr-4 text-left" :disabled="readonly" :aria-pressed="n.q.asked" @click="emit('toggle', n.q)">
-          <span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border text-[0.8rem] font-bold tabular-nums" :class="n.q.asked ? 'border-ok bg-ok text-white' : 'border-line text-faint'">
+          <span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border text-[0.8rem] font-bold tabular-nums" :class="n.q.asked ? 'border-ok bg-ok text-on-tone' : 'border-line text-faint'">
             <Check v-if="n.q.asked" :size="15" :stroke-width="3" /><template v-else>{{ n.no }}</template>
           </span>
           <span class="min-w-0 flex-1">
@@ -104,13 +104,12 @@ watch(
             v-for="(c, i) in n.branches"
             :key="c.key"
             :data-last="i === n.branches.length - 1 ? '' : null"
-            class="animate-rise"
             :class="c.depth ? 'border-l border-line pl-2' : ''"
             :style="c.depth ? { marginLeft: `${c.depth * 20}px` } : null"
           >
             <!-- 질문 목록에 있는 가지(예상 꼬리 질문, 채택한 꼬리 질문): 누르면 물었음 -->
             <button v-if="c.kind === 'question'" type="button" class="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left hover:bg-sunken" :disabled="readonly" :aria-pressed="c.q.asked" @click="emit('toggle', c.q)">
-              <span class="mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded border" :class="c.q.asked ? 'border-ok bg-ok text-white' : 'border-line text-faint'">
+              <span class="mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded border" :class="c.q.asked ? 'border-ok bg-ok text-on-tone' : 'border-line text-faint'">
                 <Check v-if="c.q.asked" :size="12" :stroke-width="3" /><CornerDownRight v-else :size="11" />
               </span>
               <span class="min-w-0">
@@ -140,7 +139,7 @@ watch(
         <p class="label mb-1 px-2">질문과 이어지지 않은 꼬리 질문</p>
         <template v-for="c in flattenBranches(tree.loose)" :key="c.key">
           <button v-if="c.kind === 'question'" type="button" class="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-[0.95rem] hover:bg-sunken" :disabled="readonly" @click="emit('toggle', c.q)">
-            <span class="mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded border" :class="c.q.asked ? 'border-ok bg-ok text-white' : 'border-line text-faint'"><Check v-if="c.q.asked" :size="12" :stroke-width="3" /></span>{{ c.q.text }}
+            <span class="mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded border" :class="c.q.asked ? 'border-ok bg-ok text-on-tone' : 'border-line text-faint'"><Check v-if="c.q.asked" :size="12" :stroke-width="3" /></span>{{ c.q.text }}
           </button>
           <button v-else type="button" class="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-[0.95rem] font-semibold text-brand hover:bg-sunken" :disabled="readonly || c.f.used" @click="emit('adopt', c.f)">
             <Sparkles :size="15" class="mt-1 shrink-0 text-faint" />{{ c.f.text }}

@@ -1,19 +1,22 @@
 // 질문 유형의 대상 조건에서 고르는 "지원자 정보"와 그 항목(가짜 서버의 값).
-// 2026-12-04 DB 대조 점검(C-8, db-rules.md 2절 8번)으로 화면(features/agent/applicant-sources.js)에서 가짜 서버로 옮겼다.
-// 화면은 GET /agents/:id/applicant-sources 로 받아 쓰고, 대상 조건 테스트는 서버가 글을 직접 읽는다(parseRule). 항목의 값 종류 · 시스템 계산 값도 서버가 준다.
+// 2026-12-04 DB 대조 점검(C-8)으로 화면(features/agent/applicant-sources.js)에서 가짜 서버로 옮겼다.
+// 화면은 GET /agents/:id/applicant-sources 로 받아 쓴다(대상 조건 테스트는 2026-12-15 에 없앴다). 항목의 값 종류 · 시스템 계산 값도 서버가 준다.
 // 2026-11-26 사용자가 준 지원자 DB 구조를 그대로 옮겼다. 구분마다 구조가 다르다:
-//  - 신입: docs/schema-newgrad-applicant.sql (테이블 8개, 접수번호 applicant_no 로 연결)
-//  - 경력: docs/schema-experienced-applicant.sql (테이블 7개, 지원자ID applicant_id 로 연결, 테이블 이름이 exp_ 로 시작)
+//  - 신입: 지원자 엑셀 파일 8개(접수번호 applicant_no 로 연결. 열 키는 백엔드 newgrad-columns.yml, 저장하는 표는 설계 SQL new-grad-db.sql 의 new_grad_applicant*)
+//  - 경력: 채용 시스템에서 받는 정보 7개(지원자ID applicant_id 로 연결, 이름이 exp_ 로 시작. 저장하는 표는 설계 SQL experienced-db.sql 의 experienced_applicant*)
+//  - 백엔드 ApplicantSources 와 같은 목록이다(2026-12-16 대조)
 //  - 지원자 정보 = 테이블. key 는 테이블 이름, name 은 테이블의 한글 이름.
 //  - 항목 = 칸. key 는 칸 이름, name 은 칸의 한글 이름(COMMENT 에서 괄호 설명을 뺀 것).
 //  - 저장과 연결은 key 로 하고 화면에는 name 을 보여 준다.
 //  - rows: 지원자 한 명에 한 줄(one)인지 여러 줄(many)인지.
 // 고를 수 없게 뺀 칸
 //  - 신입: 접수번호 · 순서 · ID(연결용 키), 이름 · 생년월일(사람을 가리는 값), 유형 applicant_type(에이전트가 이미 유형마다 따로 있다)
-//  - 경력: 지원자ID · 순번 · ID(연결용 키), 이름 · 성별(사람을 가리는 값), 경력유형 career_type(유형이다. 2026-11-26 사용자 확인),
+//  - 경력: 지원자ID · 순번 · ID(연결용 키), 이름 · 성별(사람을 가리는 값), 경력유형 applicant_type(유형이다. 서버가 학력 · 근무경력으로 정한다),
 //          지원부서코드 · 채용담당자코드 · 데이터기준일(관리용 값), 파일명 · 파일크기(파일 관리 값)
-//  - 블라인드 칸(2026-12-04 DB 대조 점검 C-2. DB는 이 칸들을 저장하지도 AI에 주지도 않는다): 신입의 국적 · 병역 8칸(병역사항 · 비대상면제구분 · 면제세부사유 ·
-//    군별 · 전역구분 · 전역계급 · 입대일 · 전역일) · 학교지역, 경력의 국적 · 병역구분 · 병역기간
+//  - 블라인드 칸(2026-12-04 DB 대조 점검 C-2. DB는 이 칸들을 저장하지도 AI에 주지도 않는다): 신입의 국적 · 학교지역, 경력의 국적.
+//  - 지역이 드러나는 값과 자격 취득번호(2026-12-16): 경력의 학교 소재지, 신입의 근무처 소재지 · 자격 응시장소 · 취득번호
+//  - 이 목록의 항목은 같은 이름으로 Agent 에 간다(API 명세 4.1 의 candidate.profile). 첨부파일만 아직 가지 않는다(toAgent false)
+//    병역(신입 8칸 · 경력 병역구분 · 병역기간)은 2026-12-15 부터 DB 에 저장만 하고 AI 에는 주지 않아 여기에도 없다
 // 에이전트의 구분에 따라 sourceGroups(track) 로 목록을 고른다.
 const f = (key, name) => ({ key, name })
 
@@ -51,7 +54,7 @@ const NEW_GRAD_SOURCES = [
     key: 'applicant_certificate', name: '어학및자격사항', rows: 'many',
     fields: [
       f('category', '구분값'), f('cert_name', '자격종류'), f('cert_grade', '자격등급'), f('score', '자격취득점수'),
-      f('max_score', '자격만점'), f('acquired_date', '취득일자'), f('cert_number', '취득번호'), f('test_location', '응시장소'),
+      f('max_score', '자격만점'), f('acquired_date', '취득일자'),
     ],
   },
   {
@@ -69,7 +72,7 @@ const NEW_GRAD_SOURCES = [
     key: 'applicant_career', name: '경력사항', rows: 'many',
     fields: [
       f('company_name', '근무처'), f('department', '부서명'), f('position', '직위'), f('job_duty', '직무'),
-      f('location', '소재지'), f('is_intern', '인턴여부'), f('career_detail', '경력상세설명'),
+      f('is_intern', '인턴여부'), f('career_detail', '경력상세설명'),
     ],
   },
   {
@@ -92,7 +95,7 @@ const EXPERIENCED_SOURCES = [
     key: 'exp_education', name: '학력', rows: 'many',
     fields: [
       f('edu_level', '구분'), f('is_final_education', '최종학력'), f('is_integrated_phd', '석박사통합'), f('school_name', '학교명'),
-      f('school_location', '소재지'), f('major_field', '전공계열'), f('major_name', '전공'), f('admission_date', '입학일'),
+      f('major_field', '전공계열'), f('major_name', '전공'), f('admission_date', '입학일'),
       f('graduation_date', '졸업일'), f('graduation_status', '졸업여부'), f('advisor', '지도교수'), f('lab_name', '연구실'),
     ],
   },
@@ -129,12 +132,12 @@ export const CALC_SOURCE = '시스템 계산'
 const CALC = {
   NEW_GRAD: [
     { name: '최대 공백 기간(개월)', hint: '학업 · 군 복무 · 경력 사이의 가장 긴 빈 기간. 서버가 미리 계산해 넣습니다' },
-    { name: '졸업 후 경과(개월)', hint: '최종 졸업 연월부터 지원일까지의 개월 수. 서버가 미리 계산해 넣습니다' },
+    { name: '졸업 후 경과(개월)', hint: '최종 졸업 연월부터 질문을 만드는 날까지의 개월 수(졸업예정이면 0). 서버가 미리 계산해 넣습니다' },
   ],
   EXPERIENCED: [
     { name: '총 경력(개월)', hint: '근무경력의 재직 기간을 모두 더한 값. 서버가 미리 계산해 넣습니다' },
-    { name: '최대 공백 기간(개월)', hint: '학업 · 군 복무 · 재직 사이의 가장 긴 빈 기간. 서버가 미리 계산해 넣습니다' },
-    { name: '졸업 후 경과(개월)', hint: '최종 졸업일부터 지원일까지의 개월 수. 서버가 미리 계산해 넣습니다' },
+    { name: '최대 공백 기간(개월)', hint: '학업 · 군 복무 · 근무 · 연구 사이의 가장 긴 빈 기간. 서버가 미리 계산해 넣습니다' },
+    { name: '졸업 후 경과(개월)', hint: '최종 졸업일부터 질문을 만드는 날까지의 개월 수(졸업예정이면 0). 서버가 미리 계산해 넣습니다' },
   ],
 }
 // 항목의 값 종류(목업은 이름으로 짐작한다. 실제는 칸의 형식으로 정한다): date 날짜 · num 숫자 · code 코드 · text 글 · calc 계산값
@@ -147,24 +150,11 @@ function fieldType(name) {
 
 /**
  * 그 구분(track)의 에이전트가 대상 조건에서 고를 수 있는 지원자 정보와 항목. 마지막 묶음이 시스템 계산이다.
- * [{ key(저장 키. 시스템 계산은 'calc'), name(화면 이름), rows('one' 한 줄 | 'many' 여러 줄 | 'calc'), fields[{ key, name, type, hint }] }]
+ * [{ key(저장 키. 시스템 계산은 'calc'), name(화면 이름), rows('one' 한 줄 | 'many' 여러 줄 | 'calc'), toAgent(AI 에 가는가), fields[{ key, name, type, hint }] }]
  */
 export function sourceGroups(track) {
-  const groups = (BY_TRACK[track] || []).map((s) => ({ key: s.key, name: s.name, rows: s.rows, fields: s.fields.map((x) => ({ key: x.key, name: x.name, type: fieldType(x.name), hint: '' })) }))
-  return [...groups, { key: 'calc', name: CALC_SOURCE, rows: 'calc', fields: (CALC[track] || []).map((c) => ({ key: c.name, name: c.name, type: 'calc', hint: c.hint })) }]
-}
-
-/** 대상 조건 글에서 「지원자 정보.항목」 가운데 이 구분에서 쓸 수 있는 것을 순서대로(같은 것은 한 번) 꺼낸다: [{ source, field, L, c }] */
-export function parseRule(rule, track) {
-  const groups = sourceGroups(track)
-  const out = []
-  for (const [, L, c] of String(rule || '').matchAll(/「([^」.]+)\.([^」]+)」/g)) {
-    if (out.some((o) => o.L === L && o.c === c)) continue
-    const g = groups.find((x) => x.name === L)
-    const f = g?.fields.find((x) => x.name === c)
-    if (f) out.push({ source: g.key, field: f.key, L, c })
-  }
-  return out
+  const groups = (BY_TRACK[track] || []).map((s) => ({ key: s.key, name: s.name, rows: s.rows, toAgent: s.key !== 'exp_attachment', fields: s.fields.map((x) => ({ key: x.key, name: x.name, type: fieldType(x.name), hint: '' })) }))
+  return [...groups, { key: 'calc', name: CALC_SOURCE, rows: 'calc', toAgent: true, fields: (CALC[track] || []).map((c) => ({ key: c.name, name: c.name, type: 'calc', hint: c.hint })) }]
 }
 
 // 테이블 이름이 구분마다 달라(경력은 exp_) 키만으로 찾을 수 있다

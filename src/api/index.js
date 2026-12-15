@@ -17,9 +17,7 @@ export const interviewApi = {
   // 경력 면접 방의 내 질문(API 명세 17장의 Question). 준비된 질문 · 예상 꼬리 질문 · 채택한 꼬리 질문이 한 목록이다
   questions: (id, personaId) => http.get(`/interviews/${id}/questions`, personaId ? { personaId } : undefined), // personaId(2026-12-15): 글만 그 페르소나의 것으로(id 는 기본 질문 그대로. API 명세 17.1)
   patchQuestion: (questionId, body) => http.patch(`/questions/${encodeURIComponent(questionId)}`, body), // { interviewId(꼭. 면접 키 EIV), asked, askedAtSeq? } 내 물었음만
-  // 면접 방의 내 메모(API 명세 8장). 적은 사람만 읽고 쓴다. 자르지 않는다
-  myMemo: (id) => http.get(`/interviews/${id}/my-memo`), // { memo, savedAt }
-  saveMyMemo: (id, memo) => http.put(`/interviews/${id}/my-memo`, { memo }),
+  // 면접 방의 내 메모는 2026-12-16 에 없앴다(API 명세 8장)
 }
 
 // 경력 면접 방(API 명세 17장 · 3장). id 는 방 ERM…
@@ -38,7 +36,7 @@ export const roomApi = {
 // 에이전트(구분 · 유형 · 면접 종류마다 하나). API 명세 7장(제안. 세 레포 합의 전).
 export const agentApi = {
   // 에이전트 = 면접 종류 하나(구분 · 유형 · 면접 종류). 유형 하나에 면접 종류 여러 개(1대N. 2026-11-27).
-  // 줄마다 { id, track, applicantType, interviewType(면접 종류 코드), name(이름), order, liveEnabled, enabled, everUsed, questionTypes[], maxQuestions(최대 질문 수), maxFollowUps(예상 꼬리 질문 수), followUpCount(실시간 꼬리 질문을 한 번에 추천하는 수), reportItemCount(리포트 항목 수), use{ applicants, interviews, reports, any }, last(유형의 마지막 면접 종류인가) }
+  // 줄마다 { id, track, applicantType, interviewType(면접 종류 코드), name(이름), order, liveEnabled, enabled, questionTypes[], maxQuestions(최대 질문 수), maxFollowUps(예상 꼬리 질문 수), followUpCount(실시간 꼬리 질문을 한 번에 추천하는 수), reportItemCount(리포트 항목 수), use{ applicants, interviews, reports, any }, last(유형의 마지막 면접 종류인가) }
   list: () => http.get('/agents'),
   get: (id) => http.get(`/agents/${id}`),
   // 면접 종류 추가: { track, applicantType, name, code(경력만. 채용 시스템의 면접 종류 코드), liveEnabled?, copyFrom: { agentId, parts['QUESTION'|'FOLLOW_UP'|'REPORT'] } | null } → 추가한 면접 종류(사용 여부 N)
@@ -46,7 +44,7 @@ export const agentApi = {
   update: (id, body) => http.patch(`/agents/${id}`, body), // { liveEnabled?, enabled?, name?, code?(경력만, 쓰인 곳이 없을 때만) }
   remove: (id) => http.del(`/agents/${id}`), // 쓰인 곳이 있으면 409 AGENT_IN_USE, 유형의 마지막이면 409 AGENT_LAST
   // 질문 준비: 공통 금지 질문과 질문 유형(우선순위 순)
-  // 질문 유형: { name, description, criteria, target(RULE · ALL), rule(「지원자 정보.항목」을 넣은 대상 조건 글), unsure(SKIP · ASK), testedRule, examples, fallback, ban, enabled }
+  // 질문 유형: { name, description, criteria, target(RULE · ALL), rule(「지원자 정보.항목」을 넣은 대상 조건 글), unsure(SKIP · ASK), examples, fallback, ban, enabled }
   //   2026-12-14(API 명세 7절): purpose(확인하려는 것) · group(묶음 이름. 같은 순위는 같은 값) · onlyFill(모자랄 때만)을 주고받고, rank(순위. 같은 수면 같은 묶음)는 받기만 한다(순서 저장으로 정한다)
   //   대상 조건은 글 한 덩이다(API 명세 7절. 2026-12-05). 예전 conditionMode · conditions 는 쓰지 않는다. ID 는 모두 글자다(AGT · QTP · RPI + 날짜 + 번호)
   questionTypes: (id) => http.get(`/agents/${id}/question-types`),
@@ -57,11 +55,9 @@ export const agentApi = {
   orderQuestionTypes: (id, ids, ranks) => http.post(`/agents/${id}/question-types/order`, { ids, ranks }),
   // 대상 조건에서 고를 수 있는 지원자 정보와 항목: { items[{ key, name, rows, fields[{ key, name, type, hint }] }] }
   applicantSources: (id) => http.get(`/agents/${id}/applicant-sources`),
-  // 대상 조건을 실제 지원자로 테스트: { rule, seed, extra[번호] } → { rows[{ id, name, result(HIT · MISS · UNKNOWN), reason }], total, testedRule }. 판단에 쓸 항목은 서버가 rule 에서 읽는다
-  testQuestionRule: (id, body) => http.post(`/agents/${id}/question-types/test`, body),
-  // 다른 면접 종류에서 가져오기: 같은 구분의 다른 면접 종류에 있는 질문 유형 → { groups[{ agentId, label, items[{ id, name, description, target, rule }] }] }
+  // 다른 면접 종류에서 가져오기: 같은 구분의 다른 면접 종류에 있는 질문 유형 → { groups[{ agentId, label, items[QuestionType] }] }.
+  // 2026-12-15: 가져오기 API(POST import)를 없앴다. 화면이 고른 것을 "새로 추가"로 붙이고 저장 줄의 "저장"으로 addQuestionType 한다
   importableQuestionTypes: (id) => http.get(`/agents/${id}/question-types/importable`),
-  importQuestionTypes: (id, items) => http.post(`/agents/${id}/question-types/import`, { items }), // items[{ agentId, id }] → questionTypes 와 같은 모양 + added
   saveQuestionBan: (id, ban) => http.put(`/agents/${id}/question-ban`, { ban }),
   // 질문 생성 설정: { maxQuestions(1~10), maxFollowUps(0~4. 질문마다 예상 꼬리 질문) }. 기본 페르소나(personaId)는 2026-12-05에 뺐다. 답은 questionTypes 와 같은 모양(setting · limits 가 들어 있다)
   saveQuestionSetting: (id, body) => http.put(`/agents/${id}/question-setting`, body),
@@ -110,8 +106,8 @@ export const setNewGradSeason = (id) => (ngSeason = id)
 const ng = (path) => `/new-grad/seasons/${ngSeason}${path}`
 // 채용 시즌(API 명세 10.4). 시즌 ID 는 글자다(NGR…). 다시 열기는 없다
 export const seasonApi = {
-  list: () => http.get('/new-grad/seasons'), // { items[{ id, name, year, half, halfName, status(READY 준비 중 · OPEN 진행 중 · CLOSED 마감), statusName, closedAt(마감일 = 마지막 면접일 + 3일), autoClosed, listUntil, applicants, applicantTypes[], groups, interviewers, firstDate, lastDate, upcomingApplicants, createdAt, createdBy, updatedAt, updatedBy }] }(최근에 만든 것부터)
-  create: (body) => http.post('/new-grad/seasons', body), // { name(60자까지), year, half(H1 · H2) } → 시즌 하나. 이름이 겹치면 409 SEASON_NAME_TAKEN
+  list: () => http.get('/new-grad/seasons'), // { items[{ id, name, applicantType, status(READY 면접 준비 · OPEN 면접 진행 · CLOSED 마감. 면접 날짜로 바뀐다), statusName, interviewStartDate · interviewEndDate(면접 시작일 · 종료일. 2026-12-15. 앞에는 closedAt), autoClosed, listUntil, applicants, applicantTypes[], groups, interviewers, firstDate, lastDate, upcomingApplicants, createdAt, createdBy, updatedAt, updatedBy }] }(최근에 만든 것부터)
+  create: (body) => http.post('/new-grad/seasons', body), // { name(60자까지), applicantType } → 시즌 하나(연도 · 반기는 2026-12-15 에 없앴다). 이름이 겹치면 409 SEASON_NAME_TAKEN
   get: (id) => http.get(`/new-grad/seasons/${id}`), // 시즌 하나(목록의 한 줄과 같은 모양). 지웠으면 404 SEASON_NOT_FOUND
   close: (id) => http.post(`/new-grad/seasons/${id}/close`), // 마감: 그 시즌은 보기만 된다(올리기 · 고치기 · 다시 만들기는 409 SEASON_CLOSED). 면접위원 화면에서 빠진다
   remove: (id) => http.del(`/new-grad/seasons/${id}`), // 지우기(지움 표시) → { id }
@@ -148,27 +144,14 @@ export const newGradApi = {
   scheduleExport: (interviewType, date) => http.get(ng('/schedule/export'), date ? { interviewType, date } : { interviewType }),
 }
 
-// 코드 관리(API 명세 16장). 그룹 하나의 코드 읽기는 로그인한 사용자 모두, 나머지는 ADMIN 전용
-//   CodeGroup: { groupCode, name, description, programUsed(Y · N. 프로그램이 값을 보고 동작하는 그룹인가), sortOrder, codes[Code] }
-//   Code: { code, name, description, extras[추가 내용 1 · 2 · 3], tone(배지 색: 상태 배지 색 STATUS_COLOR 의 코드 또는 null), sortOrder, enabled, updatedAt, updatedBy }
-export const codeApi = {
-  all: () => http.get('/codes'), // 화면이 읽는 코드 전체 { items[{ groupCode, codes[{ code, name, tone, sortOrder, enabled, extras(STATUS_COLOR 만) }] }] }. 로그인한 누구나(2026-12-06)
-  codes: (groupCode) => http.get(`/code-groups/${groupCode}/codes`), // { items[Code] } 그 그룹의 코드(쓰지 않는 것 포함), 순서대로
-  groups: () => http.get('/admin/code-groups'), // { items[CodeGroup] }
-  addGroup: (body) => http.post('/admin/code-groups', body), // { groupCode(영문 대문자 · 숫자 · 밑줄. 더한 뒤에는 못 바꾼다), name, description } → 더한 CodeGroup(codes 는 빈 목록)
-  addCode: (groupCode, body) => http.post(`/admin/code-groups/${groupCode}/codes`, body), // { code(더한 뒤에는 못 바꾼다), name, description, extras[3], tone } → 고친 CodeGroup
-  updateCode: (groupCode, code, body) => http.patch(`/admin/code-groups/${groupCode}/codes/${encodeURIComponent(code)}`, body), // { name?, description?, extras?, enabled?, tone? } → 고친 CodeGroup
-  orderCodes: (groupCode, codes) => http.put(`/admin/code-groups/${groupCode}/codes/order`, { codes }), // 코드 값을 새 순서대로 모두 → 고친 CodeGroup
-}
-
 // 페르소나(API 명세 2.12). 고치기 · 더하기 · 지우기는 ADMIN 전용
 export const personaApi = {
   list: () => http.get('/personas'),
   // 2026-12-02 참고 목업의 칸으로 바꿈: { name, description, interviewStyle, questionLength(SHORT · MEDIUM · LONG), followUpGuide, guard, enabled }
-  // 명세 2.12(2026-12-04). tone 은 배지 색 코드(코드 관리 "배지 색" 그룹의 코드 값)로 관리자가 고른다
-  badgeColors: () => http.get('/admin/personas/badge-colors'), // { items[{ code, name, light, dark }](코드 관리 "배지 색"에서 사용 중인 것, 순서대로), next(새로 만들 때 미리 골라 둘 색) }
-  create: (body) => http.post('/admin/personas', body), // tone(배지 색 코드)은 필수. 없는 코드면 400 BADGE_COLOR_INVALID
-  update: (id, body) => http.patch(`/admin/personas/${id}`, body), // { enabled?, name?, description?, … } name 을 보내면 글 칸 전체를 함께 고친다
+  // 명세 2.12(2026-12-04). tone 은 배지 색 코드(고정 목록 lib/badge-colors.js 의 코드 값. 2026-12-15)로 관리자가 고른다
+  badgeColors: () => http.get('/admin/personas/badge-colors'), // { items[{ code, name, light, dark }](고정 목록, 순서대로), next(새로 만들 때 미리 골라 둘 색) }
+  create: (body) => http.post('/admin/personas', body), // tone(배지 색 코드)은 필수. 없는 코드면 400 BADGE_COLOR_INVALID. 사용 중이 이미 다섯이면 enabled false 로 만든다
+  update: (id, body) => http.patch(`/admin/personas/${id}`, body), // { enabled?, name?, description?, …, updatedAt? } name 을 보내면 글 칸 전체를 함께 고친다(updatedAt 이 다르면 409 PERSONA_CHANGED). enabled 만 켜는데 다섯이면 409 PERSONA_LIMIT
   remove: (id) => http.del(`/admin/personas/${id}`), // 지운다(2026-12-15 부터 PERSONA_IN_USE 로 막지 않는다. 면접위원 묶음을 없앴다)
 }
 
@@ -188,17 +171,9 @@ export const modelApi = {
   get: () => http.get('/admin/models'), // { checkedAt, agentStatus, items[{ role, kind, model, impl, fake, status }] }
 }
 
-// 시스템 관리 > 질문 은행(API 명세 9.5). 에이전트는 agentId 로 고른다
-export const miscApi = {
-  questionBank: (params) => http.get('/question-bank', params), // { q, agentId } → { items[{ …, jobName }] }
-  bankFields: () => http.get('/question-bank/fields'), // 분야로 고를 수 있는 값 { items[{ code, name }] }(코드 그룹 QUESTION_BANK_FIELD. 명세 9.5)
-  addBankQuestion: (body) => http.post('/question-bank', body), // { jobCode(분야 코드. 꼭), category(분류. 50자까지), agentId, text }
-  removeBankQuestion: (id) => http.del(`/question-bank/${id}`),
-}
-
 // 면접위원 화면: 내가 들어가는 면접(API 명세 12장. 제안, 세 레포 합의 전). 서버가 로그인한 사람으로 거른다
 export const myApi = {
-  // 진행 중인 채용 시즌의 조만 온다. 조는 시즌 · 면접 종류 · 조 코드로 가린다(API 명세 12.1)
+  // 마감하지 않은 채용 시즌의 조만 온다. 조는 시즌 · 면접 종류 · 조 코드로 가린다(API 명세 12.1)
   newGradGroups: () => http.get('/me/new-grad/groups'), // { items[{ seasonId, seasonName, interviewType, interviewTypeName, groupCode, date, interviewers, applicants }] }
   newGradGroup: (season, type, code) => http.get(`/me/new-grad/seasons/${season}/groups/${type}/${encodeURIComponent(code)}`), // 조 하나(조 면접 화면)
   // { applicant, brief, interviews[그 조의 면접 종류 하나: { interviewType, agent, questions, personas[], personaId, personaStale, note }] }
@@ -209,8 +184,7 @@ export const myApi = {
   // body: { interviewType, questionId, followUp(꼬리 질문 순번 | null), asked }. 꼬리 질문을 켜면 위 질문도, 위 질문을 끄면 꼬리 질문도. 답은 위와 같은 모양
   markNewGradAsked: (season, type, code, applicantNo, body) => http.put(`/me/new-grad/seasons/${season}/groups/${type}/${encodeURIComponent(code)}/applicants/${applicantNo}/asked`, body),
   experiencedInterviews: () => http.get('/me/experienced/interviews'), // { items[면접 + report(끝난 면접의 AI 리포트 작업 상태)] }
-  experiencedInterview: (id, personaId) => http.get(`/me/experienced/interviews/${id}`, personaId ? { personaId } : undefined), // 면접 하나: { …면접, agent, brief, myPersona, defaultPersona, regen(늘 null), personas[페르소나 칩], personaId, personaStale, questions, report, myMail, myEvaluation }. personaId: 그 페르소나의 질문(2026-12-15)
-  saveExperiencedEvaluation: (id, items) => http.put(`/me/experienced/interviews/${id}/evaluation`, { items }), // 끝난 면접에 내 평가를 적는다. items[{ itemId, result }] → 면접 하나
+  experiencedInterview: (id, personaId) => http.get(`/me/experienced/interviews/${id}`, personaId ? { personaId } : undefined), // 면접 하나: { …면접, agent, brief, myPersona, defaultPersona, regen(늘 null), personas[페르소나 칩], personaId, personaStale, questions, report, myMail, transcript(끝난 면접의 대화 전체. 2026-12-16) }. personaId: 그 페르소나의 질문(2026-12-15)
 }
 
 // 시스템 상태(API 명세 2.13)

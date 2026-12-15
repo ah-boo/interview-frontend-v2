@@ -74,7 +74,7 @@ const reportNote = (r) => {
   if (r.status === 'RETRY') return `${hm(r.nextRetryAt)}에 다시 시도`
   if (r.status === 'RUNNING' && r.attempts > 1) return `${r.attempts}번째 시도`
   if (r.status === 'FAILED') return `${r.attempts}번 모두 실패`
-  // 만들지 않은 까닭의 짧은 이름: 코드 그룹 REPORT_SKIP_REASON 의 이름(2026-12-06)
+  // 만들지 않은 까닭의 짧은 이름: lib/labels.js 의 REPORT_SKIP_REASON 이름
   if (r.status === 'SKIPPED') return labelOf(REPORT_SKIP_REASON, r.skipReason, labelOf(REPORT_SKIP_REASON, 'NO_AGENT'))
   return ''
 }
@@ -111,7 +111,7 @@ const reportNote = (r) => {
         </div>
 
         <!-- 읽지 못했으면 빈 카드나 "없습니다"가 아니라 읽지 못했다고 적는다 -->
-        <LoadFailed v-if="failed" title="면접 평가 목록을 불러오지 못했습니다" @retry="read" />
+        <LoadFailed v-if="failed" title="AI 리포트 목록을 불러오지 못했습니다" @retry="read" />
         <template v-else-if="list?.items.length">
           <table class="w-full">
             <thead>
@@ -176,7 +176,7 @@ const reportNote = (r) => {
         <CardHead :icon="Workflow" title="면접이 끝나면 자동으로 하는 일" />
         <div class="space-y-3 p-4">
           <p class="flex items-center gap-2 text-[0.95rem]">
-            <template v-if="c.check"><TriangleAlert :size="17" class="text-bad" />확인이 필요한 면접이 {{ c.check }}건 있습니다</template>
+            <template v-if="c.check"><TriangleAlert :size="17" class="text-bad" />확인이 필요한 면접이 있습니다</template>
             <template v-else-if="c.running"><RefreshCw :size="17" class="animate-spin text-brand" />{{ c.running }}건을 처리하고 있습니다</template>
             <template v-else-if="target && c.mailDone < target"><CircleCheckBig :size="17" class="text-ok" />끝난 면접 {{ target }}건의 리포트를 모두 만들었습니다. 메일까지 보낸 면접은 {{ c.mailDone }}건입니다</template>
             <template v-else-if="target"><CircleCheckBig :size="17" class="text-ok" />끝난 면접 {{ target }}건의 리포트와 메일이 모두 끝났습니다</template>

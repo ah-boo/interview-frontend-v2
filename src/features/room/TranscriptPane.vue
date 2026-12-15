@@ -54,7 +54,7 @@ const other = (s) => (s === 'CANDIDATE' ? 'INTERVIEWER' : 'CANDIDATE')
         <p class="text-[0.88rem] text-faint">문장이 끝날 때마다 다듬어서 보여 줍니다. 몇 초 늦게 나타날 수 있습니다.</p>
       </div>
 
-      <article v-for="t in turns" :key="t.key" class="animate-rise" :class="t.speaker === 'INTERVIEWER' ? 'pr-10' : ''">
+      <article v-for="t in turns" :key="t.key" :class="t.speaker === 'INTERVIEWER' ? 'pr-10' : ''">
         <div class="mb-1 flex items-center gap-2">
           <button
             type="button"
