@@ -108,7 +108,7 @@ export const setNewGradSeason = (id) => (ngSeason = id)
 const ng = (path) => `/new-grad/seasons/${ngSeason}${path}`
 // 채용 시즌(API 명세 10.4). 시즌 ID 는 글자다(NGR…). 다시 열기는 없다
 export const seasonApi = {
-  list: () => http.get('/new-grad/seasons'), // { items[{ id, name, applicantType, status(READY 면접 준비 · OPEN 면접 진행 · CLOSED 마감. 면접 날짜로 바뀐다), statusName, interviewStartDate · interviewEndDate(면접 시작일 · 종료일. 종료일은 직접 마감하면 그날. 2026-12-15. 앞에는 closedAt), autoClosed, listUntil, applicants, applicantTypes[], groups, interviewers, firstDate, lastDate, upcomingApplicants, createdAt, createdBy, updatedAt, updatedBy }] }(최근에 만든 것부터)
+  list: () => http.get('/new-grad/seasons'), // { items[{ id, name, applicantType, status(READY 면접 준비 · OPEN 면접 진행 · CLOSED 마감. 면접 날짜로 바뀐다), statusName, interviewStartDate · interviewEndDate(면접 시작일 · 종료일. 2026-12-15. 앞에는 closedAt), autoClosed, listUntil, applicants, applicantTypes[], groups, interviewers, firstDate, lastDate, upcomingApplicants, createdAt, createdBy, updatedAt, updatedBy }] }(최근에 만든 것부터)
   create: (body) => http.post('/new-grad/seasons', body), // { name(60자까지), applicantType } → 시즌 하나(연도 · 반기는 2026-12-15 에 없앴다). 이름이 겹치면 409 SEASON_NAME_TAKEN
   get: (id) => http.get(`/new-grad/seasons/${id}`), // 시즌 하나(목록의 한 줄과 같은 모양). 지웠으면 404 SEASON_NOT_FOUND
   close: (id) => http.post(`/new-grad/seasons/${id}/close`), // 마감: 그 시즌은 보기만 된다(올리기 · 고치기 · 다시 만들기는 409 SEASON_CLOSED). 면접위원 화면에서 빠진다

@@ -6,9 +6,11 @@
 //   - 마감하지 않은 시즌을 여러 개 둘 수 있다. 마감한 시즌은 보기만 한다(다시 열기는 없다. API 명세 10.4). 지우기는 삭제 표시로 남긴다(그 아래 지원자 · 일정 · 질문도 함께).
 //   - 경력은 이번에 바꾸지 않는다(채용 시스템에서 자동으로 넘어온다).
 // 상태는 면접 날짜로 바뀐다(서버. 2026-12-15 사용자 결정): 면접 시작일 전 면접 준비, 시작일 ~ 종료일 면접 진행, 종료일 다음 날 마감.
-//   직접 마감하면 종료일이 그날이 되고, 종료일 + 30일이 지나면 서버가 지운다.
+//   직접 마감하면 상태만 바뀌고(날짜는 그대로), 종료일 + 30일이 지나면 서버가 지운다.
 //   마감한 줄의 상태 아래에 목록에 보이는 마지막 날을, 자동 마감이면 "수정" 칸의 사람 자리에 "자동 마감"을 적는다.
 // 면접 기간 칸은 시즌의 면접 시작일 ~ 종료일(interviewStartDate · interviewEndDate)이다.
+// 수정 칸의 사람 자리: 자동 마감이면 "자동 마감", 서버가 바꿨으면(updatedBy 가 null. 자동으로 면접 진행이 된 때 등) "자동"(2026-12-15).
+// 조 · 면접위원 칸은 2026-12-15 사용자 지시로 뺐다(수는 API 에 남아 시즌 지우기 확인 창에서 쓴다).
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { CalendarRange, ChevronRight, Plus } from 'lucide-vue-next'
@@ -87,7 +89,6 @@ function created(s) {
             <th class="th whitespace-nowrap">채용 시즌</th>
             <th class="th w-[210px] whitespace-nowrap">면접 기간</th>
             <th class="th w-[100px] whitespace-nowrap">지원자</th>
-            <th class="th w-[150px] whitespace-nowrap">조 · 면접위원</th>
             <th class="th w-[96px] whitespace-nowrap">상태</th>
             <th class="th w-[150px] whitespace-nowrap">수정</th>
             <th class="th w-9" />
@@ -108,17 +109,13 @@ function created(s) {
               <template v-if="s.applicants">{{ s.applicants }}명</template>
               <span v-else class="text-[0.88rem] text-faint">지원자 없음</span>
             </td>
-            <td class="td whitespace-nowrap tabular-nums">
-              <template v-if="s.groups">조 {{ s.groups }}개 · {{ s.interviewers }}명</template>
-              <span v-else class="text-[0.88rem] text-faint">조 없음</span>
-            </td>
             <td class="td">
               <StatusBadge :map="SEASON_STATUS" :value="s.status" />
               <span v-if="s.listUntil" class="mt-0.5 block whitespace-nowrap text-[0.78rem] tabular-nums text-faint" title="면접 종료일 + 30일이 지나면 저절로 지워집니다">{{ md(`${s.listUntil}T00:00:00`).slice(0, 5) }}까지 보임</span>
             </td>
             <td class="td whitespace-nowrap">
               <span class="block text-[0.88rem] tabular-nums">{{ mdhm(s.updatedAt) }}</span>
-              <span class="block text-[0.84rem] text-faint">{{ s.autoClosed ? '자동 마감' : s.updatedBy || '-' }}</span>
+              <span class="block text-[0.84rem] text-faint">{{ s.autoClosed ? '자동 마감' : s.updatedBy || '자동' }}</span>
             </td>
             <td class="td text-faint"><ChevronRight :size="17" /></td>
           </tr>
