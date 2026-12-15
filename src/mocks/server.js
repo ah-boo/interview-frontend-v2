@@ -688,7 +688,7 @@ function withBriefLock(track, id, d) {
     // 새 사전 리포트가 다 만들어진 뒤부터(서버도 끝난 리포트만 '지금 쓰는 것'으로 본다)
     const out = { ...x, briefChanged: !!bj && bj.startedAt + bj.runMs <= Date.now() && !!x.questions.length && (!job || job.startedAt < bj.startedAt) }
     // 경력도 2026-12-15 부터 같은 순서로 만든다(API 명세 11.2. 첫 질문 지수 · 예상 답변 유형 · 평가 가이드 포함)
-    return withKindSummary(out, bj && Date.now() < bj.startedAt + bj.runMs)
+    return withKindSummary(out, bj && Date.now() < bj.startedAt + bj.runMs, d.brief)
   })
   return d
 }
@@ -704,11 +704,22 @@ const kindPoint = (name) => ({ title: `${name}에서 본인이 한 범위`, deta
 // 첫 질문 지수 · 예상 답변 유형 · 평가 가이드(API 명세 10.2 · 11.2. 2026-12-15): 확인할 점에서 만든 질문만. 지수는 질문 글로 정한다(다시 읽어도 같게)
 const kindScore = (q) => 40 + ([...q.text].reduce((n, c) => n + c.charCodeAt(0), 0) % 56)
 const kindExtra = (q) => (q.fallback ? { firstScore: null, answerTypes: [], guide: [] } : { firstScore: kindScore(q), answerTypes: MOCK_ANSWER_TYPES, guide: MOCK_GUIDE })
-function withKindSummary(x, running) {
+// 면접 종류마다의 학력 · 경력 요약(API 명세 10.2 kindSummary.career. 2026-12-15). 직무는 학력 · 경력, 인성은 활동 · 수상을 앞에 둔다
+function kindCareer(type, brief) {
+  if (!brief?.history?.length) return null
+  const pick = (labels) => brief.history.filter((h) => labels.includes(h.label)).map((h) => h.text)
+  if (type === 'JOB') {
+    const lines = pick(['학력', '경력'])
+    return { headline: brief.headline, text: lines.slice(0, 2).join(' / ') }
+  }
+  const lines = pick(['대내외활동', '수상'])
+  return lines.length ? { headline: `활동 ${pick(['대내외활동']).length}건 · 수상 ${pick(['수상']).length}건`, text: lines.slice(0, 2).join(' / ') } : null
+}
+function withKindSummary(x, running, brief) {
   const made = x.questions.filter((q) => !q.fallback)
   const point = kindPoint
   const items = [...new Map(made.map((q, i) => [q.typeName, { questionTypeName: q.typeName, summary: KIND_FACTS[i % KIND_FACTS.length], sources: q.basis.length ? q.basis : ['자기소개서.내용'], checkPoint: point(q.typeName) }])).values()]
-  const kindSummary = { status: running ? 'RUNNING' : made.length ? 'SUCCEEDED' : 'NONE', generatedAt: made.length ? x.generatedAt : null, reason: '', items }
+  const kindSummary = { status: running ? 'RUNNING' : made.length ? 'SUCCEEDED' : 'NONE', generatedAt: made.length ? x.generatedAt : null, reason: '', items, career: made.length ? kindCareer(x.interviewType, brief) : null }
   const questions = x.questions.map((q) => ({ ...q, checkPoint: q.fallback ? null : point(q.typeName), ...kindExtra(q) }))
   return { ...x, kindSummary, questions }
 }
@@ -1411,6 +1422,9 @@ function ngBrief(applicantNo) {
     checks: checks.slice(0, 3),
     history,
     excluded: ['생년월일', '국적', '학교지역'],
+    // 최종학력 · 총경력(API 명세 10.2. 2026-12-15). 견본 경력 줄에는 날짜가 없어 서버 규칙대로 "n건"이 된다
+    finalEducation: last ? `${last.edu_level} ${last.graduation_status}` : a.final_education || '',
+    totalCareer: careers.length ? `인턴 ${careers.length}건` : '없음',
   }
 }
 /** 그 에이전트의 질문 유형으로 만든 질문 견본. 우선순위 순으로 보되, 지원자에 따라 몇 개를 건너뛰어(조건에 맞지 않는 것처럼) 사람마다 조금씩 다르게 한다 */

@@ -5,7 +5,8 @@
 //     (2026-12-14 사용자 결정 "인성 면접/직무 면접 탭을 이름 옆쪽으로" → 버튼 묶음 모양. 두 칸이 한 줄만큼 길어진다).
 //     목업의 "지원자 정보" 카드("지원자 정보는 삭제해줘")와 머리의 상태 세 배지("상태 값도 빼자")는 2026-12-14 사용자 지시로 뺐다.
 //   - 왼쪽 "사전 리포트"(2026-12-14 사용자 결정 "사전 리포트 쪽에는 항목은 3개야", 12/14 DB 설계 6-1 · 6-2):
-//       ① 학력 · 경력 요약(공통): 한 줄 요약 + 이력 가운데 학력 · 경력
+//       맨 위 최종학력 · 총경력(brief.finalEducation · totalCareer. 2026-12-15 사용자 손그림 "최종학력 | 총경력")
+//       ① 학력 · 경력 요약: 면접 종류별 리포트의 kindSummary.career(2026-12-15). 없으면 공통(한 줄 요약 + 이력 가운데 학력 · 경력)
 //       ② 면접 종류별 요약: 직무 "전문지식 · 실무역량 요약", 인성 "경험기반 행동 · 역량 요약"
 //       ③ 면접 중 핵심 검증사항(면접 종류별): 그 면접 종류 질문의 확인할 점
 //     ② · ③ 은 면접 종류 버튼을 따라 바뀐다. 둘 다 API 명세 10.2 의 interviews[].kindSummary(면접 종류별 리포트)에서 온다:
@@ -13,11 +14,12 @@
 //     면접 종류별 리포트 한 묶음에 둔다. 만드는 순서는 공통 부분 → 요약 + 확인할 점 → 질문).
 //     공통 줄의 핵심(points) · 확인할 점(checks)은 여기서는 보이지 않는다(질문 탭 지원자 팝업에는 그대로 있다).
 //     다시 만들기 · 잠김은 질문 탭 팝업과 같은 규칙.
-//   - 오른쪽 "확인할 점과 질문": 질문마다 위에 확인할 점, 아래 회색 상자에 질문. 읽기만 하고 "질문 탭에서 보기"로 질문 탭에 간다.
+//   - 오른쪽 "질문": 주 질문과 예상 꼬리 질문만(2026-12-15 사용자 결정. 확인할 점은 왼쪽 ③ 에 있다). 읽기만 하고 "질문 탭에서 보기"로 질문 탭에 간다.
+//   - 사전 리포트 안의 소제목에는 면접 종류 이름("인성 면접" 등)을 붙이지 않는다(2026-12-15 사용자 결정. 위 버튼으로 구분한다).
 //   - 넓은 화면(lg 이상)에서는 두 칸의 높이를 팝업에 맞추고 칸마다 따로 내린다. 지원자를 넘기거나 탭을 바꾸면 맨 위로.
 // 이 부품은 서버를 부르지 않는다. 읽기와 다시 만들기는 부모(지원자 탭)가 한다.
 import { computed, nextTick, ref, watch } from 'vue'
-import { ArrowLeft, ArrowRight, ChevronRight, FileText, ListChecks, Lock, RefreshCw } from 'lucide-vue-next'
+import { ArrowLeft, ArrowRight, ChevronRight, CornerDownRight, FileText, ListChecks, Lock, RefreshCw } from 'lucide-vue-next'
 import Modal from '@/components/Modal.vue'
 import CardHead from '@/components/CardHead.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
@@ -57,8 +59,6 @@ const kindOptions = computed(() => (props.detail?.interviews || []).map((x) => {
   const name = kindName(x.interviewType, x.interviewTypeName)
   return { value: x.interviewType, label: x.check ? `${name} · 확인 필요` : `${name} ${x.questions.length}`, title: x.check ? `${name}: 질문 확인이 필요합니다` : `${name}: 질문 ${x.questions.length}개` }
 }))
-// 확인할 점이 있는 묶음인가(확인할 점이 들어오기 전에는 모두 없다: "확인할 점 없음"을 줄마다 적지 않는다)
-const hasChecks = computed(() => !!set.value?.questions.some((q) => q.checkPoint))
 
 // 사전 리포트 ① 학력 · 경력 요약(공통)
 const brief = computed(() => props.detail?.brief || null)
@@ -149,9 +149,19 @@ const emptyText = computed(() => {
             <div v-if="briefLoading" class="space-y-2"><div v-for="n in 3" :key="n" class="h-10 animate-pulse rounded-md bg-sunken" /></div>
             <p v-else-if="!brief" class="rounded-md bg-sunken p-3 text-[0.88rem] leading-snug text-sub">이 지원자의 지원자 정보가 없어 사전 리포트를 만들지 못했습니다. 관리자가 지원자 정보를 올리면 여기에 보입니다.</p>
             <template v-else>
-              <!-- ① 학력 · 경력 요약(공통) -->
-              <div>
-                <p class="label mb-1">학력 · 경력 요약<span class="ml-1.5 font-normal">공통</span></p>
+              <!-- 최종학력 · 총경력(API 명세 10.2. 2026-12-15) -->
+              <div v-if="brief.finalEducation || brief.totalCareer" class="grid grid-cols-2 gap-2">
+                <div v-if="brief.finalEducation" class="rounded-md bg-sunken px-3 py-2"><p class="text-[0.78rem] text-faint">최종학력</p><p class="text-[0.95rem] font-semibold">{{ brief.finalEducation }}</p></div>
+                <div v-if="brief.totalCareer" class="rounded-md bg-sunken px-3 py-2"><p class="text-[0.78rem] text-faint">총경력</p><p class="text-[0.95rem] font-semibold">{{ brief.totalCareer }}</p></div>
+              </div>
+              <!-- ① 학력 · 경력 요약: 면접 종류마다의 것(kindSummary.career)이 있으면 그것, 없으면 공통 -->
+              <div v-if="kind?.career">
+                <p class="label mb-1">학력 · 경력 요약</p>
+                <p class="mb-2 text-[0.95rem] font-semibold leading-snug">{{ kind.career.headline }}</p>
+                <p class="rounded-md bg-sunken px-3 py-2 text-[0.86rem] leading-snug">{{ kind.career.text }}</p>
+              </div>
+              <div v-else>
+                <p class="label mb-1">학력 · 경력 요약</p>
                 <p v-if="brief.headline" class="mb-2 text-[0.95rem] font-semibold leading-snug">{{ brief.headline }}</p>
                 <ul v-if="careerLines.length" class="divide-y divide-line rounded-md bg-sunken text-[0.86rem]">
                   <li v-for="(h, i) in careerLines" :key="i" class="flex gap-2.5 px-3 py-2 leading-snug">
@@ -162,7 +172,7 @@ const emptyText = computed(() => {
               </div>
               <!-- ② 면접 종류별 요약(탭을 따라 바뀐다) -->
               <div>
-                <p class="label mb-1">{{ summaryTitle }}<span class="ml-1.5 font-normal">{{ kindLabel }}</span></p>
+                <p class="label mb-1">{{ summaryTitle }}</p>
                 <ul v-if="summaryItems.length" class="space-y-2 text-[0.9rem] leading-snug">
                   <li v-for="(x, i) in summaryItems" :key="i" :title="x.sources?.length ? `근거: ${x.sources.join(', ')}` : ''"><span class="badge tone-neutral mr-1.5">{{ x.questionTypeName }}</span>{{ x.summary }}</li>
                 </ul>
@@ -170,7 +180,7 @@ const emptyText = computed(() => {
               </div>
               <!-- ③ 면접 중 핵심 검증사항(탭을 따라 바뀐다) -->
               <div>
-                <p class="label mb-1">면접 중 핵심 검증사항<span class="ml-1.5 font-normal">{{ kindLabel }}</span></p>
+                <p class="label mb-1">면접 중 핵심 검증사항</p>
                 <ul v-if="checkItems.length" class="space-y-1 rounded-md bg-warn-soft p-3 text-[0.88rem] leading-snug text-warn">
                   <li v-for="(x, i) in checkItems" :key="i" :title="x.detail"><span class="font-semibold">{{ x.typeName }}</span> · {{ x.title }}</li>
                 </ul>
@@ -183,7 +193,7 @@ const emptyText = computed(() => {
 
         <!-- 오른쪽: 확인할 점과 질문(읽기만) -->
         <section class="card flex min-w-0 flex-col lg:min-h-0">
-          <CardHead :icon="ListChecks" title="확인할 점과 질문">
+          <CardHead :icon="ListChecks" title="질문">
             <button v-if="set" type="button" class="btn btn-sm" title="질문 탭에서 질문을 보고 다시 만듭니다" @click="emit('to-questions', set.interviewType)">질문 탭에서 보기<ChevronRight :size="15" /></button>
           </CardHead>
           <div v-if="set" ref="listEl" class="space-y-3 p-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">
@@ -191,21 +201,17 @@ const emptyText = computed(() => {
             <ol v-if="set.questions.length" class="space-y-3">
               <li v-for="(q, i) in set.questions" :key="q.id" class="flex gap-3">
                 <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-sunken text-[0.82rem] font-bold tabular-nums text-sub">{{ i + 1 }}</span>
+                <!-- 주 질문과 예상 꼬리 질문만(2026-12-15) -->
                 <div class="min-w-0 flex-1 space-y-1.5">
-                  <div v-if="q.checkPoint" class="border-l-2 border-warn pl-3">
-                    <p class="flex flex-wrap items-center gap-2 font-semibold leading-snug">{{ q.checkPoint.title }}<span class="badge tone-neutral">{{ q.typeName }}</span></p>
-                    <p class="mt-0.5 text-[0.86rem] leading-snug text-sub">{{ q.checkPoint.detail }}</p>
-                  </div>
-                  <p v-else class="flex flex-wrap items-center gap-2 text-[0.86rem] text-faint"><template v-if="hasChecks">확인할 점 없음</template><span v-if="q.fallback" class="badge tone-warn">대체 질문</span><span v-else class="badge tone-neutral">{{ q.typeName }}</span></p>
-                  <div class="rounded-md bg-sunken px-3 py-2">
-                    <p class="text-[0.78rem] text-faint">질문</p>
-                    <p class="text-[0.92rem] font-medium leading-snug">{{ q.text }}</p>
-                  </div>
+                  <p class="pt-0.5 text-[0.95rem] font-semibold leading-snug">{{ q.text }}</p>
+                  <ul v-if="q.followUps?.length" class="space-y-1 border-l-2 border-line pl-3">
+                    <li v-for="(f, j) in q.followUps" :key="j" class="flex gap-1.5 text-[0.88rem] leading-snug text-sub"><CornerDownRight :size="14" class="mt-0.5 shrink-0 text-faint" />{{ f }}</li>
+                  </ul>
                 </div>
               </li>
             </ol>
             <p v-else class="rounded-md bg-sunken p-3 text-[0.88rem] leading-snug text-sub">{{ emptyText }}</p>
-            <p class="help-note text-[0.8rem] leading-snug text-faint">여기서는 읽기만 합니다. 다시 만드는 것은 질문 탭에서 합니다. 확인할 점이 생기기 전에 만든 질문은 질문 유형만 보입니다.</p>
+            <p class="help-note text-[0.8rem] leading-snug text-faint">여기서는 읽기만 합니다. 다시 만드는 것은 질문 탭에서 합니다.</p>
           </div>
         </section>
       </div>
