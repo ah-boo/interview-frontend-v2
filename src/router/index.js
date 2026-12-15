@@ -17,7 +17,7 @@ const routes = [
   { path: '/agent', name: 'agent', component: () => import('@/features/agent/AgentPage.vue'), meta: { admin: true } },
   { path: '/agent/:id', name: 'agent-detail', redirect: (to) => ({ name: 'agent', query: { id: to.params.id, sub: { 'follow-up': 'follow-up', report: 'report' }[to.query.tab] || 'types' } }) },
   { path: '/personas', name: 'personas', component: () => import('@/features/personas/PersonaPage.vue'), meta: { admin: true } },
-  // 시스템 관리의 탭(사용자와 권한 · AI 모델 · 시스템 상태 · 질문 은행)은 ?tab= 으로 나눈다
+  // 시스템 관리의 탭(사용자와 권한 · AI 모델 · 시스템 상태)은 ?tab= 으로 나눈다
   { path: '/admin', name: 'admin', component: () => import('@/features/admin/AdminPage.vue'), meta: { admin: true } },
 
   // 면접위원 메뉴(2026-11-27 사용자 결정: 신입 · 경력 둘로 나눈다). 관리자의 신입 · 경력과 주소가 다르다

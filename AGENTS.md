@@ -50,7 +50,7 @@ src/
                      아래 탭 AgentQuestionTab(질문 유형 순위 묶음 · 생성 설정) + QuestionTypeForm(오른쪽에서 고치기 · 지원자 정보 항목 칸 · 실제 지원자로 테스트),
                      AgentFollowUpTab, AgentReportTab, SaveBar(아래 저장 줄), QuestionTypeAddDialog(새로 만들기 · 다른 면접 종류에서 가져오기), rule-text.js(대상 조건 글 검사), AgentKindDialog, CopySettingsCard
     personas/        관리자 > 페르소나. PersonaPage(목록) · PersonaDialog(추가 · 수정) · PersonaCompare(테스트) · persona-examples.js
-    admin/           관리자 > 시스템 관리. AdminPage(탭 넷 + 제안 하나) → UsersTab, ModelsTab, SystemStatusTab, QuestionBankTab. 코드 관리 탭은 2026-12-15 에 없앴다(이름 · 색은 lib/labels.js 가 정본). SystemOverviewTab 은 AI 모델과 시스템 상태를 합친 안(제안. 비교하려고 옆에 둔 탭). 머리 AdminHead
+    admin/           관리자 > 시스템 관리. AdminPage(탭 셋 + 제안 하나) → UsersTab, ModelsTab, SystemStatusTab. 코드 관리 · 질문 은행 탭은 2026-12-15 에 없앴다(이름 · 색은 lib/labels.js 가 정본). SystemOverviewTab 은 AI 모델과 시스템 상태를 합친 안(제안. 비교하려고 옆에 둔 탭). 머리 AdminHead
     interviewer/     면접위원. NewGradPage(내 조) → GroupPrepPage(조 준비) → GroupRoomPage(조 면접). ExperiencedPage(내 면접) → PrepPage(면접 전) → ReviewPage(면접 후).
                      PersonaChips · experiencedPersona.js(페르소나 칩), InterviewHead, useNewGradGroup.js(조 읽기)
     room/            면접위원 > 경력 > 면접 방(면접 중). RoomPage, QuestionTreePane, TranscriptPane, use-room.js, room-state.js, room-socket.js, use-microphone.js, use-pc-sound.js(화상 면접의 지원자 소리)

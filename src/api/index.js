@@ -38,7 +38,7 @@ export const roomApi = {
 // 에이전트(구분 · 유형 · 면접 종류마다 하나). API 명세 7장(제안. 세 레포 합의 전).
 export const agentApi = {
   // 에이전트 = 면접 종류 하나(구분 · 유형 · 면접 종류). 유형 하나에 면접 종류 여러 개(1대N. 2026-11-27).
-  // 줄마다 { id, track, applicantType, interviewType(면접 종류 코드), name(이름), order, liveEnabled, enabled, everUsed, questionTypes[], maxQuestions(최대 질문 수), maxFollowUps(예상 꼬리 질문 수), followUpCount(실시간 꼬리 질문을 한 번에 추천하는 수), reportItemCount(리포트 항목 수), use{ applicants, interviews, reports, any }, last(유형의 마지막 면접 종류인가) }
+  // 줄마다 { id, track, applicantType, interviewType(면접 종류 코드), name(이름), order, liveEnabled, enabled, questionTypes[], maxQuestions(최대 질문 수), maxFollowUps(예상 꼬리 질문 수), followUpCount(실시간 꼬리 질문을 한 번에 추천하는 수), reportItemCount(리포트 항목 수), use{ applicants, interviews, reports, any }, last(유형의 마지막 면접 종류인가) }
   list: () => http.get('/agents'),
   get: (id) => http.get(`/agents/${id}`),
   // 면접 종류 추가: { track, applicantType, name, code(경력만. 채용 시스템의 면접 종류 코드), liveEnabled?, copyFrom: { agentId, parts['QUESTION'|'FOLLOW_UP'|'REPORT'] } | null } → 추가한 면접 종류(사용 여부 N)
@@ -173,14 +173,6 @@ export const adminApi = {
 // 시스템 관리 > AI 모델(보기 전용. API 명세 13장, 제안). ADMIN 전용
 export const modelApi = {
   get: () => http.get('/admin/models'), // { checkedAt, agentStatus, items[{ role, kind, model, impl, fake, status }] }
-}
-
-// 시스템 관리 > 질문 은행(API 명세 9.5). 에이전트는 agentId 로 고른다
-export const miscApi = {
-  questionBank: (params) => http.get('/question-bank', params), // { q, agentId } → { items[{ …, jobName }] }
-  bankFields: () => http.get('/question-bank/fields'), // 분야로 고를 수 있는 값 { items[{ code, name }] }(서버의 고정 목록. 명세 9.5)
-  addBankQuestion: (body) => http.post('/question-bank', body), // { jobCode(분야 코드. 꼭), category(분류. 50자까지), agentId, text }
-  removeBankQuestion: (id) => http.del(`/question-bank/${id}`),
 }
 
 // 면접위원 화면: 내가 들어가는 면접(API 명세 12장. 제안, 세 레포 합의 전). 서버가 로그인한 사람으로 거른다

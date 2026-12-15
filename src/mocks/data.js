@@ -15,7 +15,7 @@ export const users = [
 // ---- 에이전트 (API 명세에 아직 없는 제안) ----
 // 에이전트 = 면접 종류 하나. 유형(구분 · 유형) 하나에 면접 종류 여러 개가 매달린다(1대N. 2026-11-27 사용자 결정: 관리자가 추가 · 삭제 · 이름 고치기).
 // 견본은 유형마다 인성 · 직무 둘로 시작한다. interviewType: 면접 종류 코드(경력은 채용 시스템이 면접 일정에 주는 값과 같다), name: 화면에 보이는 이름(고칠 수 있다), order: 유형 안의 순서.
-// liveEnabled: 면접 AI 사용 여부. enabled: 사용 여부. everUsed: 사용 여부를 켠 적이 있는가(끄더라도 이미 만든 질문은 보인다). 붙은 질문 유형은 mocks/server.js 가 응답에 붙인다.
+// liveEnabled: 면접 AI 사용 여부. enabled: 사용 여부. madeSets: 모의 서버만 쓰는 값으로 질문을 만든 적이 있는가(사용 여부를 꺼도 만든 질문은 보인다. 응답에는 싣지 않는다. 2026-12-15 everUsed 를 없앴다). 붙은 질문 유형은 mocks/server.js 가 응답에 붙인다.
 const AGENT_TYPES = [
   ['NEW_GRAD', 'OPEN'], ['NEW_GRAD', 'INTERN'], ['NEW_GRAD', 'SCHOLARSHIP'],
   ['EXPERIENCED', 'PHD'], ['EXPERIENCED', 'CAREER'], ['EXPERIENCED', 'CAREER_PHD'], ['EXPERIENCED', 'CAREER_MASTER'],
@@ -26,7 +26,7 @@ export const agents = AGENT_TYPES.flatMap(([track, applicantType], i) =>
   ['PERSONALITY', 'JOB'].map((interviewType, j) => ({
     id: agentId(i * 2 + j + 1), track, applicantType, interviewType, name: interviewType === 'PERSONALITY' ? '인성 면접' : '직무 면접', order: j + 1,
     // 2026-11-26 사용자 결정: 면접 AI 사용 여부는 신입 N · 경력 Y, 사용 여부는 모두 Y
-    liveEnabled: track === 'EXPERIENCED', enabled: true, everUsed: true,
+    liveEnabled: track === 'EXPERIENCED', enabled: true, madeSets: true,
   })),
 )
 
@@ -34,7 +34,6 @@ export const agents = AGENT_TYPES.flatMap(([track, applicantType], i) =>
 export const followUpDefault = (agent) => ({
   prompt: '답변에서 구체적이지 않은 부분을 찾아 사실과 본인의 역할을 확인하는 질문을 만든다.',
   count: 2,
-  usePersonaTone: true,
   ban: agent.track === 'EXPERIENCED' ? '전 직장의 영업 비밀에 해당하는 내용은 묻지 않는다.' : '',
 })
 
@@ -177,20 +176,4 @@ export const aiModelRoles = [
   { role: 'llm.quality', kind: 'LLM', model: 'DS Assistant', impl: 'openai_compatible', fake: false, status: 'DEGRADED' },
   { role: 'stt.live', kind: 'STT', model: 'Whisper large-v3', impl: 'whisper_http', fake: false, status: 'OK' },
   { role: 'stt.post', kind: 'STT', model: 'Whisper large-v3', impl: 'whisper_http', fake: false, status: 'OK' },
-]
-
-// ---- 질문 은행 ----
-// 개발팀 원본의 견본 여덟 개다. 질문마다 에이전트를 하나 가진다(명세 9.5. 새 DB 구상 question_bank: id 는 QBK…, 지우면 deleted 표시).
-// 원본의 interviewType 과 경력 표시(_exp)는 에이전트가 대신한다: 1 신입 · 공채 · 인성, 2 신입 · 공채 · 직무, 10 경력 · 기업경력 · 직무.
-// 면접 중에 AI가 알아보는 질문이라 면접 AI 사용 여부가 Y인 경력 에이전트에만 둔다(2026-11-27 전체 점검: 신입 에이전트에 있던 견본을 옮김)
-const bankId = (n) => `QBK20261204${String(n).padStart(8, '0')}`
-export const questionBank = [
-  { id: bankId(31), jobCode: 'SW', agentId: agentId(10), category: 'CS기초', text: '프로세스와 스레드의 차이를 설명해 주세요.' },
-  { id: bankId(32), jobCode: 'SW', agentId: agentId(10), category: 'CS기초', text: '교착 상태가 생기는 조건과 해결 방법은 무엇인가요?' },
-  { id: bankId(33), jobCode: 'SW', agentId: agentId(10), category: '설계', text: '메모리가 제한된 환경에서 자료구조를 어떻게 고르나요?' },
-  { id: bankId(34), jobCode: 'AI', agentId: agentId(8), category: 'ML기초', text: '과적합을 줄이는 방법을 세 가지 이상 말해 주세요.' },
-  { id: bankId(35), jobCode: 'AI', agentId: agentId(8), category: 'ML기초', text: '편향과 분산의 관계를 설명해 주세요.' },
-  { id: bankId(36), jobCode: 'HW', agentId: agentId(10), category: '회로', text: '셋업 타임과 홀드 타임 위반은 각각 어떻게 해결하나요?' },
-  { id: bankId(37), jobCode: 'SW', agentId: agentId(9), category: '협업', text: '팀원과 의견이 달랐을 때 어떻게 조율했나요?' },
-  { id: bankId(38), jobCode: 'SW', agentId: agentId(10), category: '설계', text: '트래픽이 열 배가 되면 지금 구조에서 무엇이 먼저 무너지나요?' },
 ]

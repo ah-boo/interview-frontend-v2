@@ -69,7 +69,7 @@ async function saveEdit() {
 const use = computed(() => props.agent.use || { applicants: 0, interviews: 0, any: false })
 const deleteBlock = computed(() => {
   if (props.agent.last) return '유형마다 면접 종류가 하나는 있어야 해서 지울 수 없습니다.'
-  if (use.value.any) return `${[use.value.applicants && `이 면접 종류로 만든 질문(${use.value.applicants}명)`, use.value.interviews && `면접 일정(${use.value.interviews}건)`, use.value.bank && `질문 은행의 질문(${use.value.bank}개)`].filter(Boolean).join(' · ')}이 있어 지울 수 없습니다. 대신 사용 여부를 N으로 바꿔 주세요.`
+  if (use.value.any) return `${[use.value.applicants && `이 면접 종류로 만든 질문(${use.value.applicants}명)`, use.value.interviews && `면접 일정(${use.value.interviews}건)`].filter(Boolean).join(' · ')}이 있어 지울 수 없습니다. 대신 사용 여부를 N으로 바꿔 주세요.`
   return ''
 })
 const codeBlock = computed(() => (use.value.any ? '이 면접 종류로 만든 질문이나 면접 일정이 있어 코드를 바꿀 수 없습니다.' : ''))
@@ -132,8 +132,8 @@ async function remove() {
   </div>
   <div v-if="!agent.enabled" class="mx-4 mt-3 flex items-start gap-2 border-l-2 border-warn pl-3.5 text-[0.88rem] leading-snug text-warn" role="status">
     <TriangleAlert :size="16" class="mt-0.5 shrink-0" />
-    <span v-if="agent.everUsed">사용 여부가 N인 면접 종류입니다. 새로 질문을 만들지 않고, 이미 만든 질문은 그대로 보입니다. 다시 켜면 이 유형의 지원자에게 질문을 만듭니다.</span>
-    <span v-else>아직 쓰지 않는 면접 종류입니다(사용 여부 N). 설정을 확인한 뒤 사용 여부를 켜면 이 유형의 지원자에게 이 면접 종류의 질문을 만들기 시작합니다.</span>
+    <!-- 한 번도 쓰지 않은 것과 쓰다가 끈 것을 나누지 않는다(2026-12-15. 켠 적이 있는가 everUsed 를 없앴다) -->
+    <span>사용 여부가 N인 면접 종류입니다. 새로 질문을 만들지 않고, 이미 만든 질문이 있으면 그대로 보입니다. 설정을 확인한 뒤 사용 여부를 켜면 이 유형의 지원자에게 이 면접 종류의 질문을 만듭니다.</span>
   </div>
 
   <Modal v-if="confirmDelete" title="면접 종류를 지울까요?" @close="busy !== 'delete' && (confirmDelete = false)">
