@@ -747,7 +747,7 @@ function expBrief(applicantId) {
       ...acts.map((x) => ({ label: '활동', text: `${x.activity_name} · ${x.activity_detail}` })),
       ...(docs.length ? [{ label: '첨부파일', text: docs.map((d) => `${d.doc_type}${extractStateAt(d, madeAt).status === 'FAILED' ? '(추출 실패)' : ''}`).join(', ') }] : []),
     ],
-    excluded: ['성별', '국적', '병역'],
+    excluded: ['성별', '국적'],
   }
 }
 // 페르소나에 맞춘 질문 표현(견본). 개발팀 원본의 규칙 그대로: 기본 페르소나 1 · 2 · 3 · 5만 문장을 덧붙이고, 표준 구조화형(4)과 직접 만든 페르소나는 원래 문장을 쓴다
@@ -1410,7 +1410,7 @@ function ngBrief(applicantNo) {
     ],
     checks: checks.slice(0, 3),
     history,
-    excluded: ['생년월일', '국적', '병역', '학교지역'],
+    excluded: ['생년월일', '국적', '학교지역'],
   }
 }
 /** 그 에이전트의 질문 유형으로 만든 질문 견본. 우선순위 순으로 보되, 지원자에 따라 몇 개를 건너뛰어(조건에 맞지 않는 것처럼) 사람마다 조금씩 다르게 한다 */
