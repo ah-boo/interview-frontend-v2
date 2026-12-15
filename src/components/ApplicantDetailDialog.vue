@@ -1,5 +1,7 @@
 <script setup>
-// 신입 지원자 상세: 지원자 탭에서 지원자를 누르면 뜬다(질문 탭에서는 지금처럼 components/ApplicantQuestionDialog.vue).
+// 지원자 상세: 지원자 탭에서 지원자를 누르면 뜬다(질문 탭에서는 components/ApplicantQuestionDialog.vue).
+// 2026-12-15 사용자 결정 "경력 채용 화면도 신입 채용 화면과 동일한 구성으로": 신입 폴더에서 여기로 옮겨 신입 · 경력이 같이 쓴다.
+//   다른 것은 부모가 준다: 머리 한 줄(sub), 경력의 첨부파일 목록(#brief-extra 칸. 사전 리포트 칸 맨 아래). 이력 줄은 학력 · 경력 · 근무경력 · 연구경력을 보인다.
 // 근거: 목업 dfe806a · e73dbe8(2026-12-14 사용자 결정 → 시안 Ⓑ 두 칸 1240px + 짝 모양 ① 확인할 점이 위, 그 아래 질문). 개발은 "1번(팝업 틀)부터"(2026-12-14).
 //   - 머리: 첫 글자 타일 + 이름 + 유형 배지 + 한 줄. 오른쪽에 면접 종류 버튼 묶음(SegmentedButtons) 하나가 두 칸을 함께 바꾼다
 //     (2026-12-14 사용자 결정 "인성 면접/직무 면접 탭을 이름 옆쪽으로" → 버튼 묶음 모양. 두 칸이 한 줄만큼 길어진다).
@@ -23,11 +25,13 @@ import { ArrowLeft, ArrowRight, ChevronRight, CornerDownRight, FileText, ListChe
 import Modal from '@/components/Modal.vue'
 import CardHead from '@/components/CardHead.vue'
 import SegmentedButtons from '@/components/SegmentedButtons.vue'
+import PreReport from '@/components/PreReport.vue'
 import { hm, initials, md } from '@/lib/format.js'
 import { APPLICANT_TYPE, kindName, labelOf } from '@/lib/labels.js'
 
 const props = defineProps({
-  detail: { type: Object, default: null }, // API 명세 10.2 지원자 한 명(질문 탭의 지원자 팝업과 같은 응답)
+  detail: { type: Object, default: null }, // API 명세 10.2 · 11.2 지원자 한 명(질문 탭의 지원자 팝업과 같은 응답)
+  sub: { type: String, default: '' }, // 이름 아래 한 줄(신입: 접수번호 · 직무 · 지원부문, 경력: 지원자ID · 지원부서)
   index: { type: Number, default: 0 },
   total: { type: Number, default: 0 },
   canPrev: Boolean,
@@ -37,16 +41,17 @@ const props = defineProps({
 const emit = defineEmits(['close', 'prev', 'next', 'regenerate-brief', 'to-questions'])
 
 const a = computed(() => props.detail?.applicant || null)
-const sub = computed(() => (a.value ? `${a.value.applicantNo} · ${a.value.jobCategory} · ${a.value.applyDivision}` : ''))
+const idOf = (x) => x?.applicantNo || x?.applicantId || ''
 
 // 면접 종류 탭(두 칸을 함께 바꾼다)
 const type = ref('')
+const confirmingBrief = ref(false) // 사전 리포트 다시 만들기를 한 번 더 묻는 중(지원자가 바뀌면 끈다. 아래 watch 가 처음부터 쓰므로 먼저 둔다)
 const leftEl = ref(null)
 const listEl = ref(null)
 const toTop = (...els) => nextTick(() => els.forEach((e) => e.value && (e.value.scrollTop = 0)))
 watch(type, () => toTop(leftEl, listEl))
 watch(() => props.detail?.applicant, (x, old) => {
-  if (!x || (old && old.applicantNo === x.applicantNo)) return
+  if (!x || (old && idOf(old) === idOf(x))) return
   toTop(leftEl, listEl)
   type.value = props.detail.interviews[0]?.interviewType || ''
   confirmingBrief.value = false
@@ -59,26 +64,8 @@ const kindOptions = computed(() => (props.detail?.interviews || []).map((x) => {
   return { value: x.interviewType, label: x.check ? `${name} · 확인 필요` : `${name} ${x.questions.length}`, title: x.check ? `${name}: 질문 확인이 필요합니다` : `${name}: 질문 ${x.questions.length}개` }
 }))
 
-// 사전 리포트 ① 학력 · 경력 요약(공통)
+// 사전 리포트의 내용은 components/PreReport.vue 가 그린다(면접위원 화면과 같이 쓴다. 2026-12-15)
 const brief = computed(() => props.detail?.brief || null)
-const careerLines = computed(() => (brief.value?.history || []).filter((h) => h.label === '학력' || h.label === '경력'))
-// ② 면접 종류별 요약의 제목(사용자 결정의 이름). 그 밖의 면접 종류는 "<면접 종류> 요약"
-const SUMMARY_TITLE = { JOB: '전문지식 · 실무역량 요약', PERSONALITY: '경험기반 행동 · 역량 요약' }
-const summaryTitle = computed(() => SUMMARY_TITLE[set.value?.interviewType] || `${kindLabel.value} 요약`)
-// ② 의 내용: 면접 종류별 리포트의 칸(kindSummary.items[{ questionTypeName, summary, sources, checkPoint }])
-const kind = computed(() => set.value?.kindSummary || null)
-const summaryItems = computed(() => kind.value?.items || [])
-const summaryEmpty = computed(() => {
-  const k = kind.value
-  if (!k || k.status === 'NONE') return '아직 만들지 않았습니다. 질문을 만들 때 함께 만들어집니다.'
-  if (k.status === 'RUNNING' || k.status === 'RETRY') return '만드는 중입니다. 끝나면 저절로 바뀝니다.'
-  if (k.status === 'FAILED') return `만들지 못했습니다.${k.reason ? ` (${k.reason})` : ''}`
-  return '이 지원자에게 해당하는 질문 유형이 없습니다.'
-})
-// ③ 면접 중 핵심 검증사항: 같은 칸의 확인할 점(질문 유형마다 하나. 질문으로 쓰지 않은 것도 보인다)
-const checkItems = computed(() => summaryItems.value.filter((x) => x.checkPoint).map((x) => ({ typeName: x.questionTypeName, title: x.checkPoint.title, detail: x.checkPoint.detail })))
-const checkEmpty = computed(() => (summaryItems.value.length ? '확인할 점을 만들지 못했습니다.' : summaryEmpty.value))
-
 // 사전 리포트 다시 만들기(질문 탭 팝업과 같은 규칙)
 const briefRunning = computed(() => ['RUNNING', 'PENDING', 'RETRY'].includes(props.detail?.briefInfo?.status))
 const briefLoading = computed(() => briefRunning.value && !props.detail?.briefInfo?.generatedAt)
@@ -88,7 +75,6 @@ const briefSide = computed(() => {
   const b = props.detail?.briefInfo
   return b?.regeneratedAt ? `${md(b.regeneratedAt)} ${hm(b.regeneratedAt)} 다시 만듦` : ''
 })
-const confirmingBrief = ref(false)
 function regenerateBrief() {
   if (!confirmingBrief.value) return (confirmingBrief.value = true)
   confirmingBrief.value = false
@@ -146,47 +132,8 @@ const emptyText = computed(() => {
           </div>
           <div ref="leftEl" class="space-y-4 p-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">
             <div v-if="briefLoading" class="space-y-2"><div v-for="n in 3" :key="n" class="h-10 animate-pulse rounded-md bg-sunken" /></div>
-            <p v-else-if="!brief" class="rounded-md bg-sunken p-3 text-[0.88rem] leading-snug text-sub">이 지원자의 지원자 정보가 없어 사전 리포트를 만들지 못했습니다. 관리자가 지원자 정보를 올리면 여기에 보입니다.</p>
-            <template v-else>
-              <!-- 최종학력 · 총경력(API 명세 10.2. 2026-12-15) -->
-              <div v-if="brief.finalEducation || brief.totalCareer" class="grid grid-cols-2 gap-2">
-                <div v-if="brief.finalEducation" class="rounded-md bg-sunken px-3 py-2"><p class="text-[0.78rem] text-faint">최종학력</p><p class="text-[0.95rem] font-semibold">{{ brief.finalEducation }}</p></div>
-                <div v-if="brief.totalCareer" class="rounded-md bg-sunken px-3 py-2"><p class="text-[0.78rem] text-faint">총경력</p><p class="text-[0.95rem] font-semibold">{{ brief.totalCareer }}</p></div>
-              </div>
-              <!-- ① 학력 · 경력 요약: 면접 종류마다의 것(kindSummary.career)이 있으면 그것, 없으면 공통 -->
-              <div v-if="kind?.career">
-                <p class="label mb-1">학력 · 경력 요약</p>
-                <p class="mb-2 text-[0.95rem] font-semibold leading-snug">{{ kind.career.headline }}</p>
-                <p class="rounded-md bg-sunken px-3 py-2 text-[0.86rem] leading-snug">{{ kind.career.text }}</p>
-              </div>
-              <div v-else>
-                <p class="label mb-1">학력 · 경력 요약</p>
-                <p v-if="brief.headline" class="mb-2 text-[0.95rem] font-semibold leading-snug">{{ brief.headline }}</p>
-                <ul v-if="careerLines.length" class="divide-y divide-line rounded-md bg-sunken text-[0.86rem]">
-                  <li v-for="(h, i) in careerLines" :key="i" class="flex gap-2.5 px-3 py-2 leading-snug">
-                    <span class="w-[40px] shrink-0 font-semibold text-sub">{{ h.label }}</span><span class="min-w-0">{{ h.text }}</span>
-                  </li>
-                </ul>
-                <p v-else class="rounded-md bg-sunken p-3 text-[0.86rem] text-faint">올라온 학력 · 경력이 없습니다.</p>
-              </div>
-              <!-- ② 면접 종류별 요약(탭을 따라 바뀐다) -->
-              <div>
-                <p class="label mb-1">{{ summaryTitle }}</p>
-                <ul v-if="summaryItems.length" class="space-y-2 text-[0.9rem] leading-snug">
-                  <li v-for="(x, i) in summaryItems" :key="i" :title="x.sources?.length ? `근거: ${x.sources.join(', ')}` : ''"><span class="badge tone-neutral mr-1.5">{{ x.questionTypeName }}</span>{{ x.summary }}</li>
-                </ul>
-                <p v-else class="rounded-md bg-sunken p-3 text-[0.86rem] text-faint">{{ summaryEmpty }}</p>
-              </div>
-              <!-- ③ 면접 중 핵심 검증사항(탭을 따라 바뀐다) -->
-              <div>
-                <p class="label mb-1">면접 중 핵심 검증사항</p>
-                <ul v-if="checkItems.length" class="space-y-1 rounded-md bg-warn-soft p-3 text-[0.88rem] leading-snug text-warn">
-                  <li v-for="(x, i) in checkItems" :key="i" :title="x.detail"><span class="font-semibold">{{ x.typeName }}</span> · {{ x.title }}</li>
-                </ul>
-                <p v-else class="rounded-md bg-sunken p-3 text-[0.86rem] text-faint">{{ checkEmpty }}</p>
-              </div>
-              <p v-if="brief.excluded?.length" class="text-[0.78rem] leading-snug text-faint">요약과 질문에서 제외한 항목: {{ brief.excluded.join(', ') }}</p>
-            </template>
+            <p v-else-if="!brief" class="rounded-md bg-sunken p-3 text-[0.88rem] leading-snug text-sub">이 지원자의 지원자 정보가 없어 사전 리포트를 만들지 못했습니다. 지원자 정보가 들어오면 여기에 보입니다.</p>
+            <PreReport v-else :brief="brief" :kind="set?.kindSummary || null" :interview-type="set?.interviewType || ''" :kind-label="kindLabel"><slot name="brief-extra" /></PreReport>
           </div>
         </section>
 

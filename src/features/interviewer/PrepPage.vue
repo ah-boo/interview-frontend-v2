@@ -78,7 +78,7 @@ function pickPersona(id) {
 
       <!-- 두 칸을 카드로 감싸지 않고 세로선 하나로 나눈다. 단계 탭의 밑줄이 위쪽 선이 된다 -->
       <div class="!mt-0 grid border-b border-line lg:grid-cols-[380px_minmax(0,1fr)]">
-        <BriefCard flat person="none" class="border-b border-line lg:border-b-0 lg:border-r" :name="it.applicant.name" :brief="it.brief" ready />
+        <BriefCard flat person="none" class="border-b border-line lg:border-b-0 lg:border-r" :name="it.applicant.name" :brief="it.brief" :kind="it.kindSummary || null" :interview-type="it.interviewType || ''" :kind-label="it.interviewTypeName || ''" ready />
 
         <!-- 준비된 질문 -->
         <section class="min-w-0">

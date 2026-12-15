@@ -464,7 +464,7 @@ async function closeFloat() {
       <div class="flex min-h-0 flex-col bg-surface">
         <!-- 사전 리포트(면접 전 화면과 같은 부품). 칸 높이의 60%까지 쓰고 넘치면 스크롤. 아래 40%는 메모 -->
         <div class="min-h-0 flex-[3] overflow-y-auto border-b border-line">
-          <BriefCard flat person="none" :name="it.applicant.name" :brief="it.brief" ready />
+          <BriefCard flat person="none" :name="it.applicant.name" :brief="it.brief" :kind="it.kindSummary || null" :interview-type="it.interviewType || ''" :kind-label="it.interviewTypeName || ''" compact ready />
         </div>
         <section class="flex min-h-0 flex-[2] flex-col">
           <header class="flex h-10 shrink-0 items-center justify-between px-3.5">
@@ -535,7 +535,7 @@ async function closeFloat() {
                 <button v-for="x in FLOAT_TABS" :key="x.key" type="button" role="tab" class="tab flex-1 justify-center" :class="{ 'tab-on': floatTab === x.key }" :aria-selected="floatTab === x.key" @click="floatTab = x.key"><component :is="x.icon" :size="15" />{{ x.label }}</button>
               </div>
               <div v-if="floatTab === 'brief'" class="min-h-0 flex-1 overflow-y-auto">
-                <BriefCard person="none" :name="it.applicant.name" :brief="it.brief" ready />
+                <BriefCard person="none" :name="it.applicant.name" :brief="it.brief" :kind="it.kindSummary || null" :interview-type="it.interviewType || ''" :kind-label="it.interviewTypeName || ''" compact ready />
               </div>
             </template>
             <PersonaChips v-if="chips.length" v-show="!float || floatTab === 'questions'" class="shrink-0 border-b border-line px-4 py-2" :class="float ? 'rounded-md border' : ''" :chips="chips" :model-value="personaId" :disabled="restyling" @update:model-value="pickPersona" />

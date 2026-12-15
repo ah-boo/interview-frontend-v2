@@ -39,9 +39,9 @@ import EmptyState from '@/components/EmptyState.vue'
 import LoadFailed from '@/components/LoadFailed.vue'
 import SearchBox from '@/components/SearchBox.vue'
 import Pager from '@/components/Pager.vue'
-import QuestionKindStats from './QuestionKindStats.vue'
+import QuestionKindStats from '@/components/QuestionKindStats.vue'
 import ApplicantQuestionDialog from '@/components/ApplicantQuestionDialog.vue'
-import ApplicantDetailDialog from './ApplicantDetailDialog.vue'
+import ApplicantDetailDialog from '@/components/ApplicantDetailDialog.vue'
 import RegenerateAllDialog from './RegenerateAllDialog.vue'
 import { newGradApi } from '@/api/index.js'
 import { allNeverMade, useQuestionCheck } from '@/lib/question-check.js'
@@ -361,6 +361,7 @@ const fresh = computed(() => allNeverMade(summary.value))
     <ApplicantDetailDialog
       v-if="openId && !isQ"
       :detail="detail"
+      :sub="detail ? `${detail.applicant.applicantNo} · ${detail.applicant.jobCategory} · ${detail.applicant.applyDivision}` : ''"
       :index="page * SIZE + Math.max(0, openIndex)"
       :total="list.total"
       :can-prev="openIndex > 0"

@@ -210,7 +210,7 @@ async function finish() {
 
         <!-- 사전 리포트와 질문: 세로선 하나로 나눈 두 칸 -->
         <div class="grid border-y border-line lg:grid-cols-[380px_minmax(0,1fr)]">
-          <BriefCard flat class="border-b border-line lg:border-b-0 lg:border-r" :name="current.name" :badge="typeBadge" :sub="`${current.applicantNo} · ${current.jobCategory} · ${current.applyDivision}`" :side="`순번 ${current.order}`" :brief="detail?.brief || null" :loading="loadingDetail" :ready="!!detail" />
+          <BriefCard flat class="border-b border-line lg:border-b-0 lg:border-r" :name="current.name" :badge="typeBadge" :sub="`${current.applicantNo} · ${current.jobCategory} · ${current.applyDivision}`" :side="`순번 ${current.order}`" :brief="detail?.brief || null" :kind="interview?.kindSummary || null" :interview-type="interview?.interviewType || ''" :kind-label="interview?.interviewTypeName || ''" compact :loading="loadingDetail" :ready="!!detail" />
 
           <!-- 질문 창이 떠 있는 동안 본문의 질문 자리에 두는 안내 -->
           <div v-if="float" class="m-4 flex min-h-[240px] flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line px-6 py-10 text-center">
@@ -239,7 +239,7 @@ async function finish() {
                 <button v-for="x in FLOAT_TABS" :key="x.key" type="button" role="tab" class="tab flex-1 justify-center" :class="{ 'tab-on': floatTab === x.key }" :aria-selected="floatTab === x.key" @click="floatTab = x.key"><component :is="x.icon" :size="15" />{{ x.label }}</button>
               </div>
             </div>
-            <BriefCard v-if="float && floatTab === 'brief'" :name="current.name" :badge="typeBadge" :sub="`${current.applicantNo} · ${current.jobCategory} · ${current.applyDivision}`" :side="`순번 ${current.order}`" :brief="detail?.brief || null" :loading="loadingDetail" :ready="!!detail" />
+            <BriefCard v-if="float && floatTab === 'brief'" :name="current.name" :badge="typeBadge" :sub="`${current.applicantNo} · ${current.jobCategory} · ${current.applyDivision}`" :side="`순번 ${current.order}`" :brief="detail?.brief || null" :kind="interview?.kindSummary || null" :interview-type="interview?.interviewType || ''" :kind-label="interview?.interviewTypeName || ''" compact :loading="loadingDetail" :ready="!!detail" />
             <p v-if="float && floatTab === 'brief' && detailError" class="flex flex-wrap items-center gap-2 border-l-2 border-bad py-1 pl-3 text-[0.88rem] font-medium text-bad" role="alert">
               {{ current.name }} 지원자의 사전 리포트를 불러오지 못했습니다.
               <button type="button" class="btn btn-sm" @click="loadDetail"><RefreshCw :size="14" />다시 읽기</button>

@@ -30,8 +30,8 @@ features/room/use-pc-sound.js ── use-microphone.js 의 mixIn (화상 면접:
 
 | 역할 | 메뉴 | 폴더 | 화면 |
 | --- | --- | --- | --- |
-| 관리자 | 신입 | `features/newgrad/` | 채용 시즌 목록(`SeasonListPage.vue`) → 시즌 하나(`NewGradPage.vue`. 주소 `/new-grad/seasons/{시즌 ID}`). 탭 둘: 지원자 · 질문(`ApplicantsTab.vue`), 면접 일정(`ScheduleTab.vue`. 인성 · 직무 면접마다 조가 따로) |
-| 관리자 | 경력 | `features/experienced/` | 탭 셋: 지원자 · 질문, 면접 일정(`ScheduleTab.vue`. 처음에는 오늘, 오늘 면접이 없으면 다음 면접일. 일정은 100건씩 쪽으로 받는다. 2026-12-07), 면접 평가(`ReportTab.vue`) |
+| 관리자 | 신입 | `features/newgrad/` | 채용 시즌 목록(`SeasonListPage.vue`) → 시즌 하나(`NewGradPage.vue`. 주소 `/new-grad/seasons/{시즌 ID}`). 탭 셋: 지원자 · 질문(둘 다 `ApplicantsTab.vue`. 2026-12-14 나눔), 면접 일정(`ScheduleTab.vue`. 인성 · 직무 면접마다 조가 따로) |
+| 관리자 | 경력 | `features/experienced/` | 탭 넷: 지원자 · 질문(둘 다 `ApplicantsTab.vue`. 2026-12-15 신입과 같은 구성으로 나눔. 시즌은 없다), 면접 일정(`ScheduleTab.vue`. 처음에는 오늘, 오늘 면접이 없으면 다음 면접일. 일정은 100건씩 쪽으로 받는다. 2026-12-07), 면접 평가(`ReportTab.vue`) |
 | 관리자 | 에이전트 관리 | `features/agent/` | 한 화면(`AgentPage.vue`. 2026-12-14): 구분 · 유형 칩 · 면접 종류 탭 → 면접 종류 줄(`AgentKindBar.vue`. 이름 · 코드는 "면접 종류 고치기" 창, 면접 AI 스위치는 경력만. 2026-12-15) → 아래 탭(질문 유형 · 생성 설정 `AgentQuestionTab.vue`(탭마다 따로 저장. 2026-12-15) + `QuestionTypeForm.vue`, 꼬리 질문 추천, 리포트 작성). 저장은 탭마다 아래 저장 줄(`SaveBar.vue`) |
 | 관리자 | 페르소나 | `features/personas/` | `PersonaPage.vue`(목록), `PersonaDialog.vue`(추가 · 수정, 배지 색. 사용 중 다섯 개가 차 있으면 사용 안 함으로 저장하고 안내. 2026-12-15), `PersonaCompare.vue`(테스트), `persona-examples.js`(견본 틀 · 예시 질문) |
 | 관리자 | 시스템 관리 | `features/admin/` | 탭 셋: 사용자와 권한, AI 모델, 시스템 상태(코드 관리 · 질문 은행 탭은 2026-12-15 에 없앴다). 여기에 제안 탭 '시스템 상태(합친 안)'(`SystemOverviewTab.vue`: AI 모델과 시스템 상태를 한 화면에. 비교용)이 하나 더 있다 |
@@ -39,7 +39,7 @@ features/room/use-pc-sound.js ── use-microphone.js 의 mixIn (화상 면접:
 | 면접위원 | 경력 | `features/interviewer/`, `features/room/` | 내 면접(`ExperiencedPage.vue`) → 면접 전(`PrepPage.vue`) → 면접 방(`room/RoomPage.vue`) → 면접 후(`ReviewPage.vue`) |
 
 - 탭이 있는 화면은 탭을 주소의 `?tab=`에 남긴다.
-- 신입과 경력의 "지원자 · 질문" 탭은 같은 움직임을 `lib/question-check.js`로 같이 쓴다(질문이 제대로 만들어졌는지의 요약, 다시 만들기, 지원자 팝업). 지원자 팝업에서는 사전 리포트만 다시 만들 수 있고, 질문과 예상 꼬리 질문을 골라 다시 만든다("전체 다시 만들기"는 없앴다. 2026-12-09). 서버가 기다리지 않고 돌려주므로(`partialRunning`) 화면은 "다시 만드는 중"을 보이며 5초마다 다시 읽다가 끝을 알린다. 화면의 부품도 `components/`의 것을 같이 쓴다(`ApplicantQuestionDialog.vue`, `QuestionStatusCard.vue`, `QuestionResultBadges.vue`, `BriefCard.vue`).
+- 신입과 경력의 지원자 탭 · 질문 탭은 같은 움직임을 `lib/question-check.js`로 같이 쓴다(질문이 제대로 만들어졌는지의 요약, 다시 만들기, 지원자 팝업). 지원자 팝업에서는 사전 리포트만 다시 만들 수 있고, 질문과 예상 꼬리 질문을 골라 다시 만든다("전체 다시 만들기"는 없앴다. 2026-12-09). 서버가 기다리지 않고 돌려주므로(`partialRunning`) 화면은 "다시 만드는 중"을 보이며 5초마다 다시 읽다가 끝을 알린다. 화면의 부품도 `components/`의 것을 같이 쓴다(지원자 탭의 지원자 상세 `ApplicantDetailDialog.vue`, 질문 탭의 질문 상세 `ApplicantQuestionDialog.vue`, 면접 종류 요약 카드 `QuestionKindStats.vue`, `QuestionResultBadges.vue`, `BriefCard.vue`).
 - 경력 면접 한 건의 세 화면(면접 전 · 면접 방 · 면접 후) 위에는 같은 머리(`features/interviewer/InterviewHead.vue`)가 있어 지금 어느 단계인지 보인다.
 
 ## 한 면접의 세 화면 (면접위원 > 경력)

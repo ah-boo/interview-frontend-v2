@@ -35,17 +35,17 @@ src/
                      unsaved.js(저장하지 않은 변경 지키기), floatWindow.js(질문 창), xlsx-lite.js(엑셀 파일 만들기), badge-colors.js(페르소나 배지 색의 고정 목록), links.js(다른 시스템으로 가는 주소)
   components/        여러 화면이 같이 쓰는 것. 틀: AppShell, Modal, SegmentedButtons(머리줄의 관리자 | 면접위원 화면 전환). 상태 표시: StatusBadge, TrackBadge, YnBadge, EmptyState, LoadFailed(읽기 실패), Toasts.
                      묻는 창: ConfirmDialog(되돌릴 수 없는 일), UnsavedDialog(저장하지 않은 변경). 목록 도구: SearchBox, FilterTabs, Pager, StatStrip.
-                     지원자: BriefCard(사전 리포트), ApplicantQuestionDialog(지원자 팝업), PreparedQuestionList, QuestionResultBadges, QuestionStatusCard, AttachmentBadge, AttachmentList, AiReportView, PersonaBadge(질문에 적용된 페르소나).
+                     지원자: BriefCard(사전 리포트 카드) · PreReport(사전 리포트 내용. 관리자 지원자 상세와 면접위원 화면이 같이 쓴다), ApplicantDetailDialog(지원자 탭의 지원자 상세), ApplicantQuestionDialog(질문 탭의 질문 상세), QuestionKindStats(면접 종류 요약 카드), PreparedQuestionList, QuestionResultBadges, AttachmentBadge, AttachmentList, AiReportView, PersonaBadge(질문에 적용된 페르소나).
                      그 밖: ToggleSwitch, NumberStepper, NameChips, CardHead, FloatModePick, SystemStatusChip, SystemStatusPanel, QuickNav(빠른 이동 창과 단축키 Ctrl+K · ?), QuickNavButtons(위쪽 줄의 단추 둘)
   features/<기능>/   화면. 한 기능의 파일은 그 폴더 안에만 둔다
     auth/            LoginPage(개발용 로그인)
     newgrad/         관리자 > 신입. SeasonListPage(채용 시즌 목록 · 만들기 창 SeasonCreateDialog) → NewGradPage(시즌 하나. 탭 둘)
-                     → ApplicantsTab(지원자 · 질문), ScheduleTab(면접 일정). 올리기 창 ExcelUploadDialog · ScheduleUploadDialog(일정 네 칸),
+                     → ApplicantsTab(지원자 · 질문. view 로 나눔), ScheduleTab(면접 일정). 올리기 창 ExcelUploadDialog · ScheduleUploadDialog(일정 네 칸),
                      다시 만들기 창 RegenerateAllDialog, 엑셀 내려받기 QuestionExportDialog · ScheduleExportDialog, 조 고치기 GroupEditor,
                      일정의 보기(목록은 ScheduleTab, 카드 ScheduleCards · ScheduleCardsFolded, 현황판 ScheduleBoard, 달력 ScheduleCalendar),
                      schedule-kind.js(조를 면접 종류 + 조 코드로 가리키는 열쇠와 이름),
                      useNewGradTypes.js(신입 유형 셋과 이름). 머리 NewGradHead. 머리 NewGradHead
-    experienced/     관리자 > 경력. ExperiencedPage(탭 셋) → ApplicantsTab(지원자 · 질문), ScheduleTab(면접 일정), ReportTab(면접 평가) · ReportDialog. AttachmentStatusCard(첨부파일 추출 상태). 머리 ExperiencedHead. AttachmentStatusCard(첨부파일 추출 상태). 머리 ExperiencedHead
+    experienced/     관리자 > 경력. ExperiencedPage(탭 넷) → ApplicantsTab(지원자 · 질문. view 로 나눔), ScheduleTab(면접 일정), ReportTab(AI 리포트) · ReportDialog. 머리 ExperiencedHead
     agent/           관리자 > 에이전트 관리. 한 화면 AgentPage(구분 · 유형 · 면접 종류 탭, 2026-12-14) → AgentKindBar(이름 · 코드 · 두 스위치 · 지우기),
                      아래 탭 AgentQuestionTab(질문 유형 순위 묶음 · 생성 설정) + QuestionTypeForm(오른쪽에서 고치기 · 지원자 정보 항목 칸. 실제 지원자로 테스트는 2026-12-15 에 없앴다),
                      AgentFollowUpTab, AgentReportTab, SaveBar(아래 저장 줄), QuestionTypeAddDialog(새로 만들기 · 다른 면접 종류에서 가져오기), rule-text.js(대상 조건 글 검사), AgentKindDialog, CopySettingsCard

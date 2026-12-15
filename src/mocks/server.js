@@ -709,11 +709,11 @@ function kindCareer(type, brief) {
   if (!brief?.history?.length) return null
   const pick = (labels) => brief.history.filter((h) => labels.includes(h.label)).map((h) => h.text)
   if (type === 'JOB') {
-    const lines = pick(['학력', '경력'])
+    const lines = pick(['학력', '경력', '근무경력', '연구경력'])
     return { headline: brief.headline, text: lines.slice(0, 2).join(' / ') }
   }
-  const lines = pick(['대내외활동', '수상'])
-  return lines.length ? { headline: `활동 ${pick(['대내외활동']).length}건 · 수상 ${pick(['수상']).length}건`, text: lines.slice(0, 2).join(' / ') } : null
+  const lines = pick(['대내외활동', '수상', '활동'])
+  return lines.length ? { headline: `활동 ${pick(['대내외활동', '활동']).length}건 · 수상 ${pick(['수상']).length}건`, text: lines.slice(0, 2).join(' / ') } : null
 }
 function withKindSummary(x, running, brief) {
   const made = x.questions.filter((q) => !q.fallback)
@@ -758,8 +758,35 @@ function expBrief(applicantId) {
       ...acts.map((x) => ({ label: '활동', text: `${x.activity_name} · ${x.activity_detail}` })),
       ...(docs.length ? [{ label: '첨부파일', text: docs.map((d) => `${d.doc_type}${extractStateAt(d, madeAt).status === 'FAILED' ? '(추출 실패)' : ''}`).join(', ') }] : []),
     ],
+    // 최종학력 · 총경력(API 명세 11.2. 2026-12-15): 가장 높은 학위 + 졸업여부, 근무경력 기간의 합(재직 중이면 이번 달까지)
+    finalEducation: expFinalEducation(edus),
+    totalCareer: expTotalCareer(works),
     excluded: ['성별', '국적'],
   }
+}
+const EXP_LEVELS = ['박사', '석사', '학사', '전문학사']
+function expFinalEducation(edus) {
+  const rank = (e) => (e.is_integrated_phd === 'Y' ? 0 : EXP_LEVELS.includes(e.edu_level) ? EXP_LEVELS.indexOf(e.edu_level) : EXP_LEVELS.length)
+  const best = [...edus].sort((x, y) => rank(x) - rank(y))[0]
+  return best ? [best.is_integrated_phd === 'Y' ? '박사' : best.edu_level, best.graduation_status].filter(Boolean).join(' ') : ''
+}
+function expTotalCareer(works) {
+  if (!works.length) return '없음'
+  const mon = (d) => (/^\d{4}-\d{2}/.test(d || '') ? Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7)) - 1 : null)
+  const now = mon(todayYmd())
+  let months = 0
+  let counted = false
+  works.forEach((w) => {
+    const from = mon(w.join_date)
+    if (from == null) return
+    const to = w.is_employed === 'Y' ? null : mon(w.leave_date)
+    months += Math.max(0, (to ?? now) - from + 1)
+    counted = true
+  })
+  if (!counted) return `${works.length}건`
+  const y = Math.floor(months / 12)
+  const m = months % 12
+  return y ? `${y}년${m ? ` ${m}개월` : ''}` : `${m}개월`
 }
 // 페르소나에 맞춘 질문 표현(견본). 개발팀 원본의 규칙 그대로: 기본 페르소나 1 · 2 · 3 · 5만 문장을 덧붙이고, 표준 구조화형(4)과 직접 만든 페르소나는 원래 문장을 쓴다
 const PERSONA_REWRITE = {
@@ -817,6 +844,8 @@ function myExpInterviewView(r, personaId = null) {
     // 날짜 규칙으로 지금 면접을 시작할 수 있는가(면접일에만. POST /rooms/:id/start 의 INTERVIEW_NOT_TODAY 와 같은 규칙)
     startableToday: r.interview_date === todayYmd(),
     brief: expBrief(r.applicant_id),
+    // 그 면접 종류의 면접 종류별 요약(API 명세 12.2. 2026-12-15): 관리자 지원자 상세와 같은 사전 리포트를 그린다
+    kindSummary: withKindSummary(qset, false, expBrief(r.applicant_id)).kindSummary,
     // 기본 질문은 페르소나 없이 만든다(2026-12-15). 면접위원의 다시 만들기를 없애 regen 은 늘 null
     myPersona: null,
     defaultPersona: null,
@@ -1369,7 +1398,8 @@ function ngApplicantView(type, code, no, personaId = null) {
         ;['regenerated', 'persona', 'followRegenerated', 'followPersonas'].forEach((k) => delete o[k])
         return o
       })
-      return { interviewType, interviewTypeName, agent, questions, regen: null, note: questionNote(qset), defaultPersona: null }
+      // 면접 종류별 요약(API 명세 12.1 kindSummary. 2026-12-15 면접위원 화면도 관리자와 같은 사전 리포트를 그린다)
+      return { interviewType, interviewTypeName, agent, questions, regen: null, note: questionNote(qset), defaultPersona: null, kindSummary: withKindSummary(qset, false, ngBrief(no)).kindSummary }
     }),
   }, personaId)
 }
@@ -1756,7 +1786,9 @@ function applicantsWithQuestions(track, rows, idOf, typeOf, toRow, params, peopl
     : only ? withSets.filter((x) => x.sets.some((s) => s.interviewType === only && s.status !== 'RUNNING' && !s.partialRunning && needsCheck(s)))
     : withSets.filter((x) => questionStateOf(x.sets) === 'CHECK')
   const res = paged(kept, params)
-  return { ...res, items: res.items.map((x) => ({ ...toRow(x.r), questions: x.sets.map(questionBrief), questionState: questionStateOf(x.sets), ...(track === 'NEW_GRAD' ? ngApplicantState(idOf(x.r), x.sets) : {}) })), questionSummary: questionSummary(track, people), ...(track === 'NEW_GRAD' ? { interviewKinds: kindSummaries(track, people) } : {}) }
+  // 지원자 상태 · 면접 종류 요약: 신입(2026-12-14)과 경력(2026-12-15. 신입과 같은 구성) 모두
+  const stateOf = track === 'NEW_GRAD' ? (x) => ngApplicantState(idOf(x.r), x.sets) : (x) => expApplicantState(idOf(x.r), typeOf(x.r), x.sets)
+  return { ...res, items: res.items.map((x) => ({ ...toRow(x.r), questions: x.sets.map(questionBrief), questionState: questionStateOf(x.sets), ...stateOf(x) })), questionSummary: questionSummary(track, people), interviewKinds: kindSummaries(track, people) }
 }
 /** 면접 종류마다의 요약(API 명세 10.2 interviewKinds. 2026-12-14): 그 시즌 지원자 전체(거르기 전), 면접 종류가 처음 나온 차례 */
 function kindSummaries(track, people) {
@@ -1788,6 +1820,19 @@ function ngApplicantState(no, sets) {
   const have = schedules.filter((x) => x.date).length
   return {
     briefState: briefJobRunning('NEW_GRAD', no) ? 'RUNNING' : sets.length && sets.every((s) => s.status === 'NONE') ? 'NONE' : 'READY',
+    scheduleState: !have ? 'NONE' : have === schedules.length ? 'ALL' : 'PARTIAL',
+    schedules,
+  }
+}
+/**
+ * 경력 지원자 탭의 지원자 상태(API 명세 11.2. 2026-12-15): 신입과 같은 모양.
+ * 가짜 서버는 유형이 있으면 사전 리포트가 있다고 본다(다시 만드는 중이면 RUNNING). 일정은 맞춰진(만들지 않음이 아닌) 면접 종류의 면접일
+ */
+function expApplicantState(id, applicantType, sets) {
+  const schedules = sets.map((s) => ({ interviewType: s.interviewType, name: s.interviewTypeName, date: s.status === 'SKIPPED' ? null : s.interviewDate || null }))
+  const have = schedules.filter((x) => x.date).length
+  return {
+    briefState: !applicantType ? 'NONE' : briefJobRunning('EXPERIENCED', id) ? 'RUNNING' : 'READY',
     scheduleState: !have ? 'NONE' : have === schedules.length ? 'ALL' : 'PARTIAL',
     schedules,
   }

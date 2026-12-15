@@ -100,7 +100,7 @@ onBeforeUnmount(() => setTimeout(() => takeFloat()?.win.close(), 3000))
 
         <!-- 사전 리포트와 질문: 세로선 하나로 나눈 두 칸(조 면접과 같다) -->
         <div class="grid border-y border-line lg:grid-cols-[380px_minmax(0,1fr)]">
-          <BriefCard flat class="border-b border-line lg:border-b-0 lg:border-r" :name="current.name" :badge="typeBadge" :sub="`${current.applicantNo} · ${current.jobCategory} · ${current.applyDivision}`" :side="`순번 ${current.order}`" :brief="detail?.brief || null" :loading="loadingDetail" :ready="!!detail" />
+          <BriefCard flat class="border-b border-line lg:border-b-0 lg:border-r" :name="current.name" :badge="typeBadge" :sub="`${current.applicantNo} · ${current.jobCategory} · ${current.applyDivision}`" :side="`순번 ${current.order}`" :brief="detail?.brief || null" :kind="interview?.kindSummary || null" :interview-type="interview?.interviewType || ''" :kind-label="interview?.interviewTypeName || ''" :loading="loadingDetail" :ready="!!detail" />
 
           <section class="min-w-0">
             <div class="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
