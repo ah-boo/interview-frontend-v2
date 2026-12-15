@@ -152,8 +152,8 @@ export const personaApi = {
   // 2026-12-02 참고 목업의 칸으로 바꿈: { name, description, interviewStyle, questionLength(SHORT · MEDIUM · LONG), followUpGuide, guard, enabled }
   // 명세 2.12(2026-12-04). tone 은 배지 색 코드(고정 목록 lib/badge-colors.js 의 코드 값. 2026-12-15)로 관리자가 고른다
   badgeColors: () => http.get('/admin/personas/badge-colors'), // { items[{ code, name, light, dark }](고정 목록, 순서대로), next(새로 만들 때 미리 골라 둘 색) }
-  create: (body) => http.post('/admin/personas', body), // tone(배지 색 코드)은 필수. 없는 코드면 400 BADGE_COLOR_INVALID
-  update: (id, body) => http.patch(`/admin/personas/${id}`, body), // { enabled?, name?, description?, … } name 을 보내면 글 칸 전체를 함께 고친다
+  create: (body) => http.post('/admin/personas', body), // tone(배지 색 코드)은 필수. 없는 코드면 400 BADGE_COLOR_INVALID. 사용 중이 이미 다섯이면 enabled false 로 만든다
+  update: (id, body) => http.patch(`/admin/personas/${id}`, body), // { enabled?, name?, description?, …, updatedAt? } name 을 보내면 글 칸 전체를 함께 고친다(updatedAt 이 다르면 409 PERSONA_CHANGED). enabled 만 켜는데 다섯이면 409 PERSONA_LIMIT
   remove: (id) => http.del(`/admin/personas/${id}`), // 지운다(2026-12-15 부터 PERSONA_IN_USE 로 막지 않는다. 면접위원 묶음을 없앴다)
 }
 

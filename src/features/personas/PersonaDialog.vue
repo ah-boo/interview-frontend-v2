@@ -97,9 +97,13 @@ async function save() {
   if (!ok.value || busy.value) return
   busy.value = true
   try {
-    if (isNew) await personaApi.create(form.value)
-    else await personaApi.update(p.id, form.value)
-    ui.toast(isNew ? '페르소나를 추가했습니다.' : '페르소나를 저장했습니다.', 'ok')
+    // 고칠 때는 읽은 때의 updatedAt 을 함께 보내 그 사이 다른 사람이 고쳤는지 본다(409 PERSONA_CHANGED. 2026-12-15)
+    const saved = isNew ? await personaApi.create(form.value) : await personaApi.update(p.id, { ...form.value, updatedAt: p.updatedAt })
+    const name = saved?.name || form.value.name.trim()
+    // 사용 중이 이미 다섯이면 서버가 사용 안 함으로 저장한다(API 명세 2.12)
+    if (form.value.enabled && saved && saved.enabled === false) {
+      ui.toast(`사용 중인 페르소나가 다섯 개라 ‘${name}’은(는) 사용 안 함으로 ${isNew ? '추가' : '저장'}했습니다. 사용할 페르소나를 골라 사용 여부를 조정해 주세요.`, 'warn')
+    } else ui.toast(isNew ? '페르소나를 추가했습니다.' : '페르소나를 저장했습니다.', 'ok')
     guard.release()
     emit('saved')
   } catch (e) {
@@ -215,7 +219,7 @@ async function remove() {
             <div class="flex items-start justify-between gap-3 border-t border-line pt-4">
               <div>
                 <p class="label">이 페르소나 사용</p>
-                <p class="mt-1 text-[0.82rem] leading-snug text-faint">끄면 면접위원이 질문을 다시 만들 때 고를 수 없습니다.</p>
+                <p class="mt-1 text-[0.82rem] leading-snug text-faint">끄면 면접위원 화면의 칩에 보이지 않고, 이 페르소나로 질문을 바꿔 두지 않습니다. 사용 중인 페르소나는 다섯 개까지이고, 넘으면 사용 안 함으로 저장합니다.</p>
               </div>
               <ToggleSwitch v-model="form.enabled" label="이 페르소나 사용" />
             </div>

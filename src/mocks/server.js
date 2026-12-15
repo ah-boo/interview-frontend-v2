@@ -79,6 +79,14 @@ const db = {
 let seq = 9000
 const nextId = () => ++seq
 /** 페르소나 ID: PSN + 오늘 날짜 8자리 + 번호 8자리(API 명세 2.12. 실제 서버는 공용 시퀀스로 번호를 붙인다) */
+// 페르소나: 사용 중은 다섯까지(API 명세 2.12. 2026-12-15), 수정일은 초 단위(동시 수정 검사)
+const PERSONA_ENABLED_MAX = 5
+const secNow = () => new Date(Math.floor(Date.now() / 1000) * 1000).toISOString()
+const personaRoom = () => db.personas.filter((x) => x.enabled).length < PERSONA_ENABLED_MAX
+const personaStamp = (p) => {
+  if (!p.updatedAt) p.updatedAt = '2026-12-01T09:00:00.000Z'
+  return p
+}
 const datedId = (prefix) => `${prefix}${new Date().toISOString().slice(0, 10).replace(/-/g, '')}${String(nextId()).padStart(8, '0')}`
 const nextPersonaId = () => datedId('PSN')
 
@@ -2759,7 +2767,7 @@ const routes = [
   }],
 
   // ---- 페르소나(API 명세 2.12). 개발팀 원본에서 뺀 것: 추천(recommended), 면접에서 고르기(PUT /interviews/:id/persona) ----
-  ['GET', '/personas', () => ({ items: db.personas })],
+  ['GET', '/personas', () => ({ items: db.personas.map(personaStamp) })],
   // 페르소나 팝업의 "배지 색" 칸(API 명세 2.12 의 badge-colors. 2026-12-04): 고를 수 있는 색과 새로 만들 때 미리 골라 둘 색
   ['GET', '/admin/personas/badge-colors', () => {
     adminOnly()
@@ -2771,7 +2779,8 @@ const routes = [
     const f = personaFields(body)
     personaRequired(name, f)
     if (db.personas.some((x) => x.name === name)) throw new ApiError(409, 'PERSONA_NAME_TAKEN', '같은 이름의 페르소나가 이미 있습니다.')
-    const p = { id: nextPersonaId(), ...f, name, tone: personaTone(body.tone), enabled: body.enabled !== false }
+    // 사용 중이 이미 다섯이면 막지 않고 사용 안 함으로 만든다(2026-12-15. 화면이 응답의 enabled 를 보고 알린다)
+    const p = { id: nextPersonaId(), ...f, name, tone: personaTone(body.tone), enabled: body.enabled !== false && personaRoom(), updatedAt: secNow() }
     db.personas.push(p)
     return p
   }],
@@ -2788,7 +2797,10 @@ const routes = [
     adminOnly()
     const p = db.personas.find((x) => x.id === id)
     if (!p) throw new ApiError(404, 'PERSONA_NOT_FOUND', '페르소나를 찾을 수 없습니다.')
+    personaStamp(p)
     if (body.name !== undefined) {
+      // 읽은 때의 updatedAt 을 보내면 견준다(2026-12-15)
+      if (body.updatedAt && Date.parse(body.updatedAt) !== Date.parse(p.updatedAt)) throw new ApiError(409, 'PERSONA_CHANGED', '다른 사람이 이 페르소나를 먼저 고쳤습니다. 창을 닫고 다시 열어 주세요.')
       const name = (body.name || '').trim()
       const f = personaFields({ ...p, ...body })
       personaRequired(name, f)
@@ -2797,7 +2809,14 @@ const routes = [
       const tone = (body.tone ?? p.tone) === p.tone ? p.tone : personaTone(body.tone)
       Object.assign(p, f, { name, tone })
     }
-    if (body.enabled !== undefined) p.enabled = !!body.enabled
+    if (body.enabled !== undefined) {
+      // 사용 중은 다섯까지(2026-12-15): 스위치로 켜면 409, 수정 창에서 켜고 저장하면 글은 저장하고 사용은 꺼 둔다
+      const turningOn = !!body.enabled && !p.enabled
+      if (turningOn && !personaRoom()) {
+        if (body.name === undefined) throw new ApiError(409, 'PERSONA_LIMIT', '사용 중인 페르소나는 다섯 개까지입니다. 다른 페르소나의 사용을 먼저 꺼 주세요.')
+      } else p.enabled = !!body.enabled
+    }
+    p.updatedAt = secNow()
     return p
   }],
 

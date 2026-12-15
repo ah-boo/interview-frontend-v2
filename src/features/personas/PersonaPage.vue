@@ -1,5 +1,7 @@
 <script setup>
-// 페르소나(관리자 전용): 면접위원이 질문을 다시 만들 때 고르는 페르소나를 만들고, 켜고 끄고, 고치고, 삭제한다.
+// 페르소나(관리자 전용): 사용 중인 페르소나마다 질문을 그 묻는 방식으로 미리 바꿔 두는(페르소나 묶음) 페르소나를 만들고, 켜고 끄고, 고치고, 삭제한다.
+// 2026-12-15: 면접위원이 질문을 다시 만드는 기능을 없앴다(면접위원은 페르소나 칩으로 본다). 사용 중인 페르소나는 다섯 개까지다(API 명세 2.12):
+//   스위치로 켜면 서버가 409 PERSONA_LIMIT 으로 막고 알림을 띄운다. 더하기 · 수정 창에서 켜는 것은 PersonaDialog.vue.
 // 2026-12-02 사용자 지시 "참고 목업의 기능을 그대로 가져오고 디자인만 우리 쪽"으로 다시 짰다.
 // 가져온 곳(기능): 참고 목업(dsinterview_mockup.html 12/2판)의 페르소나 메뉴(pagePs)
 //   - 쓰이는 규칙 안내(다섯 줄) · 페르소나 목록(이름 · 설명 · 사용 중/사용 안 함 · 편집) · 페르소나 추가 · 견본 다섯(전통형 · 행동 탐색형 · 상황 가정형 · 기술 심층형 · 컬처핏형)
@@ -37,7 +39,7 @@ const lengthOf = (v) => labelOf(QUESTION_LENGTH, v)
 // 쓰이는 규칙(참고 목업의 다섯 줄. 둘째 줄만 우리 면접위원 화면의 흐름으로 바꿨다)
 const RULES = [
   '질문은 먼저 질문 유형 기준(대상 조건, 질문 생성 기준)으로 모든 지원자에게 페르소나 없이 만듭니다. 페르소나는 이 기준에 영향을 주지 않습니다.',
-  '면접위원이 질문을 다시 만들 때 페르소나를 고르면, 질문을 묻는 방식(질문 형식, 꼬리 질문)만 그 페르소나대로 바뀝니다. 고르지 않으면 원래 질문을 그대로 씁니다.',
+  '사용 중인 페르소나마다 질문을 묻는 방식(질문 형식, 꼬리 질문)만 그 페르소나대로 바꾼 질문을 미리 만들고, 면접위원은 페르소나 칩으로 골라 봅니다. 고르지 않으면 원래 질문을 봅니다. 사용 중인 페르소나는 다섯 개까지입니다.',
   '말투는 모든 페르소나에서 정중한 존댓말로 같습니다.',
   '원래 질문은 그대로 남아 되돌릴 수 있습니다. 바꾸면 질문 유형의 의도가 달라지는 질문은 바꾸지 않습니다.',
   '리포트 항목은 모든 페르소나에서 같고, 바꾼 질문도 금지 질문 검사를 다시 거칩니다.',
@@ -80,7 +82,7 @@ async function onSaved() {
     <div class="flex flex-wrap items-end justify-between gap-3">
       <div>
         <h1 class="h-page">페르소나</h1>
-        <p class="text-[0.9rem] text-sub">면접위원이 질문을 다시 만들 때 고르는 페르소나를 만들고 관리합니다. 꺼 둔 페르소나는 고를 수 없습니다</p>
+        <p class="text-[0.9rem] text-sub">사용 중인 페르소나마다 질문을 미리 바꿔 둡니다(다섯 개까지). 꺼 둔 페르소나는 면접위원 화면의 칩에 보이지 않습니다</p>
       </div>
       <div class="flex items-center gap-2">
         <button class="btn" :disabled="!enabled.length" :title="enabled.length ? '같은 질문을 사용 중인 페르소나별로 바꿔 봅니다' : '사용 중인 페르소나가 없습니다'" @click="testing = true"><FlaskConical :size="16" />테스트</button>
@@ -92,7 +94,7 @@ async function onSaved() {
       <section class="card min-w-0">
         <header class="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
           <h2 class="h-sec">페르소나 목록</h2>
-          <span class="text-[0.86rem] tabular-nums text-faint">사용 {{ enabled.length }} / {{ personas.length }}개</span>
+          <span class="text-[0.86rem] tabular-nums text-faint">사용 {{ enabled.length }} / 5개 · 전체 {{ personas.length }}개</span>
         </header>
         <table v-if="personas.length" class="w-full table-fixed">
           <thead>
