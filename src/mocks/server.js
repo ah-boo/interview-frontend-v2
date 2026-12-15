@@ -628,6 +628,14 @@ function expReportRow(r, now) {
   const row = expInterviewRow(r, now)
   return { interviewId: row.interviewId, applicant: row.applicant, interviewType: row.interviewType, interviewTypeName: row.interviewTypeName, scheduledAt: row.scheduledAt, endedAt: row.endedAt, room: row.room, report: jobView(s.report), mail: s.mail, state: s.state }
 }
+/** 면접 전에 만든 핵심 검증사항(질문 유형마다 하나)이 면접에서 확인됐는가(API 명세 11.2 의 checks). 견본: 확인됨 · 일부 확인 · 확인 안 됨을 차례로 */
+const CHECK_SAMPLES = [
+  { status: 'CONFIRMED', finding: '맡은 범위와 직접 한 일을 사례로 나눠 설명했습니다.', quote: '그때 제가 맡은 부분은 일정 조율과 결과 정리였습니다.' },
+  { status: 'PARTIAL', finding: '결과는 말했지만, 본인이 한 일과 팀이 한 일을 나눠 설명하지 않았습니다.', quote: '팀에서 같이 정해서 진행했습니다.' },
+  { status: 'NOT_CONFIRMED', finding: '면접에서 이 점을 확인할 답변이 없었습니다.', quote: null },
+]
+const expReportChecks = (r) => [...new Set(expQuestionsFor(r).questions.filter((q) => q.checkPoint).map((q) => q.typeName))]
+  .map((name, i) => ({ title: kindPoint(name).title, typeName: name, ...CHECK_SAMPLES[i % 3] }))
 /** 그 면접의 에이전트와 AI 리포트(작업 상태 + 만든 모델 + 내용). 내용은 만들어진 뒤에만 있고, 리포트 항목은 그 에이전트의 리포트 작성 기준을 따른다 */
 function expReportBody(r, s) {
   const a = expAgentOf(r)
@@ -638,7 +646,7 @@ function expReportBody(r, s) {
     report: {
       ...jobView(s.report), model: model?.name || '',
       // 모든 면접위원의 질문을 참고한다(basis. 2026-11-27 사용자 결정). 전체 의견에 적는 질문 수도 그 수를 쓴다
-      content: s.report.status === 'SUCCEEDED' && setting ? (() => { const basis = expReportBasis(r); return { ...EX.expReportSample(r.applicant_id, r.interview_type, setting.items, setting.include, basis.questions || 5), basis } })() : null,
+      content: s.report.status === 'SUCCEEDED' && setting ? (() => { const basis = expReportBasis(r); return { ...EX.expReportSample(r.applicant_id, r.interview_type, setting.items, setting.include, basis.questions || 5), checks: expReportChecks(r), basis } })() : null,
     },
   }
 }

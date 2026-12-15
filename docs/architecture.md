@@ -49,7 +49,7 @@ features/room/use-pc-sound.js ── use-microphone.js 의 mixIn (화상 면접:
 | --- | --- | --- | --- |
 | 면접 전 | `features/interviewer/PrepPage.vue` | 내 면접 하나(사전 리포트, 준비된 질문, 예상 꼬리 질문) | 페르소나 칩(`PersonaChips.vue`, 고른 칩은 `experiencedPersona.js` 가 브라우저에 기억. 2026-12-15 에 내 질문 다시 만들기를 없앴다) |
 | 면접 중 | `features/room/RoomPage.vue` | 방, 질문, 받아 적은 말, 꼬리 질문 + 소켓 이벤트 | 방 시작·종료, 질문 "물음" 표시, 꼬리 질문 채택 |
-| 면접 후 | `features/interviewer/ReviewPage.vue` | 탭 둘: AI 리포트, 대화 기록(API 명세 12.2 의 `transcript`). 글로벌인재포털 바로가기(`lib/links.js`) | 없음(보기만) |
+| 면접 후 | `features/interviewer/ReviewPage.vue` | 탭 둘: AI 리포트(핵심 검증사항이 확인됐는지 포함), 대화 기록(API 명세 12.2 의 `transcript`). 글로벌인재포털 바로가기(`lib/links.js`) | 없음(보기만) |
 
 - 면접위원이 면접 후에 평가를 적는 곳은 없다(2026-12-16 사용자 요청으로 "내 평가"를 없앴다. API 명세 12.2).
 - 면접 방을 실시간으로 쓰는지는 신입 · 경력이 아니라 그 면접의 에이전트(면접 AI 사용 여부)로 정한다([realtime-room.md](realtime-room.md)).

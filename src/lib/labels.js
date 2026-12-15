@@ -128,6 +128,12 @@ export const REPORT_JOB = {
   FAILED: { label: '실패', tone: 'bad' },
   SKIPPED: { label: '만들지 않음', tone: 'idle' },
 }
+// AI 리포트: 면접 전에 만든 핵심 검증사항이 면접에서 확인됐는가(API 명세 11.2 의 checks). 지원자를 평가하는 값이 아니라 "확인 안 됨"에 빨강을 쓰지 않는다
+export const CHECK_RESULT = {
+  CONFIRMED: { label: '확인됨', tone: 'ok' },
+  PARTIAL: { label: '일부 확인', tone: 'warn' },
+  NOT_CONFIRMED: { label: '확인 안 됨', tone: 'idle' },
+}
 export const MAIL_JOB = {
   PENDING: { label: '대기', tone: 'idle' },
   RUNNING: { label: '보내는 중', tone: 'brand' },
