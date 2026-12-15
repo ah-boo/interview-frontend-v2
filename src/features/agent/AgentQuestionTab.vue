@@ -38,7 +38,7 @@ const ui = useUi()
 const route = useRoute()
 
 // 질문 유형 한 개에서 고치는 칸(이 칸들이 저장된 값과 다르면 "바뀜")
-const FIELDS = ['name', 'group', 'description', 'criteria', 'purpose', 'target', 'rule', 'unsure', 'testedRule', 'examples', 'fallback', 'ban', 'enabled', 'onlyFill']
+const FIELDS = ['name', 'group', 'description', 'criteria', 'purpose', 'target', 'rule', 'unsure', 'examples', 'fallback', 'ban', 'enabled', 'onlyFill']
 const pick = (x) => Object.fromEntries(FIELDS.map((k) => [k, x[k] ?? (k === 'enabled' ? true : k === 'onlyFill' ? false : k === 'target' ? 'RULE' : k === 'unsure' ? 'SKIP' : '')]))
 const blank = () => ({ ...pick({}), name: '', target: 'RULE' })
 
@@ -186,7 +186,7 @@ async function write() {
   // 새로 만들면 서버가 맨 아래 순위에 붙이므로, 새 것이 있거나 순서 · 묶음을 바꿨으면 마지막에 순서와 순위를 한 번 더 보낸다
   const sendOrder = orderDirty.value || newCount.value > 0
   try {
-    const body = (r) => ({ ...pick(r), rule: r.target === 'ALL' ? '' : r.rule, testedRule: r.target === 'ALL' ? '' : r.testedRule })
+    const body = (r) => ({ ...pick(r), rule: r.target === 'ALL' ? '' : r.rule })
     for (const r of rows.value.filter((x) => !x.isNew && rowDirty(x))) await agentApi.saveQuestionType(id, r.id, body(r))
     for (const r of rows.value.filter((x) => x.isNew)) {
       const made = await agentApi.addQuestionType(id, body(r))

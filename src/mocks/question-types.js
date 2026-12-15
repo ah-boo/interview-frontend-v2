@@ -16,7 +16,7 @@ const cond = (source, fields, condition) => ({ source, fields, condition })
 // 2026-12-02 대상 조건을 글 한 덩이로 적는 방식으로 바꿨다(features/agent/rule-text.js). 견본은 처음 쓴 조건(지원자 정보 · 항목 · 조건 글)을 그대로 두고 여기서 글로 바꾼다:
 //  - 조건 글에 항목 이름이 나오면 처음 나온 곳을 「지원자 정보.항목」으로 바꾼다. 나오지 않은 항목은 끝에 "(함께 볼 항목: …)"으로 붙인다(하나도 나오지 않으면 "(볼 항목: …)").
 //  - 조건이 여럿이면 모두 만족(AND)은 " 그리고 ", 하나라도 만족(OR)은 " 또는 "으로 잇는다.
-//  - 견본은 테스트를 마친 것으로 둔다(testedRule = rule). 판단이 애매하면 질문을 만들지 않는다(SKIP).
+//  - 판단이 애매하면 질문을 만들지 않는다(SKIP).
 const token = (L, c) => `「${L}.${c}」`
 function ruleOf(conditions, mode) {
   const parts = conditions.map(({ source, fields, condition }) => {
@@ -42,7 +42,7 @@ function ruleOf(conditions, mode) {
 const q = (name, description, criteria, conditions, examples, fallback, extra = {}) => {
   const rule = ruleOf(conditions, extra.mode || 'AND')
   return {
-    name, description, criteria, target: 'RULE', rule, unsure: 'SKIP', testedRule: rule,
+    name, description, criteria, target: 'RULE', rule, unsure: 'SKIP',
     examples: examples.join('\n'), fallback, ban: extra.ban || '', enabled: extra.enabled !== false,
     purpose: extra.purpose || '', group: '', onlyFill: false,
   }
@@ -147,7 +147,7 @@ function newGradJob() {
           ['(직무별 필수 지식 목록에서 지원직군에 맞는 항목을 골라 질문을 만듭니다)'],
           '지원하신 직무에서 가장 기본이 된다고 생각하는 기술 원리 하나를 골라 설명해 주세요.',
         ),
-        { target: 'ALL', rule: '', testedRule: '' },
+        { target: 'ALL', rule: '' },
       )),
     ranked(2, '학업 · 연구 · 프로젝트 경험 검증형', '수행 역할, 지식 활용, 기술적 판단',
       q(

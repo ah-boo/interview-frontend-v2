@@ -81,8 +81,8 @@ export function checkRule(rule, groups) {
 }
 
 /**
- * 목록에 붙이는 상태 하나(참고 목업의 순서): 모든 지원자 → 수정 필요(쓸 수 없는 항목) → 기준 확인 필요(모호한 표현) → 테스트 안 함(지금 글로 테스트하지 않음)
- * 값: 'ALL' | 'FIX' | 'ASK' | 'UNTESTED' | ''
+ * 목록에 붙이는 상태 하나(참고 목업의 순서): 모든 지원자 → 수정 필요(쓸 수 없는 항목) → 기준 확인 필요(모호한 표현)
+ * 값: 'ALL' | 'FIX' | 'ASK' | ''. 테스트 안 함(UNTESTED)은 실제 지원자로 테스트와 함께 2026-12-15 에 없앴다
  */
 export function ruleStatus(item, groups) {
   if (item.target === 'ALL') return 'ALL'
@@ -90,6 +90,5 @@ export function ruleStatus(item, groups) {
   const c = checkRule(item.rule, groups)
   if (c.bad.length) return 'FIX'
   if (c.asks.length) return 'ASK'
-  if ((item.testedRule || '') !== (item.rule || '')) return 'UNTESTED'
   return ''
 }

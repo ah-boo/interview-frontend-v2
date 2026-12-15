@@ -9,7 +9,7 @@ import * as EX from './experienced.js'
 // 엑셀 내려받기의 칸에 한국어 이름을 넣는다(실제로는 서버가 파일을 만들 때 같은 표를 쓴다)
 import { APPLICANT_TYPE, INTERVIEW_TYPE, labelOf } from '@/lib/labels.js'
 import { BADGE_COLORS } from '@/lib/badge-colors.js'
-import { parseRule, sourceGroups } from './applicant-sources.js'
+import { sourceGroups } from './applicant-sources.js'
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const clone = (x) => JSON.parse(JSON.stringify(x))
@@ -1894,7 +1894,7 @@ const questionType = (p, qid) => {
   return item
 }
 // 2026-12-02 대상 조건을 글 한 덩이로(참고 목업 방식): target(RULE 조건에 해당하는 지원자 · ALL 모든 지원자), rule(「지원자 정보.항목」을 넣은 글),
-// unsure(판단이 애매하면 SKIP 질문 만들지 않음 · ASK 질문 만들기), testedRule(마지막으로 실제 지원자로 테스트한 때의 rule. 지금 rule 과 다르면 "테스트 안 함").
+// unsure(판단이 애매하면 SKIP 질문 만들지 않음 · ASK 질문 만들기). 실제 지원자로 테스트(testedRule)는 2026-12-15 에 없앴다.
 // 쓸 수 없는 항목이나 모호한 표현이 있어도 서버는 막지 않는다(화면이 저장 전에 묻는다).
 // 글 칸의 길이(2026-12-04 DB 대조 점검 C-9). 화면의 maxlength 와 같다. 화면이 DB보다 짧은 칸(페르소나 이름 · 설명, 면접 종류 이름)은 화면 길이로, 화면에 제한이 없던 칸은 DB 칸 길이로.
 // 질문 생성 기준 · 꼬리 질문 지침 · 리포트 작성 지침은 DB 가 긴 글(CLOB)이라 막지 않는다
@@ -1916,80 +1916,13 @@ function cleanQuestionType(b) {
   const all = b.target === 'ALL'
   return {
     name: txt(b.name), description: txt(b.description), criteria: txt(b.criteria),
-    target: all ? 'ALL' : 'RULE', rule: all ? '' : txt(b.rule), unsure: b.unsure === 'ASK' ? 'ASK' : 'SKIP', testedRule: all ? '' : txt(b.testedRule),
+    target: all ? 'ALL' : 'RULE', rule: all ? '' : txt(b.rule), unsure: b.unsure === 'ASK' ? 'ASK' : 'SKIP',
     examples: txt(b.examples), fallback: txt(b.fallback), ban: txt(b.ban), enabled: b.enabled !== false,
     // 2026-12-14(API 명세 7절): 확인하려는 것 · 묶음 이름 · 모자랄 때만. 순위(rank)는 순서 저장(order)으로 정한다
     purpose: txt(b.purpose), group: txt(b.group), onlyFill: b.onlyFill === true,
   }
 }
 
-// ---- 질문 유형의 대상 조건 테스트(실제 지원자 몇 명으로 판단해 본다. 제안 API) ----
-// 실제로는 AI가 대상 조건 글과 지원자 정보를 보고 판단한다. 목업은 이렇게 흉내 낸다:
-//  - 그 에이전트의 유형 지원자에서 seed 로 자리를 옮겨 가며 6명을 뽑는다. extra 의 번호(접수번호 · 지원자ID 끝자리)는 맨 앞에 넣는다.
-//  - 글에 넣은 항목의 실제 값을 근거로 보여 준다. 항목 바로 뒤에 "N 이상 · 이하 · 미만 · 초과"가 있으면 그 값으로 해당 여부를 정한다.
-//  - 값이 모두 비어 있으면 판단 불가. 그 밖에는 번호와 seed 로 해당 · 해당 없음을 정한다. 모호한 표현이 있으면(asks) 넓게 해당으로 본다.
-const TEST_SIZE = 6
-const hashNum = (str) => [...String(str)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 100003, 7)
-// 지원자 정보를 아직 올리거나 가져오지 않았으면 견본 지원자로 테스트한다(목업 전용. 실제로는 올린 지원자만 쓴다)
-const testRows = (a, table) => (a.track === 'NEW_GRAD' ? (db.newGradTables[table] ? ngRows(table) : NG.sampleRows(table)) : (db.expTables[table] ? exRows(table) : EX.expSampleRows(table)))
-function typeApplicants(a) {
-  return a.track === 'NEW_GRAD'
-    ? testRows(a, 'applicant').filter((r) => (r.applicant_type || 'OPEN') === a.applicantType).map((r) => ({ id: r.applicant_no, name: r.name }))
-    : testRows(a, 'exp_applicant').filter((r) => r.applicant_type === a.applicantType).map((r) => ({ id: r.applicant_id, name: r.name }))
-}
-/** 지원자 한 명의 항목 값들(여러 줄이면 여러 개). 시스템 계산은 번호로 흉내 낸 값 */
-function tokenValues(a, id, t) {
-  if (t.source === 'calc') {
-    const h = hashNum(id + t.field)
-    if (/공백/.test(t.field)) return [String(h % 15)]
-    if (/총 경력/.test(t.field)) return [String(12 + (h % 160))]
-    return [String(h % 36)]
-  }
-  const rows = testRows(a, t.source).filter((r) => (a.track === 'NEW_GRAD' ? r.applicant_no : r.applicant_id) === id)
-  return rows.map((r) => txt(r[t.field])).filter(Boolean)
-}
-const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-/** 항목 바로 뒤의 숫자 비교(예: 「…학점」이 4.0 이상, 「…(개월)」 >= 6) */
-function compareOf(rule, t) {
-  const m = new RegExp(`「${esc(t.L)}\\.${esc(t.c)}」\\s*[이가은는]?\\s*(>=|<=|>|<)?\\s*(\\d+(?:\\.\\d+)?)\\s*(?:개월|년|점|건|곳|개)?\\s*(이상|이하|미만|초과)?`).exec(rule)
-  if (!m || (!m[1] && !m[3])) return null
-  const op = m[1] || { 이상: '>=', 이하: '<=', 미만: '<', 초과: '>' }[m[3]]
-  const n = Number(m[2])
-  return (v) => ({ '>=': v >= n, '<=': v <= n, '<': v < n, '>': v > n })[op]
-}
-const short = (v) => (v.length > 24 ? `${v.slice(0, 24)}…` : v)
-function judge(a, id, body, salt) {
-  // 판단에 쓸 항목은 서버가 대상 조건 글에서 직접 읽는다(2026-12-04 DB 대조 점검 C-8. 전에는 화면이 푼 tokens 를 받았다)
-  const tokens = parseRule(body.rule, a.track)
-  const vals = tokens.map((t) => ({ t, v: tokenValues(a, id, t) }))
-  const shown = vals.filter((x) => x.v.length).slice(0, 2).map((x) => `${x.t.c} ${x.v.slice(0, 3).map(short).join(', ')}${x.v.length > 3 ? ` 외 ${x.v.length - 3}건` : ''}`).join(' · ')
-  if (tokens.length && !vals.some((x) => x.v.length)) return { result: 'UNKNOWN', reason: '판단에 필요한 값이 비어 있음' }
-  if (Number(body.asks) > 0) return { result: 'HIT', reason: `기준이 분명하지 않아 넓게 해당으로 판단함${shown ? ` · ${shown}` : ''}` }
-  const decided = vals.map((x) => ({ x, cmp: compareOf(String(body.rule || ''), x.t) })).filter((d) => d.cmp && d.x.v.some((v) => !Number.isNaN(Number(v))))
-  if (decided.length) {
-    const ok = decided.every((d) => d.x.v.some((v) => d.cmp(Number(v))))
-    return { result: ok ? 'HIT' : 'MISS', reason: shown || '조건에 맞는 값이 없음' }
-  }
-  const hit = (hashNum(id + salt) % 5) < 2
-  if (!tokens.length) return { result: hit ? 'HIT' : 'MISS', reason: hit ? '지원자 정보 전체에서 관련된 내용이 확인됨' : '지원자 정보에서 관련된 내용을 찾지 못함' }
-  return { result: hit ? 'HIT' : 'MISS', reason: `${hit ? '조건에 맞는 내용이 확인됨' : '조건에 맞는 내용이 없음'} · ${shown}` }
-}
-function testRule(a, body) {
-  if (!txt(body?.rule)) throw new ApiError(400, 'VALIDATION', '대상 조건을 적어 주세요.')
-  const all = typeApplicants(a)
-  if (!all.length) throw new ApiError(409, 'NO_APPLICANTS', '이 유형의 지원자가 아직 없어 테스트할 수 없습니다.')
-  const seed = Number(body.seed) || 0
-  const extra = (Array.isArray(body.extra) ? body.extra : []).map((x) => txt(x)).filter(Boolean).map((key) => {
-    const hit = all.find((p) => p.id === key || p.id.endsWith(key))
-    if (!hit) throw new ApiError(404, 'APPLICANT_NOT_FOUND', `이 유형의 지원자 가운데 번호가 ‘${key}’인 사람이 없습니다.`)
-    return hit
-  })
-  const start = (seed * 5) % all.length
-  const picked = [...all.slice(start), ...all.slice(0, start)].slice(0, TEST_SIZE)
-  const people = [...extra, ...picked].filter((p, i, arr) => arr.findIndex((x) => x.id === p.id) === i)
-  const salt = `${seed}:${txt(body.rule).length}`
-  return { rows: people.map((p) => ({ id: p.id, name: p.name, ...judge(a, p.id, body, salt) })), total: all.length, testedRule: txt(body.rule) }
-}
 /** 가져올 수 있는 질문 유형: 같은 구분의 다른 면접 종류(다른 유형 포함)에 있는 것. 같은 구분이면 지원자 정보가 같다 */
 function importable(a) {
   return db.agents.filter((x) => x.track === a.track && x.id !== a.id).map((x) => ({
@@ -2126,11 +2059,6 @@ const routes = [
     adminOnly()
     return { items: sourceGroups(agent(id).track) }
   }],
-  // 대상 조건 테스트(제안 API): { rule, asks(모호한 표현 수), seed, extra[번호] }(판단에 쓸 항목은 서버가 rule 에서 읽는다) → { rows[{ id, name, result(HIT · MISS · UNKNOWN), reason }], total, testedRule }
-  ['POST', '/agents/:id/question-types/test', ([id], { body }) => {
-    adminOnly()
-    return testRule(agent(id), body)
-  }],
   // 다른 면접 종류에서 가져오기(제안 API)
   ['GET', '/agents/:id/question-types/importable', ([id]) => {
     adminOnly()
@@ -2160,7 +2088,7 @@ const routes = [
         const tag = n === 1 ? ' (가져옴)' : ` (가져옴 ${n})`
         name = base.slice(0, TEXT_MAX.typeName - tag.length) + tag
       }
-      p.items.push({ ...clone(item), id: datedId('QTP'), name, testedRule: '', group: '', rank: nextRank(p), updatedAt: now, updatedBy: me().name })
+      p.items.push({ ...clone(item), id: datedId('QTP'), name, group: '', rank: nextRank(p), updatedAt: now, updatedBy: me().name })
     })
     return { ...prepView(a), added: found.length }
   }],

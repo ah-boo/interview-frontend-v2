@@ -292,11 +292,4 @@ export const RULE_STATUS = {
   ALL: { label: '모든 지원자', tone: 'brand' },
   FIX: { label: '수정 필요', tone: 'bad' },
   ASK: { label: '기준 확인 필요', tone: 'warn' },
-  UNTESTED: { label: '테스트 안 함', tone: 'idle' },
-}
-// 실제 지원자로 테스트한 결과(API 명세 7절의 HIT · MISS · UNKNOWN).
-export const RULE_TEST = {
-  HIT: { label: '해당', tone: 'ok' },
-  MISS: { label: '해당 없음', tone: 'idle' },
-  UNKNOWN: { label: '판단 불가', tone: 'warn' },
 }

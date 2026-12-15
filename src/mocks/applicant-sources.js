@@ -1,6 +1,6 @@
 // 질문 유형의 대상 조건에서 고르는 "지원자 정보"와 그 항목(가짜 서버의 값).
 // 2026-12-04 DB 대조 점검(C-8, db-rules.md 2절 8번)으로 화면(features/agent/applicant-sources.js)에서 가짜 서버로 옮겼다.
-// 화면은 GET /agents/:id/applicant-sources 로 받아 쓰고, 대상 조건 테스트는 서버가 글을 직접 읽는다(parseRule). 항목의 값 종류 · 시스템 계산 값도 서버가 준다.
+// 화면은 GET /agents/:id/applicant-sources 로 받아 쓴다(대상 조건 테스트는 2026-12-15 에 없앴다). 항목의 값 종류 · 시스템 계산 값도 서버가 준다.
 // 2026-11-26 사용자가 준 지원자 DB 구조를 그대로 옮겼다. 구분마다 구조가 다르다:
 //  - 신입: docs/schema-newgrad-applicant.sql (테이블 8개, 접수번호 applicant_no 로 연결)
 //  - 경력: docs/schema-experienced-applicant.sql (테이블 7개, 지원자ID applicant_id 로 연결, 테이블 이름이 exp_ 로 시작)
@@ -152,19 +152,6 @@ function fieldType(name) {
 export function sourceGroups(track) {
   const groups = (BY_TRACK[track] || []).map((s) => ({ key: s.key, name: s.name, rows: s.rows, fields: s.fields.map((x) => ({ key: x.key, name: x.name, type: fieldType(x.name), hint: '' })) }))
   return [...groups, { key: 'calc', name: CALC_SOURCE, rows: 'calc', fields: (CALC[track] || []).map((c) => ({ key: c.name, name: c.name, type: 'calc', hint: c.hint })) }]
-}
-
-/** 대상 조건 글에서 「지원자 정보.항목」 가운데 이 구분에서 쓸 수 있는 것을 순서대로(같은 것은 한 번) 꺼낸다: [{ source, field, L, c }] */
-export function parseRule(rule, track) {
-  const groups = sourceGroups(track)
-  const out = []
-  for (const [, L, c] of String(rule || '').matchAll(/「([^」.]+)\.([^」]+)」/g)) {
-    if (out.some((o) => o.L === L && o.c === c)) continue
-    const g = groups.find((x) => x.name === L)
-    const f = g?.fields.find((x) => x.name === c)
-    if (f) out.push({ source: g.key, field: f.key, L, c })
-  }
-  return out
 }
 
 // 테이블 이름이 구분마다 달라(경력은 exp_) 키만으로 찾을 수 있다

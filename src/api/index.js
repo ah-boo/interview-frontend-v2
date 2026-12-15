@@ -46,7 +46,7 @@ export const agentApi = {
   update: (id, body) => http.patch(`/agents/${id}`, body), // { liveEnabled?, enabled?, name?, code?(경력만, 쓰인 곳이 없을 때만) }
   remove: (id) => http.del(`/agents/${id}`), // 쓰인 곳이 있으면 409 AGENT_IN_USE, 유형의 마지막이면 409 AGENT_LAST
   // 질문 준비: 공통 금지 질문과 질문 유형(우선순위 순)
-  // 질문 유형: { name, description, criteria, target(RULE · ALL), rule(「지원자 정보.항목」을 넣은 대상 조건 글), unsure(SKIP · ASK), testedRule, examples, fallback, ban, enabled }
+  // 질문 유형: { name, description, criteria, target(RULE · ALL), rule(「지원자 정보.항목」을 넣은 대상 조건 글), unsure(SKIP · ASK), examples, fallback, ban, enabled }
   //   2026-12-14(API 명세 7절): purpose(확인하려는 것) · group(묶음 이름. 같은 순위는 같은 값) · onlyFill(모자랄 때만)을 주고받고, rank(순위. 같은 수면 같은 묶음)는 받기만 한다(순서 저장으로 정한다)
   //   대상 조건은 글 한 덩이다(API 명세 7절. 2026-12-05). 예전 conditionMode · conditions 는 쓰지 않는다. ID 는 모두 글자다(AGT · QTP · RPI + 날짜 + 번호)
   questionTypes: (id) => http.get(`/agents/${id}/question-types`),
@@ -57,8 +57,6 @@ export const agentApi = {
   orderQuestionTypes: (id, ids, ranks) => http.post(`/agents/${id}/question-types/order`, { ids, ranks }),
   // 대상 조건에서 고를 수 있는 지원자 정보와 항목: { items[{ key, name, rows, fields[{ key, name, type, hint }] }] }
   applicantSources: (id) => http.get(`/agents/${id}/applicant-sources`),
-  // 대상 조건을 실제 지원자로 테스트: { rule, seed, extra[번호] } → { rows[{ id, name, result(HIT · MISS · UNKNOWN), reason }], total, testedRule }. 판단에 쓸 항목은 서버가 rule 에서 읽는다
-  testQuestionRule: (id, body) => http.post(`/agents/${id}/question-types/test`, body),
   // 다른 면접 종류에서 가져오기: 같은 구분의 다른 면접 종류에 있는 질문 유형 → { groups[{ agentId, label, items[{ id, name, description, target, rule }] }] }
   importableQuestionTypes: (id) => http.get(`/agents/${id}/question-types/importable`),
   importQuestionTypes: (id, items) => http.post(`/agents/${id}/question-types/import`, { items }), // items[{ agentId, id }] → questionTypes 와 같은 모양 + added
