@@ -57,9 +57,9 @@ export const agentApi = {
   orderQuestionTypes: (id, ids, ranks) => http.post(`/agents/${id}/question-types/order`, { ids, ranks }),
   // 대상 조건에서 고를 수 있는 지원자 정보와 항목: { items[{ key, name, rows, fields[{ key, name, type, hint }] }] }
   applicantSources: (id) => http.get(`/agents/${id}/applicant-sources`),
-  // 다른 면접 종류에서 가져오기: 같은 구분의 다른 면접 종류에 있는 질문 유형 → { groups[{ agentId, label, items[{ id, name, description, target, rule }] }] }
+  // 다른 면접 종류에서 가져오기: 같은 구분의 다른 면접 종류에 있는 질문 유형 → { groups[{ agentId, label, items[QuestionType] }] }.
+  // 2026-12-15: 가져오기 API(POST import)를 없앴다. 화면이 고른 것을 "새로 추가"로 붙이고 저장 줄의 "저장"으로 addQuestionType 한다
   importableQuestionTypes: (id) => http.get(`/agents/${id}/question-types/importable`),
-  importQuestionTypes: (id, items) => http.post(`/agents/${id}/question-types/import`, { items }), // items[{ agentId, id }] → questionTypes 와 같은 모양 + added
   saveQuestionBan: (id, ban) => http.put(`/agents/${id}/question-ban`, { ban }),
   // 질문 생성 설정: { maxQuestions(1~10), maxFollowUps(0~4. 질문마다 예상 꼬리 질문) }. 기본 페르소나(personaId)는 2026-12-05에 뺐다. 답은 questionTypes 와 같은 모양(setting · limits 가 들어 있다)
   saveQuestionSetting: (id, body) => http.put(`/agents/${id}/question-setting`, body),

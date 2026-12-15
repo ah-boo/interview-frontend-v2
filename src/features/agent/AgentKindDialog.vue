@@ -36,7 +36,7 @@ const PARTS = [
 const parts = ref(PARTS.map((p) => p.key))
 const live = ref(false)
 // 복사하면 원본의 면접 AI 사용 여부, 빈 설정이면 N에서 시작한다
-watch([mode, from], () => (live.value = mode.value === 'COPY' ? !!from.value?.liveEnabled : false), { immediate: true })
+watch([mode, from], () => (live.value = exp.value && mode.value === 'COPY' ? !!from.value?.liveEnabled : false), { immediate: true })
 const togglePart = (k) => (parts.value = parts.value.includes(k) ? parts.value.filter((x) => x !== k) : [...parts.value, k])
 
 const siblings = computed(() => props.agents.filter((a) => a.track === props.track && a.applicantType === props.applicantType))
@@ -118,7 +118,8 @@ const sourceLabel = (a) => `${labelOf(APPLICANT_TYPE, a.applicantType)} · ${kin
         <p class="mt-1 text-[0.82rem] leading-snug text-faint">같은 구분({{ labelOf(TRACK, track) }})의 면접 종류만 복사할 수 있습니다. 신입과 경력은 참고하는 지원자 정보가 달라 질문 유형의 대상 조건이 맞지 않습니다.</p>
       </div>
 
-      <div class="flex items-center gap-2 text-[0.9rem]">
+      <!-- 신입은 면접 방이 없어 면접 AI 를 쓰지 않는다(2026-12-15) -->
+      <div v-if="exp" class="flex items-center gap-2 text-[0.9rem]">
         <ToggleSwitch v-model="live" label="면접 AI 사용 여부" :disabled="busy" />
         <span class="font-semibold">면접 AI 사용 여부</span>
         <span class="text-sub">{{ live ? '녹음 · 실시간 꼬리 질문 · AI 리포트' : '끔 · 미리 만든 질문과 예상 꼬리 질문으로 면접' }}</span>

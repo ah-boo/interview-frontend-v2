@@ -1935,7 +1935,8 @@ function cleanQuestionType(b) {
 function importable(a) {
   return db.agents.filter((x) => x.track === a.track && x.id !== a.id).map((x) => ({
     agentId: x.id, label: [labelOf(APPLICANT_TYPE, x.applicantType), x.name || labelOf(INTERVIEW_TYPE, x.interviewType)].join(' · '),
-    items: prepOf(x).items.map((q) => ({ id: q.id, name: q.name, description: q.description, target: q.target, rule: q.rule })),
+    // 2026-12-15: 가져오기도 저장 줄로 저장한다(화면이 "새로 추가"로 붙였다가 저장할 때 POST question-types 로 만든다. POST import 는 없앴다). 그래서 고칠 칸을 모두 내려 준다
+    items: prepOf(x).items.map((q) => clone(q)),
   })).filter((g) => g.items.length)
 }
 
@@ -1987,6 +1988,8 @@ const routes = [
     const applicantType = body?.applicantType
     if (!db.agents.some((x) => x.track === track && x.applicantType === applicantType)) throw new ApiError(400, 'VALIDATION', '구분과 유형을 확인해 주세요.')
     if (track === 'EXPERIENCED' && !txt(body?.code)) throw new ApiError(400, 'VALIDATION', '면접 종류 코드를 적어 주세요.')
+    // 신입은 면접 방이 없어 면접 AI 를 쓰지 않는다(2026-12-15)
+    if (track !== 'EXPERIENCED' && body?.liveEnabled === true) throw new ApiError(400, 'VALIDATION', '신입 면접 종류는 면접 AI를 쓰지 않습니다.')
     checkKind(track, applicantType, { name: body?.name, ...(track === 'EXPERIENCED' ? { code: body.code } : {}) })
     const from = body?.copyFrom?.agentId ? agent(body.copyFrom.agentId) : null
     if (from && from.track !== track) throw new ApiError(400, 'COPY_TRACK_MISMATCH', '신입과 경력은 참고하는 지원자 정보가 달라 서로 복사할 수 없습니다.')
@@ -2011,6 +2014,7 @@ const routes = [
       if (body.name !== undefined) a.name = txt(body.name)
       if (body.code !== undefined) a.interviewType = txt(body.code).toUpperCase()
     }
+    if (a.track !== 'EXPERIENCED' && body?.liveEnabled === true) throw new ApiError(400, 'VALIDATION', '신입 면접 종류는 면접 AI를 쓰지 않습니다.')
     if (typeof body?.liveEnabled === 'boolean') a.liveEnabled = body.liveEnabled
     if (typeof body?.enabled === 'boolean') {
       a.enabled = body.enabled
@@ -2071,34 +2075,6 @@ const routes = [
   ['GET', '/agents/:id/question-types/importable', ([id]) => {
     adminOnly()
     return { groups: importable(agent(id)) }
-  }],
-  // { items[{ agentId, id }] } → 맨 아래 순위에 복사한다. 같은 이름이 있으면 " (가져옴)"을 붙이고, 테스트 기록은 지운다
-  ['POST', '/agents/:id/question-types/import', ([id], { body }) => {
-    adminOnly()
-    const a = agent(id)
-    const p = prepOf(a)
-    const picks = Array.isArray(body?.items) ? body.items : []
-    if (!picks.length) throw new ApiError(400, 'VALIDATION', '가져올 질문 유형을 골라 주세요.')
-    const groups = importable(a)
-    const found = picks.map((x) => {
-      const from = db.agents.find((g) => g.id === String(x.agentId) && groups.some((y) => y.agentId === g.id))
-      const item = from && prepOf(from).items.find((q) => q.id === String(x.id))
-      if (!item) throw new ApiError(404, 'QUESTION_TYPE_NOT_FOUND', '가져올 질문 유형을 찾을 수 없습니다.')
-      return item
-    })
-    freezeLocked(a)
-    const now = new Date().toISOString()
-    found.forEach((item) => {
-      // 같은 이름이 있으면 " (가져옴)", 그래도 있으면 " (가져옴 2)" … 를 붙인다. 앞서 붙은 것은 떼고 붙이며, 이름 길이(100자)를 넘으면 앞 이름을 줄인다(2026-12-04 DB 대조 점검 C-9. 전에는 " (가져옴)"이 끝없이 겹쳤다)
-      const base = item.name.replace(/( \(가져옴( \d+)?\))+$/, '')
-      let name = base
-      for (let n = 1; p.items.some((x) => x.name === name); n++) {
-        const tag = n === 1 ? ' (가져옴)' : ` (가져옴 ${n})`
-        name = base.slice(0, TEXT_MAX.typeName - tag.length) + tag
-      }
-      p.items.push({ ...clone(item), id: datedId('QTP'), name, group: '', rank: nextRank(p), updatedAt: now, updatedBy: me().name })
-    })
-    return { ...prepView(a), added: found.length }
   }],
   ['POST', '/agents/:id/question-types/order', ([id], { body }) => {
     adminOnly()

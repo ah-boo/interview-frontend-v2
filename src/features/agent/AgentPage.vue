@@ -143,8 +143,8 @@ function added(a) {
           <component :is="s.icon" :size="15" />{{ s.label }}
         </button>
       </nav>
-      <!-- 질문 유형 · 생성 설정은 한 부품이 같은 고치던 값을 들고 있다(탭을 옮겨도 남는다) -->
-      <AgentQuestionTab v-if="sub === 'types' || sub === 'setting'" :key="`q:${agent.id}`" :agent="agent" :view="sub" @changed="load" />
+      <!-- 질문 유형 · 생성 설정은 한 부품을 탭마다 따로 띄운다(2026-12-15. 저장도 탭마다 따로. 옮기기 전에 저장하지 않은 값을 묻는다) -->
+      <AgentQuestionTab v-if="sub === 'types' || sub === 'setting'" :key="`q:${agent.id}:${sub}`" :agent="agent" :view="sub" @changed="load" />
       <div v-else class="p-4">
         <AgentFollowUpTab v-if="sub === 'follow-up'" :key="`f:${agent.id}`" :agent="agent" @changed="load" />
         <AgentReportTab v-else :key="`r:${agent.id}`" :agent="agent" @changed="load" />
