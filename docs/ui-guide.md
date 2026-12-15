@@ -68,7 +68,7 @@
 | `.btn` + `.btn-primary` `.btn-danger` `.btn-ghost` + `.btn-sm` `.btn-lg` `.btn-icon` | 버튼. 화면마다 주 버튼(`btn-primary`)은 하나만 |
 | `.input` | 입력·textarea |
 | `.badge` + `.tone-neutral|brand|ok|warn|bad|live` | 상태 배지: 색 점 + 글자(색 면을 깔지 않는다). 점은 `.badge`가 그리므로 안에 점을 따로 넣지 않는다. 보통 `StatusBadge` 컴포넌트로. 배지가 아닌 곳에 `tone-*`만 붙이면 옅은 면 + 같은 색 글자가 된다 |
-| `.badge` + `.tone-code` | 이름 배지(페르소나): 점의 색을 코드 관리의 "배지 색"에서 읽어 그린다. `:style="badgeStyle(색 코드)"` 와 함께 쓴다(`src/lib/badge-colors.js`). 색을 모르면 회색 점 |
+| `.badge` + `.tone-code` | 이름 배지(페르소나): 점의 색을 고정 목록(`src/lib/badge-colors.js`)에서 읽어 그린다. `:style="badgeStyle(색 코드)"` 와 함께 쓴다(`src/lib/badge-colors.js`). 색을 모르면 회색 점 |
 | `.label`, `.h-page`, `.h-sec` | 작은 라벨, 페이지 제목, 구역 제목 |
 | `.tab`, `.tab-on` | 탭 |
 | `.row-line`, `.th`, `.td` | 목록·표의 줄 |

@@ -151,7 +151,7 @@ async function runTest({ again = false, add = '' } = {}) {
       <div>
         <p class="label mb-1">대상</p>
         <div class="flex gap-2" role="group" aria-label="질문 대상">
-          <button v-for="{ value: v } in codeOptions(QUESTION_TARGET, { keys: ['ALL', 'RULE'], keep: item.target })" :key="v" type="button" class="h-9 rounded-full border px-4 text-[0.88rem] font-semibold" :class="item.target === v ? 'border-brand bg-brand-soft text-brand' : 'border-line text-sub hover:text-ink'" :aria-pressed="item.target === v" @click="item.target = v">{{ labelOf(QUESTION_TARGET, v) }}</button>
+          <button v-for="{ value: v } in codeOptions(QUESTION_TARGET, { keys: ['ALL', 'RULE'] })" :key="v" type="button" class="h-9 rounded-full border px-4 text-[0.88rem] font-semibold" :class="item.target === v ? 'border-brand bg-brand-soft text-brand' : 'border-line text-sub hover:text-ink'" :aria-pressed="item.target === v" @click="item.target = v">{{ labelOf(QUESTION_TARGET, v) }}</button>
         </div>
         <p v-if="all" class="mt-2 text-[0.86rem] leading-snug text-sub">대상 조건 없이 모든 지원자에게 이 질문 유형의 질문을 만듭니다.</p>
         <template v-else>
@@ -169,7 +169,7 @@ async function runTest({ again = false, add = '' } = {}) {
           </div>
           <div class="mt-3 flex flex-wrap items-center gap-2">
             <span class="text-[0.86rem] text-faint">판단이 애매하면</span>
-            <button v-for="{ value: v } in codeOptions(RULE_UNSURE, { keys: ['SKIP', 'ASK'], keep: item.unsure })" :key="v" type="button" class="btn btn-sm" :class="item.unsure === v ? 'border-ink bg-sunken' : 'text-sub'" :aria-pressed="item.unsure === v" @click="item.unsure = v">{{ labelOf(RULE_UNSURE, v) }}</button>
+            <button v-for="{ value: v } in codeOptions(RULE_UNSURE, { keys: ['SKIP', 'ASK'] })" :key="v" type="button" class="btn btn-sm" :class="item.unsure === v ? 'border-ink bg-sunken' : 'text-sub'" :aria-pressed="item.unsure === v" @click="item.unsure = v">{{ labelOf(RULE_UNSURE, v) }}</button>
           </div>
           <!-- 실제 지원자로 테스트(우리 것. 참고 목업에는 없다) -->
           <div class="mt-3 rounded-md bg-sunken p-3">

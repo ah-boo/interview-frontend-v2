@@ -79,7 +79,7 @@ const setView = (v) => router.replace({ query: { ...route.query, view: v === 'li
 
 // 면접 종류: 인성 면접 · 직무 면접(2026-12-03 사용자 결정. 둘로 고정). 조는 면접 종류마다 따로다
 // 고르기는 전체 · 인성 면접 · 직무 면접(같은 날 사용자 요청). 전체는 두 면접 종류를 함께 본다
-// 일정 파일의 두 칸(인성 · 직무. 값은 고정). 이름은 코드 그룹 NEW_GRAD_INTERVIEW_KIND 의 이름(2026-12-06)
+// 일정 파일의 두 칸(인성 · 직무. 값은 고정). 이름은 lib/labels.js 의 INTERVIEW_TYPE
 const KINDS = computed(() => ['PERSONALITY', 'JOB'].map((code) => ({ code, name: labelOf(INTERVIEW_TYPE, code) })))
 const TABS = computed(() => [{ code: 'ALL', name: '전체' }, ...KINDS.value])
 const kind = computed(() => (TABS.value.some((k) => k.code === route.query.kind) ? String(route.query.kind) : 'ALL'))

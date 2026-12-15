@@ -30,7 +30,7 @@ const loaded = ref(false)
 const failed = ref(false)
 const adding = ref(false)
 
-// 탭 이름은 코드 표에서 읽는다: 코드가 늦게 와도 바뀌도록 computed 로 둔다
+// 탭 이름은 lib/labels.js 에서 읽는다
 const TRACKS = computed(() => [
   { key: 'NEW_GRAD', label: labelOf(TRACK, 'NEW_GRAD'), icon: GraduationCap },
   { key: 'EXPERIENCED', label: labelOf(TRACK, 'EXPERIENCED'), icon: Briefcase },

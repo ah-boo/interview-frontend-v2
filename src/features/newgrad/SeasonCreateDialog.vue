@@ -2,7 +2,7 @@
 // 신입 > 채용 시즌 등록 팝업(2026-12-03 사용자 결정). 입력은 최소로: 연도와 상반기 · 하반기를 고르면 이름을 미리 채운다("2026년 하반기 신입 채용").
 // 이름은 고칠 수 있다(필수, 60자까지, 지우지 않은 시즌과 겹치면 안 된다). 등록하면 그 시즌 화면으로 바로 간다(부모가 한다).
 // 2026-12-14 사용자 결정("채용 시즌 등록 팝업에 유형을 등록할 수 있게" · "중복선택이 불가하게"): 유형을 하나 고른다
-//   (신입 유형 OPEN · INTERN · SCHOLARSHIP. 코드 표 "유형"의 이름 · 순서 · 사용 여부를 따른다). 모양은 상반기 · 하반기와 같은 묶음 단추.
+//   (신입 유형 OPEN · INTERN · SCHOLARSHIP. lib/labels.js 의 이름 · 순서를 따른다). 모양은 상반기 · 하반기와 같은 묶음 단추.
 //   이름에 유형을 넣어 채운다("2027년 상반기 신입 공채 채용"). 같은 반기에 유형마다 시즌을 따로 만들기 때문이다. 처음 값은 첫 유형.
 import { computed, ref, watch } from 'vue'
 import { APPLICANT_TYPE, RECRUITMENT_HALF, codeOptions, labelOf } from '@/lib/labels.js'
@@ -16,7 +16,7 @@ const ui = useUi()
 
 const thisYear = new Date().getFullYear()
 const YEARS = [thisYear - 1, thisYear, thisYear + 1]
-// 반기: 코드 표의 이름 · 순서 · 사용 여부를 따른다(2026-12-06 codes.md 0.1절). 값은 H1 · H2 로 고정(DB CHECK)
+// 반기: lib/labels.js 의 이름 · 순서를 따른다. 값은 H1 · H2 로 고정(DB CHECK)
 const HALVES = computed(() => codeOptions(RECRUITMENT_HALF, { keys: ['H1', 'H2'] }))
 const year = ref(thisYear)
 // 처음 값은 지금 달의 반기. 그 반기의 사용을 껐으면 켜진 반기 가운데 첫째(API 명세 16장: 사용을 끈 코드는 고르는 칸에서 빠진다)

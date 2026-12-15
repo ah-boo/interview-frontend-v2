@@ -8,7 +8,7 @@ import * as NG from './newgrad.js'
 import * as EX from './experienced.js'
 // 엑셀 내려받기의 칸에 한국어 이름을 넣는다(실제로는 서버가 파일을 만들 때 같은 표를 쓴다)
 import { APPLICANT_TYPE, INTERVIEW_TYPE, labelOf } from '@/lib/labels.js'
-import { codeGroups } from './codes.js'
+import { BADGE_COLORS } from '@/lib/badge-colors.js'
 import { parseRule, sourceGroups } from './applicant-sources.js'
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -28,7 +28,6 @@ const db = {
     { id: 8009, employeeNo: 'E1009', name: '배성훈', department: '공정개발팀', role: 'INTERVIEWER', grant: { newGradLast: ymdAdd(todayYmd(), -12), experiencedLast: null } },
   ],
   personas: clone(D.personas),
-  codeGroups: clone(codeGroups), // 코드 관리: 코드 그룹 → codes[코드]
   aiModels: { tasks: clone(D.aiModelTasks), history: [] },
   bank: clone(D.questionBank),
   agents: clone(D.agents),
@@ -168,43 +167,6 @@ function notListedYet(no) {
   throw new ApiError(409, 'USER_EXISTS', u.role === 'ADMIN' ? '이미 관리자입니다.' : '이미 목록에 있는 면접위원입니다. 목록에서 눌러 관리자로 바꿔 주세요.')
 }
 
-// ---- 코드 관리(API 명세 16장) ----
-function codeGroupOf(groupCode) {
-  const g = db.codeGroups.find((x) => x.groupCode === groupCode)
-  if (!g) throw new ApiError(404, 'CODE_GROUP_NOT_FOUND', '코드 그룹을 찾을 수 없습니다.')
-  return g
-}
-/** 코드 이름: 비어 있거나 같은 그룹 안에서 겹치면 막는다 */
-function codeName(g, raw, selfCode) {
-  const name = (raw || '').trim()
-  if (!name) throw new ApiError(400, 'CODE_NAME_REQUIRED', '이름을 적어 주세요.')
-  if (g.codes.some((c) => c.code !== selfCode && c.name === name)) throw new ApiError(409, 'CODE_NAME_TAKEN', '같은 이름의 코드가 이 그룹에 이미 있습니다.')
-  return name
-}
-/** 그룹 코드: 영문 대문자로 시작하고 영문 대문자 · 숫자 · 밑줄만, 30자까지. 코드 값: 숫자로 시작해도 된다 */
-const GROUP_CODE_RE = /^[A-Z][A-Z0-9_]{0,29}$/
-const CODE_RE = /^[A-Z0-9][A-Z0-9_]{0,29}$/
-const isRgb = (v) => !v || (/^\d{1,3}( +\d{1,3}){2}$/.test(v) && v.split(/ +/).every((n) => Number(n) <= 255))
-/** 추가 내용 세 칸: 늘 세 칸으로 맞춘다(쓰지 않는 칸은 빈 글). "배지 색" 그룹의 1 · 2 칸은 RGB 여야 한다 */
-/**
- * 배지 색(API 명세 16.3): 상태 배지 색(STATUS_COLOR) 그룹의 사용 중인 코드, 또는 없음(null = 점 없이 글자만).
- * 상태 배지 색 그룹 자기 코드와 페르소나 이름 배지 색(BADGE_COLOR)의 코드에는 두지 않는다. 지금 값 그대로면 그 색이 꺼져 있어도 부르지 않는다(PATCH 에서 거른다)
- */
-const NO_TONE_GROUPS = ['STATUS_COLOR', 'BADGE_COLOR']
-function codeTone(g, raw) {
-  const tone = raw ? String(raw).trim() : null
-  if (!tone) return null
-  if (NO_TONE_GROUPS.includes(g.groupCode)) throw new ApiError(400, 'CODE_TONE_NOT_ALLOWED', '이 그룹의 코드에는 배지 색을 두지 않습니다.')
-  const ok = (db.codeGroups.find((x) => x.groupCode === 'STATUS_COLOR')?.codes || []).some((c) => c.code === tone && c.enabled)
-  if (!ok) throw new ApiError(400, 'CODE_TONE_INVALID', '쓸 수 없는 배지 색입니다.')
-  return tone
-}
-function codeExtras(g, raw) {
-  const extras = [0, 1, 2].map((i) => String(raw?.[i] ?? '').trim())
-  if (g.groupCode === 'BADGE_COLOR' && !(isRgb(extras[0]) && isRgb(extras[1]))) throw new ApiError(400, 'CODE_EXTRA_INVALID', '색은 0~255 의 수 셋을 빈칸으로 띄워 적어 주세요(예: 20 40 160).')
-  return extras
-}
-
 /** 관리자가 아니면 403(백엔드의 ADMIN 전용 경로와 같게) */
 function adminOnly() {
   if (roleOf(me()) !== 'ADMIN') throw new ApiError(403, 'FORBIDDEN', '관리자만 할 수 있습니다.')
@@ -250,14 +212,14 @@ function personaRequired(name, f) {
   maxLen(f.description, TEXT_MAX_PERSONA.personaDescription, '설명은') // 화면과 같은 길이(DB 칸은 1000자 그대로)
 }
 // 이름 배지의 색(2026-12-04 사용자 지시 "배지색을 코드값으로 관리하고 선택하는 화면을 만들자".).
-// 고를 수 있는 색 = 코드 관리의 "배지 색"(BADGE_COLOR) 그룹에서 사용 중인 코드(순서대로). 같은 색을 여러 페르소나가 써도 된다
-const badgeColors = () => (db.codeGroups.find((g) => g.groupCode === 'BADGE_COLOR')?.codes || []).filter((c) => c.enabled).sort((a, b) => a.sortOrder - b.sortOrder)
+// 고를 수 있는 색 = 고정 목록(lib/badge-colors.js. 2026-12-15 코드 관리를 없앴다). 같은 색을 여러 페르소나가 써도 된다
+const badgeColors = () => BADGE_COLORS
 /** 새로 만들 때 미리 골라 둘 색: 고를 수 있는 색 가운데 지우지 않은 페르소나 수 번째(끝나면 처음부터). 서버가 색을 붙이지는 않는다 */
 const nextPersonaTone = () => {
   const cs = badgeColors()
   return cs.length ? cs[db.personas.length % cs.length].code : null
 }
-/** 색은 필수다. 새로 고른 색이 없는 코드 · 사용을 끈 코드면 400. 페르소나의 지금 색 그대로면 꺼져 있어도 부르지 않는다(PATCH 에서 거른다) */
+/** 색은 필수다. 고정 목록에 없는 색이면 400 */
 function personaTone(tone) {
   if (!badgeColors().some((c) => c.code === tone)) throw new ApiError(400, 'BADGE_COLOR_INVALID', '쓸 수 없는 배지 색입니다.')
   return tone
@@ -321,8 +283,9 @@ function applicantRow(r) {
 }
 // ---- 경력 ----
 const exAll = (table) => db.expTables[table] || []
-/** 질문 은행의 분야: 코드 그룹 QUESTION_BANK_FIELD 의 코드(all 이 아니면 쓰는 것만), 순서대로 */
-const bankFieldCodes = (all = false) => (db.codeGroups.find((g) => g.groupCode === 'QUESTION_BANK_FIELD')?.codes || []).filter((c) => all || c.enabled).sort((a, b) => a.sortOrder - b.sortOrder)
+/** 질문 은행의 분야: 고정 목록, 순서대로(2026-12-15 코드 관리를 없앴다. 백엔드 enum QuestionBankField 와 같다) */
+const BANK_FIELDS = [{ code: 'SW', name: 'SW' }, { code: 'AI', name: 'AI' }, { code: 'HW', name: 'HW' }]
+const bankFieldCodes = () => BANK_FIELDS
 // 숨기는 지원자(명세 11.2. 2026-12-06): 유형이 있고 마지막 면접일 + 30일이 오늘보다 앞이다. 저장하지 않고 읽을 때 뺀다
 const EXP_HIDE_DAYS = 30
 function expHiddenIds() {
@@ -1297,7 +1260,7 @@ function createSeason(body) {
   if (name.length > 60) throw new ApiError(400, 'SEASON_NAME_TOO_LONG', '채용 시즌 이름은 60자까지 적을 수 있습니다.')
   if (!(year >= 2000 && year <= 2100)) throw new ApiError(400, 'SEASON_YEAR_INVALID', '연도를 골라 주세요.')
   if (!HALF[half]) throw new ApiError(400, 'SEASON_HALF_INVALID', '상반기 · 하반기를 골라 주세요.')
-  // 유형 하나(2026-12-14 사용자 결정 "중복선택이 불가하게"). 신입 유형이어야 한다. 사용을 끈 유형인지는 실제 서버가 코드 표로 본다(가짜 서버는 보지 않는다)
+  // 유형 하나(2026-12-14 사용자 결정 "중복선택이 불가하게"). 신입 유형이어야 한다.
   const applicantType = String(body?.applicantType || '')
   if (!NG_TYPES.includes(applicantType)) throw new ApiError(400, 'SEASON_TYPE_INVALID', '유형을 골라 주세요.')
   const same = liveSeasons().find((s) => s.name === name)
@@ -2866,77 +2829,11 @@ const routes = [
   }],
 
   // ---- 페르소나(API 명세 2.12). 개발팀 원본에서 뺀 것: 추천(recommended), 면접에서 고르기(PUT /interviews/:id/persona) ----
-  // ---- 코드 관리(API 명세 16장). 그룹 하나의 코드 읽기는 로그인한 사용자 모두, 나머지는 관리자만 ----
-  // 화면이 읽는 코드 전체(API 명세 16장). 로그인한 사람이면 누구나 읽는다(면접위원 화면도 이름을 쓴다).
-  // 사용 중 · 사용 끔을 모두 준다(끈 코드도 이미 저장된 줄에서는 이름이 보여야 한다). 설명은 주지 않고, 추가 내용은 상태 배지 색(STATUS_COLOR) 그룹만 준다
-  ['GET', '/codes', () => {
-    me()
-    return {
-      items: db.codeGroups.map((g) => ({
-        groupCode: g.groupCode,
-        codes: g.codes.map((c) => ({ code: c.code, name: c.name, tone: c.tone || null, sortOrder: c.sortOrder, enabled: c.enabled, ...(g.groupCode === 'STATUS_COLOR' && { extras: [...c.extras] }) })),
-      })),
-    }
-  }],
-  ['GET', '/code-groups/:groupCode/codes', ([groupCode]) => ({ items: clone(codeGroupOf(groupCode).codes) })],
-  ['GET', '/admin/code-groups', () => {
-    adminOnly()
-    return { items: clone(db.codeGroups) }
-  }],
-  ['POST', '/admin/code-groups', (_, { body }) => {
-    adminOnly()
-    const groupCode = String(body.groupCode || '').trim()
-    const name = String(body.name || '').trim()
-    if (!groupCode) throw new ApiError(400, 'CODE_GROUP_CODE_REQUIRED', '그룹 코드를 적어 주세요.')
-    if (!GROUP_CODE_RE.test(groupCode)) throw new ApiError(400, 'CODE_GROUP_CODE_INVALID', '그룹 코드는 영문 대문자로 시작하고 영문 대문자 · 숫자 · 밑줄(_)만 쓸 수 있습니다.')
-    if (!name) throw new ApiError(400, 'CODE_GROUP_NAME_REQUIRED', '그룹 이름을 적어 주세요.')
-    if (db.codeGroups.some((g) => g.groupCode === groupCode)) throw new ApiError(409, 'CODE_GROUP_CODE_TAKEN', '이미 있는 그룹 코드입니다.')
-    if (db.codeGroups.some((g) => g.name === name)) throw new ApiError(409, 'CODE_GROUP_NAME_TAKEN', '같은 이름의 코드 그룹이 이미 있습니다.')
-    const g = { groupCode, name, description: String(body.description || '').trim(), programUsed: 'N', sortOrder: db.codeGroups.length + 1, codes: [] }
-    db.codeGroups.push(g)
-    return clone(g)
-  }],
-  // 순서 바꾸기: { codes[코드 값, 새 순서대로 모두] }
-  ['PUT', '/admin/code-groups/:groupCode/codes/order', ([groupCode], { body }) => {
-    adminOnly()
-    const g = codeGroupOf(groupCode)
-    const order = body.codes || []
-    if (order.length !== g.codes.length || new Set(order).size !== order.length || g.codes.some((c) => !order.includes(c.code))) throw new ApiError(400, 'CODE_ORDER_INVALID', '코드 순서가 맞지 않습니다. 다시 읽어 주세요.')
-    g.codes.sort((a, b) => order.indexOf(a.code) - order.indexOf(b.code)).forEach((c, i) => (c.sortOrder = i + 1))
-    return clone(g)
-  }],
-  // 코드 더하기: { code, name, description, extras[추가 내용 1 · 2 · 3] }. 코드 값은 관리자가 적는다
-  ['POST', '/admin/code-groups/:groupCode/codes', ([groupCode], { body }) => {
-    adminOnly()
-    const g = codeGroupOf(groupCode)
-    const code = String(body.code || '').trim()
-    if (!code) throw new ApiError(400, 'CODE_REQUIRED', '코드 값을 적어 주세요.')
-    if (!CODE_RE.test(code)) throw new ApiError(400, 'CODE_INVALID', '코드 값은 영문 대문자나 숫자로 시작하고 영문 대문자 · 숫자 · 밑줄(_)만 쓸 수 있습니다.')
-    if (g.codes.some((c) => c.code === code)) throw new ApiError(409, 'CODE_TAKEN', '같은 코드 값이 이 그룹에 이미 있습니다.')
-    const name = codeName(g, body.name, null)
-    g.codes.push({ code, name, description: (body.description || '').trim(), extras: codeExtras(g, body.extras), tone: codeTone(g, body.tone), sortOrder: g.codes.length + 1, enabled: true, updatedAt: new Date().toISOString(), updatedBy: me().employeeNo })
-    return clone(g)
-  }],
-  // 코드 고치기: { name?, description?, extras?, enabled?, tone? }. 코드 값은 바꾸지 못한다. 배지 색은 지금 값과 다를 때만 확인한다
-  ['PATCH', '/admin/code-groups/:groupCode/codes/:code', ([groupCode, code], { body }) => {
-    adminOnly()
-    const g = codeGroupOf(groupCode)
-    const c = g.codes.find((x) => x.code === decodeURIComponent(code))
-    if (!c) throw new ApiError(404, 'CODE_NOT_FOUND', '코드를 찾을 수 없습니다.')
-    if (body.name != null) c.name = codeName(g, body.name, c.code)
-    if (body.description != null) c.description = (body.description || '').trim()
-    if (body.extras != null) c.extras = codeExtras(g, body.extras)
-    if (body.tone !== undefined && (body.tone || null) !== (c.tone || null)) c.tone = codeTone(g, body.tone)
-    if (body.enabled != null) c.enabled = !!body.enabled
-    Object.assign(c, { updatedAt: new Date().toISOString(), updatedBy: me().employeeNo })
-    return clone(g)
-  }],
-
   ['GET', '/personas', () => ({ items: db.personas })],
   // 페르소나 팝업의 "배지 색" 칸(API 명세 2.12 의 badge-colors. 2026-12-04): 고를 수 있는 색과 새로 만들 때 미리 골라 둘 색
   ['GET', '/admin/personas/badge-colors', () => {
     adminOnly()
-    return { items: badgeColors().map((c) => ({ code: c.code, name: c.name, light: c.extras[0], dark: c.extras[1] })), next: nextPersonaTone() }
+    return { items: badgeColors().map((c) => ({ ...c })), next: nextPersonaTone() }
   }],
   ['POST', '/admin/personas', (_, { body }) => {
     adminOnly()
@@ -2966,7 +2863,7 @@ const routes = [
       const f = personaFields({ ...p, ...body })
       personaRequired(name, f)
       if (db.personas.some((x) => x.id !== id && x.name === name)) throw new ApiError(409, 'PERSONA_NAME_TAKEN', '같은 이름의 페르소나가 이미 있습니다.')
-      // 팝업에서 고칠 때는 색도 함께 보낸다. 지금 색 그대로면 코드 관리에서 사용을 껐어도 그대로 둔다. 켜고 끄기만 할 때(enabled 만)는 색을 보지 않는다
+      // 팝업에서 고칠 때는 색도 함께 보낸다. 지금 색 그대로면 확인하지 않는다. 켜고 끄기만 할 때(enabled 만)는 색을 보지 않는다
       const tone = (body.tone ?? p.tone) === p.tone ? p.tone : personaTone(body.tone)
       Object.assign(p, f, { name, tone })
     }
@@ -3063,12 +2960,12 @@ const routes = [
     const q = String(params?.q || '').trim()
     const job = String(params?.jobCode || '').trim()
     const cat = String(params?.category || '').trim()
-    const names = new Map(bankFieldCodes(true).map((c) => [c.code, c.name]))
+    const names = new Map(bankFieldCodes().map((c) => [c.code, c.name]))
     const live = db.bank.filter((x) => !x.deleted && (!params?.agentId || x.agentId === String(params.agentId)) && (!job || x.jobCode === job) && (!cat || x.category === cat) && (!q || x.text.includes(q)))
     // 먼저 넣은 순서(ID 가 날짜 + 번호라 ID 순)
     return { items: live.sort((a, b) => (a.id < b.id ? -1 : 1)).map(({ deleted: _deleted, ...x }) => ({ ...x, jobName: names.get(x.jobCode) || x.jobCode })) }
   }],
-  // 질문 은행의 분야로 고를 수 있는 값: 코드 그룹 QUESTION_BANK_FIELD 의 쓰는 코드(명세 9.5)
+  // 질문 은행의 분야로 고를 수 있는 값: 고정 목록(명세 9.5)
   ['GET', '/question-bank/fields', () => ({ items: bankFieldCodes().map((c) => ({ code: c.code, name: c.name })) })],
   ['POST', '/question-bank', (_, { body }) => {
     adminOnly()
@@ -3083,7 +2980,7 @@ const routes = [
     const jobCode = String(body.jobCode).trim()
     const item = { id: datedId('QBK'), agentId: a.id, jobCode, category: String(body.category || '').trim() || null, text }
     db.bank.push(item)
-    return { ...item, jobName: bankFieldCodes(true).find((c) => c.code === jobCode)?.name || jobCode }
+    return { ...item, jobName: bankFieldCodes().find((c) => c.code === jobCode)?.name || jobCode }
   }],
   // 지움 표시한다. 없거나 이미 지운 질문은 404
   ['DELETE', '/question-bank/:id', ([id]) => {

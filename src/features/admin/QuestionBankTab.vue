@@ -74,7 +74,7 @@ watch(q, load) // 2026-12-07: 기다리기는 SearchBox 가 한다(0.3초)
 const choices = computed(() => agents.value.filter((a) => a.enabled && a.liveEnabled))
 const form = ref(null) // { jobCode, category, agentId, text }
 const saving = ref(false)
-// 분야는 코드 관리의 "질문 은행 분야"(QUESTION_BANK_FIELD)에서 고른다(2026-12-05 DB 설계. 전에는 직접 적었다)
+// 분야는 서버의 고정 목록(GET /question-bank/fields)에서 고른다(2026-12-15 코드 관리를 없앴다. 그 전에는 코드 관리의 "질문 은행 분야")
 const fields = ref([])
 async function openAdd() {
   try {
@@ -184,7 +184,6 @@ async function remove() {
               <option value="" disabled>분야 고르기</option>
               <option v-for="f in fields" :key="f.code" :value="f.code">{{ f.name }}</option>
             </select>
-            <p class="mt-1 text-[0.82rem] leading-snug text-faint">코드 관리의 "질문 은행 분야"에서 고릅니다.</p>
           </div>
           <div>
             <label class="label mb-1 block" for="bank-cat">분류</label>

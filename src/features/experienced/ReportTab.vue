@@ -74,7 +74,7 @@ const reportNote = (r) => {
   if (r.status === 'RETRY') return `${hm(r.nextRetryAt)}에 다시 시도`
   if (r.status === 'RUNNING' && r.attempts > 1) return `${r.attempts}번째 시도`
   if (r.status === 'FAILED') return `${r.attempts}번 모두 실패`
-  // 만들지 않은 까닭의 짧은 이름: 코드 그룹 REPORT_SKIP_REASON 의 이름(2026-12-06)
+  // 만들지 않은 까닭의 짧은 이름: lib/labels.js 의 REPORT_SKIP_REASON 이름
   if (r.status === 'SKIPPED') return labelOf(REPORT_SKIP_REASON, r.skipReason, labelOf(REPORT_SKIP_REASON, 'NO_AGENT'))
   return ''
 }

@@ -27,7 +27,7 @@ const nightRows = computed(() => {
   ]
 })
 // 기록 상자: 결과마다 건수(지원자 × 면접 종류). 0건인 결과는 정상만 남기고 뺀다
-// 순서는 코드 표의 순서(2026-12-06)
+// 순서는 lib/labels.js 의 순서
 const rows = computed(() => codeOrder(QUESTION_RESULT, ['OK', 'SHORT', 'FALLBACK', 'FAILED', 'NONE', 'RUNNING', 'RETRY', 'SKIPPED']).map((k) => ({ key: k, label: labelOf(QUESTION_RESULT, k), count: props.summary?.byStatus[k] || 0 })).filter((x) => x.key === 'OK' || x.count))
 </script>
 

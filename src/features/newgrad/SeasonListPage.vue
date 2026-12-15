@@ -32,7 +32,7 @@ const failed = ref(false)
 const q = ref('')
 const status = ref('')
 const creating = ref(false)
-// 상태 탭: 코드 표의 이름 · 순서 · 사용 여부를 따른다(2026-12-06 codes.md 0.1절)
+// 상태 탭: lib/labels.js 의 이름 · 순서를 따른다
 const TABS = computed(() => [{ value: '', label: '전체' }, ...codeOptions(SEASON_STATUS, { keys: ['READY', 'OPEN', 'CLOSED'], keep: status.value })])
 
 async function load() {

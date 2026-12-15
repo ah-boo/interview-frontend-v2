@@ -48,7 +48,7 @@ const page = ref(0)
 const SIZE = 50
 
 // 유형 없음(NONE): 학력 · 근무경력으로 유형을 정할 수 없는 지원자(명세 11.2. 2026-12-06)
-// 유형 고르기: 경력 유형 넷(값은 고정), 코드 표의 이름 · 순서 · 사용 여부를 따른다(2026-12-06 codes.md 0.1절)
+// 유형 고르기: 경력 유형 넷(값은 고정), lib/labels.js 의 이름 · 순서를 따른다
 const TYPE_TABS = computed(() => [{ value: '', label: '전체' }, ...codeOptions(APPLICANT_TYPE, { keys: ['PHD', 'CAREER', 'CAREER_PHD', 'CAREER_MASTER'], keep: type.value }), { value: 'NONE', label: '유형 없음' }])
 
 // ---- 면접 질문: 제대로 만들어졌는지 보고, 필요한 지원자만 다시 만든다(lib/question-check.js) ----

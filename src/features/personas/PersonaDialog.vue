@@ -6,8 +6,8 @@
 // 모양은 우리 것: 참고 목업은 목록 안에서 펼쳐 고치지만, 우리는 넓은 팝업(왼쪽 입력 · 오른쪽 세로선으로 나눈 미리보기. QuestionTypeDialog.vue 와 같은 구성)으로 그린다.
 //   필수 칸을 다 채우기 전에는 저장 단추가 꺼진다(우리 다른 팝업과 같다). 저장하지 않은 변경이 있으면 닫기 전에 묻는다(lib/unsaved.js).
 // 바꾼 낱말: "면접관 유형에서 시작하기" → "견본에서 시작하기", "LLM" → "AI".
-// 2026-12-04 사용자 지시 "배지색을 코드값으로 관리하고 선택하는 화면을 만들자": 기본 정보에 "배지 색"(필수)을 더했다. 코드 관리 "배지 색"에서 사용 중인 색을
-//   점 견본으로 나란히 놓고 하나를 고른다. 새로 만들 때는 서버가 알려 준 다음 차례 색을 미리 골라 둔다. 지금 색의 사용을 껐으면 그 색을 맨 뒤에 "사용 안 함"으로
+// 2026-12-04 사용자 지시 "배지색을 코드값으로 관리하고 선택하는 화면을 만들자": 기본 정보에 "배지 색"(필수)을 더했다. 고를 수 있는 색은 고정 목록이다(2026-12-15. 백엔드 enum BadgeColor).
+//   색은 점 견본으로 나란히 놓고 하나를 고른다. 새로 만들 때는 서버가 알려 준 다음 차례 색을 미리 골라 둔다. 지금 색이 목록에 없으면 그 색을 맨 뒤에 "사용 안 함"으로
 //   함께 보이고, 그대로 두면 그 색으로 저장된다(다른 색으로 바꾸면 다시 고를 수 없다).
 import { computed, onMounted, ref } from 'vue'
 import { CircleCheckBig, CircleOff, Trash2 } from 'lucide-vue-next'
@@ -42,12 +42,12 @@ const confirmDelete = ref(false)
 let initial = JSON.stringify(form.value)
 const guard = useUnsavedGuard(computed(() => JSON.stringify(form.value) !== initial))
 
-// 배지 색: 고를 수 있는 색(코드 관리 "배지 색"에서 사용 중인 것)을 서버에서 받는다
+// 배지 색: 고를 수 있는 색(고정 목록. 2026-12-15)을 서버에서 받는다
 const colors = ref([])
 const colorsState = ref('loading') // loading · ok · failed
-// 고를 수 있는 색 + 사용을 끈 지금 색(고칠 때만, 맨 뒤)
+// 고를 수 있는 색 + 목록에 없는 지금 색(고칠 때만, 맨 뒤)
 const choices = computed(() => (!isNew && p.tone && !colors.value.some((c) => c.code === p.tone) ? [...colors.value, { code: p.tone, name: badgeColorName(p.tone), off: true }] : colors.value))
-// 색의 모양: 방금 받은 목록(코드 관리에서 막 더한 색도 들어 있다)에서 먼저 찾고, 없으면(사용을 끈 지금 색) 읽어 둔 것에서 찾는다
+// 색의 모양: 방금 받은 목록에서 먼저 찾고, 없으면 화면의 고정 목록(lib/badge-colors.js)에서 찾는다
 const styleOf = (code) => {
   const c = colors.value.find((x) => x.code === code)
   return c ? toneVars(c.light, c.dark) : badgeStyle(code)
@@ -72,8 +72,8 @@ async function loadColors() {
 onMounted(loadColors)
 const close = () => !busy.value && guard.ask(() => emit('close'))
 
-// 질문 길이: 코드 표의 이름 · 순서 · 사용 여부를 따른다(2026-12-06 codes.md 0.1절). 지금 페르소나의 값은 꺼져 있어도 남긴다
-const LENGTHS = computed(() => codeOptions(QUESTION_LENGTH, { keys: ['SHORT', 'MEDIUM', 'LONG'], keep: props.persona?.questionLength }))
+// 질문 길이: lib/labels.js 의 이름 · 순서를 따른다
+const LENGTHS = computed(() => codeOptions(QUESTION_LENGTH, { keys: ['SHORT', 'MEDIUM', 'LONG'] }))
 const ok = computed(() => ['name', 'description', 'interviewStyle'].every((k) => form.value[k].trim()) && toneOk.value)
 const weak = computed(() => styleIsWeak(form.value.interviewStyle))
 
@@ -167,10 +167,10 @@ async function remove() {
                   :style="styleOf(c.code)"
                   @click="form.tone = c.code"
                 >
-                  {{ c.name }}<span v-if="c.off" class="font-normal text-faint">· 사용 안 함</span>
+                  {{ c.name }}<span v-if="c.off" class="font-normal text-faint">· 목록에 없음</span>
                 </button>
               </div>
-              <p v-if="colorsState === 'ok' && choices.some((c) => c.off)" class="mt-1.5 text-[0.82rem] leading-snug text-faint">지금 색({{ badgeColorName(p.tone) }})은 코드 관리에서 사용을 껐습니다. 그대로 두면 이 색으로 남고, 다른 색으로 바꾸면 다시 고를 수 없습니다.</p>
+              <p v-if="colorsState === 'ok' && choices.some((c) => c.off)" class="mt-1.5 text-[0.82rem] leading-snug text-faint">지금 색({{ badgeColorName(p.tone) }})은 지금 고를 수 있는 색이 아닙니다. 그대로 두면 이 색으로 남고, 다른 색으로 바꾸면 다시 고를 수 없습니다.</p>
               <p v-if="colorsState === 'ok'" class="mt-1.5 flex flex-wrap items-center gap-1.5 text-[0.82rem] leading-snug text-faint">
                 목록과 면접위원 화면에 이렇게 보입니다.
                 <span class="badge tone-code h-6 text-[0.86rem] font-semibold text-ink" :style="styleOf(form.tone)">{{ form.name.trim() || '페르소나명' }}</span>

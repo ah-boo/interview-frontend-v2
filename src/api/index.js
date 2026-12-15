@@ -148,25 +148,12 @@ export const newGradApi = {
   scheduleExport: (interviewType, date) => http.get(ng('/schedule/export'), date ? { interviewType, date } : { interviewType }),
 }
 
-// 코드 관리(API 명세 16장). 그룹 하나의 코드 읽기는 로그인한 사용자 모두, 나머지는 ADMIN 전용
-//   CodeGroup: { groupCode, name, description, programUsed(Y · N. 프로그램이 값을 보고 동작하는 그룹인가), sortOrder, codes[Code] }
-//   Code: { code, name, description, extras[추가 내용 1 · 2 · 3], tone(배지 색: 상태 배지 색 STATUS_COLOR 의 코드 또는 null), sortOrder, enabled, updatedAt, updatedBy }
-export const codeApi = {
-  all: () => http.get('/codes'), // 화면이 읽는 코드 전체 { items[{ groupCode, codes[{ code, name, tone, sortOrder, enabled, extras(STATUS_COLOR 만) }] }] }. 로그인한 누구나(2026-12-06)
-  codes: (groupCode) => http.get(`/code-groups/${groupCode}/codes`), // { items[Code] } 그 그룹의 코드(쓰지 않는 것 포함), 순서대로
-  groups: () => http.get('/admin/code-groups'), // { items[CodeGroup] }
-  addGroup: (body) => http.post('/admin/code-groups', body), // { groupCode(영문 대문자 · 숫자 · 밑줄. 더한 뒤에는 못 바꾼다), name, description } → 더한 CodeGroup(codes 는 빈 목록)
-  addCode: (groupCode, body) => http.post(`/admin/code-groups/${groupCode}/codes`, body), // { code(더한 뒤에는 못 바꾼다), name, description, extras[3], tone } → 고친 CodeGroup
-  updateCode: (groupCode, code, body) => http.patch(`/admin/code-groups/${groupCode}/codes/${encodeURIComponent(code)}`, body), // { name?, description?, extras?, enabled?, tone? } → 고친 CodeGroup
-  orderCodes: (groupCode, codes) => http.put(`/admin/code-groups/${groupCode}/codes/order`, { codes }), // 코드 값을 새 순서대로 모두 → 고친 CodeGroup
-}
-
 // 페르소나(API 명세 2.12). 고치기 · 더하기 · 지우기는 ADMIN 전용
 export const personaApi = {
   list: () => http.get('/personas'),
   // 2026-12-02 참고 목업의 칸으로 바꿈: { name, description, interviewStyle, questionLength(SHORT · MEDIUM · LONG), followUpGuide, guard, enabled }
-  // 명세 2.12(2026-12-04). tone 은 배지 색 코드(코드 관리 "배지 색" 그룹의 코드 값)로 관리자가 고른다
-  badgeColors: () => http.get('/admin/personas/badge-colors'), // { items[{ code, name, light, dark }](코드 관리 "배지 색"에서 사용 중인 것, 순서대로), next(새로 만들 때 미리 골라 둘 색) }
+  // 명세 2.12(2026-12-04). tone 은 배지 색 코드(고정 목록 lib/badge-colors.js 의 코드 값. 2026-12-15)로 관리자가 고른다
+  badgeColors: () => http.get('/admin/personas/badge-colors'), // { items[{ code, name, light, dark }](고정 목록, 순서대로), next(새로 만들 때 미리 골라 둘 색) }
   create: (body) => http.post('/admin/personas', body), // tone(배지 색 코드)은 필수. 없는 코드면 400 BADGE_COLOR_INVALID
   update: (id, body) => http.patch(`/admin/personas/${id}`, body), // { enabled?, name?, description?, … } name 을 보내면 글 칸 전체를 함께 고친다
   remove: (id) => http.del(`/admin/personas/${id}`), // 지운다(2026-12-15 부터 PERSONA_IN_USE 로 막지 않는다. 면접위원 묶음을 없앴다)
@@ -191,7 +178,7 @@ export const modelApi = {
 // 시스템 관리 > 질문 은행(API 명세 9.5). 에이전트는 agentId 로 고른다
 export const miscApi = {
   questionBank: (params) => http.get('/question-bank', params), // { q, agentId } → { items[{ …, jobName }] }
-  bankFields: () => http.get('/question-bank/fields'), // 분야로 고를 수 있는 값 { items[{ code, name }] }(코드 그룹 QUESTION_BANK_FIELD. 명세 9.5)
+  bankFields: () => http.get('/question-bank/fields'), // 분야로 고를 수 있는 값 { items[{ code, name }] }(서버의 고정 목록. 명세 9.5)
   addBankQuestion: (body) => http.post('/question-bank', body), // { jobCode(분야 코드. 꼭), category(분류. 50자까지), agentId, text }
   removeBankQuestion: (id) => http.del(`/question-bank/${id}`),
 }
