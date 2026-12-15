@@ -21,6 +21,8 @@ const routes = [
   { path: '/admin', name: 'admin', component: () => import('@/features/admin/AdminPage.vue'), meta: { admin: true } },
 
   // 면접위원 메뉴(2026-11-27 사용자 결정: 신입 · 경력 둘로 나눈다). 관리자의 신입 · 경력과 주소가 다르다
+  // 면접위원의 첫 화면(2026-12-16): 신입 · 경력 카드 둘로 오늘 · 다가오는 면접을 보고 골라 들어간다
+  { path: '/interviewer', name: 'iv-home', component: () => import('@/features/interviewer/HomePage.vue'), meta: { interviewer: true } },
   { path: '/interviewer/new-grad', name: 'iv-newgrad', component: () => import('@/features/interviewer/NewGradPage.vue'), meta: { interviewer: true } },
   { path: '/interviewer/experienced', name: 'iv-experienced', component: () => import('@/features/interviewer/ExperiencedPage.vue'), meta: { interviewer: true } },
   // 신입 조 면접: 조의 지원자를 순번대로 넘기며 사전 리포트와 질문을 본다. 보고 있는 지원자는 ?applicant= 에 남긴다

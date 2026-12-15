@@ -3,7 +3,7 @@
 // 개발팀 interview-frontend 의 AppShell.vue 에서 가져왔다. 바꾼 것: 메뉴 목록, 역할 이름(면접위원), 위쪽 줄의 신입/경력 탭은 아직 가져오지 않음.
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { GraduationCap, Briefcase, Bot, Drama, LayoutGrid, Moon, Sun, LogOut, FlaskConical } from 'lucide-vue-next'
+import { GraduationCap, Briefcase, Bot, CalendarDays, Drama, LayoutGrid, Moon, Sun, LogOut, FlaskConical } from 'lucide-vue-next'
 import SystemStatusChip from './SystemStatusChip.vue'
 import QuickNavButtons from './QuickNavButtons.vue'
 import SegmentedButtons from './SegmentedButtons.vue'
@@ -28,6 +28,8 @@ const allNav = [
   { to: { name: 'agent' }, label: '에이전트 관리', icon: Bot, match: ['agent', 'agent-detail'], admin: true },
   { to: { name: 'personas' }, label: '페르소나', icon: Drama, match: ['personas'], admin: true },
   { to: { name: 'admin' }, label: '시스템 관리', icon: LayoutGrid, match: ['admin'], admin: true },
+  // 면접위원의 첫 화면 "면접 일정"(2026-12-16). 신입 · 경력 메뉴는 그대로 둔다
+  { to: { name: 'iv-home' }, label: '면접 일정', icon: CalendarDays, match: ['iv-home'], interviewer: true },
   { to: { name: 'iv-newgrad' }, label: '신입', icon: GraduationCap, match: ['iv-newgrad', 'group-prep', 'group-room'], interviewer: true },
   { to: { name: 'iv-experienced' }, label: '경력', icon: Briefcase, match: ['iv-experienced', 'prep', 'room', 'review'], interviewer: true },
 ]
@@ -40,11 +42,11 @@ const grantTip = computed(() => (grantUntil.value ? `면접위원 권한은 맡�
 // 면접위원 화면에서는 관리자도 자기가 면접위원으로 들어가는 면접만 본다(서버가 로그인한 사람의 사번으로 거른다. API 명세 12장). 맡은 면접이 없으면 빈 목록이다.
 const VIEWS = [
   { value: 'ADMIN', label: '관리자', title: '관리자 화면을 봅니다', home: 'newgrad' },
-  { value: 'INTERVIEWER', label: '면접위원', title: '내가 면접위원으로 들어가는 면접을 봅니다', home: 'iv-newgrad' },
+  { value: 'INTERVIEWER', label: '면접위원', title: '내가 면접위원으로 들어가는 면접을 봅니다', home: 'iv-home' },
 ]
 const view = computed(() => (auth.isAdmin && !route.meta.interviewer ? 'ADMIN' : 'INTERVIEWER'))
 const viewHome = computed(() => VIEWS.find((v) => v.value === view.value).home)
-// 바꾸면 그 화면의 처음(신입)으로 간다. 저장하지 않은 변경이 있으면 그 화면의 나가기 확인이 먼저 뜬다(주소 이동이라 같은 길을 탄다)
+// 바꾸면 그 화면의 처음(관리자는 신입, 면접위원은 면접 일정)으로 간다. 저장하지 않은 변경이 있으면 그 화면의 나가기 확인이 먼저 뜬다(주소 이동이라 같은 길을 탄다)
 const switchView = (value) => router.push({ name: VIEWS.find((v) => v.value === value).home })
 const nav = computed(() => allNav.filter((item) => (view.value === 'ADMIN' ? item.admin : item.interviewer)))
 const active = (item) => item.match.includes(route.name)
