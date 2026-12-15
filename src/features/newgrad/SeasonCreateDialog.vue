@@ -56,7 +56,7 @@ async function submit() {
         <p v-if="error && (touched || taken)" class="mt-1 text-[0.82rem] leading-snug text-bad">{{ error }}</p>
         <p v-else class="mt-1 text-[0.82rem] leading-snug text-faint">목록과 시즌 화면에 보이는 이름입니다(60자까지).</p>
       </div>
-      <p class="text-[0.82rem] leading-snug text-faint">등록하면 그 시즌 화면으로 가서 지원자 파일과 면접 일정 파일을 올립니다. 진행 중인 시즌을 여러 개 둘 수 있습니다.</p>
+      <p class="text-[0.82rem] leading-snug text-faint">등록하면 그 시즌 화면으로 가서 지원자 파일과 면접 일정 파일을 올립니다. 면접 일정을 올리면 면접 날짜에 따라 상태가 면접 준비 → 면접 진행 → 마감으로 바뀝니다.</p>
     </div>
     <template #footer>
       <button type="button" class="btn" :disabled="busy" @click="emit('close')">취소</button>

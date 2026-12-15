@@ -29,10 +29,10 @@ export const INTERVIEW_TYPE = {
   JOB: { label: '직무 면접' },
 }
 
-// 신입 채용 시즌의 상태(API 명세 10.4). 마감하면 보기만 한다
+// 신입 채용 시즌의 상태(API 명세 10.4). 면접 날짜로 바뀐다(2026-12-15): 시작일 전 면접 준비, 면접 기간 안 면접 진행, 종료일 다음 날 마감. 마감하면 보기만 한다
 export const SEASON_STATUS = {
-  READY: { label: '준비 중', tone: 'idle' },
-  OPEN: { label: '진행 중', tone: 'brand' },
+  READY: { label: '면접 준비', tone: 'idle' },
+  OPEN: { label: '면접 진행', tone: 'brand' },
   CLOSED: { label: '마감', tone: 'neutral' },
 }
 

@@ -129,7 +129,7 @@ const readList = () =>
       failed.value = true
       ui.fail(e)
     })
-// 마감한 채용 시즌이면 보기만 한다. 준비 중인 시즌은 지원자 파일을 처음 올리면 진행 중이 되므로 머리를 새로 읽는다(목업 2026-12-05. 2026-12-09 옮김)
+// 마감한 채용 시즌이면 보기만 한다. 올린 뒤 머리를 새로 읽는다(지원자 수 등. 상태는 2026-12-15 부터 면접 날짜로만 바뀐다)(목업 2026-12-05. 2026-12-09 옮김)
 const { closed, season, reload: reloadSeason } = inject('ngSeason')
 onMounted(reload)
 onMounted(loadPlan)

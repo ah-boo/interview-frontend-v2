@@ -42,7 +42,7 @@ const today = todayYmd()
 const dayLabel = (d) => (d ? md(`${d}T00:00:00`) : '날짜 없음')
 const isPast = (d) => !!d && d < today
 const isToday = (d) => d === today
-// 조의 열쇠: 채용 시즌 + 면접 종류 + 조(진행 중인 시즌이 여럿이면 조 이름이 겹칠 수 있다)
+// 조의 열쇠: 채용 시즌 + 면접 종류 + 조(마감하지 않은 시즌이 여럿이면 조 이름이 겹칠 수 있다)
 const keyOf = (x) => `${x.seasonId}:${x.interviewType}:${x.groupCode}`
 // 내 조가 둘 이상의 채용 시즌에 걸쳐 있으면 조 이름 앞에 시즌 이름을 붙인다
 const manySeasons = computed(() => new Set(groups.value.map((x) => x.seasonId)).size > 1)

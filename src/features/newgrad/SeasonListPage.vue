@@ -3,11 +3,12 @@
 // 신입 메뉴를 누르면 이 화면이 먼저 나온다. 줄을 누르면 그 시즌의 지원자 · 질문 / 면접 일정 화면(NewGradPage.vue, /new-grad/seasons/{번호})으로 간다.
 // 모양은 기존 목록 화면(지원자 목록)과 같다: 제목 줄 오른쪽에 주요 단추, 카드 맨 위 도구 줄(검색 · 탭 · 건수), 마지막 열은 화살표.
 // 정한 것(권장안 그대로. 2026-12-03 사용자 "권장안으로 개발해줘"):
-//   - 진행 중인 시즌을 여러 개 둘 수 있다. 마감한 시즌은 보기만 한다(다시 열기는 없다. API 명세 10.4). 지우기는 삭제 표시로 남긴다(그 아래 지원자 · 일정 · 질문도 함께).
+//   - 마감하지 않은 시즌을 여러 개 둘 수 있다. 마감한 시즌은 보기만 한다(다시 열기는 없다. API 명세 10.4). 지우기는 삭제 표시로 남긴다(그 아래 지원자 · 일정 · 질문도 함께).
 //   - 경력은 이번에 바꾸지 않는다(채용 시스템에서 자동으로 넘어온다).
-// 마감일(마지막 면접일. 직접 마감하면 그날) 다음 날 자동으로 마감되고(서버), 마감일 + 30일이 지나면 서버가 지운다(2026-12-15 사용자 결정).
+// 상태는 면접 날짜로 바뀐다(서버. 2026-12-15 사용자 결정): 면접 시작일 전 면접 준비, 시작일 ~ 종료일 면접 진행, 종료일 다음 날 마감.
+//   직접 마감하면 종료일이 그날이 되고, 종료일 + 30일이 지나면 서버가 지운다.
 //   마감한 줄의 상태 아래에 목록에 보이는 마지막 날을, 자동 마감이면 "수정" 칸의 사람 자리에 "자동 마감"을 적는다.
-// 상태는 셋이다: 준비 중(만들고 아직 기본사항을 올리지 않았다) · 진행 중 · 마감.
+// 면접 기간 칸은 시즌의 면접 시작일 ~ 종료일(interviewStartDate · interviewEndDate)이다.
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { CalendarRange, ChevronRight, Plus } from 'lucide-vue-next'
@@ -100,7 +101,7 @@ function created(s) {
               <span v-if="s.applicantType" class="block text-[0.84rem] text-faint">{{ typeName(s.applicantType) }}</span>
             </td>
             <td class="td whitespace-nowrap tabular-nums">
-              <template v-if="s.firstDate">{{ day(s.firstDate) }} ~ {{ day(s.lastDate) }}</template>
+              <template v-if="s.interviewEndDate">{{ s.interviewStartDate ? day(s.interviewStartDate) : '' }} ~ {{ day(s.interviewEndDate) }}</template>
               <span v-else class="text-[0.88rem] text-faint">면접 일정 없음</span>
             </td>
             <td class="td whitespace-nowrap tabular-nums">
@@ -113,7 +114,7 @@ function created(s) {
             </td>
             <td class="td">
               <StatusBadge :map="SEASON_STATUS" :value="s.status" />
-              <span v-if="s.listUntil" class="mt-0.5 block whitespace-nowrap text-[0.78rem] tabular-nums text-faint" title="마감일 + 30일이 지나면 저절로 지워집니다">{{ md(`${s.listUntil}T00:00:00`).slice(0, 5) }}까지 보임</span>
+              <span v-if="s.listUntil" class="mt-0.5 block whitespace-nowrap text-[0.78rem] tabular-nums text-faint" title="면접 종료일 + 30일이 지나면 저절로 지워집니다">{{ md(`${s.listUntil}T00:00:00`).slice(0, 5) }}까지 보임</span>
             </td>
             <td class="td whitespace-nowrap">
               <span class="block text-[0.88rem] tabular-nums">{{ mdhm(s.updatedAt) }}</span>
@@ -128,7 +129,7 @@ function created(s) {
         <template #icon><CalendarRange :size="22" /></template>
         <button type="button" class="btn btn-primary" @click="creating = true"><Plus :size="16" />채용 시즌 등록</button>
       </EmptyState>
-      <p v-if="items.length" class="help-note border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">진행 중인 시즌을 여러 개 둘 수 있습니다. 시즌은 마감일(마지막 면접일. 직접 마감하면 그날) 다음 날 자동으로 마감되고, 마감한 시즌은 보기만 할 수 있습니다. 마감일 + 30일이 지나면 저절로 지워져 이 목록에 나오지 않습니다.</p>
+      <p v-if="items.length" class="help-note border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">상태는 면접 날짜로 바뀝니다: 면접 시작일 전에는 면접 준비, 면접 기간에는 면접 진행, 종료일 다음 날 자동으로 마감됩니다. 마감한 시즌은 보기만 할 수 있고, 종료일 + 30일이 지나면 저절로 지워져 이 목록에 나오지 않습니다.</p>
     </section>
 
     <SeasonCreateDialog v-if="creating" :names="items.map((s) => s.name)" @created="created" @close="creating = false" />

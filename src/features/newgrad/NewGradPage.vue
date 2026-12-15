@@ -88,7 +88,7 @@ provide('ngSeason', { season, closed, ask: (what) => (asking.value = what), relo
       <p><b class="text-ink">{{ season.name }}</b>을 마감하면 보기만 할 수 있습니다. 지원자 파일 · 일정 파일 올리기, 조 고치기, 질문 다시 만들기가 막히고, 면접위원 화면에서도 이 시즌의 조가 빠집니다.</p>
       <p v-if="season.upcomingApplicants" class="border-l-2 border-warn pl-3 font-medium text-warn">아직 면접이 남은 지원자가 {{ season.upcomingApplicants }}명 있습니다(마지막 면접일 {{ md(`${season.lastDate}T00:00:00`) }}).</p>
       <p class="font-medium text-ink">마감한 시즌은 다시 열 수 없습니다.</p>
-      <p>지금 마감하면 마감일이 오늘로 바뀝니다. <template v-if="season.closedAt">마감하지 않아도 마감일({{ md(season.closedAt) }}. 마지막 면접일) 다음 날 자동으로 마감됩니다. </template>마감일 + 30일이 지나면 시즌이 저절로 지워집니다.</p>
+      <p>지금 마감하면 면접 종료일이 오늘로 바뀝니다. <template v-if="season.interviewEndDate">마감하지 않아도 면접 종료일({{ md(`${season.interviewEndDate}T00:00:00`) }}) 다음 날 자동으로 마감됩니다. </template>면접 종료일 + 30일이 지나면 시즌이 저절로 지워집니다.</p>
     </ConfirmDialog>
     <ConfirmDialog v-if="asking === 'remove'" title="채용 시즌을 지울까요?" confirm-label="지우기" danger :busy="busy" @confirm="run" @cancel="asking = null">
       <p><b class="text-ink">{{ season.name }}</b>과 그 아래의 지원자 {{ season.applicants }}명, 면접 일정(조 {{ season.groups }}개 · 면접위원 {{ season.interviewers }}명), 질문과 사전 리포트를 함께 지웁니다. 지운 시즌은 목록과 면접위원 화면 어디에도 나오지 않고, 이 화면에서 되돌릴 수 없습니다.</p>
