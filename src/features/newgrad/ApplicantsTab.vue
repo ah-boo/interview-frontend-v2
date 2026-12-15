@@ -54,10 +54,11 @@ const isQ = computed(() => props.view === 'questions')
 const route = useRoute()
 const router = useRouter()
 const goApplicants = () => router.push({ name: 'newgrad-season', params: route.params })
-// 지원자 상세의 "질문 탭에서 보기"(2026-12-14): 팝업을 닫고 질문 탭으로
-function toQuestions() {
+// 지원자 상세의 "질문 탭에서 보기"(2026-12-14): 팝업을 닫고 질문 탭으로. 2026-12-15: 그 면접 종류 탭에서 그 지원자의 팝업을 연다(?kind= · ?applicant=)
+function toQuestions(interviewType) {
+  const applicant = detail.value?.applicant?.applicantNo || ''
   close()
-  router.push({ name: 'newgrad-season', params: route.params, query: { tab: 'questions' } })
+  router.push({ name: 'newgrad-season', params: route.params, query: { tab: 'questions', ...(interviewType ? { kind: interviewType } : {}), ...(applicant ? { applicant } : {}) } })
 }
 const ui = useUi()
 const files = ref(null) // { items[{ table, name, upload }], applicantCount, orphanRows }
@@ -133,6 +134,15 @@ const readList = () =>
 const { closed, season, reload: reloadSeason } = inject('ngSeason')
 onMounted(reload)
 onMounted(loadPlan)
+// 질문 탭으로 왔을 때 ?applicant= 가 있으면 그 지원자의 팝업을 연다. 다시 읽어도 또 열리지 않게 주소에서 뺀다
+onMounted(() => {
+  const no = String(route.query.applicant || '')
+  if (!isQ.value || !no) return
+  const rest = { ...route.query }
+  delete rest.applicant
+  router.replace({ query: rest })
+  open({ applicantNo: no })
+})
 // 질문 탭의 면접 종류 탭(2026-12-14): 목록 응답의 interviewKinds(면접 종류마다의 요약). 고른 것은 ?kind=
 const qKinds = computed(() => list.value.interviewKinds || [])
 const kind = computed(() => (qKinds.value.find((k) => k.interviewType === String(route.query.kind || '')) || qKinds.value[0])?.interviewType || '')

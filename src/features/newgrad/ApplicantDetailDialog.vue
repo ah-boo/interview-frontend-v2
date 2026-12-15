@@ -22,10 +22,9 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { ArrowLeft, ArrowRight, ChevronRight, CornerDownRight, FileText, ListChecks, Lock, RefreshCw } from 'lucide-vue-next'
 import Modal from '@/components/Modal.vue'
 import CardHead from '@/components/CardHead.vue'
-import StatusBadge from '@/components/StatusBadge.vue'
 import SegmentedButtons from '@/components/SegmentedButtons.vue'
 import { hm, initials, md } from '@/lib/format.js'
-import { APPLICANT_TYPE, QUESTION_RESULT, kindName, labelOf } from '@/lib/labels.js'
+import { APPLICANT_TYPE, kindName, labelOf } from '@/lib/labels.js'
 
 const props = defineProps({
   detail: { type: Object, default: null }, // API 명세 10.2 지원자 한 명(질문 탭의 지원자 팝업과 같은 응답)
@@ -194,10 +193,9 @@ const emptyText = computed(() => {
         <!-- 오른쪽: 확인할 점과 질문(읽기만) -->
         <section class="card flex min-w-0 flex-col lg:min-h-0">
           <CardHead :icon="ListChecks" title="질문">
-            <button v-if="set" type="button" class="btn btn-sm" title="질문 탭에서 질문을 보고 다시 만듭니다" @click="emit('to-questions', set.interviewType)">질문 탭에서 보기<ChevronRight :size="15" /></button>
+            <button v-if="set" type="button" class="btn btn-sm" title="질문 탭에서 이 지원자의 질문을 보고 다시 만듭니다" @click="emit('to-questions', set.interviewType)">질문 탭에서 보기<ChevronRight :size="15" /></button>
           </CardHead>
           <div v-if="set" ref="listEl" class="space-y-3 p-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">
-            <StatusBadge :map="QUESTION_RESULT" :value="set.status" />
             <ol v-if="set.questions.length" class="space-y-3">
               <li v-for="(q, i) in set.questions" :key="q.id" class="flex gap-3">
                 <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-sunken text-[0.82rem] font-bold tabular-nums text-sub">{{ i + 1 }}</span>
