@@ -508,7 +508,7 @@ function reextractCheckAttachments() {
 /**
  * 질문을 만든 때(generatedAt)를 기준으로 첨부파일이 질문에 쓰였는지를 본다(경력만).
  * missing: 그때 추출에 실패해 쓰지 못했고 지금도 쓸 수 없는 문서 → "첨부파일 없이 만듦"
- * changed: 질문을 만든 뒤에 다시 추출되어 지금은 쓸 수 있는 문서 → "첨부파일의 추출 내용이 바뀌었습니다. 질문을 다시 만들까요?"
+ * changed: 질문을 만든 뒤에 다시 추출되어 결과가 달라진 문서(글이 같으면 세지 않는다. 2026-12-16) → "첨부파일의 추출 내용이 바뀌었습니다. 질문을 다시 만들까요?"
  */
 function attachmentUse(id, generatedAt) {
   if (!generatedAt) return { missing: [], changed: [] }
@@ -519,7 +519,7 @@ function attachmentUse(id, generatedAt) {
   exOf('exp_attachment', id).forEach((row) => {
     const then = extractStateAt(row, g)
     const cur = extractStateAt(row, now)
-    if (cur.redone && cur.doneAt > g && cur.status !== 'FAILED') changed.push(row.doc_type)
+    if (cur.redone && cur.doneAt > g && cur.status !== 'FAILED' && cur.status !== then.status) changed.push(row.doc_type)
     else if (then.status === 'FAILED' || (then.status === 'RUNNING' && cur.status === 'FAILED')) missing.push(row.doc_type)
   })
   return { missing, changed }
@@ -1822,15 +1822,28 @@ function applicantsWithQuestions(track, rows, idOf, typeOf, toRow, params, peopl
   const res = paged(kept, params)
   // 지원자 상태 · 면접 종류 요약: 신입(2026-12-14)과 경력(2026-12-15. 신입과 같은 구성) 모두
   const stateOf = track === 'NEW_GRAD' ? (x) => ngApplicantState(idOf(x.r), x.sets) : (x) => expApplicantState(idOf(x.r), typeOf(x.r), x.sets)
-  return { ...res, items: res.items.map((x) => ({ ...toRow(x.r), questions: x.sets.map(questionBrief), questionState: questionStateOf(x.sets), ...stateOf(x) })), questionSummary: questionSummary(track, people), interviewKinds: kindSummaries(track, people) }
+  return { ...res, items: res.items.map((x) => ({ ...toRow(x.r), questions: x.sets.map(questionBrief), questionState: questionStateOf(x.sets), ...stateOf(x) })), questionSummary: questionSummary(track, people), briefSummary: briefSummaryOf(track, people), interviewKinds: kindSummaries(track, people) }
+}
+/** 지원자 한 명의 상태(목록 줄과 같은 규칙): 그 유형의 면접 종류마다 질문 묶음을 읽어 사전 리포트 · 일정 상태를 준다 */
+const personState = (track, p) => {
+  const sets = kindsFor(track, p.applicantType).map((type) => questionSet(track, p.id, p.applicantType, type))
+  return track === 'NEW_GRAD' ? ngApplicantState(p.id, sets) : expApplicantState(p.id, p.applicantType, sets)
+}
+/** 사전 리포트 생성 상태의 요약(API 명세 10.2 · 11.2 briefSummary. 2026-12-16): 거르기 전 전체 지원자 */
+function briefSummaryOf(track, people) {
+  const out = { total: people.length, ready: 0, running: 0, failed: 0, none: 0 }
+  people.forEach((p) => { out[{ READY: 'ready', RUNNING: 'running', FAILED: 'failed' }[personState(track, p).briefState] || 'none'] += 1 })
+  return out
 }
 /** 면접 종류마다의 요약(API 명세 10.2 interviewKinds. 2026-12-14): 그 시즌 지원자 전체(거르기 전), 면접 종류가 처음 나온 차례 */
 function kindSummaries(track, people) {
   const out = new Map()
   people.forEach((p) => {
+    // scheduled(2026-12-16): 그 면접 종류의 면접 일정이 있는 지원자 수(목록 줄의 schedules[].date 와 같은 규칙)
+    const dated = new Set(personState(track, p).schedules.filter((x) => x.date).map((x) => x.interviewType))
     kindsFor(track, p.applicantType).forEach((type) => {
       const s = questionSet(track, p.id, p.applicantType, type)
-      if (!out.has(type)) out.set(type, { interviewType: type, name: s.interviewTypeName || ngKindName(type), total: 0, ok: 0, check: 0, running: 0, generated: 0, byStatus: { OK: 0, SHORT: 0, FALLBACK: 0, FAILED: 0, NONE: 0, RUNNING: 0, SKIPPED: 0 }, locked: 0 })
+      if (!out.has(type)) out.set(type, { interviewType: type, name: s.interviewTypeName || ngKindName(type), total: 0, ok: 0, check: 0, running: 0, generated: 0, byStatus: { OK: 0, SHORT: 0, FALLBACK: 0, FAILED: 0, NONE: 0, RUNNING: 0, SKIPPED: 0 }, locked: 0, scheduled: 0 })
       const k = out.get(type)
       k.total += 1
       k.byStatus[s.status] = (k.byStatus[s.status] || 0) + 1
@@ -1839,6 +1852,7 @@ function kindSummaries(track, people) {
       else k.ok += 1
       if (s.generatedAt) k.generated += 1
       if (s.locked) k.locked += 1
+      if (dated.has(type)) k.scheduled += 1
     })
   })
   return [...out.values()]

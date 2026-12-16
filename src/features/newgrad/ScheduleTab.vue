@@ -56,6 +56,7 @@ const data = shallowRef({ items: [], unassigned: [], summary: null })
 const loaded = ref(false)
 const failed = ref(false) // 일정을 읽지 못했다
 const q = ref('')
+let wanted = String(route.query.q || '') // 지원자 탭의 "상세 보기"가 넘긴 지원자 이름(2026-12-16). 처음 읽었을 때 한 번 쓴다
 const date = ref(null) // 고른 면접일('' = 면접일 없음)
 const code = ref('') // 고른 조의 열쇠(면접 종류:평가위원조. schedule-kind.js 의 groupKey)
 const noGroup = ref(false) // 날짜 띠에서 "조 없음"(조가 없는 지원자)을 골랐는가
@@ -213,6 +214,14 @@ watch(days, (list) => {
   if (!list.length) {
     date.value = null
     code.value = ''
+  } else if (wanted && list.some((d) => d.groups.some((g) => textOf(g).includes(wanted.toLowerCase())))) {
+    // 지원자 탭의 "상세 보기"로 왔다(?q=이름. 2026-12-16): 그 지원자가 있는 날과 조를 고르고 검색 칸에 이름을 넣는다. 한 번만 한다
+    const d = list.find((x) => x.groups.some((g) => textOf(g).includes(wanted.toLowerCase())))
+    const name = wanted
+    wanted = ''
+    pickDay(d.date)
+    code.value = groupKey(d.groups.find((g) => textOf(g).includes(name.toLowerCase())))
+    q.value = name
   } else if (!list.some((d) => d.date === date.value)) pickDay((list.find((d) => !d.groups[0]?.locked) || list[list.length - 1]).date) // 처음에는 오늘이나 가장 가까운 앞날(지난 날이 아닌 첫 면접일)을 고른다
   else if (!list.find((d) => d.date === date.value).groups.some((g) => groupKey(g) === code.value)) pickDay(date.value)
 })

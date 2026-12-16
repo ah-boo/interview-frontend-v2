@@ -24,6 +24,7 @@ import Modal from '@/components/Modal.vue'
 import SearchBox from '@/components/SearchBox.vue'
 import Pager from '@/components/Pager.vue'
 import QuestionKindStats from '@/components/QuestionKindStats.vue'
+import ApplicantSummary from '@/components/ApplicantSummary.vue'
 import ApplicantQuestionDialog from '@/components/ApplicantQuestionDialog.vue'
 import ApplicantDetailDialog from '@/components/ApplicantDetailDialog.vue'
 import AttachmentBadge from '@/components/AttachmentBadge.vue'
@@ -67,7 +68,18 @@ const filesOpen = ref(false)
 const files = computed(() => detail.value?.attachments || [])
 const filesRunning = computed(() => files.value.some((f) => f.status === 'RUNNING'))
 const filesCheck = computed(() => files.value.filter((f) => f.check).length)
-watch(openId, () => (filesOpen.value = false))
+watch(openId, () => {
+  filesOpen.value = false
+  asking.value = null
+})
+// 파일 하나의 "다시 추출"도 먼저 묻는다(2026-12-16 사용자 결정. 글이 달라지면 사전 리포트와 질문이 바뀐다)
+const asking = ref(null) // 물어보는 중인 첨부파일
+const askReextract = (seq) => (asking.value = files.value.find((f) => f.seq === seq) || null)
+function confirmReextract() {
+  const seq = asking.value.seq
+  asking.value = null
+  reextractOne(seq)
+}
 // 질문 탭의 면접 종류 탭: 목록 응답의 interviewKinds(면접 종류마다의 요약). 고른 것은 ?kind=
 const qKinds = computed(() => list.value.interviewKinds || [])
 const kind = computed(() => (qKinds.value.find((k) => k.interviewType === String(route.query.kind || '')) || qKinds.value[0])?.interviewType || '')
@@ -189,6 +201,23 @@ const qStateOf = (a) => {
   if (a.questionState === 'OK' && a.questions.some((x) => !x.kindOff && x.status !== 'OK' && x.status !== 'SKIPPED')) return 'FAILED'
   return a.questionState
 }
+
+// 지원자 탭의 질문 · 면접 일정 칸(2026-12-16 사용자 결정: 참고 목업 v9 처럼 "n / n 생성" · "n / n 일정 있음" + "상세 보기").
+// 만들지 않는 면접 종류(쓰다가 끈 것 · SKIPPED)는 세지 않는다. "생성"은 지금 쓰는 질문이 있는 면접 종류다(요약의 generated 와 같은 뜻).
+const countedQs = (a) => (a.questions || []).filter((x) => !x.kindOff && x.status !== 'SKIPPED')
+const qCell = (a) => {
+  const ks = countedQs(a)
+  const running = ks.some((x) => x.status === 'RUNNING' || x.status === 'RETRY')
+  return { has: ks.length > 0, text: running ? '만드는 중' : ks.length ? `${ks.filter((x) => x.count > 0).length} / ${ks.length} 생성` : '해당 없음' }
+}
+const sCell = (a) => {
+  const sc = a.schedules || []
+  const have = sc.filter((x) => x.date).length
+  return { has: have > 0, text: sc.length ? `${have} / ${sc.length} 일정 있음` : '일정 없음' }
+}
+const firstKind = (a) => (countedQs(a)[0] || (a.questions || [])[0])?.interviewType || ''
+const rowToQuestions = (a) => router.push({ name: 'experienced', query: { tab: 'questions', ...(firstKind(a) ? { kind: firstKind(a) } : {}), applicant: a.applicantId } })
+const rowToSchedule = (a) => router.push({ name: 'experienced', query: { tab: 'schedule', q: a.name } })
 const kindShort = (name) => name.replace(/ 면접$/, '')
 const stateCells = (a) => [
   [BRIEF_STATE, a.briefState, { READY: '사전 리포트가 있습니다', RUNNING: '사전 리포트를 만드는 중입니다', FAILED: '사전 리포트를 만들지 못했습니다', NONE: '첨부파일 추출이 끝나면 만듭니다' }[a.briefState] || ''],
@@ -239,6 +268,9 @@ function confirmBulk() {
     <!-- 고른 면접 종류의 요약 한 줄: 대상 지원자 · 질문 상태 비율 · 확인 필요 -->
     <QuestionKindStats v-if="isQ && total && kindSum" :kind="kindSum" />
 
+    <!-- 지원자 탭의 요약 한 줄(2026-12-16. v9. 신입과 같다): 지원자 수 · 사전 리포트 생성 · 질문 생성 · 면접 일정 -->
+    <ApplicantSummary v-if="!isQ && !failed && total" :total="list.questionSummary?.total ?? total" :sub="sync?.untypedCount ? `유형 없음 ${sync.untypedCount}명` : ''" :sub-warn="!!sync?.untypedCount" :brief="list.briefSummary" :kinds="qKinds" />
+
     <!-- 지원자 탭: 알림 줄(오른쪽 카드 대신) -->
     <div v-if="!isQ && (notices.length || lastSyncLine)" class="space-y-1">
       <ul v-if="notices.length" class="space-y-0.5 text-[0.9rem] leading-snug" role="status">
@@ -265,14 +297,14 @@ function confirmBulk() {
         <table class="w-full">
           <thead>
             <tr class="border-b border-line">
-              <th class="th w-[128px] whitespace-nowrap">지원자</th>
-              <th class="th w-[140px] whitespace-nowrap">유형 · 지원부서</th>
+              <th class="th whitespace-nowrap" :class="isQ ? 'w-[128px]' : 'w-[12%]'">지원자</th>
+              <th class="th whitespace-nowrap" :class="isQ ? 'w-[140px]' : 'w-[14%]'">유형 · 지원부서</th>
               <template v-if="!isQ">
-                <th class="th w-[150px] whitespace-nowrap">학력 · 대표 경력</th>
-                <th class="th w-[92px] whitespace-nowrap">첨부파일</th>
-                <th class="th w-[104px] whitespace-nowrap">사전 리포트</th>
-                <th class="th w-[104px] whitespace-nowrap">질문</th>
-                <th class="th whitespace-nowrap">면접 일정</th>
+                <th class="th w-[17%] whitespace-nowrap">학력 · 대표 경력</th>
+                <th class="th w-[9%] whitespace-nowrap">첨부파일</th>
+                <th class="th w-[14%] whitespace-nowrap">사전 리포트 생성 상태</th>
+                <th class="th w-[15%] whitespace-nowrap">질문 생성 상태</th>
+                <th class="th whitespace-nowrap">면접 일정 상태</th>
               </template>
               <template v-else>
                 <th class="th w-[112px] whitespace-nowrap">질문 상태</th>
@@ -303,8 +335,16 @@ function confirmBulk() {
                   <span v-else class="block text-[0.84rem] text-faint">근무경력 없음</span>
                 </td>
                 <td class="td"><AttachmentBadge :info="a.attachments" /></td>
-                <!-- 지원자 상태 세 칸(신입과 같다): 글 배지. 마우스를 올리면 면접 종류마다의 내용 -->
-                <td v-for="([map, v, tip], i) in stateCells(a)" :key="i" class="td"><span class="badge" :class="`tone-${toneOf(map, v)}`" :title="tip">{{ labelOf(map, v) }}</span></td>
+                <!-- 지원자 상태 세 칸(신입과 같다): 사전 리포트는 글 배지, 질문 · 면접 일정은 수와 "상세 보기"(2026-12-16. v9). 마우스를 올리면 면접 종류마다의 내용 -->
+                <td class="td"><span class="badge" :class="`tone-${toneOf(stateCells(a)[0][0], stateCells(a)[0][1])}`" :title="stateCells(a)[0][2]">{{ labelOf(stateCells(a)[0][0], stateCells(a)[0][1]) }}</span></td>
+                <td class="td whitespace-nowrap" :title="stateCells(a)[1][2]">
+                  <span class="tabular-nums">{{ qCell(a).text }}</span>
+                  <button v-if="qCell(a).has" type="button" class="ml-2.5 text-[0.84rem] text-brand hover:underline" title="질문 탭에서 이 지원자의 질문 보기" @click.stop="rowToQuestions(a)">상세 보기</button>
+                </td>
+                <td class="td whitespace-nowrap" :title="stateCells(a)[2][2]">
+                  <span class="tabular-nums">{{ sCell(a).text }}</span>
+                  <button v-if="sCell(a).has" type="button" class="ml-2.5 text-[0.84rem] text-brand hover:underline" title="면접 일정 탭에서 이 지원자의 일정 보기" @click.stop="rowToSchedule(a)">상세 보기</button>
+                </td>
               </template>
               <template v-else>
                 <!-- 고른 면접 종류의 것. 그 유형에 그 면접 종류가 없으면 "해당 없음" -->
@@ -364,10 +404,16 @@ function confirmBulk() {
       </template>
     </ApplicantDetailDialog>
     <Modal v-if="filesOpen && openId && !isQ && detail" :title="`${detail.applicant.name} 첨부파일`" max-width="760px" @close="filesOpen = false">
-      <p v-if="!detail.applicant.closed" class="mb-2 text-[0.84rem] leading-snug text-faint">다시 추출이 끝나면 사전 리포트와 질문을 저절로 다시 만듭니다. 면접일이 오늘이거나 지난 면접 종류의 질문은 그대로 둡니다.</p>
-      <AttachmentList :files="files" :owner="detail.applicant.applicantId" :busy="busy" @reextract="reextractOne" />
+      <p v-if="!detail.applicant.closed" class="mb-2 text-[0.84rem] leading-snug text-faint">{{ detail.briefInfo?.locked ? '면접일이 된 면접이 있어, 다시 추출해도 사전 리포트와 질문은 그대로 둡니다.' : '다시 추출한 글이 앞과 달라졌을 때만 사전 리포트와 질문을 다시 만듭니다.' }}</p>
+      <AttachmentList :files="files" :owner="detail.applicant.applicantId" :busy="busy" @reextract="askReextract" />
       <template #footer><button type="button" class="btn" @click="filesOpen = false">닫기</button></template>
     </Modal>
+    <ConfirmDialog v-if="asking" title="첨부파일을 다시 추출할까요?" confirm-label="다시 추출" :busy="busy" @confirm="confirmReextract" @cancel="asking = null">
+      <p><b class="text-ink">{{ asking.docType || asking.fileName }}</b>의 글자를 지금 다시 추출합니다.</p>
+      <p v-if="detail?.briefInfo?.locked">면접일이 된 면접이 있어 사전 리포트와 질문은 그대로 둡니다.</p>
+      <p v-else>추출한 글이 앞과 달라지면 사전 리포트와 질문을 새로 만들며, <b class="text-ink">되돌릴 수 없습니다.</b> 글이 같으면 그대로 둡니다.</p>
+      <p v-if="asking.text">추출하지 못하면 지금 글을 그대로 둡니다.</p>
+    </ConfirmDialog>
     <ApplicantQuestionDialog
       v-if="openId && isQ"
       :detail="detail"
@@ -394,7 +440,7 @@ function confirmBulk() {
     </ConfirmDialog>
     <ConfirmDialog v-if="bulk === 'reextract'" :title="`첨부파일 ${attachmentSummary?.check || 0}명 다시 추출`" confirm-label="다시 추출" @confirm="confirmBulk" @cancel="bulk = ''">
       <p>첨부파일의 글자가 제대로 추출되지 않은 지원자 <b class="tabular-nums text-ink">{{ attachmentSummary?.check || 0 }}명</b>의 첨부파일을 지금 다시 추출합니다.</p>
-      <p>앞에 추출한 글은 새로 추출한 글로 바뀌고 <b class="text-ink">되돌릴 수 없습니다.</b> 추출이 끝나면 그 지원자의 사전 리포트와 질문도 다시 만듭니다(면접일이 오늘이거나 지난 면접 종류의 질문은 그대로 둡니다).</p>
+      <p>추출한 글이 앞과 달라진 지원자는 사전 리포트와 질문도 새로 만들며, <b class="text-ink">되돌릴 수 없습니다.</b> 면접일이 된 면접이 있는 지원자의 사전 리포트와 질문은 그대로 둡니다.</p>
     </ConfirmDialog>
   </div>
 </template>

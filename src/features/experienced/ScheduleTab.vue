@@ -15,7 +15,7 @@
 // 2026-12-05 새 DB 구상(API 명세 11.2 의 matchStatus): 가져올 때 지원자의 유형 + 면접 종류 코드로 면접 종류를 맞춘다. 맞추지 못한 일정(겹침 · 없는 면접 종류 · 유형 없음 · 없는 지원자)은
 //   줄은 보이지만 면접이 만들어지지 않아 면접위원에게 보이지 않는다. 면접 칸에 배지로 적고, 마지막 가져오기 때의 건수(lastSync.scheduleAlerts)를 위쪽 손볼 것에 적는다.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { CalendarCheck, CalendarDays, CircleCheckBig, CircleOff, ShieldCheck, TriangleAlert, UserX } from 'lucide-vue-next'
 import ExperiencedHead from './ExperiencedHead.vue'
 import CardHead from '@/components/CardHead.vue'
@@ -33,10 +33,11 @@ import { APPLICANT_TYPE, INTERVIEW_STATUS, SCHEDULE_MATCH, kindName, labelOf, to
 
 
 const ui = useUi()
+const route = useRoute()
 const router = useRouter()
 const data = ref(null) // { items, days[{ date, count }], total, matched, page, size, byType, unscheduled, applicantCount, lastSync, interviewerCount, dayCount(전체 면접일 수) }
 const today = todayYmd()
-const q = ref('')
+const q = ref(String(route.query.q || '')) // 지원자 탭의 "상세 보기"가 지원자 이름을 넘긴다(2026-12-16)
 const date = ref(today) // 처음에는 오늘. 오늘 면접이 없으면 아래 load 가 다음 면접일로 돌린다
 const failed = ref(false) // 일정을 읽지 못했다
 // 위쪽에 적는 "일정이 없는 지원자" 명단: 처음에는 8명까지
