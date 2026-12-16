@@ -57,7 +57,7 @@ const db = {
   questionJobs: new Map(),
   partialJobs: new Map(), // 고른 질문만 다시 만드는 중(2026-12-09. 3초 뒤에 끝난다). 열쇠 questionKey → { readyAt, job }
   briefJobs: new Map(), // 사전 리포트만 다시 만들기(2026-12-09). 열쇠 "구분:지원자" → { startedAt, runMs, by }
-  frozenQuestions: new Map(), // 잠긴 질문(면접일부터)을 굳힌 것: questionKey → 질문 목록
+  frozenQuestions: new Map(), // 잠긴 질문(면접일 다음 날부터. 2026-12-16)을 굳힌 것: questionKey → 질문 목록
   // 경력 첨부파일 다시 추출 작업: "지원자ID:순번" → { round, startedAt, runMs, by }. 끝나는 때가 지나면 다시 추출된 것으로 본다. 지원자 정보를 다시 가져오면 비운다
   extractJobs: new Map(),
   // 신입 평가위원조의 면접일: "면접 종류:조" → { date }. 화면에서 조를 고칠 때 적어 둔다(지원자를 모두 빼도 조의 날짜가 남게)
@@ -1557,11 +1557,11 @@ function questionLock(track, id, interviewType) {
     // 이 면접 종류의 일정이 없어도, 지원자의 마지막 면접일이 지났으면 잠근다(다시 추출 · 가져오기와 같은 기준. 2026-11-27 전체 점검)
     const closed = applicantClosed('EXPERIENCED', id).closed
     if (!r) return { locked: closed, date: null }
-    return { locked: closed || r.interview_date <= today || expRoomState(r, Date.now()).status !== 'CREATED', date: r.interview_date }
+    return { locked: closed || r.interview_date < today || expRoomState(r, Date.now()).status !== 'CREATED', date: r.interview_date }
   }
   // 그 면접 종류의 일정으로 잠근다(인성 면접일과 직무 면접일이 다를 수 있다)
   const date = ngInterviewDate(id, interviewType)
-  return { locked: !!date && date <= today, date }
+  return { locked: !!date && date < today, date } // 2026-12-16: 면접일 다음 날부터 잠근다(당일에는 다시 만들 수 있다)
 }
 const questionKey = (track, id, interviewType) => `${track}:${id}:${interviewType}`
 /**
@@ -1608,7 +1608,7 @@ function questionSetBase(track, id, applicantType, interviewType) {
   if (issue === 'NONE') return { ...base, status: 'NONE', reason: '지난 자동 생성 뒤에 들어온 지원자입니다. 다음 자동 생성 때 만들어집니다.' }
   if (issue === 'FAILED') return { ...base, status: 'FAILED', reason: 'AI 응답 형식이 맞지 않아 질문을 만들지 못했습니다.' }
   // 다시 만들면 질문 유형을 고르는 자리를 옮겨 다른 묶음이 나오게 한다(견본)
-  // 잠긴 질문(면접일부터)은 처음 읽을 때의 것을 굳혀 둔다. 그 뒤에 질문 유형을 고치거나 지워도 바뀌지 않는다(2026-11-27 전체 점검. freezeLocked 가 고치기 전에 굳힌다)
+  // 잠긴 질문(면접일 다음 날부터)은 처음 읽을 때의 것을 굳혀 둔다. 그 뒤에 질문 유형을 고치거나 지워도 바뀌지 않는다(2026-11-27 전체 점검. freezeLocked 가 고치기 전에 굳힌다)
   const key = questionKey(track, id, interviewType)
   // job.fixed: 고른 질문만 다시 만든 묶음(그때의 질문을 그대로 둔다. 2026-12-06)
   let questions = lock.locked && db.frozenQuestions.has(key) ? db.frozenQuestions.get(key) : job?.fixed || sampleQuestions(a, seed + (job ? job.round * 2 + 1 : 0), issue === 'FALLBACK', setting, key)
@@ -1677,7 +1677,7 @@ function regenerateQuestions(track, id, applicantType, interviewType) {
   if (interviewType) {
     const s = sets.find((x) => x.interviewType === interviewType)
     if (!s) throw new ApiError(400, 'VALIDATION', '면접 종류를 확인해 주세요.')
-    if (s.locked) throw new ApiError(409, 'QUESTION_LOCKED', '면접일부터는 질문을 다시 만들 수 없습니다.')
+    if (s.locked) throw new ApiError(409, 'QUESTION_LOCKED', '면접일이 지나 질문을 다시 만들 수 없습니다.')
     if (s.status === 'SKIPPED' || !s.agent || s.kindOff) throw new ApiError(409, 'QUESTION_NO_AGENT', '이 면접 종류는 없거나 사용하지 않아 질문을 다시 만들 수 없습니다.')
     if (s.status === 'RUNNING' || s.partialRunning) throw new ApiError(409, 'QUESTION_RUNNING', '이미 질문을 만드는 중입니다.')
     startQuestionJob(track, id, interviewType, 0, s.agent.id)
@@ -1691,7 +1691,7 @@ function regenerateQuestions(track, id, applicantType, interviewType) {
 /** 사전 리포트만 다시 만들기를 접수한다(2026-12-09): 잠겼으면 409 BRIEF_LOCKED, 만드는 중이면 409 BRIEF_RUNNING. 목업은 4초 뒤에 끝난다 */
 function startBriefJob(track, id) {
   const d = applicantDetail(track, id)
-  if (d.briefInfo.locked) throw new ApiError(409, 'BRIEF_LOCKED', '면접일부터는 사전 리포트를 다시 만들 수 없습니다.')
+  if (d.briefInfo.locked) throw new ApiError(409, 'BRIEF_LOCKED', '면접일이 지나 사전 리포트를 다시 만들 수 없습니다.')
   if (briefJobRunning(track, id)) throw new ApiError(409, 'BRIEF_RUNNING', '이미 사전 리포트를 만드는 중입니다.')
   db.briefJobs.set(`${track}:${id}`, { startedAt: Date.now(), runMs: 4000, by: me().name })
 }
@@ -1703,7 +1703,7 @@ function regeneratePickedQuestions(track, id, applicantType, interviewType, ids)
   if (!interviewType) throw new ApiError(400, 'VALIDATION', '면접 종류를 골라 주세요.')
   const s = kindsFor(track, applicantType).map((type) => questionSet(track, id, applicantType, type)).find((x) => x.interviewType === interviewType)
   if (!s) throw new ApiError(400, 'VALIDATION', '면접 종류를 확인해 주세요.')
-  if (s.locked) throw new ApiError(409, 'QUESTION_LOCKED', '면접일부터는 질문을 다시 만들 수 없습니다.')
+  if (s.locked) throw new ApiError(409, 'QUESTION_LOCKED', '면접일이 지나 질문을 다시 만들 수 없습니다.')
   if (s.status === 'SKIPPED' || !s.agent || s.kindOff) throw new ApiError(409, 'QUESTION_NO_AGENT', '이 면접 종류는 없거나 사용하지 않아 질문을 다시 만들 수 없습니다.')
   if (s.status === 'RUNNING' || s.partialRunning) throw new ApiError(409, 'QUESTION_RUNNING', '이미 질문을 만드는 중입니다.')
   // 예상 꼬리 질문은 "질문 id#f순번"(0부터. 2026-12-09)
@@ -2351,9 +2351,14 @@ const routes = [
     // 지원부문 셀렉트 박스에 넣을 값: 거르기 전의 지원자 전체에서 모은다(가나다순)
     const applyDivisions = [...new Set(rows.map((r) => r.apply_division).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'))
     if (params?.applicantType) rows = rows.filter((r) => r.applicant_type === params.applicantType)
+    // 지원자 탭의 고르기(2026-12-16): 지원 직군 · 전공계열의 고를 값도 거르기 전 전체에서 모은다
+    const uniq = (key) => [...new Set(ngRows('applicant').map((r) => r[key]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'))
     if (params?.applyDivision) rows = rows.filter((r) => r.apply_division === params.applyDivision)
+    if (params?.jobCategory) rows = rows.filter((r) => r.job_category === params.jobCategory)
+    if (params?.majorField) rows = rows.filter((r) => r.major_field === params.majorField)
+    if (params?.briefState) rows = rows.filter((r) => ((st) => (params.briefState === 'NOT_READY' ? st !== 'READY' : st === params.briefState))(personState('NEW_GRAD', { id: r.applicant_no, applicantType: r.applicant_type || 'OPEN' }).briefState))
     if (k) rows = rows.filter((r) => r.name.toLowerCase().includes(k) || r.applicant_no.toLowerCase().includes(k))
-    return { ...applicantsWithQuestions('NEW_GRAD', rows, (r) => r.applicant_no, (r) => r.applicant_type || 'OPEN', applicantRow, params, ngPeople()), applyDivisions }
+    return { ...applicantsWithQuestions('NEW_GRAD', rows, (r) => r.applicant_no, (r) => r.applicant_type || 'OPEN', applicantRow, params, ngPeople()), applyDivisions, jobCategories: uniq('job_category'), majorFields: uniq('major_field') }
   }],
   // 지원자 한 명: 사전 리포트와 면접 종류마다 만들어진 질문(팝업)
   ['GET', '/new-grad/applicants/:no', ([no], { season, params }) => {
@@ -2386,6 +2391,28 @@ const routes = [
   }],
   // 확인이 필요한 지원자 모두의 질문을 다시 만든다
   // body { startAt?: "HH:mm" }: 없으면 지금 모두 만들고, 있으면 그 시각으로 예약한다(오늘 그 시각이 지났으면 내일). 예약은 하나만 둔다
+  // 사전 리포트가 없는 지원자 모두 만들기(API 명세 10.3. 2026-12-16): 사전 리포트를 만들고 이어서 잠기지 않은 모든 면접 종류의 질문을 다시 만든다
+  ['POST', '/new-grad/pre-interview-reports/regenerate-missing', () => {
+    adminOnly()
+    let applicants = 0
+    let sets = 0
+    let skippedLocked = 0
+    ngPeople().forEach((p) => {
+      if (!['NONE', 'FAILED'].includes(personState('NEW_GRAD', p).briefState)) return
+      const all = kindsFor('NEW_GRAD', p.applicantType).map((type) => questionSet('NEW_GRAD', p.id, p.applicantType, type)).filter((s) => s.agent && !s.kindOff)
+      const open = all.filter((s) => !s.locked && s.status !== 'RUNNING' && !s.partialRunning)
+      if (!open.length) {
+        if (all.some((s) => s.locked)) skippedLocked += 1
+        return
+      }
+      // 목업은 한 명씩 0.4초 간격으로 늦춰 차례로 끝나는 것처럼 보인다
+      open.forEach((s) => startQuestionJob('NEW_GRAD', p.id, s.interviewType, applicants * 400, s.agent.id))
+      applicants += 1
+      sets += open.length
+    })
+    if (!applicants) throw new ApiError(409, 'BRIEF_NOTHING', skippedLocked ? '면접일이 지나 사전 리포트를 만들 수 있는 지원자가 없습니다.' : '사전 리포트를 만들 지원자가 없습니다.')
+    return { applicants, sets, skippedLocked }
+  }],
   ['POST', '/new-grad/questions/regenerate-check', (_, { body }) => {
     adminOnly()
     const at = txt(body?.startAt)

@@ -288,7 +288,8 @@ function confirmBulk() {
         </select>
         <SearchBox v-model="q" placeholder="이름 또는 지원자ID" />
         <button v-if="isQ" type="button" class="btn btn-sm" :aria-pressed="onlyCheck" :class="onlyCheck ? 'border-ink bg-sunken' : ''" :disabled="!kindSum?.check && !onlyCheck" :title="`${kindSum?.name || ''} 질문이 정상적으로 만들어지지 않은 지원자만 봅니다`" @click="onlyCheck = !onlyCheck">확인 필요만</button>
-        <span v-if="!failed" class="ml-auto pr-1 text-[0.88rem] tabular-nums text-faint">{{ list.total }}명</span>
+        <!-- 지원자 탭에서는 인원 수를 적지 않는다: 위 요약에 있다(2026-12-16 사용자 요청). 질문 탭에는 요약이 없어 그대로 둔다 -->
+          <span v-if="isQ && !failed" class="ml-auto pr-1 text-[0.88rem] tabular-nums text-faint">{{ list.total }}명</span>
       </div>
 
       <!-- 읽지 못했으면 "없습니다"가 아니라 읽지 못했다고 적는다. 이 상태에서는 가져오기 단추도 잠근다 -->

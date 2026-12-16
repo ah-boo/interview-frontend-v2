@@ -10,7 +10,12 @@ const props = defineProps({
   subWarn: { type: Boolean, default: false },
   brief: { type: Object, default: null },
   kinds: { type: Array, default: () => [] },
+  // "사전 리포트가 없는 지원자 모두 만들기" 단추(2026-12-16 사용자 요청. 신입만): 미생성 · 실패가 있을 때만 보인다
+  canFill: { type: Boolean, default: false },
+  fillBusy: { type: Boolean, default: false },
 })
+defineEmits(['fill'])
+const fillCount = computed(() => (props.brief ? (props.brief.none || 0) + (props.brief.failed || 0) : 0))
 const pct = computed(() => (props.brief?.total ? (props.brief.ready / props.brief.total) * 100 : 0))
 // 다 만들어지지 않았을 때 아래 한 줄: 미생성 · 만드는 중 · 실패 가운데 있는 것만
 const briefRest = computed(() => {
@@ -37,6 +42,8 @@ const briefRest = computed(() => {
           <span class="block h-full bg-ok" :style="{ width: `${pct}%` }" />
         </div>
         <p v-if="briefRest" class="mt-1.5 text-[0.84rem] font-semibold tabular-nums text-warn">{{ briefRest }}</p>
+        <p v-if="brief.filling" class="mt-1.5 text-[0.84rem] text-sub">한 명씩 차례로 만드는 중입니다.</p>
+        <button v-else-if="canFill && fillCount" type="button" class="btn btn-sm mt-2" :disabled="fillBusy" title="사전 리포트가 미생성 · 실패인 지원자의 사전 리포트를 만들고 이어서 질문을 다시 만듭니다" @click="$emit('fill')">사전 리포트 · 질문 {{ fillCount }}명 만들기</button>
       </template>
     </section>
     <section class="border-line xl:border-l xl:px-6">

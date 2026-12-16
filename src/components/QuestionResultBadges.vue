@@ -11,7 +11,7 @@ defineProps({ items: { type: Array, required: true } })
 const name = (q) => kindName(q.interviewType, q.interviewTypeName)
 // 배지의 글: 정상은 개수, 개수 부족은 "3/5", 그 밖은 결과 이름
 const text = (q) => (q.status === 'OK' ? `${q.count}개` : q.status === 'SHORT' ? `${q.count}/${q.target}` : labelOf(QUESTION_RESULT, q.status))
-const tip = (q) => [`${name(q)}: ${labelOf(QUESTION_RESULT, q.status)}${q.count ? ` ${q.count}개` : ''}`, q.reason, q.locked ? '면접일부터는 질문을 다시 만들 수 없습니다(잠김).' : '', q.kindOff ? '사용하지 않는 면접 종류입니다. 이미 만든 질문만 남아 있습니다.' : ''].filter(Boolean).join(' · ')
+const tip = (q) => [`${name(q)}: ${labelOf(QUESTION_RESULT, q.status)}${q.count ? ` ${q.count}개` : ''}`, q.reason, q.locked ? '면접일이 지나 질문을 다시 만들 수 없습니다(잠김).' : '', q.kindOff ? '사용하지 않는 면접 종류입니다. 이미 만든 질문만 남아 있습니다.' : ''].filter(Boolean).join(' · ')
 </script>
 
 <template>
