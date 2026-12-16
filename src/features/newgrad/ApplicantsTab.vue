@@ -269,7 +269,8 @@ const sCell = (a) => {
 }
 const firstKind = (a) => (countedQs(a)[0] || (a.questions || [])[0])?.interviewType || ''
 const rowToQuestions = (a) => router.push({ name: 'newgrad-season', params: route.params, query: { tab: 'questions', ...(firstKind(a) ? { kind: firstKind(a) } : {}), applicant: a.applicantNo } })
-const rowToSchedule = (a) => router.push({ name: 'newgrad-season', params: route.params, query: { tab: 'schedule', q: a.name } })
+// 이름은 주소에 싣지 않는다(AGENTS.md 13번: 지원자 개인정보를 URL 쿼리에 넣지 않는다. 2026-12-17 PR 검토). 접수번호만 넘기고 일정 탭이 읽은 뒤 지운다
+const rowToSchedule = (a) => router.push({ name: 'newgrad-season', params: route.params, query: { tab: 'schedule', applicant: a.applicantNo } })
 const kindShort = (name) => name.replace(/ 면접$/, '')
 const stateCells = (a) => [
   [BRIEF_STATE, a.briefState, { READY: '사전 리포트가 있습니다', RUNNING: '사전 리포트를 만드는 중입니다', FAILED: '사전 리포트를 만들지 못했습니다', NONE: '밤 자동 생성이 아직 만들지 않았습니다' }[a.briefState] || ''],

@@ -37,7 +37,13 @@ const route = useRoute()
 const router = useRouter()
 const data = ref(null) // { items, days[{ date, count }], total, matched, page, size, byType, unscheduled, applicantCount, lastSync, interviewerCount, dayCount(전체 면접일 수) }
 const today = todayYmd()
-const q = ref(String(route.query.q || '')) // 지원자 탭의 "상세 보기"가 지원자 이름을 넘긴다(2026-12-16)
+const q = ref(String(route.query.applicant || '')) // 지원자 탭의 "상세 보기"가 지원자ID를 넘긴다(2026-12-17: 이름 대신)
+// 읽은 뒤 주소에서 지운다(새로 고침 · 뒤로 가기에 남지 않게)
+if (route.query.applicant) {
+  const rest = { ...route.query }
+  delete rest.applicant
+  router.replace({ query: rest })
+}
 const date = ref(today) // 처음에는 오늘. 오늘 면접이 없으면 아래 load 가 다음 면접일로 돌린다
 const failed = ref(false) // 일정을 읽지 못했다
 // 위쪽에 적는 "일정이 없는 지원자" 명단: 처음에는 8명까지
