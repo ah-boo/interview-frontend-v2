@@ -16,7 +16,6 @@ import { useRouter } from 'vue-router'
 import { CalendarRange, ChevronRight, Plus } from 'lucide-vue-next'
 import SeasonCreateDialog from './SeasonCreateDialog.vue'
 import EmptyState from '@/components/EmptyState.vue'
-import FilterTabs from '@/components/FilterTabs.vue'
 import LoadFailed from '@/components/LoadFailed.vue'
 import SearchBox from '@/components/SearchBox.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
@@ -76,8 +75,11 @@ function created(s) {
 
     <section class="card min-w-0">
       <div class="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
+        <!-- 상태는 고르기로(2026-12-16 사용자 요청. 지원자 · 질문 탭의 검색 줄과 같은 모양: 고르기 → 검색) -->
+        <select v-model="status" class="input h-9 w-[150px] shrink-0" aria-label="상태">
+          <option v-for="t in TABS" :key="t.value || 'all'" :value="t.value">{{ t.value ? t.label : '상태 전체' }}</option>
+        </select>
         <SearchBox v-model="q" placeholder="채용 시즌 이름" />
-        <FilterTabs v-model="status" :options="TABS" label="상태" />
         <span v-if="!failed" class="ml-auto pr-1 text-[0.88rem] tabular-nums text-faint">{{ shown.length }}개</span>
       </div>
 

@@ -371,6 +371,7 @@ function expApplicantRow(r) {
   return {
     ...closedView('EXPERIENCED', r.applicant_id),
     applicantId: r.applicant_id, name: r.name, applicantType: r.applicant_type, applyDeptCode: r.apply_dept_code, applyDeptName: r.apply_dept_name,
+    isNew: Date.now() - (db.expFirstSeen?.get(r.applicant_id) ?? 0) < 2 * 86400000,
     finalEducation: final ? { level: final.edu_level, majorName: final.major_name, integratedPhd: final.is_integrated_phd === 'Y' } : null,
     mainCareer: main ? { companyName: main.company_name, jobDuty: main.job_duty, employed: main.is_employed === 'Y' } : null,
     counts: {
@@ -1177,6 +1178,9 @@ function expSync(by) {
   const now = exRows('exp_applicant')
   const fresh = now.filter((r) => !before.has(r.applicant_id))
   const freshIds = new Set(fresh.map((r) => r.applicant_id))
+  // 처음 받은 날(API 명세 11.2 isNew). 견본은 처음 가져올 때 끝의 네 명만 오늘 받은 것으로 둔다(나머지는 사흘 전): NEW 가 일부에만 보이게
+  db.expFirstSeen = db.expFirstSeen || new Map()
+  fresh.forEach((r, i) => db.expFirstSeen.has(r.applicant_id) || db.expFirstSeen.set(r.applicant_id, !before.size && i < fresh.length - 4 ? Date.now() - 3 * 86400000 : Date.now()))
   db.expSyncSeq = (db.expSyncSeq || 0) + 1
   // API 명세 11.2: applicants = 이번에 받은 지원자 수, added = 새로 받음, existing = 이미 있어 건너뜀. 견본은 유형이 모두 정해져 있고 일정이 모두 맞춰진다
   db.expApplicantSync = {
@@ -2569,10 +2573,15 @@ const routes = [
   ['GET', '/experienced/applicants', (_, { params }) => {
     adminOnly()
     const k = txt(params?.q).toLowerCase()
-    let rows = exRows('exp_applicant')
+    // 순서(API 명세 11.2. 2026-12-16): 처음 받은 때가 최신인 지원자가 먼저, 같으면 지원자ID 순서
+    const seen = (r) => db.expFirstSeen?.get(r.applicant_id) ?? 0
+    let rows = [...exRows('exp_applicant')].sort((a, b) => seen(b) - seen(a) || a.applicant_id.localeCompare(b.applicant_id))
     // applicantType=NONE: 유형이 없는 지원자만
     if (params?.applicantType) rows = rows.filter((r) => (params.applicantType === 'NONE' ? !r.applicant_type : r.applicant_type === params.applicantType))
     if (k) rows = rows.filter((r) => r.name.toLowerCase().includes(k) || r.applicant_id.toLowerCase().includes(k))
+    // 고르기(2026-12-16. 신입과 같다): 지원부서 · 사전 리포트 상태(NOT_READY 는 READY 가 아닌 모두)
+    if (params?.applyDeptName) rows = rows.filter((r) => r.apply_dept_name === params.applyDeptName)
+    if (params?.briefState) rows = rows.filter((r) => ((st) => (params.briefState === 'NOT_READY' ? st !== 'READY' : st === params.briefState))(personState('EXPERIENCED', { id: r.applicant_id, applicantType: r.applicant_type }).briefState))
     const now = Date.now()
     const brief = new Map(exRows('exp_applicant').map((r) => [r.applicant_id, attachmentBrief(attachmentsOf(r.applicant_id, now))]))
     const qCheck = (r) => questionStateOf(kindsFor('EXPERIENCED', r.applicant_type).map((type) => questionSet('EXPERIENCED', r.applicant_id, r.applicant_type, type))) === 'CHECK'
@@ -2580,7 +2589,7 @@ const routes = [
     // needsCheck=Y: 질문이나 첨부파일에 확인이 필요한 지원자만
     if (params?.needsCheck === 'Y') rows = rows.filter(anyCheck)
     const res = applicantsWithQuestions('EXPERIENCED', rows, (r) => r.applicant_id, (r) => r.applicant_type, (r) => ({ ...expApplicantRow(r), attachments: brief.get(r.applicant_id) }), params, exPeople())
-    return { ...res, attachmentSummary: attachmentSummary(), checkCount: exRows('exp_applicant').filter(anyCheck).length }
+    return { ...res, applyDepts: [...new Set(exRows('exp_applicant').map((r) => r.apply_dept_name).filter(Boolean))].sort(), attachmentSummary: attachmentSummary(), checkCount: exRows('exp_applicant').filter(anyCheck).length }
   }],
   ['GET', '/experienced/applicants/:id', ([id], { params }) => {
     adminOnly()

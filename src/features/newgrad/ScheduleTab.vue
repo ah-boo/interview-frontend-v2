@@ -93,6 +93,8 @@ const groupCountOf = (k) => (data.value.kinds || []).filter((x) => k === 'ALL' |
 const kindFiles = computed(() => (files.value?.items || []).filter((t) => all.value || t.interviewType === kind.value))
 // 파일 둘 가운데 하나만 올린 면접 종류
 const halfKinds = computed(() => KINDS.value.filter((k) => kindFiles.value.filter((t) => t.interviewType === k.code && t.upload).length === 1))
+// 단추에 마우스를 올리면 보이는 글: 파일 넷을 올린 때 · 올린 사람(마감한 시즌은 창을 열 수 없어 여기서 본다)
+const fileTip = computed(() => (files.value?.items || []).map((t) => `${t.interviewTypeName} ${t.name} 파일: ${t.upload ? [mdhm(t.upload.uploadedAt), t.upload.uploadedBy].filter(Boolean).join(' · ') : '올리지 않음'}`).join('\n'))
 // 올리기 팝업의 칸 넷
 const slots = computed(() => (files.value?.items || []).map((t) => ({ key: `${t.interviewType}:${t.kind}`, interviewType: t.interviewType, kindName: t.interviewTypeName, fileName: t.name, file: t.kind, existing: t.upload })))
 
@@ -301,7 +303,7 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
       <template #actions>
         <div class="flex flex-wrap items-center justify-end gap-2">
           <button class="btn" :disabled="!days.length" :title="`${kindName}의 전체 또는 하루의 면접 일정을 올리는 양식과 같은 엑셀로 받습니다`" @click="exporting = true"><Download :size="16" />엑셀 내려받기</button>
-          <button class="btn" :class="{ 'btn-primary': loaded && !failed && !uploadedAny && !closed }" :disabled="!files || closed" :title="closed ? '마감한 채용 시즌입니다. 보기만 할 수 있습니다' : ''" @click="openUpload"><Upload :size="16" />일정 파일 올리기</button>
+          <button class="btn" :class="{ 'btn-primary': loaded && !failed && !uploadedAny && !closed }" :disabled="!files || closed" :title="[closed ? '마감한 채용 시즌입니다. 보기만 할 수 있습니다' : '', fileTip].filter(Boolean).join('\n')" @click="openUpload"><Upload :size="16" />일정 파일 올리기</button>
         </div>
       </template>
     </NewGradHead>
@@ -332,14 +334,8 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
     </div>
 
     <section class="card min-w-0">
-      <!-- 올린 파일 한 줄 + 보기 바꾸기 -->
+      <!-- 알림 + 보기 바꾸기. 파일마다 올린 때 · 올린 사람과 면접위원 권한 안내는 "일정 파일 올리기" 창에서 본다(2026-12-16 사용자 결정. 단추에 마우스를 올려도 보인다) -->
       <div v-if="files" class="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-b border-line px-4 py-2.5 text-[0.86rem]">
-        <span v-for="t in kindFiles" :key="`${t.interviewType}:${t.kind}`" class="whitespace-nowrap">
-          <span class="font-semibold" :class="t.upload ? '' : 'text-faint'">{{ t.interviewTypeName }} {{ t.name }} 파일</span>
-          <span v-if="t.upload" class="ml-1.5 tabular-nums text-sub">{{ [mdhm(t.upload.uploadedAt), t.upload.uploadedBy].filter(Boolean).join(' · ') }}</span>
-          <span v-else class="ml-1.5 text-faint">올리지 않음</span>
-        </span>
-        <span v-if="data.grantedInterviewers" class="whitespace-nowrap" title="면접위원 파일(인성 · 직무)에 든 사람은 저절로 면접위원으로 추가되고 권한을 받습니다. 만료일은 각자 마지막 면접일 + 3일이고, 그다음 날 0시에 회수됩니다"><span class="font-semibold">면접위원 권한</span> <span class="tabular-nums text-sub">{{ data.grantedInterviewers }}명(인성 · 직무 합쳐) · 각자 마지막 면접일 + 3일까지</span></span>
         <span v-for="k in halfKinds" :key="k.code" class="flex items-center gap-1.5 text-warn"><TriangleAlert :size="15" />{{ k.name }} 파일 1개를 아직 올리지 않았습니다</span>
         <span v-if="data.summary?.unknownApplicants" class="flex items-center gap-1.5 text-warn"><TriangleAlert :size="15" />지원자 목록에 없는 접수번호 {{ data.summary.unknownApplicants }}명</span>
         <!-- 보기 고르기도 밑줄 탭(2026-12-03 디자인 점검) -->
@@ -520,7 +516,7 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
       </EmptyState>
     </section>
 
-    <ScheduleUploadDialog v-if="dialog" :slots="slots" :upload="upload" @uploaded="uploaded" @close="dialog = false" />
+    <ScheduleUploadDialog v-if="dialog" :slots="slots" :upload="upload" :granted="data?.grantedInterviewers || 0" @uploaded="uploaded" @close="dialog = false" />
     <ScheduleExportDialog v-if="exporting" :days="days" :date="date || ''" :files="kindFiles" :interview-type="kind" :kind-name="kindName" @close="exporting = false" />
   </div>
 </template>

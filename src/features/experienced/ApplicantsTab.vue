@@ -15,7 +15,7 @@
 // (나누기 전의 기록은 git 이력에 있다: 2026-11-27 첫 화면, 11-29 숫자 줄 시안, 12-05 새 DB 구상 11.2 · 11.3)
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ChevronRight, CircleCheckBig, ListChecks, Lock, Paperclip, RefreshCw, ScanText, TriangleAlert, Users } from 'lucide-vue-next'
+import { ChevronRight, CircleCheckBig, ListChecks, Lock, Paperclip, RefreshCw, TriangleAlert, Users } from 'lucide-vue-next'
 import ExperiencedHead from './ExperiencedHead.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import LoadFailed from '@/components/LoadFailed.vue'
@@ -49,6 +49,12 @@ const failed = ref(false) // 가져온 정보나 지원자 목록을 읽지 못�
 const syncing = ref(false)
 const q = ref('')
 const type = ref('')
+// 고르기(2026-12-16 사용자 결정. 신입과 같은 모양): 유형 · 지원부서 · 사전 리포트(지원자 탭) / 질문 상태(질문 탭) → 검색 → 조건 지우기.
+// 경력에는 지원 직군 · 전공계열 칸이 없어 유형과 지원부서로 고른다. 질문 탭의 "확인 필요만" 단추는 질문 상태 고르기로 바뀌었다
+const dept = ref('')
+const brief = ref('')
+const okOnly = ref(false)
+const BRIEF_OPTIONS = [['READY', '생성'], ['NOT_READY', '미생성']]
 const page = ref(0)
 const SIZE = 50
 
@@ -88,11 +94,27 @@ const setKind = (k) => router.replace({ query: { ...route.query, kind: k } })
 // 그 지원자의 고른 면접 종류 줄(없으면 null: 그 유형에 그 면접 종류가 없다)
 const kindQ = (a) => a.questions.find((x) => x.interviewType === kind.value) || null
 
+const qState = computed({
+  get: () => (onlyCheck.value ? 'CHECK' : okOnly.value ? 'OK' : ''),
+  set: (v) => {
+    okOnly.value = v === 'OK'
+    onlyCheck.value = v === 'CHECK'
+  },
+})
+const depts = computed(() => list.value.applyDepts || [])
+const filtered = computed(() => !!(type.value || dept.value || (isQ.value ? qState.value : brief.value)))
+function clearFilters() {
+  type.value = ''
+  dept.value = ''
+  brief.value = ''
+  qState.value = ''
+  q.value = ''
+}
 // 글자를 칠 때마다 읽으므로, 늦게 온 앞 요청의 답은 버린다(실제 서버는 답이 온 순서가 보낸 순서와 다를 수 있다)
 let listSeq = 0
 async function loadList() {
   const my = ++listSeq
-  const r = await experiencedApi.applicants({ q: q.value.trim(), applicantType: isQ.value ? '' : type.value, questionState: isQ.value && onlyCheck.value ? 'CHECK' : '', interviewType: isQ.value ? kind.value : '', page: page.value, size: SIZE })
+  const r = await experiencedApi.applicants({ q: q.value.trim(), applicantType: type.value, applyDeptName: dept.value, briefState: isQ.value ? '' : brief.value, questionState: isQ.value ? qState.value : '', interviewType: isQ.value ? kind.value : '', page: page.value, size: SIZE })
   if (my === listSeq) list.value = r
 }
 async function reload() {
@@ -125,7 +147,7 @@ onMounted(() => {
   router.replace({ query: rest })
   open({ applicantId: id })
 })
-watch([q, type, () => onlyCheck.value], () => {
+watch([q, type, dept, brief, qState], () => {
   page.value = 0
   readList()
 })
@@ -134,7 +156,7 @@ watch(page, readList)
 watch(kind, (k, old) => {
   if (!isQ.value || !old || k === old) return
   page.value = 0
-  if (onlyCheck.value) readList()
+  if (qState.value) readList()
 })
 
 // 지원자 상세의 "질문 탭에서 보기": 그 면접 종류 탭에서 그 지원자의 질문 상세를 연다
@@ -181,7 +203,7 @@ const notices = computed(() => {
   if (s.lastFailure && !importing.value) out.push(['bad', `${mdhm(s.lastFailure.at)}의 가져오기(${s.lastFailure.by})가 실패했습니다: ${s.lastFailure.reason} 바뀐 것은 없습니다. 다시 가져와 주세요.`])
   if (s.untypedCount) out.push(['warn', `유형을 정할 수 없는 지원자 ${s.untypedCount}명이 있습니다. 질문과 사전 리포트를 만들지 않습니다. 유형에서 ‘유형 없음’으로 볼 수 있습니다.`])
   if (s.lastSync?.scheduleAlerts) out.push(['warn', `면접 종류에 맞추지 못한 면접 일정이 ${s.lastSync.scheduleAlerts}건 있습니다. 면접 일정 탭에서 확인해 주세요.`])
-  if (attachmentSummary.value?.check) out.push(['warn', `첨부파일의 글자가 제대로 추출되지 않은 지원자가 ${attachmentSummary.value.check}명 있습니다. 지원자를 눌러 파일마다 보거나, 위의 ‘다시 추출’로 한꺼번에 다시 추출합니다.`])
+  // 첨부파일 확인 필요는 알림 줄이 아니라 위 요약의 "첨부파일 추출 상태" 칸에 보인다(2026-12-16 사용자 결정)
   return out
 })
 const NOTICE_TONE = { brand: 'border-brand text-brand', bad: 'border-bad text-bad', warn: 'border-warn text-warn' }
@@ -247,7 +269,6 @@ function confirmBulk() {
             <button v-if="summary?.check" type="button" class="btn" :disabled="busy" :title="fresh ? '아직 질문을 만들지 않은 지원자 모두의 질문을 만듭니다' : '질문이 정상적으로 만들어지지 않은 지원자 모두의 질문을 다시 만듭니다'" @click="bulk = 'regen'"><RefreshCw :size="16" />질문 {{ summary.check }}명 {{ fresh ? '만들기' : '다시 만들기' }}</button>
           </template>
           <template v-else>
-            <button v-if="attachmentSummary?.check" type="button" class="btn" :disabled="busy" title="첨부파일의 글자가 제대로 추출되지 않은 지원자 모두의 첨부파일을 다시 추출합니다" @click="bulk = 'reextract'"><ScanText :size="16" />첨부파일 {{ attachmentSummary.check }}명 다시 추출</button>
             <button class="btn" :class="{ 'btn-primary': loaded && !failed && !total }" :disabled="!sync || importing || failed" :title="failed ? '지금 내용을 읽지 못했습니다. 먼저 다시 읽어 주세요' : '채용 시스템에서 새 지원자와 면접 일정을 가져옵니다. 이미 있는 지원자의 정보는 다시 받지 않습니다'" @click="runSync">
               <RefreshCw :size="16" :class="{ 'animate-spin': importing }" />{{ importing ? '가져오는 중…' : '지원자 정보 가져오기' }}
             </button>
@@ -269,7 +290,7 @@ function confirmBulk() {
     <QuestionKindStats v-if="isQ && total && kindSum" :kind="kindSum" />
 
     <!-- 지원자 탭의 요약 한 줄(2026-12-16. v9. 신입과 같다): 지원자 수 · 사전 리포트 생성 · 질문 생성 · 면접 일정 -->
-    <ApplicantSummary v-if="!isQ && !failed && total" :total="list.questionSummary?.total ?? total" :sub="sync?.untypedCount ? `유형 없음 ${sync.untypedCount}명` : ''" :sub-warn="!!sync?.untypedCount" :brief="list.briefSummary" :kinds="qKinds" />
+    <ApplicantSummary v-if="!isQ && !failed && total" :total="list.questionSummary?.total ?? total" :sub="sync?.untypedCount ? `유형 없음 ${sync.untypedCount}명` : ''" :sub-warn="!!sync?.untypedCount" :brief="list.briefSummary" :kinds="qKinds" :files="attachmentSummary" :can-reextract="true" :reextract-busy="busy" @reextract="bulk = 'reextract'" />
 
     <!-- 지원자 탭: 알림 줄(오른쪽 카드 대신) -->
     <div v-if="!isQ && (notices.length || lastSyncLine)" class="space-y-1">
@@ -283,13 +304,25 @@ function confirmBulk() {
 
     <section class="card min-w-0">
       <div class="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
-        <select v-if="!isQ" v-model="type" class="input h-9 w-[150px] shrink-0" aria-label="유형">
+        <select v-model="type" class="input h-9 w-[150px] shrink-0" aria-label="유형">
           <option v-for="t in TYPE_TABS" :key="t.value || 'all'" :value="t.value">{{ t.value ? t.label : '유형 전체' }}</option>
         </select>
+        <select v-model="dept" class="input h-9 w-[176px] shrink-0" aria-label="지원부서">
+          <option value="">지원부서 전체</option>
+          <option v-for="d in depts" :key="d" :value="d">{{ d }}</option>
+        </select>
+        <select v-if="isQ" v-model="qState" class="input h-9 w-[176px] shrink-0" aria-label="질문 상태" :title="`${kindSum?.name || ''} 질문의 상태로 고릅니다. 확인 필요는 개수 부족 · 대체 질문 · 실패 · 만들기 전입니다`">
+          <option value="">질문 상태 전체</option>
+          <option value="OK">질문 정상</option>
+          <option value="CHECK">질문 확인 필요</option>
+        </select>
+        <select v-else v-model="brief" class="input h-9 w-[176px] shrink-0" aria-label="사전 리포트 생성 상태" title="미생성에는 만드는 중과 실패도 들어갑니다">
+          <option value="">사전 리포트 상태 전체</option>
+          <option v-for="[v, label] in BRIEF_OPTIONS" :key="v" :value="v">사전 리포트 {{ label }}</option>
+        </select>
         <SearchBox v-model="q" placeholder="이름 또는 지원자ID" />
-        <button v-if="isQ" type="button" class="btn btn-sm" :aria-pressed="onlyCheck" :class="onlyCheck ? 'border-ink bg-sunken' : ''" :disabled="!kindSum?.check && !onlyCheck" :title="`${kindSum?.name || ''} 질문이 정상적으로 만들어지지 않은 지원자만 봅니다`" @click="onlyCheck = !onlyCheck">확인 필요만</button>
-        <!-- 지원자 탭에서는 인원 수를 적지 않는다: 위 요약에 있다(2026-12-16 사용자 요청). 질문 탭에는 요약이 없어 그대로 둔다 -->
-          <span v-if="isQ && !failed" class="ml-auto pr-1 text-[0.88rem] tabular-nums text-faint">{{ list.total }}명</span>
+        <button v-if="filtered" type="button" class="btn btn-sm" title="고른 조건과 검색을 모두 지웁니다" @click="clearFilters">조건 지우기</button>
+        <!-- 인원 수는 적지 않는다: 위 요약에 있다(2026-12-16 사용자 요청. 질문 탭도 같게) -->
       </div>
 
       <!-- 읽지 못했으면 "없습니다"가 아니라 읽지 못했다고 적는다. 이 상태에서는 가져오기 단추도 잠근다 -->
@@ -320,7 +353,7 @@ function confirmBulk() {
             <tr v-for="a in list.items" :key="a.applicantId" class="row-line cursor-pointer" tabindex="0" :title="`${a.closed ? `${closedTip(a)} · ` : ''}${isQ ? '눌러서 질문 상세 보기' : '눌러서 지원자 상세 보기'}`" @click="open(a)" @keydown.enter="open(a)">
               <!-- 질문 탭: 확인이 필요한 줄은 왼쪽 세로선으로 표시한다 -->
               <td class="td border-l-2" :class="isQ && kindQ(a)?.check ? 'border-l-bad' : 'border-l-transparent'">
-                <span class="flex items-center gap-1 whitespace-nowrap font-semibold">{{ a.name }}<Lock v-if="a.closed" :size="12" class="shrink-0 text-faint" :aria-label="closedTip(a)" /></span>
+                <span class="flex items-center gap-1 whitespace-nowrap font-semibold">{{ a.name }}<span v-if="a.isNew" class="rounded bg-brand px-1 text-[0.68rem] font-bold leading-[1.15rem] tracking-wide text-on-tone" title="처음 받은 날과 그다음 날까지 보입니다">NEW</span><Lock v-if="a.closed" :size="12" class="shrink-0 text-faint" :aria-label="closedTip(a)" /></span>
                 <span class="block whitespace-nowrap text-[0.84rem] tabular-nums text-faint">{{ a.applicantId }}</span>
               </td>
               <td class="td">
@@ -361,10 +394,10 @@ function confirmBulk() {
         <Pager v-model:page="page" :size="SIZE" :total="list.total" unit="명" />
       </template>
       <template v-else-if="loaded">
-        <EmptyState v-if="total && isQ && onlyCheck && !q" title="확인이 필요한 지원자가 없습니다" :hint="`모든 지원자의 ${kindSum?.name ? `${kindSum.name} ` : ''}질문이 정상적으로 만들어졌습니다.`">
+        <EmptyState v-if="total && isQ && onlyCheck && !q && !type && !dept" title="확인이 필요한 지원자가 없습니다" :hint="`모든 지원자의 ${kindSum?.name ? `${kindSum.name} ` : ''}질문이 정상적으로 만들어졌습니다.`">
           <template #icon><CircleCheckBig :size="22" /></template>
         </EmptyState>
-        <EmptyState v-else-if="total" title="찾는 지원자가 없습니다" hint="이름이나 지원자ID, 유형을 다시 확인해 주세요.">
+        <EmptyState v-else-if="total" title="찾는 지원자가 없습니다" :hint="filtered ? '고른 조건에 맞는 지원자가 없습니다. 조건을 바꾸거나 지워 주세요.' : '이름이나 지원자ID를 다시 확인해 주세요.'">
           <template #icon><Users :size="22" /></template>
         </EmptyState>
         <EmptyState v-else-if="isQ" title="아직 지원자가 없습니다" hint="지원자 탭에서 채용 시스템의 지원자 정보를 가져오면 질문이 만들어집니다.">
