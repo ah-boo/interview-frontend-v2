@@ -102,7 +102,8 @@ const qState = computed({
     onlyCheck.value = v === 'CHECK'
   },
 })
-const filtered = computed(() => !!(division.value || job.value || major.value || (isQ.value ? qState.value : brief.value)))
+// 검색어만 넣었을 때도 "조건 지우기"를 보인다(검색도 함께 지운다. 2026-12-16 점검)
+const filtered = computed(() => !!(q.value || division.value || job.value || major.value || (isQ.value ? qState.value : brief.value)))
 function clearFilters() {
   division.value = ''
   job.value = ''

@@ -8,7 +8,7 @@ import { mdhm } from '@/lib/format.js'
  * - 목록의 요약(정상 · 확인 필요 · 만드는 중), "확인 필요만" 거르기
  * - 줄의 다시 만들기, 확인 필요 모두 다시 만들기
  * - 지원자 팝업 열기 · 넘기기 · 팝업에서 다시 만들기
- * - 만드는 중인 것이 있으면 5초마다 다시 읽어 결과가 저절로 바뀌게 한다(2026-12-07: 1.5초 → 5초, 탭이 가려진 동안은 쉰다)
+ * - 만드는 중인 것이 있으면 15초마다 다시 읽어 결과가 저절로 바뀌게 한다(2026-12-07: 1.5초 → 5초, 탭이 가려진 동안은 쉰다. 2026-12-16: 5초 → 15초. 사용자 결정 - 한 건을 만드는 데 수십 초가 걸리고 서버도 15초마다 접수한다)
  * - 경력만: 첨부파일의 글자 추출 확인(요약, 다시 추출, 추출 중이면 다시 읽기). api 에 reextract · reextractCheck 를 넘긴 탭에서만 쓴다
  *
  * list: 목록 응답 ref({ items, total, questionSummary }), loadList: 목록을 다시 읽는 함수, idOf: 줄 → 지원자 번호,
@@ -78,7 +78,10 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
   const briefRunning = () => ['RUNNING', 'PENDING', 'RETRY'].includes(detail.value?.briefInfo?.status) && !detailQuestionRunning()
   // 목록의 "만드는 중" 수는 고른 질문만 다시 만드는 지원자도 센다(서버). 열린 지원자가 그것뿐이면 빼다: 끝날 때 "질문과 사전 리포트를 만들었습니다"가 겹쳐 뜨지 않게(점검 M2)
   const ownPartialOnly = () => partialRunning() && !detailQuestionRunning()
-  const questionRunning = () => (summary.value?.running || 0) - (ownPartialOnly() ? 1 : 0) > 0 || detailQuestionRunning()
+  // 신입의 "사전 리포트 · 질문 n명 만들기"는 한 명씩 차례로 접수해, 앞 사람이 끝나고 다음 사람을 접수하기 전에는 만드는 중이 0명일 수 있다.
+  // 차례로 만드는 중(briefSummary.filling)이면 계속 읽고, 다 끝났을 때 한 번만 알린다(2026-12-16 점검)
+  const filling = () => !!list.value?.briefSummary?.filling
+  const questionRunning = () => (summary.value?.running || 0) - (ownPartialOnly() ? 1 : 0) > 0 || detailQuestionRunning() || filling()
   const extractRunning = () => (attachmentSummary.value?.running || 0) > 0 || !!detail.value?.attachments?.some((x) => x.status === 'RUNNING')
   usePolling(async () => {
     await refresh()
@@ -101,7 +104,7 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
     if (was.extract && !x) ui.toast(attachmentSummary.value?.check ? `첨부파일을 다시 추출했습니다. 확인이 필요한 지원자가 ${attachmentSummary.value.check}명 남았습니다.` : '첨부파일을 다시 추출했습니다. 모든 첨부파일이 정상입니다.', 'ok')
     was.question = q
     was.extract = x
-  }, { interval: 5000, pauseHidden: true, when: () => was.question || was.extract || was.brief || was.partial || questionRunning() || extractRunning() || briefRunning() || partialRunning() })
+  }, { interval: 15000, pauseHidden: true, when: () => was.question || was.extract || was.brief || was.partial || questionRunning() || extractRunning() || briefRunning() || partialRunning() })
 
   // kind: 끝났을 때 "다 만들었습니다"를 알릴 것('question' | 'extract'). 접수만 하고 돌지 않는 일(예약)은 'none'.
   // rethrow: 실패를 알린 뒤 부른 쪽에도 던진다(창을 닫지 않게)

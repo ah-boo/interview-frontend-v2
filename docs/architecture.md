@@ -59,7 +59,7 @@ features/room/use-pc-sound.js ── use-microphone.js 의 mixIn (화상 면접:
 
 질문 · 사전 리포트 · 리포트는 백엔드가 작업으로 돌린다. 프론트는 결과의 상태(만드는 중 → 정상 / 실패)를 `lib/poll.js`의 `usePolling`으로 다시 읽는다.
 
-- 지원자 · 질문 탭: 만드는 중인 것이 있는 동안 5초마다 목록(과 열린 지원자)을 함께 다시 읽고(탭이 가려진 동안은 쉰다), 끝나면 한 번 알린다(`lib/question-check.js`).
+- 지원자 · 질문 탭: 만드는 중인 것이 있는 동안 15초마다(2026-12-16 에 5초에서 바꿨다) 목록(과 열린 지원자)을 함께 다시 읽고(탭이 가려진 동안은 쉰다), 끝나면 한 번 알린다(`lib/question-check.js`).
 - 시스템 상태: 10초마다, 그 안의 "저녁 자동 생성"은 1분마다 다시 읽는다(`features/admin/SystemStatusTab.vue`. 제안 탭 `SystemOverviewTab.vue` 도 같다). 위쪽 줄의 상태 표시(`components/SystemStatusChip.vue`)는 30초마다 읽는다.
 - 신입의 질문은 올린다고 바로 만들어지지 않는다(밤에 만든다). "질문 n명 만들기"(한 번도 만들지 않은 지원자뿐일 때) · "질문 n명 다시 만들기"(실패 · 개수 부족 · 대체 질문이 섞였을 때)는 지금 바로(차례로) 또는 시각을 정해 예약할 수 있고, 예약은 `ApplicantsTab.vue` 위쪽에 보인다.
 

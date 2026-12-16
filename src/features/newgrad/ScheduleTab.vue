@@ -335,7 +335,8 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
 
     <section class="card min-w-0">
       <!-- 알림 + 보기 바꾸기. 파일마다 올린 때 · 올린 사람과 면접위원 권한 안내는 "일정 파일 올리기" 창에서 본다(2026-12-16 사용자 결정. 단추에 마우스를 올려도 보인다) -->
-      <div v-if="files" class="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-b border-line px-4 py-2.5 text-[0.86rem]">
+      <!-- 알림도 없고 보기 고르기도 없으면(일정이 없는 시즌) 빈 띠를 그리지 않는다(2026-12-16 점검) -->
+      <div v-if="files && (halfKinds.length || data.summary?.unknownApplicants || days.length)" class="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-b border-line px-4 py-2.5 text-[0.86rem]">
         <span v-for="k in halfKinds" :key="k.code" class="flex items-center gap-1.5 text-warn"><TriangleAlert :size="15" />{{ k.name }} 파일 1개를 아직 올리지 않았습니다</span>
         <span v-if="data.summary?.unknownApplicants" class="flex items-center gap-1.5 text-warn"><TriangleAlert :size="15" />지원자 목록에 없는 접수번호 {{ data.summary.unknownApplicants }}명</span>
         <!-- 보기 고르기도 밑줄 탭(2026-12-03 디자인 점검) -->

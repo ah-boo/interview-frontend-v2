@@ -371,7 +371,8 @@ function expApplicantRow(r) {
   return {
     ...closedView('EXPERIENCED', r.applicant_id),
     applicantId: r.applicant_id, name: r.name, applicantType: r.applicant_type, applyDeptCode: r.apply_dept_code, applyDeptName: r.apply_dept_name,
-    isNew: Date.now() - (db.expFirstSeen?.get(r.applicant_id) ?? 0) < 2 * 86400000,
+    // 처음 받은 날과 그다음 날(달력 날짜로 센다. 서버와 같다. 2026-12-16 점검)
+    isNew: dayOf(Date.now()) - dayOf(db.expFirstSeen?.get(r.applicant_id) ?? 0) <= 86400000,
     finalEducation: final ? { level: final.edu_level, majorName: final.major_name, integratedPhd: final.is_integrated_phd === 'Y' } : null,
     mainCareer: main ? { companyName: main.company_name, jobDuty: main.job_duty, employed: main.is_employed === 'Y' } : null,
     counts: {
@@ -1665,6 +1666,24 @@ function questionSummary(track, people) {
   return sum
 }
 /** 다시 만들기 작업을 건다. delay: 여러 명을 한꺼번에 걸 때 조금씩 늦게 끝나게 */
+/** 날짜만 남긴 시각(그날 0시) */
+function dayOf(ms) {
+  const d = new Date(ms)
+  d.setHours(0, 0, 0, 0)
+  return d.getTime()
+}
+/** 신입 "사전 리포트 · 질문 n명 만들기"의 다음 지원자: 앞 사람이 끝났으면 한 명을 접수하고, 더 없으면 끝낸다 */
+function ngFillStep() {
+  const f = db.ngFill
+  if (!f || Date.now() < f.nextAt) return
+  const next = f.queue.shift()
+  if (!next) {
+    db.ngFill = null
+    return
+  }
+  next.jobs.forEach((j) => startQuestionJob('NEW_GRAD', next.id, j.type, 0, j.agentId))
+  f.nextAt = Date.now() + QUESTION_RUN_MS
+}
 function startQuestionJob(track, id, interviewType, delay = 0, agentId = null) {
   const key = questionKey(track, id, interviewType)
   // 다시 만들 때의 에이전트 설정(최대 질문 수 · 예상 꼬리 질문 수)을 적어 둔다. 그 뒤에 설정을 바꿔도 이 질문은 바뀌지 않는다
@@ -1817,6 +1836,7 @@ function ngQuestionExport(params) {
 const exPeople = () => exRows('exp_applicant').map((r) => ({ id: r.applicant_id, applicantType: r.applicant_type }))
 /** 목록 응답에 질문 요약을 붙이고, questionState=CHECK 면 확인이 필요한 지원자만 남긴다 */
 function applicantsWithQuestions(track, rows, idOf, typeOf, toRow, params, people) {
+  if (track === 'NEW_GRAD') ngFillStep()
   const withSets = rows.map((r) => ({ r, sets: kindsFor(track, typeOf(r)).map((type) => questionSet(track, idOf(r), typeOf(r), type)) }))
   // interviewType(신입 질문 탭의 면접 종류. 2026-12-14)을 주면 "확인 필요만"을 그 면접 종류로 거른다
   const only = txt(params?.interviewType)
@@ -1837,6 +1857,7 @@ const personState = (track, p) => {
 /** 사전 리포트 생성 상태의 요약(API 명세 10.2 · 11.2 briefSummary. 2026-12-16): 거르기 전 전체 지원자 */
 function briefSummaryOf(track, people) {
   const out = { total: people.length, ready: 0, running: 0, failed: 0, none: 0 }
+  if (track === 'NEW_GRAD') out.filling = !!db.ngFill // 신입만: "n명 만들기"를 한 명씩 차례로 만드는 중
   people.forEach((p) => { out[{ READY: 'ready', RUNNING: 'running', FAILED: 'failed' }[personState(track, p).briefState] || 'none'] += 1 })
   return out
 }
@@ -1872,7 +1893,8 @@ function ngApplicantState(no, sets) {
   const schedules = sets.map((s) => ({ interviewType: s.interviewType, name: s.interviewTypeName || ngKindName(s.interviewType), date: (NG_KINDS.some((k) => k.code === s.interviewType) && ngDateMap(s.interviewType).get(no)) || null }))
   const have = schedules.filter((x) => x.date).length
   return {
-    briefState: briefJobRunning('NEW_GRAD', no) ? 'RUNNING' : sets.length && sets.every((s) => s.status === 'NONE') ? 'NONE' : 'READY',
+    // 처음 만드는 중(모든 면접 종류가 만들기 전이거나 만드는 중)이면 사전 리포트도 만드는 중이다(2026-12-16 점검: 누르자마자 "생성"으로 보이지 않게)
+    briefState: briefJobRunning('NEW_GRAD', no) || (sets.some((s) => s.status === 'RUNNING') && sets.every((s) => ['NONE', 'RUNNING'].includes(s.status))) ? 'RUNNING' : sets.length && sets.every((s) => s.status === 'NONE') ? 'NONE' : 'READY',
     scheduleState: !have ? 'NONE' : have === schedules.length ? 'ALL' : 'PARTIAL',
     schedules,
   }
@@ -2402,6 +2424,7 @@ const routes = [
     let applicants = 0
     let sets = 0
     let skippedLocked = 0
+    const queue = []
     ngPeople().forEach((p) => {
       if (!['NONE', 'FAILED'].includes(personState('NEW_GRAD', p).briefState)) return
       const all = kindsFor('NEW_GRAD', p.applicantType).map((type) => questionSet('NEW_GRAD', p.id, p.applicantType, type)).filter((s) => s.agent && !s.kindOff)
@@ -2410,12 +2433,14 @@ const routes = [
         if (all.some((s) => s.locked)) skippedLocked += 1
         return
       }
-      // 목업은 한 명씩 0.4초 간격으로 늦춰 차례로 끝나는 것처럼 보인다
-      open.forEach((s) => startQuestionJob('NEW_GRAD', p.id, s.interviewType, applicants * 400, s.agent.id))
+      queue.push({ id: p.id, jobs: open.map((s) => ({ type: s.interviewType, agentId: s.agent.id })) })
       applicants += 1
       sets += open.length
     })
     if (!applicants) throw new ApiError(409, 'BRIEF_NOTHING', skippedLocked ? '면접일이 지나 사전 리포트를 만들 수 있는 지원자가 없습니다.' : '사전 리포트를 만들 지원자가 없습니다.')
+    // 서버처럼 한 명씩 차례로 접수한다(2026-12-16 점검): 첫 지원자는 바로, 나머지는 앞 사람이 끝난 뒤 목록을 읽을 때
+    db.ngFill = { queue, by: me().name, nextAt: 0 }
+    ngFillStep()
     return { applicants, sets, skippedLocked }
   }],
   ['POST', '/new-grad/questions/regenerate-check', (_, { body }) => {
