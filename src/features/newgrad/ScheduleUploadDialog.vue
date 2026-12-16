@@ -17,6 +17,7 @@ const props = defineProps({
   // 칸 넷: [{ key, interviewType, kindName(면접 종류 이름), fileName(파일 이름: 지원자 일정 · 면접위원), file: 'APPLICANT' | 'INTERVIEWER', existing: { uploadedAt, uploadedBy } | null }]
   slots: { type: Array, required: true },
   upload: { type: Function, required: true }, // (칸, File) → { rows }
+  granted: { type: Number, default: 0 }, // 면접위원 파일로 권한을 받은 사람 수(인성 · 직무 합쳐). 일정 탭에서 옮겨 왔다(2026-12-16)
 })
 const emit = defineEmits(['close', 'uploaded'])
 
@@ -226,6 +227,8 @@ const stamp = (u) => [`${md(u.uploadedAt)} ${hm(u.uploadedAt)}`, u.uploadedBy].f
         </li>
       </ul>
     </div>
+
+    <p v-if="!jobs && granted" class="mt-3 text-[0.84rem] leading-snug text-faint">면접위원 파일에 든 사람은 저절로 면접위원 권한을 받습니다. 지금 <b class="tabular-nums text-sub">{{ granted }}명</b>(인성 · 직무 합쳐)이 받았고, 각자 마지막 면접일 + 3일까지입니다(그다음 날 0시에 회수).</p>
 
     <template #footer>
       <template v-if="!jobs">

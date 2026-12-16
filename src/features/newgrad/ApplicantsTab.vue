@@ -40,6 +40,8 @@ import LoadFailed from '@/components/LoadFailed.vue'
 import SearchBox from '@/components/SearchBox.vue'
 import Pager from '@/components/Pager.vue'
 import QuestionKindStats from '@/components/QuestionKindStats.vue'
+import ApplicantSummary from '@/components/ApplicantSummary.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import ApplicantQuestionDialog from '@/components/ApplicantQuestionDialog.vue'
 import ApplicantDetailDialog from '@/components/ApplicantDetailDialog.vue'
 import RegenerateAllDialog from './RegenerateAllDialog.vue'
@@ -67,6 +69,49 @@ const loaded = ref(false)
 const failed = ref(false) // 파일 목록이나 지원자 목록을 읽지 못했다
 const q = ref('')
 const division = ref('') // 지원부문(기본사항의 apply_division). '' 이면 전체
+// 지원자 탭의 고르기(2026-12-16 사용자 요청): 지원 직군 · 전공계열 · 사전 리포트 생성 상태. '' 이면 전체
+const job = ref('')
+const major = ref('')
+const brief = ref('')
+// 고르기는 두 가지(2026-12-16 사용자 결정): 생성 · 미생성. 미생성(NOT_READY)은 만드는 중 · 실패도 포함한다
+// "사전 리포트가 없는 지원자 모두 만들기"(2026-12-16 사용자 요청): 먼저 묻고, 접수한 수를 알려 준다. 서버가 한 명씩 차례로 접수한다
+const fillAsk = ref(false)
+const fillBusy = ref(false)
+const fillCount = computed(() => (list.value.briefSummary?.none || 0) + (list.value.briefSummary?.failed || 0))
+async function fillMissing() {
+  fillBusy.value = true
+  try {
+    const r = await newGradApi.regenerateMissingBriefs()
+    ui.toast(`지원자 ${r.applicants}명의 사전 리포트와 질문을 차례로 만듭니다.${r.skippedLocked ? ` 면접일이 지난 ${r.skippedLocked}명은 건너뛰었습니다.` : ''}`, 'ok')
+  } catch (e) {
+    ui.toast(e?.message || '사전 리포트 만들기를 접수하지 못했습니다. 잠시 뒤에 다시 해 주세요.')
+  } finally {
+    fillBusy.value = false
+    fillAsk.value = false
+    await reload()
+  }
+}
+const BRIEF_OPTIONS = [['READY', '생성'], ['NOT_READY', '미생성']]
+// 질문 탭도 지원자 탭과 같은 고르기를 쓴다(2026-12-16 사용자 결정 "A 고르기로 통일"): 사전 리포트 자리에 "질문 상태"(전체 · 정상 · 확인 필요)가 온다.
+// "확인 필요만" 단추가 이 고르기로 바뀌었다. 값은 보고 있는 면접 종류의 것이다
+const okOnly = ref(false)
+const qState = computed({
+  get: () => (onlyCheck.value ? 'CHECK' : okOnly.value ? 'OK' : ''),
+  set: (v) => {
+    okOnly.value = v === 'OK'
+    onlyCheck.value = v === 'CHECK'
+  },
+})
+// 검색어만 넣었을 때도 "조건 지우기"를 보인다(검색도 함께 지운다. 2026-12-16 점검)
+const filtered = computed(() => !!(q.value || division.value || job.value || major.value || (isQ.value ? qState.value : brief.value)))
+function clearFilters() {
+  division.value = ''
+  job.value = ''
+  major.value = ''
+  brief.value = ''
+  qState.value = ''
+  q.value = ''
+}
 const page = ref(0)
 const SIZE = 50
 const dialog = ref(false)
@@ -108,7 +153,7 @@ const { summary, onlyCheck, busy, openId, detail, openIndex, open, close, prev, 
 let listSeq = 0
 async function loadList() {
   const my = ++listSeq
-  const r = await newGradApi.applicants({ q: q.value.trim(), applyDivision: isQ.value ? '' : division.value, questionState: onlyCheck.value ? 'CHECK' : '', interviewType: isQ.value ? kind.value : '', page: page.value, size: SIZE })
+  const r = await newGradApi.applicants({ q: q.value.trim(), applyDivision: division.value, jobCategory: job.value, majorField: major.value, briefState: isQ.value ? '' : brief.value, questionState: isQ.value ? qState.value : '', interviewType: isQ.value ? kind.value : '', page: page.value, size: SIZE })
   if (my === listSeq) list.value = r
 }
 async function reload() {
@@ -154,15 +199,23 @@ const kindQ = (a) => a.questions.find((x) => x.interviewType === kind.value) || 
 watch(kind, (k, old) => {
   if (!isQ.value || !old || k === old) return
   page.value = 0
-  if (onlyCheck.value) readList()
+  if (qState.value) readList()
 })
 // 지원부문의 고를 값: 서버가 지원자 전체에서 모아 준다. 파일을 다시 올려 고른 지원부문이 없어지면 "전체"로 되돌린다
 const divisions = computed(() => list.value.applyDivisions || [])
 watch(divisions, (d) => {
   if (division.value && !d.includes(division.value)) division.value = ''
 })
+const jobs = computed(() => list.value.jobCategories || [])
+const majors = computed(() => list.value.majorFields || [])
+watch(jobs, (d) => {
+  if (job.value && !d.includes(job.value)) job.value = ''
+})
+watch(majors, (d) => {
+  if (major.value && !d.includes(major.value)) major.value = ''
+})
 // 지원부문 · 검색 · "확인 필요만"을 바꾸면 첫 쪽부터 다시 읽는다
-watch([q, division, () => onlyCheck.value], () => {
+watch([q, division, job, major, brief, qState], () => {
   page.value = 0
   readList()
 })
@@ -200,6 +253,24 @@ const qStateOf = (a) => {
   if (a.questionState === 'OK' && a.questions.some((q) => !q.kindOff && q.status !== 'OK')) return 'FAILED'
   return a.questionState
 }
+
+// 지원자 탭의 질문 · 면접 일정 칸(2026-12-16 사용자 결정: 참고 목업 v9 처럼 "n / n 생성" · "n / n 일정 있음" + "상세 보기").
+// 만들지 않는 면접 종류(쓰다가 끈 것 · SKIPPED)는 세지 않는다. "생성"은 지금 쓰는 질문이 있는 면접 종류다(요약의 generated 와 같은 뜻).
+const countedQs = (a) => (a.questions || []).filter((x) => !x.kindOff && x.status !== 'SKIPPED')
+const qCell = (a) => {
+  const ks = countedQs(a)
+  const running = ks.some((x) => x.status === 'RUNNING' || x.status === 'RETRY')
+  return { has: ks.length > 0, text: running ? '만드는 중' : ks.length ? `${ks.filter((x) => x.count > 0).length} / ${ks.length} 생성` : '해당 없음' }
+}
+const sCell = (a) => {
+  const sc = a.schedules || []
+  const have = sc.filter((x) => x.date).length
+  return { has: have > 0, text: sc.length ? `${have} / ${sc.length} 일정 있음` : '일정 없음' }
+}
+const firstKind = (a) => (countedQs(a)[0] || (a.questions || [])[0])?.interviewType || ''
+const rowToQuestions = (a) => router.push({ name: 'newgrad-season', params: route.params, query: { tab: 'questions', ...(firstKind(a) ? { kind: firstKind(a) } : {}), applicant: a.applicantNo } })
+// 이름은 주소에 싣지 않는다(AGENTS.md 13번: 지원자 개인정보를 URL 쿼리에 넣지 않는다. 2026-12-17 PR 검토). 접수번호만 넘기고 일정 탭이 읽은 뒤 지운다
+const rowToSchedule = (a) => router.push({ name: 'newgrad-season', params: route.params, query: { tab: 'schedule', applicant: a.applicantNo } })
 const kindShort = (name) => name.replace(/ 면접$/, '')
 const stateCells = (a) => [
   [BRIEF_STATE, a.briefState, { READY: '사전 리포트가 있습니다', RUNNING: '사전 리포트를 만드는 중입니다', FAILED: '사전 리포트를 만들지 못했습니다', NONE: '밤 자동 생성이 아직 만들지 않았습니다' }[a.briefState] || ''],
@@ -244,6 +315,9 @@ const fresh = computed(() => allNeverMade(summary.value))
     <!-- 고른 면접 종류의 요약 한 줄: 대상 지원자 · 질문 상태 비율 · 확인 필요 -->
     <QuestionKindStats v-if="isQ && total && kindSum" :kind="kindSum" />
 
+    <!-- 지원자 탭의 요약 한 줄(2026-12-16. v9): 지원자 수 · 사전 리포트 생성 · 질문 생성 · 면접 일정 -->
+    <ApplicantSummary v-if="!isQ && !failed && total" :total="list.questionSummary?.total ?? total" :sub="typeName ? `유형 ${typeName}` : ''" :brief="list.briefSummary" :kinds="qKinds" :can-fill="!closed" :fill-busy="fillBusy" @fill="fillAsk = true" />
+
     <!-- 파일 경고: 빠진 파일 · 기본사항 없음 · 기본사항에 없는 접수번호(지원자 탭에서만) -->
     <ul v-if="!isQ && !failed && fileWarnings.length" class="space-y-0.5 border-l-2 border-warn pl-3.5 text-[0.9rem] leading-snug text-warn" role="status">
       <li v-for="w in fileWarnings" :key="w" class="flex items-start gap-2"><TriangleAlert :size="15" class="mt-0.5 shrink-0" />{{ w }}</li>
@@ -253,13 +327,30 @@ const fresh = computed(() => allNeverMade(summary.value))
     <div>
       <section class="card min-w-0">
         <div class="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
-          <select v-if="!isQ" v-model="division" class="input h-9 w-[176px] shrink-0" aria-label="지원부문">
+          <select v-model="division" class="input h-9 w-[176px] shrink-0" aria-label="지원부문">
             <option value="">지원부문 전체</option>
             <option v-for="d in divisions" :key="d" :value="d">{{ d }}</option>
           </select>
+          <select v-model="job" class="input h-9 w-[164px] shrink-0" aria-label="지원 직군">
+            <option value="">지원 직군 전체</option>
+            <option v-for="d in jobs" :key="d" :value="d">{{ d }}</option>
+          </select>
+          <select v-model="major" class="input h-9 w-[150px] shrink-0" aria-label="전공계열">
+            <option value="">전공계열 전체</option>
+            <option v-for="d in majors" :key="d" :value="d">{{ d }}</option>
+          </select>
+          <select v-if="isQ" v-model="qState" class="input h-9 w-[176px] shrink-0" aria-label="질문 상태" :title="`${kindSum?.name || ''} 질문의 상태로 고릅니다. 확인 필요는 개수 부족 · 대체 질문 · 실패 · 만들기 전입니다`">
+            <option value="">질문 상태 전체</option>
+            <option value="OK">질문 정상</option>
+            <option value="CHECK">질문 확인 필요</option>
+          </select>
+          <select v-else v-model="brief" class="input h-9 w-[176px] shrink-0" aria-label="사전 리포트 생성 상태" title="미생성에는 만드는 중과 실패도 들어갑니다">
+            <option value="">사전 리포트 상태 전체</option>
+            <option v-for="[v, label] in BRIEF_OPTIONS" :key="v" :value="v">사전 리포트 {{ label }}</option>
+          </select>
           <SearchBox v-model="q" placeholder="지원자명 또는 접수번호" />
-          <button v-if="isQ" type="button" class="btn btn-sm" :aria-pressed="onlyCheck" :class="onlyCheck ? 'border-ink bg-sunken' : ''" :disabled="!kindSum?.check && !onlyCheck" :title="`${kindSum?.name || ''} 질문이 정상적으로 만들어지지 않은 지원자만 봅니다`" @click="onlyCheck = !onlyCheck">확인 필요만</button>
-          <span v-if="!failed" class="ml-auto pr-1 text-[0.88rem] tabular-nums text-faint">{{ list.total }}명</span>
+          <button v-if="filtered" type="button" class="btn btn-sm" title="고른 조건과 검색을 모두 지웁니다" @click="clearFilters">조건 지우기</button>
+          <!-- 인원 수는 적지 않는다: 위 요약에 있다(2026-12-16 사용자 요청. 질문 탭도 같게) -->
         </div>
 
         <!-- 읽지 못했으면 "없습니다"가 아니라 읽지 못했다고 적는다 -->
@@ -268,13 +359,13 @@ const fresh = computed(() => allNeverMade(summary.value))
           <table class="w-full">
             <thead>
               <tr class="border-b border-line">
-                <th class="th w-[140px] whitespace-nowrap">지원자</th>
-                <th class="th w-[160px] whitespace-nowrap">지원 직군</th>
+                <th class="th whitespace-nowrap" :class="isQ ? 'w-[140px]' : 'w-[15%]'">지원자</th>
+                <th class="th whitespace-nowrap" :class="isQ ? 'w-[160px]' : 'w-[19%]'">지원 직군</th>
                 <template v-if="!isQ">
-                  <th class="th w-[100px] whitespace-nowrap">전공계열</th>
-                  <th class="th w-[112px] whitespace-nowrap">사전 리포트</th>
-                  <th class="th w-[112px] whitespace-nowrap">질문</th>
-                  <th class="th whitespace-nowrap">면접 일정</th>
+                  <th class="th w-[13%] whitespace-nowrap">전공계열</th>
+                  <th class="th w-[16%] whitespace-nowrap">사전 리포트 생성 상태</th>
+                  <th class="th w-[17%] whitespace-nowrap">질문 생성 상태</th>
+                  <th class="th whitespace-nowrap">면접 일정 상태</th>
                 </template>
                 <template v-else>
                   <th class="th w-[112px] whitespace-nowrap">질문 상태</th>
@@ -301,8 +392,16 @@ const fresh = computed(() => allNeverMade(summary.value))
                   <span class="block whitespace-nowrap">{{ a.majorField }}</span>
                   <span class="block text-[0.84rem] text-faint">{{ a.finalEducation }}</span>
                 </td>
-                <!-- 지원자 상태 세 칸(2026-12-14): 글 배지. 마우스를 올리면 면접 종류마다의 내용 -->
-                <td v-for="([map, v, tip], i) in stateCells(a)" :key="i" class="td"><span class="badge" :class="`tone-${toneOf(map, v)}`" :title="tip">{{ labelOf(map, v) }}</span></td>
+                <!-- 지원자 상태 세 칸: 사전 리포트는 글 배지(2026-12-14), 질문 · 면접 일정은 수와 "상세 보기"(2026-12-16. v9). 마우스를 올리면 면접 종류마다의 내용 -->
+                <td class="td"><span class="badge" :class="`tone-${toneOf(stateCells(a)[0][0], stateCells(a)[0][1])}`" :title="stateCells(a)[0][2]">{{ labelOf(stateCells(a)[0][0], stateCells(a)[0][1]) }}</span></td>
+                <td class="td whitespace-nowrap" :title="stateCells(a)[1][2]">
+                  <span class="tabular-nums">{{ qCell(a).text }}</span>
+                  <button v-if="qCell(a).has" type="button" class="ml-2.5 text-[0.84rem] text-brand hover:underline" title="질문 탭에서 이 지원자의 질문 보기" @click.stop="rowToQuestions(a)">상세 보기</button>
+                </td>
+                <td class="td whitespace-nowrap" :title="stateCells(a)[2][2]">
+                  <span class="tabular-nums">{{ sCell(a).text }}</span>
+                  <button v-if="sCell(a).has" type="button" class="ml-2.5 text-[0.84rem] text-brand hover:underline" title="면접 일정 탭에서 이 지원자의 일정 보기" @click.stop="rowToSchedule(a)">상세 보기</button>
+                </td>
                 </template>
                 <template v-else>
                   <!-- 고른 면접 종류의 것. 그 유형에 그 면접 종류가 없으면 "해당 없음" -->
@@ -318,10 +417,10 @@ const fresh = computed(() => allNeverMade(summary.value))
           <Pager v-model:page="page" :size="SIZE" :total="list.total" unit="명" />
         </template>
         <template v-else-if="loaded">
-          <EmptyState v-if="total && onlyCheck && !q && (isQ || !division)" title="확인이 필요한 지원자가 없습니다" :hint="`모든 지원자의 ${kindSum?.name ? `${kindSum.name} ` : ''}질문이 정상적으로 만들어졌습니다.`">
+          <EmptyState v-if="total && onlyCheck && !q && !division && !job && !major" title="확인이 필요한 지원자가 없습니다" :hint="`모든 지원자의 ${kindSum?.name ? `${kindSum.name} ` : ''}질문이 정상적으로 만들어졌습니다.`">
             <template #icon><CircleCheckBig :size="22" /></template>
           </EmptyState>
-          <EmptyState v-else-if="total" title="찾는 지원자가 없습니다" hint="지원부문과 지원자명을 다시 확인해 주세요.">
+          <EmptyState v-else-if="total" title="찾는 지원자가 없습니다" :hint="filtered ? '고른 조건에 맞는 지원자가 없습니다. 조건을 바꾸거나 지워 주세요.' : '지원자명이나 접수번호를 다시 확인해 주세요.'">
             <template #icon><Users :size="22" /></template>
           </EmptyState>
           <EmptyState v-else-if="isQ" title="아직 지원자가 없습니다" :hint="closed ? '마감한 채용 시즌이라 지원자 파일을 올릴 수 없습니다.' : '지원자 파일을 올리면 밤 자동 생성이 질문을 만듭니다.'">
@@ -392,5 +491,9 @@ const fresh = computed(() => allNeverMade(summary.value))
       @regenerate-brief="regenerateBrief"
       @close="close"
     />
+    <ConfirmDialog v-if="fillAsk" title="사전 리포트와 질문을 만들까요?" confirm-label="만들기" :busy="fillBusy" @confirm="fillMissing" @cancel="fillAsk = false">
+      <p>사전 리포트가 미생성이거나 실패인 지원자 <b class="text-ink">{{ fillCount }}명</b>의 사전 리포트를 만들고, 이어서 질문을 <b class="text-ink">모두 다시</b> 만듭니다.</p>
+      <p>한 명씩 차례로 만들어 시간이 걸립니다. 면접일이 지난 지원자는 건너뛰고, 사전 리포트를 만들지 못한 지원자는 질문도 만들지 않습니다.</p>
+    </ConfirmDialog>
   </div>
 </template>

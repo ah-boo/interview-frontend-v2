@@ -40,7 +40,7 @@ features/room/use-pc-sound.js ── use-microphone.js 의 mixIn (화상 면접:
 | 면접위원 | 경력 | `features/interviewer/`, `features/room/` | 내 면접(`ExperiencedPage.vue`) → 면접 전(`PrepPage.vue`) → 면접 방(`room/RoomPage.vue`) → 면접 후(`ReviewPage.vue`) |
 
 - 탭이 있는 화면은 탭을 주소의 `?tab=`에 남긴다.
-- 신입과 경력의 지원자 탭 · 질문 탭은 같은 움직임을 `lib/question-check.js`로 같이 쓴다(질문이 제대로 만들어졌는지의 요약, 다시 만들기, 지원자 팝업). 지원자 팝업에서는 사전 리포트만 다시 만들 수 있고, 질문과 예상 꼬리 질문을 골라 다시 만든다("전체 다시 만들기"는 없앴다. 2026-12-09). 서버가 기다리지 않고 돌려주므로(`partialRunning`) 화면은 "다시 만드는 중"을 보이며 5초마다 다시 읽다가 끝을 알린다. 화면의 부품도 `components/`의 것을 같이 쓴다(지원자 탭의 지원자 상세 `ApplicantDetailDialog.vue`, 질문 탭의 질문 상세 `ApplicantQuestionDialog.vue`, 면접 종류 요약 카드 `QuestionKindStats.vue`, `QuestionResultBadges.vue`, `BriefCard.vue`).
+- 신입과 경력의 지원자 탭 · 질문 탭은 같은 움직임을 `lib/question-check.js`로 같이 쓴다(질문이 제대로 만들어졌는지의 요약, 다시 만들기, 지원자 팝업). 지원자 팝업에서는 사전 리포트만 다시 만들 수 있고, 질문과 예상 꼬리 질문을 골라 다시 만든다("전체 다시 만들기"는 없앴다. 2026-12-09). 서버가 기다리지 않고 돌려주므로(`partialRunning`) 화면은 "다시 만드는 중"을 보이며 15초마다 다시 읽다가 끝을 알린다. 화면의 부품도 `components/`의 것을 같이 쓴다(지원자 탭의 지원자 상세 `ApplicantDetailDialog.vue`, 질문 탭의 질문 상세 `ApplicantQuestionDialog.vue`, 면접 종류 요약 카드 `QuestionKindStats.vue`, `QuestionResultBadges.vue`, `BriefCard.vue`).
 - 경력 면접 한 건의 세 화면(면접 전 · 면접 방 · 면접 후) 위에는 같은 머리(`features/interviewer/InterviewHead.vue`)가 있어 지금 어느 단계인지 보인다.
 
 ## 한 면접의 세 화면 (면접위원 > 경력)
@@ -59,8 +59,11 @@ features/room/use-pc-sound.js ── use-microphone.js 의 mixIn (화상 면접:
 
 질문 · 사전 리포트 · 리포트는 백엔드가 작업으로 돌린다. 프론트는 결과의 상태(만드는 중 → 정상 / 실패)를 `lib/poll.js`의 `usePolling`으로 다시 읽는다.
 
-- 지원자 · 질문 탭: 만드는 중인 것이 있는 동안 5초마다 목록(과 열린 지원자)을 함께 다시 읽고(탭이 가려진 동안은 쉰다), 끝나면 한 번 알린다(`lib/question-check.js`).
+- 지원자 · 질문 탭: 만드는 중인 것이 있는 동안 15초마다(2026-12-16 에 5초에서 바꿨다) 목록(과 열린 지원자)을 함께 다시 읽고(탭이 가려진 동안은 쉰다), 끝나면 한 번 알린다(`lib/question-check.js`).
 - 시스템 상태: 10초마다, 그 안의 "저녁 자동 생성"은 1분마다 다시 읽는다(`features/admin/SystemStatusTab.vue`. 제안 탭 `SystemOverviewTab.vue` 도 같다). 위쪽 줄의 상태 표시(`components/SystemStatusChip.vue`)는 30초마다 읽는다.
+- 지원자 탭 · 질문 탭의 검색 줄은 고르기(select)로 통일했다(2026-12-16). 신입: 지원부문 · 지원 직군 · 전공계열 + 사전 리포트 상태(지원자 탭) 또는 질문 상태(질문 탭: 전체 · 정상 · 확인 필요). 경력: 유형 · 지원부서 + 같은 넷째 고르기. 조건이나 검색어가 있으면 "조건 지우기"가 보인다. 두 탭은 같은 컴포넌트지만 탭을 바꾸면 새로 그려 조건이 넘어가지 않는다. 신입 시즌 목록의 상태도 고르기다.
+- 요약 줄(`components/ApplicantSummary.vue`): 신입은 사전 리포트가 미생성 · 실패인 지원자가 있으면 "사전 리포트 · 질문 n명 만들기" 단추가 있다(서버가 한 명씩 차례로 만든다. 그동안 `briefSummary.filling` 이 켜져 있고 화면은 계속 다시 읽다가 다 끝나면 한 번 알린다). 경력은 다섯째 칸 "첨부파일 추출 상태"가 있고 다시 추출 단추가 그 안에 있다(앞의 주황색 안내 줄을 대신한다). 경력의 지원자 정보는 단추로도 가져오고 서버가 매일 저녁 7시 30분에 스스로도 가져온다(2026-12-17. 그때의 마지막 가져오기 기록은 사람 이름 자리에 "시스템"이 온다. 화면은 고친 것이 없다). 경력 목록은 처음 받은 때가 최신인 순서이고, 처음 받은 날과 그다음 날까지 이름 옆에 NEW 를 보인다(`isNew`).
+- 신입 면접 일정 탭: 파일마다 올린 때 · 올린 사람은 "일정 파일 올리기" 단추의 설명에, 면접위원 권한 안내는 올리기 창에 있다(2026-12-16). 알림도 보기 고르기도 없으면 위쪽 띠를 그리지 않는다.
 - 신입의 질문은 올린다고 바로 만들어지지 않는다(밤에 만든다). "질문 n명 만들기"(한 번도 만들지 않은 지원자뿐일 때) · "질문 n명 다시 만들기"(실패 · 개수 부족 · 대체 질문이 섞였을 때)는 지금 바로(차례로) 또는 시각을 정해 예약할 수 있고, 예약은 `ApplicantsTab.vue` 위쪽에 보인다.
 
 ## 화면이 지키는 공통 동작

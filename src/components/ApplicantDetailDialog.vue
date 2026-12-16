@@ -70,7 +70,7 @@ const brief = computed(() => props.detail?.brief || null)
 const briefRunning = computed(() => ['RUNNING', 'PENDING', 'RETRY'].includes(props.detail?.briefInfo?.status))
 const briefLoading = computed(() => briefRunning.value && !props.detail?.briefInfo?.generatedAt)
 const briefLocked = computed(() => !!a.value?.closed || !!props.detail?.briefInfo?.locked)
-const briefLockTitle = computed(() => (props.detail?.briefInfo?.lockedDate ? `면접일(${md(`${props.detail.briefInfo.lockedDate}T00:00:00`)})부터는 사전 리포트를 다시 만들 수 없습니다` : '면접일부터는 사전 리포트를 다시 만들 수 없습니다'))
+const briefLockTitle = computed(() => (props.detail?.briefInfo?.lockedDate ? `면접일(${md(`${props.detail.briefInfo.lockedDate}T00:00:00`)})이 지나 사전 리포트를 다시 만들 수 없습니다` : '면접일이 지나 사전 리포트를 다시 만들 수 없습니다'))
 const briefSide = computed(() => {
   const b = props.detail?.briefInfo
   return b?.regeneratedAt ? `${md(b.regeneratedAt)} ${hm(b.regeneratedAt)} 다시 만듦` : ''

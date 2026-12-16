@@ -13,7 +13,7 @@
 //     질문이 없으면 "질문 만들기", 개수 부족 · 대체 질문이면 "질문 다시 만들기". 이 팝업의 길은 모두 사전 리포트를 함께 만들지 않는다(없거나 "다시 만들 것"일 때만 서버가 함께 만든다).
 //   다시 만든 때(질문 · 사전 리포트 가운데 늦은 쪽)는 사전 리포트 카드의 머리 오른쪽에 적는다(detail.briefInfo.regeneratedAt).
 // 면접일이 지난 지원자(detail.applicant.closed)는 정보를 고칠 수 없다(2026-11-27 사용자 결정). 넘기는 줄 오른쪽에 자물쇠와 "면접일(…)이 지나 고칠 수 없습니다"를 보인다.
-//   질문 다시 만들기는 그보다 먼저 면접 당일부터 잠긴다(면접 종류마다의 locked). 다만 면접 당일에 질문이 하나도 없으면 잠기지 않는다(2026-11-30. 서버가 정한다).
+//   질문 다시 만들기는 면접일 다음 날부터 잠긴다(면접 종류마다의 locked. 2026-12-16 사용자 결정: 당일에는 급하게 다시 만들 수 있다. 경력은 면접을 시작하면 당일이어도 잠긴다. 서버가 정한다).
 // 2026-12-05 경력(API 명세 11.2 · 11.3. 새 DB 구상): 사전 리포트는 지원자마다 하나이고 자기 상태(briefInfo.status)를 가진다. 만드는 중 · 다시 시도 · 실패는 사전 리포트 카드의 머리 오른쪽에 적는다.
 //   질문은 면접 일정이 맞춰진 면접 종류에만 만든다. 맞춰진 일정이 없으면 "만들지 않음"(SKIPPED)이고 다시 만들기 단추가 없다(서버가 409 QUESTION_NO_SCHEDULE 로 막는다).
 //   다시 추출이 끝나면 서버가 사전 리포트와 질문을 스스로 다시 만든다. "추출 내용이 바뀌었습니다" 안내는 그렇게 하지 못한 때(스스로 만들기를 끈 서버)에만 나온다.
@@ -81,7 +81,7 @@ const briefSide = computed(() => {
 // 사전 리포트를 만드는 중 · 다시 시도를 기다리는 중이면 단추를 감춘다(서버도 409 BRIEF_RUNNING 으로 막는다)
 const briefRunning = computed(() => ['RUNNING', 'PENDING', 'RETRY'].includes(props.detail?.briefInfo?.status))
 const briefLocked = computed(() => !!props.detail?.applicant.closed || !!props.detail?.briefInfo?.locked)
-const briefLockTitle = computed(() => (props.detail?.briefInfo?.lockedDate ? `면접일(${md(`${props.detail.briefInfo.lockedDate}T00:00:00`)})부터는 사전 리포트를 다시 만들 수 없습니다` : '면접일이 지나 다시 만들 수 없습니다'))
+const briefLockTitle = computed(() => (props.detail?.briefInfo?.lockedDate ? `면접일(${md(`${props.detail.briefInfo.lockedDate}T00:00:00`)})이 지나 사전 리포트를 다시 만들 수 없습니다` : '면접일이 지나 다시 만들 수 없습니다'))
 const confirmingBrief = ref(false)
 function regenerateBrief() {
   if (!confirmingBrief.value) return (confirmingBrief.value = true)
@@ -266,7 +266,7 @@ function regenerate() {
         </div>
         <p v-if="set.needsRegeneration && !running" class="border-b border-line px-4 py-2 text-[0.82rem] leading-snug text-warn">이 질문을 만든 뒤에 지원자 정보가 바뀌었습니다. 저녁 자동 생성이 다시 만듭니다.<template v-if="!set.locked && canRegen"> 지금 바꾸려면 질문을 다시 만들어 주세요.</template></p>
         <p v-if="set.briefChanged && !running && !partialRunning" class="border-b border-line px-4 py-2 text-[0.82rem] leading-snug text-warn">사전 리포트를 다시 만들기 전에 만든 질문입니다.<template v-if="!set.locked && canRegen"> 새 사전 리포트로 만들려면 {{ questionsOnly ? '아래의 질문 다시 만들기를' : '전체 선택 뒤 고른 질문 다시 만들기를' }} 눌러 주세요.</template></p>
-        <p v-if="set.locked" class="border-b border-line px-4 py-2 text-[0.82rem] leading-snug text-faint">면접일({{ set.interviewDate ? md(`${set.interviewDate}T00:00:00`) : '오늘' }})부터는 질문을 다시 만들 수 없습니다. 면접에 쓴 질문을 기록으로 그대로 둡니다.</p>
+        <p v-if="set.locked" class="border-b border-line px-4 py-2 text-[0.82rem] leading-snug text-faint">{{ set.interviewDate ? `면접일(${md(`${set.interviewDate}T00:00:00`)})이 지났거나 면접을 시작해` : '면접이 끝나' }} 질문을 다시 만들 수 없습니다. 면접에 쓴 질문을 기록으로 그대로 둡니다.</p>
         <p v-else-if="!questionsOnly && set.agent && set.questions.length" class="border-b border-line px-4 py-2 text-[0.82rem] text-faint">{{ agentLabel(set.agent) }} 에이전트의 질문 유형으로 만든 질문입니다. 마음에 들지 않는 질문을 골라 다시 만들 수 있습니다. 모두 바꾸려면 전체 선택을 누르세요. 사전 리포트는 그대로 둡니다.<template v-if="set.defaultPersona"> 면접위원 화면에서는 기본 페르소나 ‘{{ set.defaultPersona.name }}’의 말투로 보입니다.</template></p>
 
         <EmptyState v-if="!set.agent" title="맞는 면접 종류가 없습니다" hint="이 지원자의 유형에 맞는 면접 종류를 찾지 못했습니다.">
