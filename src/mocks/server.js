@@ -1816,7 +1816,8 @@ function applicantsWithQuestions(track, rows, idOf, typeOf, toRow, params, peopl
   const withSets = rows.map((r) => ({ r, sets: kindsFor(track, typeOf(r)).map((type) => questionSet(track, idOf(r), typeOf(r), type)) }))
   // interviewType(신입 질문 탭의 면접 종류. 2026-12-14)을 주면 "확인 필요만"을 그 면접 종류로 거른다
   const only = txt(params?.interviewType)
-  const kept = params?.questionState !== 'CHECK' ? withSets
+  const kept = params?.questionState === 'OK' ? withSets.filter((x) => (only ? x.sets.some((s) => s.interviewType === only && s.status === 'OK') : questionStateOf(x.sets) === 'OK'))
+    : params?.questionState !== 'CHECK' ? withSets
     : only ? withSets.filter((x) => x.sets.some((s) => s.interviewType === only && s.status !== 'RUNNING' && !s.partialRunning && needsCheck(s)))
     : withSets.filter((x) => questionStateOf(x.sets) === 'CHECK')
   const res = paged(kept, params)

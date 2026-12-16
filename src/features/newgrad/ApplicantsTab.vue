@@ -92,12 +92,23 @@ async function fillMissing() {
   }
 }
 const BRIEF_OPTIONS = [['READY', '생성'], ['NOT_READY', '미생성']]
-const filtered = computed(() => !isQ.value && !!(division.value || job.value || major.value || brief.value))
+// 질문 탭도 지원자 탭과 같은 고르기를 쓴다(2026-12-16 사용자 결정 "A 고르기로 통일"): 사전 리포트 자리에 "질문 상태"(전체 · 정상 · 확인 필요)가 온다.
+// "확인 필요만" 단추가 이 고르기로 바뀌었다. 값은 보고 있는 면접 종류의 것이다
+const okOnly = ref(false)
+const qState = computed({
+  get: () => (onlyCheck.value ? 'CHECK' : okOnly.value ? 'OK' : ''),
+  set: (v) => {
+    okOnly.value = v === 'OK'
+    onlyCheck.value = v === 'CHECK'
+  },
+})
+const filtered = computed(() => !!(division.value || job.value || major.value || (isQ.value ? qState.value : brief.value)))
 function clearFilters() {
   division.value = ''
   job.value = ''
   major.value = ''
   brief.value = ''
+  qState.value = ''
   q.value = ''
 }
 const page = ref(0)
@@ -141,7 +152,7 @@ const { summary, onlyCheck, busy, openId, detail, openIndex, open, close, prev, 
 let listSeq = 0
 async function loadList() {
   const my = ++listSeq
-  const r = await newGradApi.applicants({ q: q.value.trim(), applyDivision: isQ.value ? '' : division.value, jobCategory: isQ.value ? '' : job.value, majorField: isQ.value ? '' : major.value, briefState: isQ.value ? '' : brief.value, questionState: onlyCheck.value ? 'CHECK' : '', interviewType: isQ.value ? kind.value : '', page: page.value, size: SIZE })
+  const r = await newGradApi.applicants({ q: q.value.trim(), applyDivision: division.value, jobCategory: job.value, majorField: major.value, briefState: isQ.value ? '' : brief.value, questionState: isQ.value ? qState.value : '', interviewType: isQ.value ? kind.value : '', page: page.value, size: SIZE })
   if (my === listSeq) list.value = r
 }
 async function reload() {
@@ -187,7 +198,7 @@ const kindQ = (a) => a.questions.find((x) => x.interviewType === kind.value) || 
 watch(kind, (k, old) => {
   if (!isQ.value || !old || k === old) return
   page.value = 0
-  if (onlyCheck.value) readList()
+  if (qState.value) readList()
 })
 // 지원부문의 고를 값: 서버가 지원자 전체에서 모아 준다. 파일을 다시 올려 고른 지원부문이 없어지면 "전체"로 되돌린다
 const divisions = computed(() => list.value.applyDivisions || [])
@@ -203,7 +214,7 @@ watch(majors, (d) => {
   if (major.value && !d.includes(major.value)) major.value = ''
 })
 // 지원부문 · 검색 · "확인 필요만"을 바꾸면 첫 쪽부터 다시 읽는다
-watch([q, division, job, major, brief, () => onlyCheck.value], () => {
+watch([q, division, job, major, brief, qState], () => {
   page.value = 0
   readList()
 })
@@ -314,29 +325,30 @@ const fresh = computed(() => allNeverMade(summary.value))
     <div>
       <section class="card min-w-0">
         <div class="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
-          <select v-if="!isQ" v-model="division" class="input h-9 w-[176px] shrink-0" aria-label="지원부문">
+          <select v-model="division" class="input h-9 w-[176px] shrink-0" aria-label="지원부문">
             <option value="">지원부문 전체</option>
             <option v-for="d in divisions" :key="d" :value="d">{{ d }}</option>
           </select>
-          <template v-if="!isQ">
-            <select v-model="job" class="input h-9 w-[164px] shrink-0" aria-label="지원 직군">
-              <option value="">지원 직군 전체</option>
-              <option v-for="d in jobs" :key="d" :value="d">{{ d }}</option>
-            </select>
-            <select v-model="major" class="input h-9 w-[150px] shrink-0" aria-label="전공계열">
-              <option value="">전공계열 전체</option>
-              <option v-for="d in majors" :key="d" :value="d">{{ d }}</option>
-            </select>
-            <select v-model="brief" class="input h-9 w-[176px] shrink-0" aria-label="사전 리포트 생성 상태" title="미생성에는 만드는 중과 실패도 들어갑니다">
-              <option value="">사전 리포트 상태 전체</option>
-              <option v-for="[v, label] in BRIEF_OPTIONS" :key="v" :value="v">사전 리포트 {{ label }}</option>
-            </select>
-          </template>
+          <select v-model="job" class="input h-9 w-[164px] shrink-0" aria-label="지원 직군">
+            <option value="">지원 직군 전체</option>
+            <option v-for="d in jobs" :key="d" :value="d">{{ d }}</option>
+          </select>
+          <select v-model="major" class="input h-9 w-[150px] shrink-0" aria-label="전공계열">
+            <option value="">전공계열 전체</option>
+            <option v-for="d in majors" :key="d" :value="d">{{ d }}</option>
+          </select>
+          <select v-if="isQ" v-model="qState" class="input h-9 w-[176px] shrink-0" aria-label="질문 상태" :title="`${kindSum?.name || ''} 질문의 상태로 고릅니다. 확인 필요는 개수 부족 · 대체 질문 · 실패 · 만들기 전입니다`">
+            <option value="">질문 상태 전체</option>
+            <option value="OK">질문 정상</option>
+            <option value="CHECK">질문 확인 필요</option>
+          </select>
+          <select v-else v-model="brief" class="input h-9 w-[176px] shrink-0" aria-label="사전 리포트 생성 상태" title="미생성에는 만드는 중과 실패도 들어갑니다">
+            <option value="">사전 리포트 상태 전체</option>
+            <option v-for="[v, label] in BRIEF_OPTIONS" :key="v" :value="v">사전 리포트 {{ label }}</option>
+          </select>
           <SearchBox v-model="q" placeholder="지원자명 또는 접수번호" />
-          <button v-if="isQ" type="button" class="btn btn-sm" :aria-pressed="onlyCheck" :class="onlyCheck ? 'border-ink bg-sunken' : ''" :disabled="!kindSum?.check && !onlyCheck" :title="`${kindSum?.name || ''} 질문이 정상적으로 만들어지지 않은 지원자만 봅니다`" @click="onlyCheck = !onlyCheck">확인 필요만</button>
           <button v-if="filtered" type="button" class="btn btn-sm" title="고른 조건과 검색을 모두 지웁니다" @click="clearFilters">조건 지우기</button>
-          <!-- 지원자 탭에서는 인원 수를 적지 않는다: 위 요약에 있다(2026-12-16 사용자 요청). 질문 탭에는 요약이 없어 그대로 둔다 -->
-          <span v-if="isQ && !failed" class="ml-auto pr-1 text-[0.88rem] tabular-nums text-faint">{{ list.total }}명</span>
+          <!-- 인원 수는 적지 않는다: 위 요약에 있다(2026-12-16 사용자 요청. 질문 탭도 같게) -->
         </div>
 
         <!-- 읽지 못했으면 "없습니다"가 아니라 읽지 못했다고 적는다 -->
@@ -403,7 +415,7 @@ const fresh = computed(() => allNeverMade(summary.value))
           <Pager v-model:page="page" :size="SIZE" :total="list.total" unit="명" />
         </template>
         <template v-else-if="loaded">
-          <EmptyState v-if="total && onlyCheck && !q && (isQ || !filtered)" title="확인이 필요한 지원자가 없습니다" :hint="`모든 지원자의 ${kindSum?.name ? `${kindSum.name} ` : ''}질문이 정상적으로 만들어졌습니다.`">
+          <EmptyState v-if="total && onlyCheck && !q && !division && !job && !major" title="확인이 필요한 지원자가 없습니다" :hint="`모든 지원자의 ${kindSum?.name ? `${kindSum.name} ` : ''}질문이 정상적으로 만들어졌습니다.`">
             <template #icon><CircleCheckBig :size="22" /></template>
           </EmptyState>
           <EmptyState v-else-if="total" title="찾는 지원자가 없습니다" :hint="filtered ? '고른 조건에 맞는 지원자가 없습니다. 조건을 바꾸거나 지워 주세요.' : '지원자명이나 접수번호를 다시 확인해 주세요.'">
