@@ -81,8 +81,8 @@ const fileForm = (fields, file) => {
 }
 // 경력: 지원자 정보와 면접 정보를 채용 시스템에서 API로 가져온다(API 명세 11장. 제안, 세 레포 합의 전)
 export const experiencedApi = {
-  applicantSync: () => http.get('/experienced/applicant-sync'), // { items[{ table, name, rows }], lastSync{ importId, at, by, applicants, added, existing, untyped, attachments, interviews, scheduleAlerts, kept }, applicantCount, results[{ applicantId, name, result(NEW), applicantType }](새로 받은 지원자만. 2026-12-07), lastFailure, running }
-  runApplicantSync: () => http.post('/experienced/applicant-sync'), // 지금 불러온다(새 지원자만 받고 면접 일정은 갱신한다). 끝나면 위와 같은 모양. 불러오는 중이면 409 IMPORT_RUNNING
+  applicantSync: () => http.get('/experienced/applicant-sync'), // { items[{ table, name, rows }], lastScheduleSync{ importId, at, by, interviews, scheduleAlerts }, lastSync{ importId, at, by, applicants, added, updated, existing, untyped, attachments, interviews, scheduleAlerts, kept }, applicantCount, results[{ applicantId, name, result(NEW), applicantType }](새로 받은 지원자만. 2026-12-07), lastFailure, running }
+  runApplicantSync: () => http.post('/experienced/applicant-sync'), // 지금 불러온다(지원자 정보 받기 → 면접 일정 받기. 없는 지원자는 새로, 수정된 지원자는 바꿔 받는다. 2026-12-17). 끝나면 위와 같은 모양. 불러오는 중이면 409 IMPORT_RUNNING
   // { q, applicantType, needsCheck('Y' 면 질문이나 첨부파일에 확인이 필요한 지원자만), page, size } → 줄마다 questions[] · questionState · attachments{ total, ok, low, failed, running, check, state }, 응답에 questionSummary · attachmentSummary · checkCount
   applicants: (params) => http.get('/experienced/applicants', params),
   applicant: (applicantId, personaId) => http.get(`/experienced/applicants/${applicantId}`, personaId ? { personaId } : undefined), // 지원자 팝업: { applicant, brief, interviews[면접 종류마다 생성 결과와 질문, personas[페르소나 칩]], questionState, attachments[첨부파일마다 추출 결과와 뽑힌 글], attachmentState }

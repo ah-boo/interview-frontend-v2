@@ -82,7 +82,10 @@ onMounted(read)
 watch([q, date], () => (page.value === 0 ? read() : (page.value = 0)))
 watch(page, read)
 
-const synced = computed(() => !!data.value?.lastSync)
+// 면접 일정 받기는 지원자 정보 받기와 따로 돈다(2026-12-17): 일정 화면은 면접 일정 받기의 기록만 쓴다.
+// 일정을 받은 적이 없으면 지원자 정보를 받은 때를 대신 보이지 않고 "가져온 면접 일정이 없습니다"로 둔다
+const lastSchedule = computed(() => data.value?.lastScheduleSync ?? null)
+const synced = computed(() => !!lastSchedule.value)
 const filtered = computed(() => !!q.value.trim() || !!date.value)
 // 날짜 글자("2026-11-30")를 그날의 시각으로 바꿔 요일을 얻는다
 const dayLabel = (d) => md(`${d}T00:00:00`)
@@ -104,7 +107,7 @@ const groups = computed(() => {
 const stats = computed(() => [
   { label: '면접 일정', value: data.value?.total ?? 0, unit: '건' },
   { label: '면접일', value: data.value?.dayCount ?? 0, unit: '일' },
-  ...(data.value?.lastSync ? [{ label: '마지막으로 가져온 때', value: mdhm(data.value.lastSync.at), unit: '' }] : []),
+  ...(lastSchedule.value ? [{ label: '마지막으로 가져온 때', value: mdhm(lastSchedule.value.at), unit: '' }] : []),
 ])
 // ---- 지금 시각 줄: 오늘 묶음에서 아직 시작 시각이 안 된 첫 면접 앞에 그린다. 첫 면접 전이거나 모두 지났으면 그리지 않는다 ----
 const now = ref(Date.now())
@@ -130,7 +133,7 @@ const nowBefore = computed(() => {
 // 면접 종류에 맞추지 못한 일정인가(matchStatus 가 없는 응답은 맞춘 것으로 본다)
 const unmatched = (x) => !!x.matchStatus && x.matchStatus !== 'MATCHED'
 // 마지막 가져오기가 끝났을 때 맞추지 못한 일정의 수
-const alerts = computed(() => data.value?.lastSync?.scheduleAlerts || 0)
+const alerts = computed(() => lastSchedule.value?.scheduleAlerts || 0)
 // 줄의 왼쪽 세로선: 손볼 것(맞추지 못한 일정 · 면접 종류 확인)이 먼저, 그다음 진행 중
 const lineOf = (x) => (unmatched(x) || x.kindMissing ? 'border-bad' : x.status === 'IN_PROGRESS' ? 'border-live' : 'border-transparent')
 const typeLabel = (t) => (t ? labelOf(APPLICANT_TYPE, t) : '유형 없음')
@@ -257,7 +260,7 @@ const typeLabel = (t) => (t ? labelOf(APPLICANT_TYPE, t) : '유형 없음')
             <p v-if="synced && data.kindMissing" class="flex items-start gap-2 text-[0.84rem] leading-snug text-bad"><TriangleAlert :size="15" class="mt-0.5 shrink-0" />면접 종류 코드와 맞는 면접 종류가 없는 일정이 있습니다. 그 면접의 면접위원에게는 질문이 보이지 않습니다. 에이전트 관리에서 그 코드의 면접 종류를 추가하거나 사용 여부를 켜 주세요.</p>
             <p v-if="synced && alerts" class="flex items-start gap-2 text-[0.84rem] leading-snug text-bad"><TriangleAlert :size="15" class="mt-0.5 shrink-0" />면접 종류에 맞추지 못한 일정이 있습니다(마지막으로 가져온 때 기준). 그 일정은 면접이 만들어지지 않아 면접위원에게 보이지 않고 질문도 만들지 않습니다.</p>
             <p v-if="synced && data.interviewerCount" class="flex items-start gap-2 text-[0.86rem] leading-snug text-sub"><ShieldCheck :size="15" class="mt-0.5 shrink-0 text-ok" />면접위원 {{ data.interviewerCount }}명에게 권한을 주었습니다. 만료일은 각자 마지막 면접일 + 3일입니다.</p>
-            <p v-if="synced" class="text-[0.86rem] tabular-nums text-sub">마지막으로 가져온 때 {{ mdhm(data.lastSync.at) }} · {{ data.lastSync.by }}</p>
+            <p v-if="synced" class="text-[0.86rem] tabular-nums text-sub">마지막으로 가져온 때 {{ mdhm(lastSchedule.at) }} · {{ lastSchedule.by }}</p>
             <p class="help-note text-[0.78rem] leading-snug text-faint">면접의 상태(예정 · 진행 중 · 완료)는 면접위원이 면접 방에서 시작하고 종료한 대로 바뀝니다. 시간이 지났는데 시작하지 않은 면접은 ‘지남 · 열리지 않음’으로 표시합니다.</p>
           </div>
         </section>

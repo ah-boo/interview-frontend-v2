@@ -10,7 +10,7 @@
 //   - 질문(view 'questions', ?tab=questions): 단추 "질문 n명 다시 만들기", 면접 종류 탭(?kind=) + 요약 카드 셋(components/QuestionKindStats.vue),
 //     목록 열 지원자 · 유형 · 지원부서 · 질문 상태 · 질문 수 · 만든 때 · 확인할 내용, 거르기 검색 · 확인 필요만(그 면접 종류의 것). 줄을 누르면 "질문 상세"(ApplicantQuestionDialog questionsOnly).
 //   - 지원자 상세의 "질문 탭에서 보기"는 그 면접 종류 탭에서 그 지원자의 질문 상세를 연다(?kind= · ?applicant=. 신입과 같다).
-// 경력만의 것은 그대로다: 엑셀을 올리지 않고 채용 시스템에서 가져온다(새 지원자만. 면접 일정은 가져올 때마다 갱신). 가져오기는 한 번에 하나만 돌고, 다른 사람이 가져오는 중이면 3초마다 다시 읽는다.
+// 경력만의 것은 그대로다: 엑셀을 올리지 않고 채용 시스템에서 가져온다(2026-12-17: 없는 지원자는 새로 받고, 내용이 달라진 지원자는 지우고 새로 만든다. 면접 일정은 따로 받아 갱신한다). 가져오기는 한 번에 하나만 돌고, 다른 사람이 가져오는 중이면 3초마다 다시 읽는다.
 //   유형은 서버가 학력 · 근무경력으로 정하고, 정하지 못한 지원자는 "유형 없음"이라 질문과 사전 리포트를 만들지 않는다. 첨부파일은 원본에서 글자를 뽑고, 잘못 뽑힌 지원자를 한꺼번에 다시 추출한다.
 //   읽지 못했으면 "없습니다" 대신 읽지 못했다는 것과 "다시 읽기"를 보이고 가져오기 단추를 잠근다. 여러 명에게 하는 일은 먼저 묻는다.
 // (나누기 전의 기록은 git 이력에 있다: 2026-11-27 첫 화면, 11-29 숫자 줄 시안, 12-05 새 DB 구상 11.2 · 11.3)
@@ -43,7 +43,7 @@ const route = useRoute()
 const router = useRouter()
 const goApplicants = () => router.push({ name: 'experienced' })
 const ui = useUi()
-const sync = ref(null) // { items[{ table, name, rows }], lastSync, applicantCount, untypedCount, hiddenCount, results[], lastFailure, running }
+const sync = ref(null) // { items[{ table, name, rows }], lastSync, lastScheduleSync, applicantCount, untypedCount, hiddenCount, results[], lastFailure, running }
 const list = ref({ items: [], total: 0 })
 const loaded = ref(false)
 const failed = ref(false) // 가져온 정보나 지원자 목록을 읽지 못했다
@@ -183,8 +183,8 @@ async function runSync() {
     await loadList()
     failed.value = false
     const s = sync.value.lastSync
-    // 새 지원자만 받는다. 이미 있는 지원자는 건너뛰고, 면접 일정만 갱신한다(면접일이 지났거나 시작한 일정은 그대로 둔다)
-    ui.toast(`지원자 정보를 가져왔습니다. 받은 지원자 ${s.applicants}명 가운데 새 지원자 ${s.added}명${(s.skipped ?? s.existing) ? `, 이미 있는 ${s.skipped ?? s.existing}명은 건너뜀` : ''}. 면접 일정 ${s.interviews}건.${s.untyped ? ` 유형을 정하지 못한 지원자가 ${s.untyped}명 있습니다.` : ''}${s.scheduleAlerts ? ` 맞추지 못한 면접 일정이 ${s.scheduleAlerts}건 있습니다(면접 일정 탭).` : ''}`, s.untyped || s.scheduleAlerts ? 'warn' : 'ok')
+    // 2026-12-17: 없는 지원자는 새로 받고, 내용이 달라진 지원자는 첨부파일 · 사전 리포트 · 질문을 지우고 새로 만든다. 면접 일정은 따로 받는다(오늘이거나 그 뒤의 것)
+    ui.toast(`지원자 정보를 가져왔습니다. 받은 지원자 ${s.applicants}명 가운데 새 지원자 ${s.added}명${s.updated ? `, 수정된 지원자 ${s.updated}명` : ''}${(s.skipped ?? s.existing) ? `, 바뀐 것이 없는 ${s.skipped ?? s.existing}명은 건너뜀` : ''}. 면접 일정 ${s.interviews}건.${s.untyped ? ` 유형을 정하지 못한 지원자가 ${s.untyped}명 있습니다.` : ''}${s.scheduleAlerts ? ` 맞추지 못한 면접 일정이 ${s.scheduleAlerts}건 있습니다(면접 일정 탭).` : ''}`, s.untyped || s.scheduleAlerts ? 'warn' : 'ok')
   } catch (e) {
     ui.fail(e)
     // 다른 사람이 가져오는 중이다: 그 상태를 읽어 단추를 잠그고 끝나기를 기다린다
@@ -202,7 +202,7 @@ const notices = computed(() => {
   if (!s || failed.value) return []
   const out = []
   if (importing.value) out.push(['brand', '채용 시스템에서 가져오는 중입니다…'])
-  if (s.lastFailure && !importing.value) out.push(['bad', `${mdhm(s.lastFailure.at)}의 가져오기(${s.lastFailure.by})가 실패했습니다: ${s.lastFailure.reason} 바뀐 것은 없습니다. 다시 가져와 주세요.`])
+  if (s.lastFailure && !importing.value) out.push(['bad', `${mdhm(s.lastFailure.at)}의 ${s.lastFailure.kind === 'SCHEDULE' ? '면접 일정 가져오기' : '지원자 정보 가져오기'}(${s.lastFailure.by})가 실패했습니다: ${s.lastFailure.reason} 다시 가져와 주세요.`])
   if (s.untypedCount) out.push(['warn', `유형을 정할 수 없는 지원자 ${s.untypedCount}명이 있습니다. 질문과 사전 리포트를 만들지 않습니다. 유형에서 ‘유형 없음’으로 볼 수 있습니다.`])
   if (s.lastSync?.scheduleAlerts) out.push(['warn', `면접 종류에 맞추지 못한 면접 일정이 ${s.lastSync.scheduleAlerts}건 있습니다. 면접 일정 탭에서 확인해 주세요.`])
   // 첨부파일 확인 필요는 알림 줄이 아니라 위 요약의 "첨부파일 추출 상태" 칸에 보인다(2026-12-16 사용자 결정)
@@ -213,12 +213,12 @@ const NOTICE_TONE = { brand: 'border-brand text-brand', bad: 'border-bad text-ba
 const lastSyncLine = computed(() => {
   const l = sync.value?.lastSync
   if (!l) return ''
-  return `마지막으로 가져온 때 ${mdhm(l.at)} · ${l.by} · 받은 지원자 ${l.applicants}명(새로 받음 ${l.added}명, 이미 있어 건너뜀 ${l.skipped ?? l.existing}명) · 면접 일정 ${l.interviews}건${sync.value.hiddenCount ? ` · 면접일에서 30일이 지나 목록에서 뺀 지원자 ${sync.value.hiddenCount}명` : ''}`
+  return `마지막으로 가져온 때 ${mdhm(l.at)} · ${l.by} · 받은 지원자 ${l.applicants}명(새로 받음 ${l.added}명${l.updated ? `, 수정됨 ${l.updated}명` : ''}, 건너뜀 ${l.skipped ?? l.existing}명) · 면접 일정 ${l.interviews}건${sync.value.hiddenCount ? ` · 면접일에서 30일이 지나 목록에서 뺀 지원자 ${sync.value.hiddenCount}명` : ''}`
 })
 
 const educationOf = (a) => (a.finalEducation ? `${a.finalEducation.level}${a.finalEducation.integratedPhd ? '(석박사통합)' : ''} · ${a.finalEducation.majorName}` : '')
-// 지원자 상태 세 칸(신입과 같다): [표, 값, 도움말]. 질문은 모든 면접 종류가 만들기 전(또는 일정이 없어 만들지 않음)이면 "만들기 전".
-// 서버가 OK 라고 해도 정상이 아닌 면접 종류가 있으면 "실패"(쓰다가 끈 면접 종류 · 일정이 없어 만들지 않은 면접 종류는 보지 않는다)
+// 지원자 상태 세 칸(신입과 같다): [표, 값, 도움말]. 질문은 모든 면접 종류가 만들기 전(또는 쓰지 않아 만들지 않음)이면 "만들기 전".
+// 서버가 OK 라고 해도 정상이 아닌 면접 종류가 있으면 "실패"(쓰다가 끈 면접 종류 · 쓰지 않아 만들지 않은 면접 종류는 보지 않는다. 2026-12-17 부터 면접 일정이 없어도 질문을 만든다)
 const IDLE = ['NONE', 'SKIPPED']
 const qStateOf = (a) => {
   if (a.questions.length && a.questions.every((x) => IDLE.includes(x.status))) return 'NONE'

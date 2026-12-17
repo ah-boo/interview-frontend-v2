@@ -349,11 +349,17 @@ function keepClosedRows(fresh, old, idKey, closed) {
   oldBy.forEach((rows, id) => { if (!done.has(id)) out.push(...rows) })
   return { rows: out, kept: oldBy.size }
 }
+/** 면접 일정 받기의 마지막 기록(API 명세 11.2 lastScheduleSync. 2026-12-17: 지원자 정보 받기와 따로 돈다. 견본은 같은 때에 함께 받는다) */
+function expScheduleSync() {
+  const s = db.expApplicantSync
+  return s ? { importId: s.importId.replace(/(\d)$/, (d) => String((Number(d) + 1) % 10)), at: s.at, by: s.by, interviews: s.interviews, scheduleAlerts: s.scheduleAlerts } : null
+}
 /** 가져온 지원자 정보의 상태: 정보마다 건수, 마지막으로 가져온 기록, 지원부서 목록 */
 function expSyncView() {
   return {
     items: EX.EXP_TABLES.map((t) => ({ table: t.key, name: t.name, rows: exRows(t.key).length })),
     lastSync: db.expApplicantSync,
+    lastScheduleSync: expScheduleSync(),
     applicantCount: exRows('exp_applicant').length,
     untypedCount: exRows('exp_applicant').filter((r) => !r.applicant_type).length,
     hiddenCount: expHiddenIds().size,
@@ -1183,10 +1189,10 @@ function expSync(by) {
   db.expFirstSeen = db.expFirstSeen || new Map()
   fresh.forEach((r, i) => db.expFirstSeen.has(r.applicant_id) || db.expFirstSeen.set(r.applicant_id, !before.size && i < fresh.length - 4 ? Date.now() - 3 * 86400000 : Date.now()))
   db.expSyncSeq = (db.expSyncSeq || 0) + 1
-  // API 명세 11.2: applicants = 이번에 받은 지원자 수, added = 새로 받음, existing = 이미 있어 건너뜀. 견본은 유형이 모두 정해져 있고 일정이 모두 맞춰진다
+  // API 명세 11.2: applicants = 이번에 받은 지원자 수, added = 새로 받음, updated = 수정됨(2026-12-17. 견본은 바뀌지 않아 늘 0), existing = 건너뜀. 견본은 유형이 모두 정해져 있고 일정이 모두 맞춰진다
   db.expApplicantSync = {
     importId: `EXI${todayYmd().replace(/-/g, '')}${String(db.expSyncSeq).padStart(8, '0')}`, at: new Date().toISOString(), by,
-    applicants: now.length, added: fresh.length, existing: now.length - fresh.length, skipped: now.length - fresh.length, untyped: 0,
+    applicants: now.length, added: fresh.length, updated: 0, existing: now.length - fresh.length, skipped: now.length - fresh.length, untyped: 0,
     attachments: exRows('exp_attachment').filter((r) => freshIds.has(r.applicant_id)).length, interviews: exRows('exp_interview').length, scheduleAlerts: 0, kept: closed.size,
   }
   const resultRow = (r, result) => ({ applicantId: r.applicant_id, name: r.name, result, applicantType: result === 'NEW' ? r.applicant_type : null })
@@ -2564,6 +2570,7 @@ const routes = [
       unscheduled: exRows('exp_applicant').filter((a) => !has.has(a.applicant_id)).map((a) => expApplicantRef(a.applicant_id)),
       applicantCount: exRows('exp_applicant').length,
       lastSync: db.expApplicantSync,
+      lastScheduleSync: expScheduleSync(),
       interviewerCount: new Set(all.flatMap((x) => x.interviewers.map((v) => v.employeeNo))).size, // 권한을 준 면접위원 수
     }
   }],
