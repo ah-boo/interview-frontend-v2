@@ -2752,6 +2752,12 @@ const routes = [
     seedForInterviewer()
     return myGroup(type, decodeURIComponent(code))
   }],
+  // 신입 조 면접 화면에 들어왔음(2026-12-17. API 명세 12.1). 진짜 서버는 면접일이면 참석을 남긴다. 화면에 내지 않는 값이라 모의 서버는 조만 확인한다
+  ['POST', '/me/new-grad/groups/:type/:code/enter', ([type, code]) => {
+    seedForInterviewer()
+    myGroup(type, decodeURIComponent(code))
+    return null
+  }],
   // 신입 조 면접: 지원자 한 명의 사전 리포트와 질문. 그 유형의 면접 종류마다 그 에이전트의 질문을 준다
   ['GET', '/me/new-grad/groups/:type/:code/applicants/:no', ([type, code, no], { params }) => {
     seedForInterviewer()
