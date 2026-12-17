@@ -18,7 +18,7 @@
 // 가져오지 않은 것: 내 메모, 진행 시간, 면접일 전에 시작하지 못하게 막는 것.
 // 2026-12-15(C-5. 12/14 설계 6-4): 다시 만든 질문의 띠 · 배지를 빼고 페르소나 칩을 두었다(조 준비와 같이 쓴다. 고른 칩은 이 브라우저에 기억한다).
 //   물었음 표시는 늘 기본 질문에 붙는다: 페르소나 질문은 defaultQuestionId(짝인 기본 질문)로 표시를 찾고 보낸다. 그래서 칩을 바꿔도 표시가 그대로 보인다.
-// API 는 명세 12.1(api/index.js 의 myApi.newGradGroup · newGradGroupApplicant · newGradAsked · markNewGradAsked). 데이터 읽기는 조 준비와 같이 쓴다(useNewGradGroup.js).
+// API 는 명세 12.1(api/index.js 의 myApi.newGradGroup · newGradGroupApplicant · newGradAsked · markNewGradAsked · enterNewGradGroup). 데이터 읽기는 조 준비와 같이 쓴다(useNewGradGroup.js).
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, ArrowRight, Check, FileText, Flag, Info, ListChecks, Lock, PictureInPicture2, RefreshCw, Users } from 'lucide-vue-next'
@@ -43,7 +43,11 @@ const ui = useUi()
 const asked = reactive({})
 const askedFailed = ref(false) // 내 표시를 읽지 못했다(0개로 보이지 않게 적는다)
 const { group, detail, loadingDetail, detailError, applicants, currentNo, index, current, last, typeBadge, interview, questions, chips, personaId, closed, dayLabel, params, pick, prev, next, loadDetail, pickPersona } = useNewGradGroup(props, 'group-room', {
-  onGroup: () => restoreAsked(),
+  onGroup: () => {
+    // 면접일이면 서버가 내 참석을 남긴다(2026-12-17). 실패해도 면접을 막지 않도록 알리지 않는다
+    myApi.enterNewGradGroup(props.season, props.kind, props.code).catch(() => {})
+    restoreAsked()
+  },
   // 질문 창이 떠 있으면 다른 지원자로 넘어갈 때 사전 리포트부터 보여 준다(2026-11-27 사용자 결정)
   onSwitch: () => {
     if (float.value) {

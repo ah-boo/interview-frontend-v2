@@ -36,7 +36,7 @@ features/room/use-pc-sound.js ── use-microphone.js 의 mixIn (화상 면접:
 | 관리자 | 페르소나 | `features/personas/` | `PersonaPage.vue`(목록), `PersonaDialog.vue`(추가 · 수정, 배지 색. 사용 중 다섯 개가 차 있으면 사용 안 함으로 저장하고 안내. 2026-12-15), `PersonaCompare.vue`(테스트), `persona-examples.js`(견본 틀 · 예시 질문) |
 | 관리자 | 시스템 관리 | `features/admin/` | 탭 셋: 사용자와 권한, AI 모델, 시스템 상태(코드 관리 · 질문 은행 탭은 2026-12-15 에 없앴다). 여기에 제안 탭 '시스템 상태(합친 안)'(`SystemOverviewTab.vue`: AI 모델과 시스템 상태를 한 화면에. 비교용)이 하나 더 있다 |
 | 면접위원 | 첫 화면 | `features/interviewer/` | 면접 일정(`HomePage.vue`. 2026-12-16): 신입 · 경력 카드에 오늘 · 다가오는 면접을 세어 보이고, 눌러 그쪽 화면으로 간다. `GET /me/new-grad/groups` · `GET /me/experienced/interviews` 를 함께 읽는다 |
-| 면접위원 | 신입 | `features/interviewer/` | 내 조(`NewGradPage.vue`) → 조 준비(`GroupPrepPage.vue`. 페르소나 칩. 질문 다시 만들기는 2026-12-15 에 없앴다) → 조 면접(`GroupRoomPage.vue`. 물었음 표시 · 질문 창 · 페르소나 칩). 조 읽기는 `useNewGradGroup.js`. 물었음 표시는 서버에 둔다(면접위원마다 따로) |
+| 면접위원 | 신입 | `features/interviewer/` | 내 조(`NewGradPage.vue`) → 조 준비(`GroupPrepPage.vue`. 페르소나 칩. 질문 다시 만들기는 2026-12-15 에 없앴다) → 조 면접(`GroupRoomPage.vue`. 물었음 표시 · 질문 창 · 페르소나 칩). 조 읽기는 `useNewGradGroup.js`. 물었음 표시는 서버에 둔다(면접위원마다 따로). 조 면접이 열리면 `myApi.enterNewGradGroup` 을 한 번 불러 참석을 남긴다(2026-12-17. 조 준비는 부르지 않고, 실패해도 알리지 않는다) |
 | 면접위원 | 경력 | `features/interviewer/`, `features/room/` | 내 면접(`ExperiencedPage.vue`) → 면접 전(`PrepPage.vue`) → 면접 방(`room/RoomPage.vue`) → 면접 후(`ReviewPage.vue`) |
 
 - 탭이 있는 화면은 탭을 주소의 `?tab=`에 남긴다.

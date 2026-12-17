@@ -177,6 +177,8 @@ export const myApi = {
   // 마감하지 않은 채용 시즌의 조만 온다. 조는 시즌 · 면접 종류 · 조 코드로 가린다(API 명세 12.1)
   newGradGroups: () => http.get('/me/new-grad/groups'), // { items[{ seasonId, seasonName, interviewType, interviewTypeName, groupCode, date, interviewers, applicants }] }
   newGradGroup: (season, type, code) => http.get(`/me/new-grad/seasons/${season}/groups/${type}/${encodeURIComponent(code)}`), // 조 하나(조 면접 화면)
+  // 조 면접 화면에 들어왔음을 알린다(2026-12-17. API 명세 12.1). 면접일이면 서버가 내 참석을 남긴다 → 204
+  enterNewGradGroup: (season, type, code) => http.post(`/me/new-grad/seasons/${season}/groups/${type}/${encodeURIComponent(code)}/enter`),
   // { applicant, brief, interviews[그 조의 면접 종류 하나: { interviewType, agent, questions, personas[], personaId, personaStale, note }] }
   // personaId: 그 페르소나의 말투로 바꾼 질문(2026-12-15. API 명세 12.1). 면접위원의 신입 질문 다시 만들기 · 처음 질문으로는 없앴다
   newGradGroupApplicant: (season, type, code, applicantNo, personaId) => http.get(`/me/new-grad/seasons/${season}/groups/${type}/${encodeURIComponent(code)}/applicants/${applicantNo}`, personaId ? { personaId } : undefined),
