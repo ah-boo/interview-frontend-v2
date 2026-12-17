@@ -31,7 +31,7 @@ const allNav = [
   // 면접위원의 첫 화면 "면접 일정"(2026-12-16). 신입 · 경력 메뉴는 그대로 둔다
   { to: { name: 'iv-home' }, label: '면접 일정', icon: CalendarDays, match: ['iv-home'], interviewer: true },
   { to: { name: 'iv-newgrad' }, label: '신입', icon: GraduationCap, match: ['iv-newgrad', 'group-prep', 'group-room'], interviewer: true },
-  { to: { name: 'iv-experienced' }, label: '경력', icon: Briefcase, match: ['iv-experienced', 'prep', 'room', 'review'], interviewer: true },
+  { to: { name: 'iv-experienced' }, label: '경력', icon: Briefcase, match: ['iv-experienced', 'prep', 'room', 'review', 'prep-id', 'room-id', 'review-id'], interviewer: true },
 ]
 // 면접위원의 권한 만료일(로그인할 때 받은 값). 관리자는 없다
 const grantUntil = computed(() => mdOf(auth.user?.grant?.expiresOn))

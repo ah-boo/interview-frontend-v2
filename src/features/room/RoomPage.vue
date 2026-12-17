@@ -34,6 +34,7 @@ import { useMicrophone } from './use-microphone.js'
 import { usePcSound } from './use-pc-sound.js'
 import { myApi, roomApi } from '@/api/index.js'
 import { isMock } from '@/api/index.js'
+import { expTo } from '@/lib/expRoute.js'
 import { useUi } from '@/stores/ui.js'
 import { usePolling } from '@/lib/poll.js'
 import { floatMode, openFloatWindow } from '@/lib/floatWindow.js'
@@ -44,6 +45,9 @@ const props = defineProps({ id: { type: String, required: true } })
 const ui = useUi()
 const router = useRouter()
 
+// 면접 전 · 면접 후로 갈 주소: 면접 종류 코드 + 지원자 번호(2026-12-18). 면접을 읽기 전이면 옛 주소(면접 키)로 보내고 들머리가 바꿔 준다
+const prepTo = () => (it.value ? expTo('prep', it.value) : { name: 'prep-id', params: { id: props.id } })
+const reviewTo = () => (it.value ? expTo('review', it.value) : { name: 'review-id', params: { id: props.id } })
 const it = ref(null) // 면접 하나(지원자, 일정, 에이전트, 사전 리포트, 내 페르소나, 꼬리 질문 추천 설정)
 const phase = ref('loading') // loading | ready(시작 전) | live | ending
 const role = ref('AUTO')
@@ -115,7 +119,7 @@ onMounted(async () => {
       saveExperiencedPersona(null)
     }
     await load()
-    if (room.value.status === 'ENDED') return router.replace({ name: 'review', params: { id: props.id } })
+    if (room.value.status === 'ENDED') return router.replace(reviewTo())
     if (room.value.status === 'LIVE') {
       // 진행 중인 방에 늦게 들어왔다: 질문 창은 저절로 띄우지 않고 물어본다(브라우저가 스스로 뜨는 창을 막는다)
       startedAt.value = room.value.startedAt || new Date().toISOString()
@@ -196,7 +200,7 @@ function askLeave() {
 }
 async function leave() {
   confirmLeave.value = false
-  router.push({ name: 'prep', params: { id: props.id } })
+  router.push(prepTo())
 }
 // 진행 중에 탭을 닫거나 새로 고치려 하면 브라우저가 한 번 묻게 한다
 function onUnload(e) {
@@ -214,7 +218,7 @@ async function end() {
   try {
     await roomApi.end(room.value.id)
     disconnect()
-    router.replace({ name: 'review', params: { id: props.id } })
+    router.replace(reviewTo())
   } catch (e) {
     ui.fail(e)
     phase.value = 'live'
@@ -230,7 +234,7 @@ usePolling(async () => {
   pc.stop()
   await closeFloat()
   disconnect()
-  router.replace({ name: 'review', params: { id: props.id } })
+  router.replace(reviewTo())
 }, { interval: 5000, when: () => phase.value === 'live' && !!room.value })
 
 function chooseRole(key) {

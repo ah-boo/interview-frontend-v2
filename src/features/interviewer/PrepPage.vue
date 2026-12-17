@@ -21,6 +21,7 @@ import CardHead from '@/components/CardHead.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import PreparedQuestionList from '@/components/PreparedQuestionList.vue'
 import { myApi } from '@/api/index.js'
+import { expTo } from '@/lib/expRoute.js'
 import { useUi } from '@/stores/ui.js'
 import { agentLabel } from '@/lib/labels.js'
 import { readExperiencedPersona, saveExperiencedPersona } from './experiencedPersona.js'
@@ -71,8 +72,8 @@ function pickPersona(id) {
     <template v-else>
       <InterviewHead :it="it" step="prep">
         <template #actions>
-          <button v-if="it.status === 'DONE'" class="btn btn-primary" @click="router.push({ name: 'review', params: { id: it.interviewId } })"><FileText :size="16" />면접 후 보기</button>
-          <button v-else class="btn btn-primary" @click="router.push({ name: 'room', params: { id: it.interviewId } })"><Mic :size="16" />면접 방 입장</button>
+          <button v-if="it.status === 'DONE'" class="btn btn-primary" @click="router.push(expTo('review', it))"><FileText :size="16" />면접 후 보기</button>
+          <button v-else class="btn btn-primary" @click="router.push(expTo('room', it))"><Mic :size="16" />면접 방 입장</button>
         </template>
       </InterviewHead>
 

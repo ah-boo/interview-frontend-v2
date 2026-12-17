@@ -17,6 +17,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import LoadFailed from '@/components/LoadFailed.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { myApi } from '@/api/index.js'
+import { expTo } from '@/lib/expRoute.js'
 import { useAuth } from '@/stores/auth.js'
 import { useUi } from '@/stores/ui.js'
 import { usePolling } from '@/lib/poll.js'
@@ -103,7 +104,7 @@ const upcomingDays = computed(() => {
   })
   return days
 })
-const go = (it) => router.push({ name: ended(it) ? 'review' : it.status === 'IN_PROGRESS' ? 'room' : 'prep', params: { id: it.interviewId } })
+const go = (it) => router.push(expTo(ended(it) ? 'review' : it.status === 'IN_PROGRESS' ? 'room' : 'prep', it))
 </script>
 
 <template>
@@ -151,8 +152,8 @@ const go = (it) => router.push({ name: ended(it) ? 'review' : it.status === 'IN_
             </p>
           </div>
           <div class="flex gap-2">
-            <button class="btn btn-lg" @click="router.push({ name: 'prep', params: { id: next.interviewId } })"><FileText :size="18" />사전 리포트 보기</button>
-            <button class="btn btn-primary btn-lg" @click="router.push({ name: 'room', params: { id: next.interviewId } })"><Mic :size="18" />면접 방 입장</button>
+            <button class="btn btn-lg" @click="router.push(expTo('prep', next))"><FileText :size="18" />사전 리포트 보기</button>
+            <button class="btn btn-primary btn-lg" @click="router.push(expTo('room', next))"><Mic :size="18" />면접 방 입장</button>
           </div>
         </div>
       </section>

@@ -23,6 +23,7 @@ import AiReportView from '@/components/AiReportView.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { myApi } from '@/api/index.js'
+import { expTo } from '@/lib/expRoute.js'
 import { useUi } from '@/stores/ui.js'
 import { usePolling } from '@/lib/poll.js'
 import { GLOBAL_TALENT_PORTAL_URL } from '@/lib/links.js'
@@ -78,7 +79,7 @@ const openGlobal = () => window.open(GLOBAL_TALENT_PORTAL_URL || 'about:blank', 
       <section v-if="!done" class="card">
         <EmptyState title="아직 끝나지 않은 면접입니다" hint="면접이 끝나면 AI 리포트가 만들어져 여기에 나옵니다.">
           <template #icon><Clock :size="22" /></template>
-          <button type="button" class="btn" @click="router.push({ name: 'prep', params: { id: it.interviewId } })">사전 리포트 보기</button>
+          <button type="button" class="btn" @click="router.push(expTo('prep', it))">사전 리포트 보기</button>
         </EmptyState>
       </section>
 

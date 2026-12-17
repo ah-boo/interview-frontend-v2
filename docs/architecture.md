@@ -47,6 +47,7 @@ features/room/use-pc-sound.js ── use-microphone.js 의 mixIn (화상 면접:
 
 | 단계 | 화면 | 읽는 것 | 쓰는 것 |
 | --- | --- | --- | --- |
+| 면접 전 · 면접 중 · 면접 후의 들머리 | `features/interviewer/ExpInterviewEntry.vue` | 주소의 면접 종류 코드 + 지원자 번호로 면접 키를 찾아(API 명세 12.2 면접 키 찾기) 아래 세 화면을 연다(열 화면은 라우터가 `view` 로 준다). 주소는 `lib/expRoute.js` 의 `expTo` 로 만든다(2026-12-18. 글로벌인재채용이 같은 두 값으로 바로가기를 만든다). 아직 가져오지 않은 면접이면 안내를 보인다 | 없음 |
 | 면접 전 | `features/interviewer/PrepPage.vue` | 내 면접 하나(사전 리포트, 준비된 질문, 예상 꼬리 질문) | 페르소나 칩(`PersonaChips.vue`, 고른 칩은 `experiencedPersona.js` 가 브라우저에 기억. 2026-12-15 에 내 질문 다시 만들기를 없앴다) |
 | 면접 중 | `features/room/RoomPage.vue` | 방, 질문, 받아 적은 말, 꼬리 질문 + 소켓 이벤트 | 방 시작·종료, 질문 "물음" 표시, 꼬리 질문 채택 |
 | 면접 후 | `features/interviewer/ReviewPage.vue` | 탭 둘: AI 리포트(핵심 검증사항이 확인됐는지 포함), 대화 기록(API 명세 12.2 의 `transcript`). 글로벌인재포털 바로가기(`lib/links.js`) | 없음(보기만) |

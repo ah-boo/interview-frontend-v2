@@ -2811,6 +2811,17 @@ const routes = [
       }).sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt)),
     }
   }],
+  // 면접 키 찾기(2026-12-18. API 명세 12.2): 면접 종류 코드 + 지원자 번호 → { interviewId }. 화면 주소 /interviews/exp/{면접 종류 코드}/{지원자 번호}
+  ['GET', '/me/experienced/interview-key', (_, { params }) => {
+    seedForInterviewer()
+    const type = txt(params?.interviewType).trim()
+    const applicant = txt(params?.applicantId).trim()
+    if (!type || !applicant) throw new ApiError(400, 'VALIDATION_FAILED', '면접 종류 코드와 지원자 번호를 모두 주세요.')
+    const found = exRows('exp_interview').filter((x) => x.interview_type === type && x.applicant_id === applicant)
+    if (!found.length) throw new ApiError(404, 'EXP_INTERVIEW_NOT_READY', '아직 준비되지 않은 면접입니다. 면접 일정을 가져온 뒤에 열 수 있습니다.')
+    if (found.length > 1) throw new ApiError(409, 'EXP_INTERVIEW_AMBIGUOUS', '이 지원자의 같은 종류 면접 일정이 둘 이상입니다. 관리자에게 알려 주세요.')
+    return { interviewId: myExpInterview(found[0].interview_id).interview_id }
+  }],
   // 경력 면접 하나(내가 면접위원인 면접만): 사전 리포트, 준비된 질문, 끝난 뒤에는 AI 리포트. personaId: 그 페르소나의 질문(2026-12-15)
   ['GET', '/me/experienced/interviews/:id', ([id], { params }) => {
     seedForInterviewer()

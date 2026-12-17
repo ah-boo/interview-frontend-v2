@@ -50,9 +50,9 @@ npm run dev:api
 | `/interviewer/new-grad/groups/:season/:kind/:code` | 조 준비(면접 전): 지원자를 순번대로 넘기며 사전 리포트와 질문을 본다. 페르소나 칩으로 질문의 말투를 바꿔 본다 | 면접위원 |
 | `/interviewer/new-grad/groups/:season/:kind/:code/room` | 조 면접(면접 중): 구성은 조 준비와 같다 | 면접위원 |
 | `/interviewer/experienced` | 내 면접(경력) | 면접위원 |
-| `/interviews/:id` | 면접 전: 사전 리포트와 준비된 질문, 페르소나 칩(면접위원은 질문을 다시 만들지 않는다. 2026-12-15) | 면접위원 |
-| `/interviews/:id/room` | 면접 중: 질문과 꼬리 질문 나무(페르소나 칩), 받아 적은 대화, 메모 | 면접위원 |
-| `/interviews/:id/review` | 면접 후: AI 리포트, 내 평가(리포트 항목마다 글), 내 메모, 글로벌인재포털 바로가기 | 면접위원 |
+| `/interviews/exp/:kind/:applicant` | 면접 전(주소는 면접 종류 코드와 지원자 번호. 2026-12-18. 옛 주소 `/interviews/:id` 로 오면 이 주소로 바꿔 준다): 사전 리포트와 준비된 질문, 페르소나 칩(면접위원은 질문을 다시 만들지 않는다. 2026-12-15) | 면접위원 |
+| `/interviews/exp/:kind/:applicant/room` | 면접 중(옛 주소 `/interviews/:id/room` 도 바꿔 준다): 질문과 꼬리 질문 나무(페르소나 칩), 받아 적은 대화, 메모 | 면접위원 |
+| `/interviews/exp/:kind/:applicant/review` | 면접 후(옛 주소 `/interviews/:id/review` 도 바꿔 준다): AI 리포트, 내 평가(리포트 항목마다 글), 내 메모, 글로벌인재포털 바로가기 | 면접위원 |
 
 ## 확인
 

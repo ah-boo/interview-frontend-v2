@@ -1,9 +1,16 @@
 import { NavigationFailureType, createRouter, createWebHashHistory, createWebHistory, isNavigationFailure } from 'vue-router'
+import { defineAsyncComponent, markRaw } from 'vue'
 import { useAuth } from '@/stores/auth.js'
 
 // 화면을 더할 때: features/<기능>/<Page>.vue를 만들고 여기에 한 줄, components/AppShell.vue의 allNav에 한 줄.
 // meta.admin: 관리자만, meta.interviewer: 면접위원 화면(면접위원, 그리고 머리줄의 화면 전환으로 들어온 관리자. 2026-12-09). 실제 권한 검사는 백엔드가 한다.
 // 주소에 이어져 있지 않던 화면 파일 셋(오늘 · 채용 시즌 목록 · 자리 화면)은 2026-11-27 사용자 지시로 지웠다. 필요하면 git 기록에서 되살린다.
+
+// 경력 면접 하나의 화면 셋과 그 들머리(주소의 면접 종류 코드 + 지원자 번호로 면접 키를 찾는다)
+const ExpEntry = () => import('@/features/interviewer/ExpInterviewEntry.vue')
+const PrepView = markRaw(defineAsyncComponent(() => import('@/features/interviewer/PrepPage.vue')))
+const RoomView = markRaw(defineAsyncComponent(() => import('@/features/room/RoomPage.vue')))
+const ReviewView = markRaw(defineAsyncComponent(() => import('@/features/interviewer/ReviewPage.vue')))
 
 const routes = [
   { path: '/login', name: 'login', component: () => import('@/features/auth/LoginPage.vue'), meta: { public: true, bare: true } },
@@ -32,9 +39,15 @@ const routes = [
   { path: '/interviewer/new-grad/groups/:season/:kind/:code/room', name: 'group-room', component: () => import('@/features/interviewer/GroupRoomPage.vue'), props: true, meta: { interviewer: true } },
   // 경력 면접 하나: 사전 리포트(면접 전) → 면접 방(면접 중) → 면접 후. 주소와 이름은 개발팀 원본과 같다.
   // 면접 방은 왼쪽 메뉴 없이 화면 전체를 쓴다(bare. 개발팀 원본과 같다)
-  { path: '/interviews/:id', name: 'prep', component: () => import('@/features/interviewer/PrepPage.vue'), props: true, meta: { interviewer: true } },
-  { path: '/interviews/:id/room', name: 'room', component: () => import('@/features/room/RoomPage.vue'), props: true, meta: { interviewer: true, bare: true } },
-  { path: '/interviews/:id/review', name: 'review', component: () => import('@/features/interviewer/ReviewPage.vue'), props: true, meta: { interviewer: true } },
+  // 주소는 면접 키 대신 면접 종류 코드와 지원자 번호로 만든다(2026-12-18 사용자 결정. 글로벌인재채용이 같은 두 값으로 바로가기를 만든다).
+  // 들머리(ExpInterviewEntry)가 면접 키를 찾아 그 화면(view)을 연다. 화면 안의 링크는 lib/expRoute.js 의 expTo 로 만든다
+  { path: '/interviews/exp/:kind/:applicant', name: 'prep', component: ExpEntry, props: (r) => ({ page: 'prep', view: PrepView, kind: r.params.kind, applicant: r.params.applicant }), meta: { interviewer: true } },
+  { path: '/interviews/exp/:kind/:applicant/room', name: 'room', component: ExpEntry, props: (r) => ({ page: 'room', view: RoomView, kind: r.params.kind, applicant: r.params.applicant }), meta: { interviewer: true, bare: true } },
+  { path: '/interviews/exp/:kind/:applicant/review', name: 'review', component: ExpEntry, props: (r) => ({ page: 'review', view: ReviewView, kind: r.params.kind, applicant: r.params.applicant }), meta: { interviewer: true } },
+  // 옛 주소(면접 키): 새 주소로 바꿔 준다
+  { path: '/interviews/:id', name: 'prep-id', component: ExpEntry, props: (r) => ({ page: 'prep', id: r.params.id }), meta: { interviewer: true } },
+  { path: '/interviews/:id/room', name: 'room-id', component: ExpEntry, props: (r) => ({ page: 'room', id: r.params.id }), meta: { interviewer: true, bare: true } },
+  { path: '/interviews/:id/review', name: 'review-id', component: ExpEntry, props: (r) => ({ page: 'review', id: r.params.id }), meta: { interviewer: true } },
 
   // 주소 없이 열면 자기 역할의 처음 화면으로 간다(관리자: 신입, 면접위원: 신입)
   { path: '/', redirect: () => (useAuth().isLoggedIn ? { name: useAuth().home } : { name: 'login' }) },
