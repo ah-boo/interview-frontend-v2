@@ -15,7 +15,7 @@
 // 면접일이 지난 지원자(detail.applicant.closed)는 정보를 고칠 수 없다(2026-11-27 사용자 결정). 넘기는 줄 오른쪽에 자물쇠와 "면접일(…)이 지나 고칠 수 없습니다"를 보인다.
 //   질문 다시 만들기는 면접일 다음 날부터 잠긴다(면접 종류마다의 locked. 2026-12-16 사용자 결정: 당일에는 급하게 다시 만들 수 있다. 경력은 면접을 시작하면 당일이어도 잠긴다. 서버가 정한다).
 // 2026-12-05 경력(API 명세 11.2 · 11.3. 새 DB 구상): 사전 리포트는 지원자마다 하나이고 자기 상태(briefInfo.status)를 가진다. 만드는 중 · 다시 시도 · 실패는 사전 리포트 카드의 머리 오른쪽에 적는다.
-//   질문은 면접 일정이 맞춰진 면접 종류에만 만든다. 맞춰진 일정이 없으면 "만들지 않음"(SKIPPED)이고 다시 만들기 단추가 없다(서버가 409 QUESTION_NO_SCHEDULE 로 막는다).
+//   2026-12-17: 질문은 면접 일정이 없어도 만든다(지원자 정보를 받으면 면접 종류마다 미리 만든다). "만들지 않음"(SKIPPED)은 쓰지 않는 면접 종류뿐이다.
 //   다시 추출이 끝나면 서버가 사전 리포트와 질문을 스스로 다시 만든다. "추출 내용이 바뀌었습니다" 안내는 그렇게 하지 못한 때(스스로 만들기를 끈 서버)에만 나온다.
 // 2026-12-06(API 명세 10.3 · 11.3): 질문마다 체크 칸을 두고 고른 질문(과 그 예상 꼬리 질문)만 다시 만든다("고른 질문 다시 만들기"). 사전 리포트는 그대로다.
 //   고르는 줄은 목록 위에 붙어 있고, 누르면 한 번 더 묻는다. 새로 만든 질문에 "다시 만듦"이 붙는다.
@@ -109,7 +109,7 @@ const running = computed(() => set.value?.status === 'RUNNING' || set.value?.sta
 // 고른 질문만 다시 만드는 중(2026-12-09): 앞의 질문이 그대로 보인다
 const partialRunning = computed(() => !!set.value?.partialRunning)
 const partialIds = computed(() => (partialRunning.value ? runningPicks.value[type.value] || [] : []))
-// 만들지 않는 면접 종류(SKIPPED: 사용하지 않거나, 경력에서 맞춰진 면접 일정이 없다)는 다시 만들 수 없다
+// 만들지 않는 면접 종류(SKIPPED: 사용하지 않는다)는 다시 만들 수 없다
 const canRegen = computed(() => !!set.value?.agent?.enabled && !set.value.locked && set.value.status !== 'SKIPPED')
 // 면접 종류의 질문을 통째로 만드는 단추는 질문이 없거나 확인이 필요할 때만 보인다(2026-12-09 사용자 결정 "없애기". 정상이면 체크 칸으로 고른다)
 const wholeRegen = computed(() => !!set.value && (!set.value.questions.length || !!set.value.check))
@@ -273,7 +273,7 @@ function regenerate() {
         <EmptyState v-if="!set.agent" title="맞는 면접 종류가 없습니다" hint="이 지원자의 유형에 맞는 면접 종류를 찾지 못했습니다.">
           <template #icon><ListChecks :size="22" /></template>
         </EmptyState>
-        <EmptyState v-else-if="set.status === 'SKIPPED' && set.agent.enabled" title="질문을 만들지 않았습니다" :hint="set.reason || '이 면접 종류에 맞춰진 면접 일정이 없어 질문을 만들지 않았습니다. 일정이 맞춰지면 다음에 가져올 때 만듭니다.'">
+        <EmptyState v-else-if="set.status === 'SKIPPED' && set.agent.enabled" title="질문을 만들지 않았습니다" :hint="set.reason || '이 면접 종류의 질문을 만들지 않았습니다.'">
           <template #icon><ListChecks :size="22" /></template>
         </EmptyState>
         <EmptyState v-else-if="set.status === 'SKIPPED'" title="이 면접 종류는 사용하지 않습니다" hint="면접 종류를 사용하지 않아 질문을 만들지 않습니다.">
