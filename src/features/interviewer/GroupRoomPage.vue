@@ -27,6 +27,7 @@ import PersonaChips from './PersonaChips.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import LoadFailed from '@/components/LoadFailed.vue'
 import FloatModePick from '@/components/FloatModePick.vue'
+import { useGroupEnter } from './useGroupEnter.js'
 import { useNewGradGroup } from './useNewGradGroup.js'
 import { myApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
@@ -36,6 +37,7 @@ import { agentLabel } from '@/lib/labels.js'
 const props = defineProps({ season: { type: String, required: true }, kind: { type: String, required: true }, code: { type: String, required: true } })
 const router = useRouter()
 const ui = useUi()
+const { entered, present } = useGroupEnter(props)
 
 // 물었음 표시: 질문은 "접수번호:질문 id", 그 질문의 예상 꼬리 질문은 "접수번호:질문 id#번호" → true.
 // 2026-12-05부터 서버에 둔다(DB new_grad_question_asked_mark. 면접위원마다 따로). 전에는 이 브라우저 창(sessionStorage)에만 두었다.
@@ -44,8 +46,7 @@ const asked = reactive({})
 const askedFailed = ref(false) // 내 표시를 읽지 못했다(0개로 보이지 않게 적는다)
 const { group, detail, loadingDetail, detailError, applicants, currentNo, index, current, last, typeBadge, interview, questions, chips, personaId, closed, dayLabel, params, pick, prev, next, loadDetail, pickPersona } = useNewGradGroup(props, 'group-room', {
   onGroup: () => {
-    // 면접일이면 서버가 내 참석을 남긴다(2026-12-17). 실패해도 면접을 막지 않도록 알리지 않는다
-    myApi.enterNewGradGroup(props.season, props.kind, props.code).catch(() => {})
+    entered() // 면접일이면 서버가 내 참석을 남긴다(2026-12-17. useGroupEnter.js)
     restoreAsked()
   },
   // 질문 창이 떠 있으면 다른 지원자로 넘어갈 때 사전 리포트부터 보여 준다(2026-11-27 사용자 결정)
@@ -132,6 +133,8 @@ function attachFloat(f) {
   floatTab.value = 'brief'
   float.value = f
   // 사용자가 창을 직접 닫으면 질문을 본문으로 되돌린다
+  f.win.addEventListener('pointerdown', present, true)
+  f.win.addEventListener('keydown', present, true)
   f.win.addEventListener('pagehide', () => {
     if (float.value?.win === f.win) float.value = null
   })
