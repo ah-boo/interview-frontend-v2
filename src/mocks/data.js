@@ -1,5 +1,7 @@
 // 가상 데이터. 가져온 화면이 쓰는 것만 둔다. 모양은 개발팀 interview-frontend 의 mocks/data.js 와 맞춘다.
 
+import { firstKindName } from '@/lib/labels.js'
+
 // E1001~E1006 의 이름 · 부서는 백엔드 견본 사람 정보(resources/people/sample-people.tsv)와 같다(2026-12-06 점검 L5). E1007 · E1008 은 목업의 견본 일정에만 있다
 export const users = [
   { id: 1, employeeNo: 'E1001', name: '김서연', department: 'People팀', role: 'ADMIN' },
@@ -14,7 +16,7 @@ export const users = [
 
 // ---- 에이전트 (API 명세에 아직 없는 제안) ----
 // 에이전트 = 면접 종류 하나. 유형(구분 · 유형) 하나에 면접 종류 여러 개가 매달린다(1대N. 2026-11-27 사용자 결정: 관리자가 추가 · 삭제 · 이름 고치기).
-// 견본은 유형마다 인성 · 직무 둘로 시작한다. interviewType: 면접 종류 코드(경력은 채용 시스템이 면접 일정에 주는 값과 같다), name: 화면에 보이는 이름(고칠 수 있다), order: 유형 안의 순서.
+// 견본은 유형마다 둘로 시작한다(신입 인성 면접 · 직무 면접, 경력 HR면접 · 기술면접). interviewType: 면접 종류 코드(경력은 채용 시스템이 면접 일정에 주는 값과 같다), name: 화면에 보이는 이름(고칠 수 있다), order: 유형 안의 순서.
 // liveEnabled: 면접 AI 사용 여부. enabled: 사용 여부. madeSets: 모의 서버만 쓰는 값으로 질문을 만든 적이 있는가(사용 여부를 꺼도 만든 질문은 보인다. 응답에는 싣지 않는다. 2026-12-15 everUsed 를 없앴다). 붙은 질문 유형은 mocks/server.js 가 응답에 붙인다.
 const AGENT_TYPES = [
   ['NEW_GRAD', 'OPEN'], ['NEW_GRAD', 'INTERN'], ['NEW_GRAD', 'SCHOLARSHIP'],
@@ -24,7 +26,7 @@ const AGENT_TYPES = [
 export const agentId = (n) => `AGT20261204${String(n).padStart(8, '0')}`
 export const agents = AGENT_TYPES.flatMap(([track, applicantType], i) =>
   ['PERSONALITY', 'JOB'].map((interviewType, j) => ({
-    id: agentId(i * 2 + j + 1), track, applicantType, interviewType, name: interviewType === 'PERSONALITY' ? '인성 면접' : '직무 면접', order: j + 1,
+    id: agentId(i * 2 + j + 1), track, applicantType, interviewType, name: firstKindName(track, interviewType), order: j + 1,
     // 2026-11-26 사용자 결정: 면접 AI 사용 여부는 신입 N · 경력 Y, 사용 여부는 모두 Y
     liveEnabled: track === 'EXPERIENCED', enabled: true, madeSets: true,
   })),
@@ -41,8 +43,8 @@ export const followUpDefault = (agent) => ({
  * 리포트 작성의 기본값. 리포트 항목은 면접 종류와 구분에 따라 다르다.
  * 2026-12-03 사용자 결정: 리포트 항목에 글로벌인재포털의 평가 항목을 넣는다. (면접위원이 이 항목마다 평가를 적던 것은 2026-12-16 에 없앴다.)
  * 2026-12-09 경력의 견본을 사용자가 알려 준 항목으로 바꿨다(목업 76ff600). 이름은 받은 그대로이고, 설명은 목업이 붙인 그대로다. 백엔드 AgentConfigDefaults 와 같아야 한다.
- *   인성 면접: 직무 및 경력에 대한 이해 · 성격/문화적 적합성/열정/소통 · 지식/경험/창의성 · 종합의견
- *   직무 면접: 보유 역량 및 업무 경험 및 성과 · 보유기술/자격증/외국어 · 조직적응 · 종합의견
+ *   HR면접(PERSONALITY): 직무 및 경력에 대한 이해 · 성격/문화적 적합성/열정/소통 · 지식/경험/창의성 · 종합의견
+ *   기술면접(JOB): 보유 역량 및 업무 경험 및 성과 · 보유기술/자격증/외국어 · 조직적응 · 종합의견
  *   신입의 견본은 그대로다.
  */
 export function reportDefault(agent) {
@@ -52,7 +54,7 @@ export function reportDefault(agent) {
         { name: '보유 역량 및 업무 경험 및 성과', description: '보유한 역량과 업무 경험, 성과를 구체적인 사례와 결과로 설명하는가' },
         { name: '보유기술/자격증/외국어', description: '직무에 필요한 기술 · 자격증 · 외국어를 실제로 쓴 수준이 확인되는가' },
         { name: '조직적응', description: '새 조직의 방식에 맞추고 구성원과 함께 일한 경험이 있는가' },
-        { name: '종합의견', description: '직무 면접 전체를 종합한 의견' },
+        { name: '종합의견', description: '기술면접 전체를 종합한 의견' },
       ]
     : agent.interviewType === 'JOB'
     ? [
@@ -65,7 +67,7 @@ export function reportDefault(agent) {
           { name: '직무 및 경력에 대한 이해', description: '지원한 직무를 정확히 알고 자신의 경력과 이어서 설명하는가' },
           { name: '성격/문화적 적합성/열정/소통', description: '성격과 일하는 방식이 조직과 맞고, 일에 대한 열정과 소통하는 방식이 드러나는가' },
           { name: '지식/경험/창의성', description: '가진 지식과 경험을 새로운 문제에 자기 방식으로 적용한 사례가 있는가' },
-          { name: '종합의견', description: '인성 면접 전체를 종합한 의견' },
+          { name: '종합의견', description: 'HR면접 전체를 종합한 의견' },
         ]
       : [
           { name: '협업과 소통', description: '갈등 상황에서 본인의 역할과 행동이 드러나는가' },
