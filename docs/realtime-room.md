@@ -20,7 +20,7 @@
 
 | 파일 | 맡는 일 |
 | --- | --- |
-| `RoomPage.vue` | 화면 틀(위쪽 줄 + 칸들), 시작·종료, 단축키, 메모 자동 저장, 질문 창, 면접 AI를 쓰지 않는 면접의 잠금(`locked`) |
+| `RoomPage.vue` | 화면 틀(위쪽 줄 + 칸들), 시작·종료, 단축키, 메모 자동 저장, 질문 창, 면접 AI를 쓰지 않는 면접의 잠금(`locked`). 주소는 `/interviews/exp/{면접 종류 코드}/{지원자 번호}/room` 이고 들머리(`features/interviewer/ExpInterviewEntry.vue`)가 면접 키를 찾아 `id` 로 넘긴다(2026-12-18). 면접 전 · 후로 갈 때는 `lib/expRoute.js` 의 `expTo` 를 쓴다 |
 | `use-room.js` | 방 데이터 읽기, 소켓 연결·재연결, 화면이 부르는 동작(화자 고치기, 질문 표시, 꼬리 질문 채택) |
 | `room-state.js` | 이벤트 → 상태(순수 함수), 질문과 꼬리 질문을 나무로 묶기(`questionTree`, `flattenBranches`), 모델 상태 안내(`statusNotice`) |
 | `room-socket.js` | WebSocket 감싸기. `mock://`이면 가짜 소켓 |

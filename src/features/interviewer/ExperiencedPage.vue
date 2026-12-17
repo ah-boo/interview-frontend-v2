@@ -17,6 +17,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import LoadFailed from '@/components/LoadFailed.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { myApi } from '@/api/index.js'
+import { expTo } from '@/lib/expRoute.js'
 import { useAuth } from '@/stores/auth.js'
 import { useUi } from '@/stores/ui.js'
 import { usePolling } from '@/lib/poll.js'
@@ -59,7 +60,7 @@ const upcoming = computed(() => items.value.filter((it) => !isToday(it.scheduled
 // 지난 면접: 오늘이 아닌 날에 끝났거나, 날짜가 지나도록 시작하지 않은 면접. 최근 것이 위
 const past = computed(() => items.value.filter((it) => !isToday(it.scheduledAt) && (ended(it) || missed(it))).reverse())
 // 다음 면접: 진행 중인 면접, 없으면 오늘 가장 이른 예정 면접, 그것도 없으면 가장 가까운 앞날의 면접
-const next = computed(() => items.value.find((it) => it.status === 'IN_PROGRESS') || items.value.find((it) => it.status === 'SCHEDULED' && !missed(it)) || null)
+const next = computed(() => items.value.find((it) => it.status === 'IN_PROGRESS') || items.value.find((it) => it.status === 'SCHEDULED' && !missed(it) && it.matchStatus !== 'DUPLICATE') || null)
 const stats = computed(() => [
   { label: '오늘 면접', value: todays.value.length, tone: '' },
   { label: '남은 면접', value: items.value.filter((it) => !ended(it) && !missed(it)).length, tone: '' },
@@ -103,7 +104,12 @@ const upcomingDays = computed(() => {
   })
   return days
 })
-const go = (it) => router.push({ name: ended(it) ? 'review' : it.status === 'IN_PROGRESS' ? 'room' : 'prep', params: { id: it.interviewId } })
+// 겹친 일정(2026-12-18): 같은 지원자 · 같은 면접 종류로 겹쳐 들어온 줄(matchStatus DUPLICATE. API 명세 11.3). 면접 화면의 주소는
+// 면접 종류 코드 + 지원자 번호라 짝이 맞은 일정 하나만 가리킨다. 겹친 줄을 누르면 다른 면접이 열리므로 열지 않고 알린다
+const dup = (it) => it.matchStatus === 'DUPLICATE'
+const go = (it) => (dup(it)
+  ? ui.toast('같은 지원자의 같은 면접 종류로 겹쳐 들어온 일정이라 열 수 없습니다. 채용 담당자에게 일정을 확인해 주세요.', 'bad')
+  : router.push(expTo(ended(it) ? 'review' : it.status === 'IN_PROGRESS' ? 'room' : 'prep', it)))
 </script>
 
 <template>
@@ -151,8 +157,8 @@ const go = (it) => router.push({ name: ended(it) ? 'review' : it.status === 'IN_
             </p>
           </div>
           <div class="flex gap-2">
-            <button class="btn btn-lg" @click="router.push({ name: 'prep', params: { id: next.interviewId } })"><FileText :size="18" />사전 리포트 보기</button>
-            <button class="btn btn-primary btn-lg" @click="router.push({ name: 'room', params: { id: next.interviewId } })"><Mic :size="18" />면접 방 입장</button>
+            <button class="btn btn-lg" @click="router.push(expTo('prep', next))"><FileText :size="18" />사전 리포트 보기</button>
+            <button class="btn btn-primary btn-lg" @click="router.push(expTo('room', next))"><Mic :size="18" />면접 방 입장</button>
           </div>
         </div>
       </section>
@@ -186,8 +192,9 @@ const go = (it) => router.push({ name: ended(it) ? 'review' : it.status === 'IN_
                     <span class="block truncate font-semibold">{{ it.applicant.name }} <span class="font-normal text-sub">· {{ labelOf(APPLICANT_TYPE, it.applicant.applicantType) }}</span></span>
                     <span class="block truncate text-[0.84rem] text-faint">{{ kindName(it.interviewType, it.interviewTypeName, 'EXPERIENCED') }} · {{ it.room }} · {{ it.applicant.applyDeptName }}</span>
                   </span>
-                  <StatusBadge :map="INTERVIEW_STATUS" :value="it.status" />
-                  <span class="flex w-[104px] items-center justify-end gap-1 text-[0.88rem] font-semibold text-brand">{{ action(it) }}<ArrowRight :size="15" /></span>
+                  <span v-if="dup(it)" class="badge tone-warn" title="같은 지원자의 같은 면접 종류로 겹쳐 들어온 일정입니다. 열 수 없습니다">겹친 일정</span>
+                  <StatusBadge v-else :map="INTERVIEW_STATUS" :value="it.status" />
+                  <span v-if="!dup(it)" class="flex w-[104px] items-center justify-end gap-1 text-[0.88rem] font-semibold text-brand">{{ action(it) }}<ArrowRight :size="15" /></span>
                 </button>
               </li>
             </template>
@@ -213,6 +220,7 @@ const go = (it) => router.push({ name: ended(it) ? 'review' : it.status === 'IN_
                         <span class="block truncate font-semibold">{{ it.applicant.name }}</span>
                         <span class="block truncate text-[0.82rem] text-faint">{{ kindName(it.interviewType, it.interviewTypeName, 'EXPERIENCED') }} · {{ it.room }}</span>
                       </span>
+                      <span v-if="dup(it)" class="badge tone-warn" title="같은 지원자의 같은 면접 종류로 겹쳐 들어온 일정입니다. 열 수 없습니다">겹친 일정</span>
                     </button>
                   </li>
                 </ul>
@@ -236,7 +244,8 @@ const go = (it) => router.push({ name: ended(it) ? 'review' : it.status === 'IN_
                     <span class="block truncate font-semibold">{{ it.applicant.name }}</span>
                     <span class="block truncate text-[0.82rem] tabular-nums text-faint">{{ kindName(it.interviewType, it.interviewTypeName, 'EXPERIENCED') }} · {{ mdhm(it.scheduledAt) }}</span>
                   </span>
-                  <span v-if="missed(it)" class="badge tone-neutral" title="면접일이 지났지만 면접 방을 열지 않았습니다">시작하지 않음</span>
+                  <span v-if="dup(it)" class="badge tone-warn" title="같은 지원자의 같은 면접 종류로 겹쳐 들어온 일정입니다. 열 수 없습니다">겹친 일정</span>
+                  <span v-else-if="missed(it)" class="badge tone-neutral" title="면접일이 지났지만 면접 방을 열지 않았습니다">시작하지 않음</span>
                   <StatusBadge v-else-if="it.report" :map="REPORT_JOB" :value="it.report.status" :title="`AI 리포트 ${labelOf(REPORT_JOB, it.report.status)}`" />
                 </button>
               </li>

@@ -7,6 +7,7 @@ import { useRouter } from 'vue-router'
 import { ArrowLeft, ChevronRight } from 'lucide-vue-next'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { md } from '@/lib/format.js'
+import { expTo } from '@/lib/expRoute.js'
 import { APPLICANT_TYPE, INTERVIEW_STATUS, kindName, labelOf } from '@/lib/labels.js'
 
 defineProps({ it: { type: Object, required: true }, step: { type: String, required: true } })
@@ -39,7 +40,7 @@ const STEPS = [
     <nav class="flex items-center border-b border-line" aria-label="면접 단계">
       <template v-for="(s, i) in STEPS" :key="s.key">
         <ChevronRight v-if="i" :size="15" class="shrink-0 text-faint" aria-hidden="true" />
-        <RouterLink :to="{ name: s.key, params: { id: it.interviewId } }" class="tab" :class="{ 'tab-on': step === s.key }" :aria-current="step === s.key ? 'page' : undefined">
+        <RouterLink :to="expTo(s.key, it)" class="tab" :class="{ 'tab-on': step === s.key }" :aria-current="step === s.key ? 'page' : undefined">
           <span class="flex h-5 w-5 items-center justify-center rounded-md text-[0.76rem] font-bold tabular-nums" :class="step === s.key ? 'bg-ink text-surface' : 'bg-sunken text-sub'">{{ s.no }}</span>{{ s.label }}<span class="font-medium text-faint">· {{ s.note }}</span>
         </RouterLink>
       </template>

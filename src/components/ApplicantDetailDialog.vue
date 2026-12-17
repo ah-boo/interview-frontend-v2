@@ -38,6 +38,8 @@ const props = defineProps({
   canPrev: Boolean,
   canNext: Boolean,
   busy: Boolean,
+  known: { type: Boolean, default: true }, // 목록의 지금 쪽에 있는 지원자인가(바로가기 주소로 열면 아닐 수 있다. 그때는 순서를 보이지 않는다)
+  initialType: { type: String, default: '' }, // 처음 보일 면접 종류 탭(바로가기 주소의 kind. 그 지원자에게 없는 종류면 첫 탭)
 })
 const emit = defineEmits(['close', 'prev', 'next', 'regenerate-brief', 'to-questions'])
 
@@ -54,7 +56,7 @@ watch(type, () => toTop(leftEl, listEl))
 watch(() => props.detail?.applicant, (x, old) => {
   if (!x || (old && idOf(old) === idOf(x))) return
   toTop(leftEl, listEl)
-  type.value = props.detail.interviews[0]?.interviewType || ''
+  type.value = (props.detail.interviews.find((i) => i.interviewType === props.initialType) || props.detail.interviews[0])?.interviewType || ''
   confirmingBrief.value = false
 }, { immediate: true })
 const set = computed(() => props.detail?.interviews.find((x) => x.interviewType === type.value) || null)
@@ -94,7 +96,7 @@ const emptyText = computed(() => {
   <Modal title="지원자 상세" max-width="1240px" @close="emit('close')">
     <div class="mb-3 flex items-center gap-2">
       <button type="button" class="btn btn-sm" :disabled="!canPrev" @click="emit('prev')"><ArrowLeft :size="15" />이전 지원자</button>
-      <span class="text-[0.86rem] tabular-nums text-faint">{{ index + 1 }} / {{ total }}</span>
+      <span v-if="known" class="text-[0.86rem] tabular-nums text-faint">{{ index + 1 }} / {{ total }}</span>
       <button type="button" class="btn btn-sm" :disabled="!canNext" @click="emit('next')">다음 지원자<ArrowRight :size="15" /></button>
       <span v-if="a?.closed" class="ml-auto flex items-center gap-1.5 text-[0.86rem] font-semibold text-faint"><Lock :size="14" />면접일({{ md(`${a.lastInterviewDate}T00:00:00`) }})이 지나 고칠 수 없습니다</span>
     </div>

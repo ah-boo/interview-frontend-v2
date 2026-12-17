@@ -149,6 +149,21 @@ onMounted(() => {
   router.replace({ query: rest })
   open({ applicantId: id })
 })
+// 지원자 탭의 바로가기(2026-12-18 사용자 결정): /experienced?applicant={지원자 번호}(&kind={면접 종류 코드}) 로 오면 그 지원자의 상세를 바로 띄운다.
+// 글로벌인재채용이 이 주소로 단추를 만든다. 질문 탭과 달리 주소를 그대로 둔다(새로 고쳐도 같은 창이 뜨고, 로그인 뒤 돌아올 주소가 남는다).
+// 창을 닫거나 다른 지원자로 넘어가면(열지 못했을 때도) 주소에서 뺀다
+const linked = () => (isQ.value ? '' : String(route.query.applicant || ''))
+const openLinked = () => linked() && linked() !== openId.value && open({ applicantId: linked() })
+onMounted(openLinked)
+watch(() => route.query.applicant, openLinked)
+let leaving = false // 다른 탭으로 가는 중(질문 탭에서 보기): 그 이동을 아래의 주소 고치기가 취소하지 않게 한다
+watch(openId, (id) => {
+  if (leaving || !linked() || id === linked()) return
+  const rest = { ...route.query }
+  delete rest.applicant
+  delete rest.kind
+  router.replace({ query: rest })
+})
 watch([q, type, dept, brief, qState], () => {
   page.value = 0
   readList()
@@ -164,6 +179,7 @@ watch(kind, (k, old) => {
 // 지원자 상세의 "질문 탭에서 보기": 그 면접 종류 탭에서 그 지원자의 질문 상세를 연다
 function toQuestions(interviewType) {
   const applicant = detail.value?.applicant?.applicantId || ''
+  leaving = true
   close()
   router.push({ name: 'experienced', query: { tab: 'questions', ...(interviewType ? { kind: interviewType } : {}), ...(applicant ? { applicant } : {}) } })
 }
@@ -422,6 +438,8 @@ function confirmBulk() {
     <ApplicantDetailDialog
       track="EXPERIENCED"
       v-if="openId && !isQ"
+      :known="openIndex >= 0"
+      :initial-type="openId === String(route.query.applicant || '') ? String(route.query.kind || '') : ''"
       :detail="detail"
       :sub="detail ? `${detail.applicant.applicantId} · ${detail.applicant.applyDeptName}` : ''"
       :index="page * SIZE + Math.max(0, openIndex)"
@@ -458,6 +476,7 @@ function confirmBulk() {
       :detail="detail"
       :initial-type="kind"
       questions-only
+      :known="openIndex >= 0"
       :persona-loader="(personaId) => experiencedApi.applicant(openId, personaId)"
       :sub="detail ? `${detail.applicant.applicantId} · ${detail.applicant.applyDeptName}` : ''"
       :index="page * SIZE + Math.max(0, openIndex)"

@@ -37,7 +37,7 @@ features/room/use-pc-sound.js ── use-microphone.js 의 mixIn (화상 면접:
 | 관리자 | 시스템 관리 | `features/admin/` | 탭 셋: 사용자와 권한, AI 모델, 시스템 상태(코드 관리 · 질문 은행 탭은 2026-12-15 에 없앴다). 여기에 제안 탭 '시스템 상태(합친 안)'(`SystemOverviewTab.vue`: AI 모델과 시스템 상태를 한 화면에. 비교용)이 하나 더 있다 |
 | 면접위원 | 첫 화면 | `features/interviewer/` | 면접 일정(`HomePage.vue`. 2026-12-16): 신입 · 경력 카드에 오늘 · 다가오는 면접을 세어 보이고, 눌러 그쪽 화면으로 간다. `GET /me/new-grad/groups` · `GET /me/experienced/interviews` 를 함께 읽는다 |
 | 면접위원 | 신입 | `features/interviewer/` | 내 조(`NewGradPage.vue`) → 조 준비(`GroupPrepPage.vue`. 페르소나 칩. 질문 다시 만들기는 2026-12-15 에 없앴다) → 조 면접(`GroupRoomPage.vue`. 물었음 표시 · 질문 창 · 페르소나 칩). 조 읽기는 `useNewGradGroup.js`. 물었음 표시는 서버에 둔다(면접위원마다 따로). 조 면접이 열리면 `useGroupEnter.js` 가 입장을 알려 참석을 남긴다(2026-12-17. 조 준비는 부르지 않는다. 실패하면 조용히 다시 보내고, 전날 열어 둔 화면은 사람이 누를 때 다시 알린다) |
-| 면접위원 | 경력 | `features/interviewer/`, `features/room/` | 내 면접(`ExperiencedPage.vue`) → 면접 전(`PrepPage.vue`) → 면접 방(`room/RoomPage.vue`) → 면접 후(`ReviewPage.vue`) |
+| 면접위원 | 경력 | `features/interviewer/`, `features/room/` | 내 면접(`ExperiencedPage.vue`) → 면접 전(`PrepPage.vue`) → 면접 방(`room/RoomPage.vue`) → 면접 후(`ReviewPage.vue`). 뒤의 세 화면은 들머리(`ExpInterviewEntry.vue`)를 거쳐 열린다(아래 표) |
 
 - 탭이 있는 화면은 탭을 주소의 `?tab=`에 남긴다.
 - 신입과 경력의 지원자 탭 · 질문 탭은 같은 움직임을 `lib/question-check.js`로 같이 쓴다(질문이 제대로 만들어졌는지의 요약, 다시 만들기, 지원자 팝업). 지원자 팝업에서는 사전 리포트만 다시 만들 수 있고, 질문과 예상 꼬리 질문을 골라 다시 만든다("전체 다시 만들기"는 없앴다. 2026-12-09). 서버가 기다리지 않고 돌려주므로(`partialRunning`) 화면은 "다시 만드는 중"을 보이며 15초마다 다시 읽다가 끝을 알린다. 화면의 부품도 `components/`의 것을 같이 쓴다(지원자 탭의 지원자 상세 `ApplicantDetailDialog.vue`, 질문 탭의 질문 상세 `ApplicantQuestionDialog.vue`, 면접 종류 요약 카드 `QuestionKindStats.vue`, `QuestionResultBadges.vue`, `BriefCard.vue`).
@@ -47,6 +47,7 @@ features/room/use-pc-sound.js ── use-microphone.js 의 mixIn (화상 면접:
 
 | 단계 | 화면 | 읽는 것 | 쓰는 것 |
 | --- | --- | --- | --- |
+| 면접 전 · 면접 중 · 면접 후의 들머리 | `features/interviewer/ExpInterviewEntry.vue` | 주소의 면접 종류 코드 + 지원자 번호로 면접 키를 찾아(API 명세 12.2 면접 키 찾기) 아래 세 화면을 연다(열 화면은 라우터가 `view` 로 준다). 주소는 `lib/expRoute.js` 의 `expTo` 로 만든다(2026-12-18. 글로벌인재채용이 같은 두 값으로 바로가기를 만든다). 아직 가져오지 않은 면접이면 안내를 보인다 | 없음 |
 | 면접 전 | `features/interviewer/PrepPage.vue` | 내 면접 하나(사전 리포트, 준비된 질문, 예상 꼬리 질문) | 페르소나 칩(`PersonaChips.vue`, 고른 칩은 `experiencedPersona.js` 가 브라우저에 기억. 2026-12-15 에 내 질문 다시 만들기를 없앴다) |
 | 면접 중 | `features/room/RoomPage.vue` | 방, 질문, 받아 적은 말, 꼬리 질문 + 소켓 이벤트 | 방 시작·종료, 질문 "물음" 표시, 꼬리 질문 채택 |
 | 면접 후 | `features/interviewer/ReviewPage.vue` | 탭 둘: AI 리포트(핵심 검증사항이 확인됐는지 포함), 대화 기록(API 명세 12.2 의 `transcript`). 글로벌인재포털 바로가기(`lib/links.js`) | 없음(보기만) |

@@ -51,7 +51,7 @@ src/
                      AgentFollowUpTab, AgentReportTab, SaveBar(아래 저장 줄), QuestionTypeAddDialog(새로 만들기 · 다른 면접 종류에서 가져오기), rule-text.js(대상 조건 글 검사), AgentKindDialog, CopySettingsCard
     personas/        관리자 > 페르소나. PersonaPage(목록) · PersonaDialog(추가 · 수정) · PersonaCompare(테스트) · persona-examples.js
     admin/           관리자 > 시스템 관리. AdminPage(탭 셋 + 제안 하나) → UsersTab, ModelsTab, SystemStatusTab. 코드 관리 · 질문 은행 탭은 2026-12-15 에 없앴다(이름 · 색은 lib/labels.js 가 정본). SystemOverviewTab 은 AI 모델과 시스템 상태를 합친 안(제안. 비교하려고 옆에 둔 탭). 머리 AdminHead
-    interviewer/     면접위원. HomePage(첫 화면 "면접 일정": 신입 · 경력 카드. 2026-12-16). NewGradPage(내 조) → GroupPrepPage(조 준비) → GroupRoomPage(조 면접). ExperiencedPage(내 면접) → PrepPage(면접 전) → ReviewPage(면접 후).
+    interviewer/     면접위원. HomePage(첫 화면 "면접 일정": 신입 · 경력 카드. 2026-12-16). NewGradPage(내 조) → GroupPrepPage(조 준비) → GroupRoomPage(조 면접). ExperiencedPage(내 면접) → PrepPage(면접 전) → ReviewPage(면접 후). 경력 면접 화면 셋은 ExpInterviewEntry(들머리)가 주소의 면접 종류 코드 + 지원자 번호로 면접 키를 찾아 연다(2026-12-18).
                      PersonaChips · experiencedPersona.js(페르소나 칩), InterviewHead, useNewGradGroup.js(조 읽기)
     room/            면접위원 > 경력 > 면접 방(면접 중). RoomPage, QuestionTreePane, TranscriptPane, use-room.js, room-state.js, room-socket.js, use-microphone.js, use-pc-sound.js(화상 면접의 지원자 소리)
   router/index.js    라우트 표
@@ -73,6 +73,7 @@ docs/                문서. docs/contract/api-contract.md가 API 명세 복사�
 5. **노트북 화면이 기준이다(1366×768).** 면접 방(`features/room`)은 페이지 스크롤이 없어야 하고, 칸 안에서만 스크롤한다. 경고와 핵심 단추는 첫 화면에 보여야 한다. 화면을 고치면 그 크기로 확인한다. 자세한 것은 `docs/ui-guide.md`.
 6. Tailwind 기본 유틸리티와 같은 이름의 공용 클래스를 만들지 않는다(예: `table-row`는 `display: table-row`와 겹친다).
 7. 사용자에게 보이는 글은 한국어, 짧고 구체적으로. 오류는 "무엇이 안 됐고 무엇을 하면 되는지". 용어는 지원자, 면접위원, 리포트, 꼬리 질문.
+8-1. **경력 면접 화면(면접 전 · 방 · 후)으로 가는 링크는 `lib/expRoute.js` 의 `expTo(이름, 면접)` 로 만든다.** 주소는 면접 키가 아니라 면접 종류 코드와 지원자 번호다(`/interviews/exp/{면접 종류 코드}/{지원자 번호}`. 글로벌인재채용이 같은 규칙으로 바로가기를 만든다). `{ name: 'room', params: { id } }` 처럼 면접 키로 가지 않는다. 화면이 받는 `id` prop 은 들머리가 찾아 준 면접 키이고 API 는 그대로 그 키를 쓴다.
 8. 기능 사이의 import는 `components/`, `lib/`, `api/`, `stores/`를 거친다. `features/a`가 `features/b`의 내부 파일을 가져오지 않는다. 두 기능이 같이 쓰는 것은 `components/`나 `lib/`로 올린다(예: `lib/question-check.js`).
 9. 실시간 방의 상태 변화는 `features/room/room-state.js`의 순수 함수에 넣는다(네트워크·DOM·타이머를 쓰지 않는다).
 10. **읽기에 실패한 것을 "없습니다"로 보이지 않는다.** 목록을 못 읽었으면 `LoadFailed`(무엇을 못 읽었는지 + 다시 읽기)를 그리고, 그 데이터에 기대는 단추는 끈다. 빈 화면(`EmptyState`)은 정말 없을 때만 쓴다.

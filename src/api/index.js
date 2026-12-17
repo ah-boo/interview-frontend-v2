@@ -187,6 +187,7 @@ export const myApi = {
   // body: { interviewType, questionId, followUp(꼬리 질문 순번 | null), asked }. 꼬리 질문을 켜면 위 질문도, 위 질문을 끄면 꼬리 질문도. 답은 위와 같은 모양
   markNewGradAsked: (season, type, code, applicantNo, body) => http.put(`/me/new-grad/seasons/${season}/groups/${type}/${encodeURIComponent(code)}/applicants/${applicantNo}/asked`, body),
   experiencedInterviews: () => http.get('/me/experienced/interviews'), // { items[면접 + report(끝난 면접의 AI 리포트 작업 상태)] }
+  experiencedInterviewKey: (interviewType, applicantId) => http.get('/me/experienced/interview-key', { interviewType, applicantId }), // { interviewId }. 면접 종류 코드 + 지원자 번호로 면접 키 찾기(2026-12-18. 없으면 404 EXP_INTERVIEW_NOT_READY)
   experiencedInterview: (id, personaId) => http.get(`/me/experienced/interviews/${id}`, personaId ? { personaId } : undefined), // 면접 하나: { …면접, agent, brief, myPersona, defaultPersona, regen(늘 null), personas[페르소나 칩], personaId, personaStale, questions, report, myMail, transcript(끝난 면접의 대화 전체. 2026-12-16) }. personaId: 그 페르소나의 질문(2026-12-15)
 }
 

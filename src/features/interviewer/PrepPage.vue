@@ -21,6 +21,7 @@ import CardHead from '@/components/CardHead.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import PreparedQuestionList from '@/components/PreparedQuestionList.vue'
 import { myApi } from '@/api/index.js'
+import { expTo } from '@/lib/expRoute.js'
 import { useUi } from '@/stores/ui.js'
 import { agentLabel } from '@/lib/labels.js'
 import { readExperiencedPersona, saveExperiencedPersona } from './experiencedPersona.js'
@@ -44,7 +45,8 @@ async function read() {
       pickPersona(null)
       return
     }
-    // 내가 면접위원인 면접이 아니면 목록으로 돌아간다
+    // 내가 면접위원인 면접이 아니면 목록으로 돌아간다(로그인 시간이 지났으면 로그인 화면으로 가는 중이라 돌아올 주소를 지우지 않는다)
+    if (e?.status === 401) return
     ui.fail(e)
     router.replace({ name: 'iv-experienced' })
   } finally {
@@ -71,8 +73,8 @@ function pickPersona(id) {
     <template v-else>
       <InterviewHead :it="it" step="prep">
         <template #actions>
-          <button v-if="it.status === 'DONE'" class="btn btn-primary" @click="router.push({ name: 'review', params: { id: it.interviewId } })"><FileText :size="16" />면접 후 보기</button>
-          <button v-else class="btn btn-primary" @click="router.push({ name: 'room', params: { id: it.interviewId } })"><Mic :size="16" />면접 방 입장</button>
+          <button v-if="it.status === 'DONE'" class="btn btn-primary" @click="router.push(expTo('review', it))"><FileText :size="16" />면접 후 보기</button>
+          <button v-else class="btn btn-primary" @click="router.push(expTo('room', it))"><Mic :size="16" />면접 방 입장</button>
         </template>
       </InterviewHead>
 

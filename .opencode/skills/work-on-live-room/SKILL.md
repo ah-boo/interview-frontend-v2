@@ -10,6 +10,8 @@ description: 면접 중 화면(질문과 꼬리질문 나무, 지원자 요약·
 - `docs/contract/api-contract.md` 3장 (WebSocket 메시지)
 
 ## 구조 요약
+면접 방의 주소는 `/interviews/exp/{면접 종류 코드}/{지원자 번호}/room` 이다(2026-12-18). `RoomPage.vue` 는 라우트에 바로 달리지 않고 들머리(`features/interviewer/ExpInterviewEntry.vue`)가 면접 키를 찾아 `id` prop 으로 넘긴다. 다른 화면으로 가는 링크는 `lib/expRoute.js` 의 `expTo` 로 만든다.
+
 `RoomPage.vue`(틀·단축키·실시간 기능 잠금) → `use-room.js`(데이터·소켓·재연결) → `room-state.js`(이벤트를 상태로, 질문과 꼬리질문을 나무로 묶는 `questionTree`. 순수 함수) / `use-microphone.js`(마이크 → PCM16) / `use-pc-sound.js`(화상 면접의 지원자 소리를 마이크와 같은 갈래에 섞는다) / 칸 컴포넌트.
 
 배치는 하나다:

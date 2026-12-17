@@ -193,6 +193,8 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
     } catch (e) {
       // 늦게 실패한 앞 요청이 지금 보고 있는 팝업을 닫지 않게 한다
       if (openId.value !== id) return
+      // 로그인 시간이 지났으면 로그인 화면으로 가는 중이다(stores/auth.js). 여기서 창을 닫아 주소를 바꾸면 돌아올 주소를 잃는다
+      if (e?.status === 401) return
       fail(e)
       openId.value = ''
     }
