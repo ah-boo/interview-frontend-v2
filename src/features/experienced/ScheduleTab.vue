@@ -210,7 +210,7 @@ const typeLabel = (t) => (t ? labelOf(APPLICANT_TYPE, t) : '유형 없음')
                   <span class="block whitespace-nowrap text-[0.84rem] tabular-nums text-faint">{{ x.applicant.applicantId }}</span>
                 </td>
                 <td class="td">
-                  <span class="block whitespace-nowrap">{{ kindName(x.interviewType, x.interviewTypeName) }}</span>
+                  <span class="block whitespace-nowrap">{{ kindName(x.interviewType, x.interviewTypeName, 'EXPERIENCED') }}</span>
                   <span v-if="unmatched(x)" class="badge mt-0.5" :class="`tone-${toneOf(SCHEDULE_MATCH, x.matchStatus)}`" :title="`${SCHEDULE_MATCH[x.matchStatus]?.tip || ''} 면접이 만들어지지 않아 면접위원에게 보이지 않습니다.`">{{ labelOf(SCHEDULE_MATCH, x.matchStatus, '맞추지 못함') }}</span>
                   <span v-else-if="x.kindMissing" class="badge tone-bad mt-0.5" :title="`면접 종류 코드 ${x.interviewType}와 맞는 면접 종류가 없습니다. 에이전트 관리에서 이 유형에 그 코드의 면접 종류를 추가하거나 사용 여부를 켜 주세요.`">확인 필요</span>
                   <span class="block whitespace-nowrap text-[0.84rem] text-faint">{{ typeLabel(x.applicant.applicantType) }}</span>
@@ -250,7 +250,7 @@ const typeLabel = (t) => (t ? labelOf(APPLICANT_TYPE, t) : '유형 없음')
             <p class="help-note text-[0.86rem] leading-relaxed text-sub">경력은 지원자 정보를 가져올 때 채용 시스템에 등록된 면접 일정(면접일, 시간, 장소, 면접위원)도 함께 가져옵니다. 일정을 바꾸려면 채용 시스템에서 고친 뒤 지원자 · 질문 탭에서 다시 가져옵니다. 면접일이 지났거나 면접 방에서 시작한 일정은 다시 가져와도 바뀌지 않습니다.</p>
             <ul v-if="synced" class="divide-y divide-line rounded-md bg-sunken text-[0.88rem]">
               <li v-for="t in data.byType" :key="t.interviewType" class="flex items-center justify-between gap-3 px-3 py-2">
-                <span class="font-semibold">{{ kindName(t.interviewType, t.interviewTypeName) }}</span>
+                <span class="font-semibold">{{ kindName(t.interviewType, t.interviewTypeName, 'EXPERIENCED') }}</span>
                 <span class="tabular-nums text-sub">{{ t.count }}건</span>
               </li>
             </ul>

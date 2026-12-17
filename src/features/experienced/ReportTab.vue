@@ -131,7 +131,7 @@ const reportNote = (r) => {
                   <span class="block whitespace-nowrap text-[0.84rem] tabular-nums text-faint">{{ x.applicant.applicantId }}</span>
                 </td>
                 <td class="td">
-                  <span class="block whitespace-nowrap">{{ kindName(x.interviewType, x.interviewTypeName) }} <span class="text-[0.84rem] text-faint">· {{ labelOf(APPLICANT_TYPE, x.applicant.applicantType) }}</span></span>
+                  <span class="block whitespace-nowrap">{{ kindName(x.interviewType, x.interviewTypeName, 'EXPERIENCED') }} <span class="text-[0.84rem] text-faint">· {{ labelOf(APPLICANT_TYPE, x.applicant.applicantType) }}</span></span>
                   <span class="block whitespace-nowrap text-[0.84rem] tabular-nums text-faint">{{ mdhm(x.scheduledAt) }}</span>
                 </td>
                 <td class="td whitespace-nowrap">

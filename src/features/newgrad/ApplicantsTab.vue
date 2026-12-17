@@ -458,6 +458,7 @@ const fresh = computed(() => allNeverMade(summary.value))
 
     <!-- 지원자 탭: 지원자 상세(읽기 위주. 2026-12-14). 질문 탭: 지원자 팝업(질문 다시 만들기) -->
     <ApplicantDetailDialog
+      track="NEW_GRAD"
       v-if="openId && !isQ"
       :detail="detail"
       :sub="detail ? `${detail.applicant.applicantNo} · ${detail.applicant.jobCategory} · ${detail.applicant.applyDivision}` : ''"
@@ -473,6 +474,7 @@ const fresh = computed(() => allNeverMade(summary.value))
       @close="close"
     />
     <ApplicantQuestionDialog
+      track="NEW_GRAD"
       v-if="openId && isQ"
       :detail="detail"
       :initial-type="kind"

@@ -27,7 +27,7 @@ const STEPS = [
       <div class="min-w-0">
         <h1 class="h-page flex flex-wrap items-center gap-2">
           {{ it.applicant.name }}
-          <span class="badge tone-neutral">{{ kindName(it.interviewType, it.interviewTypeName) }}</span>
+          <span class="badge tone-neutral">{{ kindName(it.interviewType, it.interviewTypeName, 'EXPERIENCED') }}</span>
           <StatusBadge :map="INTERVIEW_STATUS" :value="it.status" />
         </h1>
         <p class="mt-0.5 text-[0.93rem] text-sub">{{ labelOf(APPLICANT_TYPE, it.applicant.applicantType) }} · {{ it.applicant.applyDeptName }} · <span class="tabular-nums">{{ it.applicant.applicantId }}</span></p>
