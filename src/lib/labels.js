@@ -28,6 +28,13 @@ export const INTERVIEW_TYPE = {
   PERSONALITY: { label: '인성 면접' },
   JOB: { label: '직무 면접' },
 }
+// 경력은 이름이 다르다(2026-12-17 고객 요청. 코드는 신입과 같다)
+export const EXP_INTERVIEW_TYPE = {
+  PERSONALITY: { label: 'HR면접' },
+  JOB: { label: '기술면접' },
+}
+/** 면접 종류의 처음 이름(구분마다 다르다). 정해 둔 이름이 없으면 코드 */
+export const firstKindName = (track, code) => labelOf(track === 'EXPERIENCED' ? EXP_INTERVIEW_TYPE : INTERVIEW_TYPE, code, code || '')
 
 // 신입 채용 시즌의 상태(API 명세 10.4). 면접 날짜로 바뀐다(2026-12-15): 시작일 전 면접 준비, 면접 기간 안 면접 진행, 종료일 다음 날 마감. 마감하면 보기만 한다
 export const SEASON_STATUS = {
@@ -245,10 +252,10 @@ export const ROLE = {
   INTERVIEWER: { label: '면접위원', tone: 'ok' },
 }
 
-/** 면접 종류의 이름: 서버가 준 이름, 없으면 견본의 처음 이름, 그것도 없으면 코드 */
-export const kindName = (code, name) => name || labelOf(INTERVIEW_TYPE, code, code || '')
-/** 에이전트(= 면접 종류 하나)의 이름: "신입 · 공채 · 인성 면접" */
-export const agentLabel = (a) => (a ? [labelOf(TRACK, a.track), labelOf(APPLICANT_TYPE, a.applicantType), kindName(a.interviewType, a.name)].join(' · ') : '')
+/** 면접 종류의 이름: 서버가 준 이름, 없으면 그 구분(track)의 처음 이름, 그것도 없으면 코드 */
+export const kindName = (code, name, track) => name || firstKindName(track, code)
+/** 에이전트(= 면접 종류 하나)의 이름: "신입 · 공채 · 인성 면접", "경력 · 기업경력 · HR면접" */
+export const agentLabel = (a) => (a ? [labelOf(TRACK, a.track), labelOf(APPLICANT_TYPE, a.applicantType), kindName(a.interviewType, a.name, a.track)].join(' · ') : '')
 
 /** 값의 이름: 이 파일의 이름 → fallback(주지 않았으면 코드 값 글자, 값이 비면 '-') */
 export function labelOf(map, key, fallback) {

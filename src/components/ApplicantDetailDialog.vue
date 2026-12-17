@@ -32,6 +32,7 @@ import { APPLICANT_TYPE, kindName, labelOf } from '@/lib/labels.js'
 const props = defineProps({
   detail: { type: Object, default: null }, // API 명세 10.2 · 11.2 지원자 한 명(질문 탭의 지원자 팝업과 같은 응답)
   sub: { type: String, default: '' }, // 이름 아래 한 줄(신입: 접수번호 · 직무 · 지원부문, 경력: 지원자ID · 지원부서)
+  track: { type: String, required: true }, // NEW_GRAD | EXPERIENCED. 서버가 이름을 주지 않은 면접 종류의 처음 이름을 정한다
   index: { type: Number, default: 0 },
   total: { type: Number, default: 0 },
   canPrev: Boolean,
@@ -57,10 +58,10 @@ watch(() => props.detail?.applicant, (x, old) => {
   confirmingBrief.value = false
 }, { immediate: true })
 const set = computed(() => props.detail?.interviews.find((x) => x.interviewType === type.value) || null)
-const kindLabel = computed(() => (set.value ? kindName(set.value.interviewType, set.value.interviewTypeName) : ''))
+const kindLabel = computed(() => (set.value ? kindName(set.value.interviewType, set.value.interviewTypeName, props.track) : ''))
 // 면접 종류 버튼: "인성 면접 5"(질문 수). 확인이 필요하면 "인성 면접 · 확인 필요"
 const kindOptions = computed(() => (props.detail?.interviews || []).map((x) => {
-  const name = kindName(x.interviewType, x.interviewTypeName)
+  const name = kindName(x.interviewType, x.interviewTypeName, props.track)
   return { value: x.interviewType, label: x.check ? `${name} · 확인 필요` : `${name} ${x.questions.length}`, title: x.check ? `${name}: 질문 확인이 필요합니다` : `${name}: 질문 ${x.questions.length}개` }
 }))
 

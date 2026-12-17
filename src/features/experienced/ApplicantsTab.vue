@@ -243,10 +243,10 @@ const firstKind = (a) => (countedQs(a)[0] || (a.questions || [])[0])?.interviewT
 const rowToQuestions = (a) => router.push({ name: 'experienced', query: { tab: 'questions', ...(firstKind(a) ? { kind: firstKind(a) } : {}), applicant: a.applicantId } })
 // 이름은 주소에 싣지 않는다(AGENTS.md 13번: 지원자 개인정보를 URL 쿼리에 넣지 않는다. 2026-12-17 PR 검토). 지원자ID만 넘기고 일정 탭이 읽은 뒤 지운다
 const rowToSchedule = (a) => router.push({ name: 'experienced', query: { tab: 'schedule', applicant: a.applicantId } })
-const kindShort = (name) => name.replace(/ 면접$/, '')
+const kindShort = (name) => name.replace(/ ?면접$/, '') // 기술면접 → 기술, HR면접 → HR. 관리자가 더한 "임원 면접" → 임원
 const stateCells = (a) => [
   [BRIEF_STATE, a.briefState, { READY: '사전 리포트가 있습니다', RUNNING: '사전 리포트를 만드는 중입니다', FAILED: '사전 리포트를 만들지 못했습니다', NONE: '첨부파일 추출이 끝나면 만듭니다' }[a.briefState] || ''],
-  [APPLICANT_QUESTION_STATE, qStateOf(a), a.questions.map((x) => `${kindShort(kindName(x.interviewType, x.interviewTypeName))} ${labelOf(QUESTION_RESULT, x.status)}`).join(' · ')],
+  [APPLICANT_QUESTION_STATE, qStateOf(a), a.questions.map((x) => `${kindShort(kindName(x.interviewType, x.interviewTypeName, 'EXPERIENCED'))} ${labelOf(QUESTION_RESULT, x.status)}`).join(' · ')],
   [SCHEDULE_STATE, a.scheduleState, (a.schedules || []).map((x) => `${kindShort(x.name)} ${x.date ? md(`${x.date}T00:00:00`) : '일정 없음'}`).join(' · ')],
 ]
 // 한 번도 만든 적이 없는 것뿐이면 "다시 만들기"가 아니라 "만들기"다
@@ -420,6 +420,7 @@ function confirmBulk() {
 
     <!-- 지원자 탭: 지원자 상세(신입과 같은 팝업. 첨부파일은 사전 리포트 칸 아래). 질문 탭: 질문 상세 -->
     <ApplicantDetailDialog
+      track="EXPERIENCED"
       v-if="openId && !isQ"
       :detail="detail"
       :sub="detail ? `${detail.applicant.applicantId} · ${detail.applicant.applyDeptName}` : ''"
@@ -452,6 +453,7 @@ function confirmBulk() {
       <p v-if="asking.text">추출하지 못하면 지금 글을 그대로 둡니다.</p>
     </ConfirmDialog>
     <ApplicantQuestionDialog
+      track="EXPERIENCED"
       v-if="openId && isQ"
       :detail="detail"
       :initial-type="kind"

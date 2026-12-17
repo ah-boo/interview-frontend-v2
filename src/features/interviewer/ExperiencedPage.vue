@@ -144,7 +144,7 @@ const go = (it) => router.push({ name: ended(it) ? 'review' : it.status === 'IN_
             <p class="truncate text-[1.45rem] font-bold leading-tight tracking-tight">{{ next.applicant.name }}</p>
             <p class="mt-0.5 truncate text-[0.95rem] text-sub">{{ labelOf(APPLICANT_TYPE, next.applicant.applicantType) }} · {{ next.applicant.applyDeptName }}</p>
             <p class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.88rem] text-sub">
-              <span class="badge tone-neutral">{{ kindName(next.interviewType, next.interviewTypeName) }}</span>
+              <span class="badge tone-neutral">{{ kindName(next.interviewType, next.interviewTypeName, 'EXPERIENCED') }}</span>
               <span class="flex items-center gap-1"><MapPin :size="15" class="text-faint" />{{ next.room }}</span>
               <span class="flex items-center gap-1 tabular-nums"><Clock :size="15" class="text-faint" />{{ minutes(next) }}분</span>
               <span class="flex min-w-0 items-center gap-1"><Users :size="15" class="shrink-0 text-faint" /><span class="truncate">면접위원 {{ others(next) }}</span></span>
@@ -184,7 +184,7 @@ const go = (it) => router.push({ name: ended(it) ? 'review' : it.status === 'IN_
                   </span>
                   <span class="min-w-0 flex-1" :class="ended(it) ? 'opacity-70' : ''">
                     <span class="block truncate font-semibold">{{ it.applicant.name }} <span class="font-normal text-sub">· {{ labelOf(APPLICANT_TYPE, it.applicant.applicantType) }}</span></span>
-                    <span class="block truncate text-[0.84rem] text-faint">{{ kindName(it.interviewType, it.interviewTypeName) }} · {{ it.room }} · {{ it.applicant.applyDeptName }}</span>
+                    <span class="block truncate text-[0.84rem] text-faint">{{ kindName(it.interviewType, it.interviewTypeName, 'EXPERIENCED') }} · {{ it.room }} · {{ it.applicant.applyDeptName }}</span>
                   </span>
                   <StatusBadge :map="INTERVIEW_STATUS" :value="it.status" />
                   <span class="flex w-[104px] items-center justify-end gap-1 text-[0.88rem] font-semibold text-brand">{{ action(it) }}<ArrowRight :size="15" /></span>
@@ -211,7 +211,7 @@ const go = (it) => router.push({ name: ended(it) ? 'review' : it.status === 'IN_
                       <span class="w-11 shrink-0 text-[0.95rem] font-bold tabular-nums">{{ hm(it.scheduledAt) }}</span>
                       <span class="min-w-0 flex-1">
                         <span class="block truncate font-semibold">{{ it.applicant.name }}</span>
-                        <span class="block truncate text-[0.82rem] text-faint">{{ kindName(it.interviewType, it.interviewTypeName) }} · {{ it.room }}</span>
+                        <span class="block truncate text-[0.82rem] text-faint">{{ kindName(it.interviewType, it.interviewTypeName, 'EXPERIENCED') }} · {{ it.room }}</span>
                       </span>
                     </button>
                   </li>
@@ -234,7 +234,7 @@ const go = (it) => router.push({ name: ended(it) ? 'review' : it.status === 'IN_
                 <button class="row-line flex w-full items-center gap-3 px-2 py-2.5 text-left" @click="go(it)">
                   <span class="min-w-0 flex-1">
                     <span class="block truncate font-semibold">{{ it.applicant.name }}</span>
-                    <span class="block truncate text-[0.82rem] tabular-nums text-faint">{{ kindName(it.interviewType, it.interviewTypeName) }} · {{ mdhm(it.scheduledAt) }}</span>
+                    <span class="block truncate text-[0.82rem] tabular-nums text-faint">{{ kindName(it.interviewType, it.interviewTypeName, 'EXPERIENCED') }} · {{ mdhm(it.scheduledAt) }}</span>
                   </span>
                   <span v-if="missed(it)" class="badge tone-neutral" title="면접일이 지났지만 면접 방을 열지 않았습니다">시작하지 않음</span>
                   <StatusBadge v-else-if="it.report" :map="REPORT_JOB" :value="it.report.status" :title="`AI 리포트 ${labelOf(REPORT_JOB, it.report.status)}`" />

@@ -58,7 +58,7 @@ const mailLine = computed(() => {
       <!-- 머리: 누구의 어느 면접인가 -->
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-0">
-          <p class="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5"><span class="text-[1.25rem] font-bold leading-tight tracking-tight">{{ d.applicant.name }}</span><span class="text-[0.93rem] font-medium text-sub">{{ labelOf(APPLICANT_TYPE, d.applicant.applicantType) }} · {{ kindName(d.interviewType, d.interviewTypeName) }}</span></p>
+          <p class="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5"><span class="text-[1.25rem] font-bold leading-tight tracking-tight">{{ d.applicant.name }}</span><span class="text-[0.93rem] font-medium text-sub">{{ labelOf(APPLICANT_TYPE, d.applicant.applicantType) }} · {{ kindName(d.interviewType, d.interviewTypeName, 'EXPERIENCED') }}</span></p>
           <p class="text-[0.86rem] tabular-nums text-faint">{{ d.applicant.applyDeptName }} · {{ d.applicant.applicantId }}</p>
         </div>
         <StatusBadge :map="REPORT_STATE" :value="d.state" />

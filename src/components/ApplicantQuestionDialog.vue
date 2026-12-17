@@ -46,6 +46,7 @@ const props = defineProps({
   //   attachments?[첨부파일마다 추출 결과와 뽑힌 글. 경력만] } | null(읽는 중)
   detail: { type: Object, default: null },
   sub: { type: String, default: '' }, // 이름 아래 한 줄(번호 · 직군 등. 구분마다 달라 부모가 만든다)
+  track: { type: String, required: true }, // NEW_GRAD | EXPERIENCED. 서버가 이름을 주지 않은 면접 종류의 처음 이름을 정한다
   index: { type: Number, default: 0 }, // 목록에서 몇 번째인가(0부터)
   total: { type: Number, default: 0 },
   canPrev: Boolean,
@@ -121,7 +122,7 @@ const meta = computed(() => {
 // 이미 질문이 있는 면접 종류는 건드리지 않는다(지워지는 질문이 없어 묻지 않고 만든다)
 const emptyOthers = computed(() => (props.detail?.interviews || []).filter((x) => x.interviewType !== type.value && x.agent?.enabled && !x.locked && x.status !== 'RUNNING' && x.status !== 'SKIPPED' && !x.questions.length))
 const withOthers = computed(() => (set.value && !set.value.questions.length ? emptyOthers.value : []))
-const othersLabel = computed(() => withOthers.value.map((x) => kindName(x.interviewType, x.interviewTypeName)).join(' · '))
+const othersLabel = computed(() => withOthers.value.map((x) => kindName(x.interviewType, x.interviewTypeName, props.track)).join(' · '))
 // 고르기: 다시 만들 수 있고, 만드는 중이 아니고, 정상으로 만든 질문이 있을 때
 const pickable = computed(() => !persona.value && canRegen.value && !running.value && !partialRunning.value && !confirming.value && (['OK', 'SHORT', 'FALLBACK'].includes(set.value?.status) || (set.value?.status === 'FAILED' && set.value?.showingPrevious)) && !!set.value?.questions.length)
 // 고른 것: 질문은 질문 id, 예상 꼬리 질문은 "질문 id#f순번"(2026-12-09 라 묶음 4번). 고른 질문의 꼬리 질문은 따로 세지 않는다
@@ -137,7 +138,7 @@ function regeneratePicked() {
   clearPicks()
 }
 // 아래 단추 줄의 "질문 다시 만들기"(questionsOnly): 정상인 묶음은 모든 질문을 고른 것과 같다
-const footRegenLabel = computed(() => (picked.value.length ? `고른 ${pickedLabel.value} 다시 만들기` : set.value?.questions.length ? '질문 다시 만들기' : othersLabel.value ? `질문 만들기 (${kindName(type.value, set.value?.interviewTypeName)} · ${othersLabel.value})` : '질문 만들기'))
+const footRegenLabel = computed(() => (picked.value.length ? `고른 ${pickedLabel.value} 다시 만들기` : set.value?.questions.length ? '질문 다시 만들기' : othersLabel.value ? `질문 만들기 (${kindName(type.value, set.value?.interviewTypeName, props.track)} · ${othersLabel.value})` : '질문 만들기'))
 const footRegenOk = computed(() => canRegen.value && !running.value && !partialRunning.value && (picked.value.length > 0 || wholeRegen.value || pickable.value))
 function footRegen() {
   if (picked.value.length) return regeneratePicked()
@@ -230,7 +231,7 @@ function regenerate() {
         <div v-if="questionsOnly" class="-mt-1 flex flex-wrap items-center gap-2 border-b border-line">
           <nav class="flex" role="tablist" aria-label="면접 종류">
             <button v-for="x in detail.interviews" :key="x.interviewType" type="button" class="tab" :class="{ 'tab-on': type === x.interviewType }" role="tab" :aria-selected="type === x.interviewType" @click="type = x.interviewType">
-              {{ kindName(x.interviewType, x.interviewTypeName) }}<span v-if="x.check" class="h-1.5 w-1.5 rounded-full bg-bad" :title="`${kindName(x.interviewType, x.interviewTypeName)} 질문의 확인이 필요합니다`" aria-label="확인 필요" />
+              {{ kindName(x.interviewType, x.interviewTypeName, track) }}<span v-if="x.check" class="h-1.5 w-1.5 rounded-full bg-bad" :title="`${kindName(x.interviewType, x.interviewTypeName, track)} 질문의 확인이 필요합니다`" aria-label="확인 필요" />
             </button>
           </nav>
           <span class="ml-auto flex items-center gap-1 pb-1">
@@ -244,7 +245,7 @@ function regenerate() {
           <h2 class="h-sec flex items-center gap-2 px-1"><ListChecks :size="17" class="text-brand" />면접 질문</h2>
           <div class="ml-1 flex items-center border-l border-line pl-2" role="tablist" aria-label="면접 종류">
             <button v-for="x in detail.interviews" :key="x.interviewType" type="button" class="tab h-9" :class="{ 'tab-on': type === x.interviewType }" role="tab" :aria-selected="type === x.interviewType" @click="type = x.interviewType">
-              {{ kindName(x.interviewType, x.interviewTypeName) }}<span v-if="x.check" class="text-[0.78rem] font-semibold text-bad">확인 필요</span>
+              {{ kindName(x.interviewType, x.interviewTypeName, track) }}<span v-if="x.check" class="text-[0.78rem] font-semibold text-bad">확인 필요</span>
             </button>
           </div>
         </div>
@@ -262,7 +263,7 @@ function regenerate() {
             <span v-if="questionsOnly ? shortMeta : meta" class="tabular-nums text-faint">{{ questionsOnly ? shortMeta : meta }}</span>
           </template>
           <span v-if="set.locked" class="ml-auto flex items-center gap-1 text-[0.84rem] font-semibold text-faint"><Lock :size="13" />잠김</span>
-          <button v-else-if="!questionsOnly && canRegen && wholeRegen && !confirming && !running && !partialRunning" type="button" class="btn btn-sm ml-auto" :class="{ 'btn-primary': set.check }" :disabled="busy || running" :title="othersLabel ? `${kindName(type, set.interviewTypeName)} 질문을 만들고, 질문이 없는 ${othersLabel} 질문도 이어서 만듭니다` : undefined" @click="regenerate"><RefreshCw :size="14" />{{ set.questions.length ? '질문 다시 만들기' : othersLabel ? `질문 만들기 (${kindName(type, set.interviewTypeName)} · ${othersLabel})` : '질문 만들기' }}</button>
+          <button v-else-if="!questionsOnly && canRegen && wholeRegen && !confirming && !running && !partialRunning" type="button" class="btn btn-sm ml-auto" :class="{ 'btn-primary': set.check }" :disabled="busy || running" :title="othersLabel ? `${kindName(type, set.interviewTypeName, track)} 질문을 만들고, 질문이 없는 ${othersLabel} 질문도 이어서 만듭니다` : undefined" @click="regenerate"><RefreshCw :size="14" />{{ set.questions.length ? '질문 다시 만들기' : othersLabel ? `질문 만들기 (${kindName(type, set.interviewTypeName, track)} · ${othersLabel})` : '질문 만들기' }}</button>
         </div>
         <p v-if="set.needsRegeneration && !running" class="border-b border-line px-4 py-2 text-[0.82rem] leading-snug text-warn">이 질문을 만든 뒤에 지원자 정보가 바뀌었습니다. 저녁 자동 생성이 다시 만듭니다.<template v-if="!set.locked && canRegen"> 지금 바꾸려면 질문을 다시 만들어 주세요.</template></p>
         <p v-if="set.briefChanged && !running && !partialRunning" class="border-b border-line px-4 py-2 text-[0.82rem] leading-snug text-warn">사전 리포트를 다시 만들기 전에 만든 질문입니다.<template v-if="!set.locked && canRegen"> 새 사전 리포트로 만들려면 {{ questionsOnly ? '아래의 질문 다시 만들기를' : '전체 선택 뒤 고른 질문 다시 만들기를' }} 눌러 주세요.</template></p>
@@ -323,7 +324,7 @@ function regenerate() {
           <span v-if="briefSide" class="truncate border-l border-line pl-2" :title="detail.briefInfo?.regeneratedBy ? `사전 리포트 ${briefSide}(${detail.briefInfo.regeneratedBy})` : `사전 리포트 ${briefSide}`">사전 리포트 {{ briefSide }}</span>
         </span>
         <button type="button" class="btn" :disabled="busy || briefLocked || briefRunning || confirmingBrief" :title="briefLocked ? briefLockTitle : '이 지원자의 사전 리포트만 새로 만듭니다. 질문은 그대로 둡니다'" @click="regenerateBrief"><RefreshCw :size="15" :class="{ 'animate-spin': briefRunning }" />사전 리포트 다시 만들기</button>
-        <button v-if="!set.locked && set.agent" type="button" class="btn" :class="{ 'btn-primary': picked.length || set.check }" :disabled="busy || !footRegenOk || confirming || confirmingPick" :title="othersLabel ? `${kindName(type, set.interviewTypeName)} 질문을 만들고, 질문이 없는 ${othersLabel} 질문도 이어서 만듭니다` : undefined" @click="footRegen"><RefreshCw :size="15" />{{ footRegenLabel }}</button>
+        <button v-if="!set.locked && set.agent" type="button" class="btn" :class="{ 'btn-primary': picked.length || set.check }" :disabled="busy || !footRegenOk || confirming || confirmingPick" :title="othersLabel ? `${kindName(type, set.interviewTypeName, track)} 질문을 만들고, 질문이 없는 ${othersLabel} 질문도 이어서 만듭니다` : undefined" @click="footRegen"><RefreshCw :size="15" />{{ footRegenLabel }}</button>
       </template>
       <button type="button" class="btn" @click="emit('close')">닫기</button>
     </template>
@@ -331,7 +332,7 @@ function regenerate() {
 
   <!-- 다시 만들기는 앞의 것을 덮어쓰므로 공용 확인 창으로 한 번 더 묻는다(2026-12-16. 앞에는 창 안의 색 띠였다) -->
   <ConfirmDialog v-if="set && confirming" title="질문을 다시 만들까요?" confirm-label="다시 만들기" :busy="busy" @confirm="regenerate" @cancel="confirming = false">
-    <p>{{ kindName(type, set.interviewTypeName) }} 질문 {{ set.questions.length }}개를 지우고 새로 만듭니다. 사전 리포트는 그대로 둡니다. <b class="text-ink">되돌릴 수 없습니다.</b></p>
+    <p>{{ kindName(type, set.interviewTypeName, track) }} 질문 {{ set.questions.length }}개를 지우고 새로 만듭니다. 사전 리포트는 그대로 둡니다. <b class="text-ink">되돌릴 수 없습니다.</b></p>
   </ConfirmDialog>
   <ConfirmDialog v-if="confirmingBrief && !briefRunning" title="사전 리포트를 다시 만들까요?" confirm-label="다시 만들기" :busy="busy" @confirm="regenerateBrief" @cancel="confirmingBrief = false">
     <p>사전 리포트를 새로 만듭니다. 질문은 그대로 둡니다. <b class="text-ink">되돌릴 수 없습니다.</b></p>

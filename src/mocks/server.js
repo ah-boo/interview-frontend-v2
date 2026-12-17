@@ -7,7 +7,7 @@ import { questionTypeSeeds } from './question-types.js'
 import * as NG from './newgrad.js'
 import * as EX from './experienced.js'
 // 엑셀 내려받기의 칸에 한국어 이름을 넣는다(실제로는 서버가 파일을 만들 때 같은 표를 쓴다)
-import { APPLICANT_TYPE, INTERVIEW_TYPE, labelOf } from '@/lib/labels.js'
+import { APPLICANT_TYPE, firstKindName, labelOf } from '@/lib/labels.js'
 import { BADGE_COLORS } from '@/lib/badge-colors.js'
 import { sourceGroups } from './applicant-sources.js'
 
@@ -320,7 +320,7 @@ const exOf = (table, id) => exRows(table).filter((r) => r.applicant_id === id)
 
 // ---- 면접일이 지난 지원자(신입 · 경력) ----
 // 면접일이 지난 지원자의 정보는 고칠 수 없다(2026-11-27 사용자 결정). "지났다" = 면접일 다음 날부터(당일은 급한 수정을 할 수 있어야 한다).
-// 면접이 여럿이면(경력의 인성 · 직무) 마지막 면접일을 본다. 일정이 없는 지원자는 잠기지 않는다.
+// 면접이 여럿이면(경력의 HR · 기술) 마지막 면접일을 본다. 일정이 없는 지원자는 잠기지 않는다.
 // 막는 것: 첨부파일 다시 추출, 다시 가져오기 · 엑셀 다시 올리기로 정보가 바뀌는 것. 질문 다시 만들기는 따로 면접 당일부터 잠긴다(questionLock).
 function applicantClosed(track, id) {
   const dates = track === 'EXPERIENCED' ? exRows('exp_interview').filter((x) => x.applicant_id === id).map((x) => x.interview_date) : [ngInterviewDate(id)].filter(Boolean)
@@ -1632,7 +1632,7 @@ function questionSetBase(track, id, applicantType, interviewType) {
 /** 짧은 모양: 다른 응답(질문 생성 결과 · 리포트 · 면접 방)에 붙인다 */
 const agentBrief = (a) => (a ? { id: a.id, track: a.track, applicantType: a.applicantType, interviewType: a.interviewType, name: a.name, enabled: a.enabled, liveEnabled: a.liveEnabled } : null)
 /** 면접 종류 코드의 이름(그 구분 · 유형의 면접 종류에서). 없으면 정해 둔 이름 또는 코드 */
-const kindName = (track, applicantType, code) => db.agents.find((x) => x.track === track && x.applicantType === applicantType && x.interviewType === code)?.name || labelOf(INTERVIEW_TYPE, code, code)
+const kindName = (track, applicantType, code) => db.agents.find((x) => x.track === track && x.applicantType === applicantType && x.interviewType === code)?.name || firstKindName(track, code)
 /**
  * 질문을 만들고 보여 주는 면접 종류인가: 사용 중이거나, 이 면접 종류로 만든 질문이 있다(2026-12-15. 백엔드 AgentDto.isShown 과 같다).
  * 모의 서버는 사용 중인 면접 종류의 질문을 읽을 때 만들므로, "켠 적이 있다"(madeSets. 응답에는 싣지 않는다)를 "만든 질문이 있다"로 본다
@@ -1646,7 +1646,7 @@ const kindsFor = (track, applicantType) => db.agents.filter((a) => a.track === t
 /** 경력 면접 일정의 면접 종류: 이름과, 맞는 면접 종류가 없는가(코드가 없거나, 사용 여부가 N이고 만든 질문도 없는 면접 종류) */
 function expKindOf(r) {
   const a = expAgentOf(r)
-  return { interviewTypeName: a ? a.name : labelOf(INTERVIEW_TYPE, r.interview_type, r.interview_type), kindMissing: !a || !shownKind(a) }
+  return { interviewTypeName: a ? a.name : firstKindName('EXPERIENCED', r.interview_type), kindMissing: !a || !shownKind(a) }
 }
 /** 확인이 필요한가: 정상이 아니고(개수 부족 · 대체 질문 · 실패 · 만들기 전) 잠기지 않았다 */
 const needsCheck = (s) => !s.locked && !s.kindOff && ['SHORT', 'FALLBACK', 'FAILED', 'NONE'].includes(s.status)
@@ -2079,7 +2079,7 @@ function cleanQuestionType(b) {
 /** 가져올 수 있는 질문 유형: 같은 구분의 다른 면접 종류(다른 유형 포함)에 있는 것. 같은 구분이면 지원자 정보가 같다 */
 function importable(a) {
   return db.agents.filter((x) => x.track === a.track && x.id !== a.id).map((x) => ({
-    agentId: x.id, label: [labelOf(APPLICANT_TYPE, x.applicantType), x.name || labelOf(INTERVIEW_TYPE, x.interviewType)].join(' · '),
+    agentId: x.id, label: [labelOf(APPLICANT_TYPE, x.applicantType), x.name || firstKindName(x.track, x.interviewType)].join(' · '),
     // 2026-12-15: 가져오기도 저장 줄로 저장한다(화면이 "새로 추가"로 붙였다가 저장할 때 POST question-types 로 만든다. POST import 는 없앴다). 그래서 고칠 칸을 모두 내려 준다
     items: prepOf(x).items.map((q) => clone(q)),
   })).filter((g) => g.items.length)
