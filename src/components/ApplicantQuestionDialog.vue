@@ -49,6 +49,7 @@ const props = defineProps({
   track: { type: String, required: true }, // NEW_GRAD | EXPERIENCED. 서버가 이름을 주지 않은 면접 종류의 처음 이름을 정한다
   index: { type: Number, default: 0 }, // 목록에서 몇 번째인가(0부터)
   total: { type: Number, default: 0 },
+  known: { type: Boolean, default: true }, // 목록의 지금 쪽에 있는 지원자인가(주소로 바로 열면 아닐 수 있다. 그때는 순서를 보이지 않는다)
   canPrev: Boolean,
   canNext: Boolean,
   busy: Boolean, // 다시 만들기를 요청하는 중
@@ -206,7 +207,7 @@ function regenerate() {
   <Modal :title="questionsOnly ? `${detail?.applicant.name || '지원자'} 질문 상세` : '지원자'" :max-width="questionsOnly ? '1080px' : '1240px'" @close="emit('close')">
     <div v-if="!questionsOnly" class="mb-3 flex items-center gap-2">
       <button type="button" class="btn btn-sm" :disabled="!canPrev" @click="emit('prev')"><ArrowLeft :size="15" />이전 지원자</button>
-      <span class="text-[0.86rem] tabular-nums text-faint">{{ index + 1 }} / {{ total }}</span>
+      <span v-if="known" class="text-[0.86rem] tabular-nums text-faint">{{ index + 1 }} / {{ total }}</span>
       <button type="button" class="btn btn-sm" :disabled="!canNext" @click="emit('next')">다음 지원자<ArrowRight :size="15" /></button>
       <span v-if="detail?.applicant.closed" class="ml-auto flex items-center gap-1.5 text-[0.86rem] font-semibold text-faint"><Lock :size="14" />면접일({{ md(`${detail.applicant.lastInterviewDate}T00:00:00`) }})이 지나 고칠 수 없습니다</span>
     </div>
@@ -237,7 +238,7 @@ function regenerate() {
           <span class="ml-auto flex items-center gap-1 pb-1">
             <span v-if="detail.applicant.closed" class="mr-2 flex items-center gap-1 text-[0.84rem] font-semibold text-faint" :title="`면접일(${md(`${detail.applicant.lastInterviewDate}T00:00:00`)})이 지나 고칠 수 없습니다`"><Lock :size="13" />면접일이 지남</span>
             <button type="button" class="btn btn-ghost btn-sm h-8 px-2" :disabled="!canPrev" title="이전 지원자" aria-label="이전 지원자" @click="emit('prev')"><ArrowLeft :size="15" /></button>
-            <span class="text-[0.84rem] tabular-nums text-faint">{{ index + 1 }} / {{ total }}</span>
+            <span v-if="known" class="text-[0.84rem] tabular-nums text-faint">{{ index + 1 }} / {{ total }}</span>
             <button type="button" class="btn btn-ghost btn-sm h-8 px-2" :disabled="!canNext" title="다음 지원자" aria-label="다음 지원자" @click="emit('next')"><ArrowRight :size="15" /></button>
           </span>
         </div>

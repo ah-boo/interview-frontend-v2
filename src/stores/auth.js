@@ -51,9 +51,12 @@ export const useAuth = defineStore('auth', {
         return at && at !== '/' && !at.startsWith('/login') ? at : ''
       }
       setUnauthorizedHandler(() => {
+        // 이미 로그인 화면으로 간 뒤에 늦은 요청의 401 이 또 오면 그대로 둔다(다시 보내면 돌아올 주소가 지워진다)
+        const atLogin = router.currentRoute.value.name === 'login'
         const wanted = wantedNow()
         tokens.set(null)
         this.setUser(null)
+        if (atLogin) return
         // 가려던 주소를 남긴다: 다시 로그인하면 그 화면으로 돌아간다(2026-12-18. 바로가기 주소로 왔는데 로그인 시간이 지난 경우)
         router.replace({ name: 'login', query: { expired: '1', ...(wanted ? { next: wanted } : {}) } })
       })

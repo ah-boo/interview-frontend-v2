@@ -37,7 +37,7 @@ const routes = [
   // 신입 조: 준비(면접 전)와 면접(면접 중)을 나눴다(목업 2026-12-03 사용자 지시. 2026-12-05 옮김). 둘 다 왼쪽 메뉴가 있는 화면이고 구성이 같다
   { path: '/interviewer/new-grad/groups/:season/:kind/:code', name: 'group-prep', component: () => import('@/features/interviewer/GroupPrepPage.vue'), props: true, meta: { interviewer: true } },
   { path: '/interviewer/new-grad/groups/:season/:kind/:code/room', name: 'group-room', component: () => import('@/features/interviewer/GroupRoomPage.vue'), props: true, meta: { interviewer: true } },
-  // 경력 면접 하나: 사전 리포트(면접 전) → 면접 방(면접 중) → 면접 후. 주소와 이름은 개발팀 원본과 같다.
+  // 경력 면접 하나: 사전 리포트(면접 전) → 면접 방(면접 중) → 면접 후. 이름은 개발팀 원본과 같고 주소는 2026-12-18 에 바꿨다(아래).
   // 면접 방은 왼쪽 메뉴 없이 화면 전체를 쓴다(bare. 개발팀 원본과 같다)
   // 주소는 면접 키 대신 면접 종류 코드와 지원자 번호로 만든다(2026-12-18 사용자 결정. 글로벌인재채용이 같은 두 값으로 바로가기를 만든다).
   // 들머리(ExpInterviewEntry)가 면접 키를 찾아 그 화면(view)을 연다. 화면 안의 링크는 lib/expRoute.js 의 expTo 로 만든다

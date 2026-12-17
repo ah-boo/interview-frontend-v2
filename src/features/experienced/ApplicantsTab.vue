@@ -476,6 +476,7 @@ function confirmBulk() {
       :detail="detail"
       :initial-type="kind"
       questions-only
+      :known="openIndex >= 0"
       :persona-loader="(personaId) => experiencedApi.applicant(openId, personaId)"
       :sub="detail ? `${detail.applicant.applicantId} · ${detail.applicant.applyDeptName}` : ''"
       :index="page * SIZE + Math.max(0, openIndex)"
