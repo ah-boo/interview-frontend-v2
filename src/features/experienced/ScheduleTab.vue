@@ -82,8 +82,9 @@ onMounted(read)
 watch([q, date], () => (page.value === 0 ? read() : (page.value = 0)))
 watch(page, read)
 
-// 면접 일정 받기는 지원자 정보 받기와 따로 돈다(2026-12-17): 일정 화면은 면접 일정 받기의 기록을 쓴다(없으면 앞 판처럼 lastSync)
-const lastSchedule = computed(() => data.value?.lastScheduleSync ?? data.value?.lastSync ?? null)
+// 면접 일정 받기는 지원자 정보 받기와 따로 돈다(2026-12-17): 일정 화면은 면접 일정 받기의 기록만 쓴다.
+// 일정을 받은 적이 없으면 지원자 정보를 받은 때를 대신 보이지 않고 "가져온 면접 일정이 없습니다"로 둔다
+const lastSchedule = computed(() => data.value?.lastScheduleSync ?? null)
 const synced = computed(() => !!lastSchedule.value)
 const filtered = computed(() => !!q.value.trim() || !!date.value)
 // 날짜 글자("2026-11-30")를 그날의 시각으로 바꿔 요일을 얻는다
