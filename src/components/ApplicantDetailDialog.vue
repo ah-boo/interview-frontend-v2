@@ -38,6 +38,7 @@ const props = defineProps({
   canPrev: Boolean,
   canNext: Boolean,
   busy: Boolean,
+  initialType: { type: String, default: '' }, // 처음 보일 면접 종류 탭(바로가기 주소의 kind. 그 지원자에게 없는 종류면 첫 탭)
 })
 const emit = defineEmits(['close', 'prev', 'next', 'regenerate-brief', 'to-questions'])
 
@@ -54,7 +55,7 @@ watch(type, () => toTop(leftEl, listEl))
 watch(() => props.detail?.applicant, (x, old) => {
   if (!x || (old && idOf(old) === idOf(x))) return
   toTop(leftEl, listEl)
-  type.value = props.detail.interviews[0]?.interviewType || ''
+  type.value = (props.detail.interviews.find((i) => i.interviewType === props.initialType) || props.detail.interviews[0])?.interviewType || ''
   confirmingBrief.value = false
 }, { immediate: true })
 const set = computed(() => props.detail?.interviews.find((x) => x.interviewType === type.value) || null)
