@@ -131,7 +131,8 @@ onMounted(async () => {
       phase.value = 'ready'
     }
   } catch (e) {
-    // 내가 면접위원인 면접이 아니면 목록으로 돌아간다
+    // 내가 면접위원인 면접이 아니면 목록으로 돌아간다(로그인 시간이 지났으면 로그인 화면으로 가는 중이라 돌아올 주소를 지우지 않는다)
+    if (e?.status === 401) return
     ui.fail(e)
     return router.replace({ name: 'iv-experienced' })
   }

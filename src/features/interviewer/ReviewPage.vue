@@ -42,6 +42,7 @@ async function init() {
   try {
     await load()
   } catch (e) {
+    if (e?.status === 401) return // 로그인 화면으로 가는 중이다(돌아올 주소를 지우지 않는다)
     ui.fail(e)
     router.replace({ name: 'iv-experienced' })
   }

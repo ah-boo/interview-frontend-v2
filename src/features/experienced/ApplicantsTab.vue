@@ -156,8 +156,9 @@ const linked = () => (isQ.value ? '' : String(route.query.applicant || ''))
 const openLinked = () => linked() && linked() !== openId.value && open({ applicantId: linked() })
 onMounted(openLinked)
 watch(() => route.query.applicant, openLinked)
+let leaving = false // 다른 탭으로 가는 중(질문 탭에서 보기): 그 이동을 아래의 주소 고치기가 취소하지 않게 한다
 watch(openId, (id) => {
-  if (!linked() || id === linked()) return
+  if (leaving || !linked() || id === linked()) return
   const rest = { ...route.query }
   delete rest.applicant
   delete rest.kind
@@ -178,6 +179,7 @@ watch(kind, (k, old) => {
 // 지원자 상세의 "질문 탭에서 보기": 그 면접 종류 탭에서 그 지원자의 질문 상세를 연다
 function toQuestions(interviewType) {
   const applicant = detail.value?.applicant?.applicantId || ''
+  leaving = true
   close()
   router.push({ name: 'experienced', query: { tab: 'questions', ...(interviewType ? { kind: interviewType } : {}), ...(applicant ? { applicant } : {}) } })
 }
@@ -436,6 +438,7 @@ function confirmBulk() {
     <ApplicantDetailDialog
       track="EXPERIENCED"
       v-if="openId && !isQ"
+      :known="openIndex >= 0"
       :initial-type="openId === String(route.query.applicant || '') ? String(route.query.kind || '') : ''"
       :detail="detail"
       :sub="detail ? `${detail.applicant.applicantId} · ${detail.applicant.applyDeptName}` : ''"
