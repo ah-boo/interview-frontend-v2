@@ -20,7 +20,7 @@
 | 실시간 기능을 쓰는가 | - | 신입 · 경력이 아니라 그 면접의 에이전트(면접 AI 사용 여부)로 정한다. 쓰지 않으면 면접 방을 마이크와 Agent 연결 없이 질문 화면으로만 쓴다 | `features/room/RoomPage.vue`의 `locked`, 에이전트 관리의 스위치는 `features/agent/AgentKindBar.vue` |
 | 녹음 보관 | - | 저장하지 않는다(안내 문구도 그렇게 적혀 있다) | 보관으로 바뀌면 `features/room/RoomPage.vue`의 `VITE_AUDIO_KEEP` |
 | AI 모델 | - | 보기만 한다(역할마다 지금 쓰는 모델) | 화면에서 바꾸게 하려면 API 부터 정한다. `features/admin/ModelsTab.vue`, 제안 탭 `SystemOverviewTab.vue`(여기서도 보기만 한다. 두 안 가운데 어느 쪽으로 할지 정하지 않았다) |
-| 로그인 | - | 개발용 사번 로그인 | [auth.md](auth.md) |
+| 로그인 | - | 개발용 Knox ID 로그인 | [auth.md](auth.md) |
 
 ## Agent가 주는 것(실제 모델로는 확인하지 못했다)
 

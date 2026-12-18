@@ -226,7 +226,7 @@ async function create() {
 
     <section class="card">
       <div class="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
-        <SearchBox v-model="q" placeholder="이름, 사번 또는 부서" />
+        <SearchBox v-model="q" placeholder="이름, Knox ID 또는 부서" />
         <FilterTabs v-model="role" :options="ROLE_TABS" label="역할" />
         <span v-if="!failed" class="ml-auto pr-1 text-[0.88rem] tabular-nums text-faint">{{ items.length }}명</span>
       </div>
@@ -276,7 +276,7 @@ async function create() {
         <EmptyState v-if="users.length" title="찾는 사용자가 없습니다" hint="검색어나 역할을 바꿔 보세요.">
           <template #icon><Users :size="22" /></template>
         </EmptyState>
-        <EmptyState v-else title="등록된 사용자가 없습니다" hint="관리자 추가를 눌러 사번이나 부서로 추가해 주세요. 면접위원은 면접 일정이 들어오면 저절로 추가됩니다.">
+        <EmptyState v-else title="등록된 사용자가 없습니다" hint="관리자 추가를 눌러 Knox ID 나 부서로 추가해 주세요. 면접위원은 면접 일정이 들어오면 저절로 추가됩니다.">
           <template #icon><Users :size="22" /></template>
         </EmptyState>
       </template>
@@ -351,13 +351,13 @@ async function create() {
         <p v-if="adding.dept" class="mt-3 text-[0.82rem] leading-snug text-faint">{{ adding.dept.name }} 부서를 관리자로 추가합니다. 목록에는 부서 한 줄로 보입니다.</p>
       </template>
       <template v-else>
-      <label class="label mb-1 block" for="user-no">사번</label>
+      <label class="label mb-1 block" for="user-no">Knox ID</label>
       <div class="flex gap-2">
         <input id="user-no" v-model="adding.no" class="input" autocomplete="off" placeholder="예: E1010" @input="onNo" @keydown.enter.prevent="find" />
         <button type="button" class="btn shrink-0" :disabled="!adding.no.trim() || adding.finding" @click="find"><Search :size="15" />{{ adding.finding ? '찾는 중…' : '찾기' }}</button>
       </div>
       <p v-if="adding.err" class="mt-1 text-[0.82rem] leading-snug text-bad">{{ adding.err }}</p>
-      <p v-else class="mt-1 text-[0.82rem] leading-snug text-faint">사번만 넣으면 이름과 부서는 인사 정보에서 가져옵니다. 면접위원은 여기서 추가하지 않습니다. 면접 일정이 들어오면 저절로 추가됩니다.</p>
+      <p v-else class="mt-1 text-[0.82rem] leading-snug text-faint">Knox ID 만 넣으면 이름과 부서는 인사 정보에서 가져옵니다. 면접위원은 여기서 추가하지 않습니다. 면접 일정이 들어오면 저절로 추가됩니다.</p>
 
       <template v-if="adding.found">
         <div class="mt-4 border-l-2 border-brand pl-3.5">
