@@ -121,7 +121,7 @@ watch(() => `${props.interviewType}:${code.value}`, () => {
         <li v-for="m in group.interviewers" :key="m.employeeNo" class="row-line flex items-center gap-3 py-2">
           <span class="min-w-0 flex-1">
             <span class="flex flex-wrap items-baseline gap-2"><span class="font-semibold">{{ m.name }}</span><span class="text-[0.84rem] tabular-nums text-faint">{{ m.employeeNo }}</span></span>
-            <span class="block truncate text-[0.84rem] text-sub">{{ m.department }}<template v-if="m.knoxId"> · Knox {{ m.knoxId }}</template></span>
+            <span class="block truncate text-[0.84rem] text-sub">{{ m.department }}</span>
           </span>
           <button type="button" class="btn btn-ghost btn-sm shrink-0 text-sub" :disabled="busy" :title="`${m.name} 면접위원을 이 조에서 뺍니다`" @click="removing = { kind: 'member', item: m }"><X :size="14" />빼기</button>
         </li>

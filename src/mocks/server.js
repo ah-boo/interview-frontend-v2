@@ -570,7 +570,7 @@ const expInterviewRow = (r, now) => ({
   ...expKindOf(r),
   matchStatus: 'MATCHED', // 견본의 일정은 모두 맞춰진다(API 명세 11.2)
   date: r.interview_date, startTime: r.start_time, endTime: r.end_time, scheduledAt: new Date(expIvAt(r, r.start_time)).toISOString(), endedAt: new Date(expRoomState(r, now).endedAt ?? expIvAt(r, r.end_time)).toISOString(),
-  room: r.room_name, interviewers: r.interviewers.map((v) => ({ employeeNo: v.employee_no, name: v.name, department: v.dept_name, knoxId: v.knox_id })),
+  room: r.room_name, interviewers: r.interviewers.map((v) => ({ employeeNo: v.employee_no, name: v.name, department: v.dept_name, knoxId: v.employee_no })), // 사람 ID 가 녹스아이디다(백엔드와 같다. 2026-12-19)
   status: expIvStatus(r, now),
 })
 
@@ -1080,7 +1080,7 @@ function scheduleGroups(type) {
       // 면접일이 지난 조는 고칠 수 없다. 오늘의 조는 고칠 수 있다(2026-11-27 사용자 결정)
       locked: !!date && date < todayYmd(),
       applicants: a.map((r) => ({ order: r.order_no, applicantNo: r.applicant_no, name: r.name, applyDivision: r.division, jobCategory: r.job_category, majorField: r.major_field, known: known.has(r.applicant_no) })),
-      interviewers: m.map((r) => ({ memberNo: r.member_no, employeeNo: r.employee_no, name: r.name, company: r.company, department: r.department, knoxId: r.knox_id })),
+      interviewers: m.map((r) => ({ memberNo: r.member_no, employeeNo: r.employee_no, name: r.name, company: r.company, department: r.department, knoxId: r.employee_no })),
       // 조의 수정일 · 고친 사람. 조를 고칠 때 이 값을 보낸다
       updatedAt: st.at, updatedBy: st.by,
     }
@@ -1091,8 +1091,8 @@ function scheduleGroups(type) {
 /** 면접위원으로 넣을 수 있는 사람: 일정 파일의 면접위원(사번마다 한 번) + 인사 정보(견본: 인사 정보 네 명과 처음부터 있는 면접위원 일곱 명). 등록된 사용자 목록은 쓰지 않는다 — 관리자 · 권한이 회수된 사람이 섞이고, 사용자 화면을 열었는지에 따라 결과가 달라진다(2026-11-27 전체 점검) */
 function ngMemberPool() {
   const pool = new Map()
-  schedRows(null, 'INTERVIEWER').forEach((r) => pool.has(r.employee_no) || pool.set(r.employee_no, { employeeNo: r.employee_no, name: r.name, department: r.department, company: r.company, knoxId: r.knox_id }))
-  ;[...D.users.filter((u) => u.role === 'INTERVIEWER'), ...D.hrDirectory].forEach((u) => pool.has(u.employeeNo) || pool.set(u.employeeNo, { employeeNo: u.employeeNo, name: u.name, department: u.department, company: '', knoxId: '' }))
+  schedRows(null, 'INTERVIEWER').forEach((r) => pool.has(r.employee_no) || pool.set(r.employee_no, { employeeNo: r.employee_no, name: r.name, department: r.department, company: r.company, knoxId: r.employee_no }))
+  ;[...D.users.filter((u) => u.role === 'INTERVIEWER'), ...D.hrDirectory].forEach((u) => pool.has(u.employeeNo) || pool.set(u.employeeNo, { employeeNo: u.employeeNo, name: u.name, department: u.department, company: '', knoxId: u.employeeNo }))
   return [...pool.values()]
 }
 /** 조에 넣을 수 있는 지원자: 지원자 목록(기본사항) + 일정 파일에만 있는 지원자 */
@@ -1152,7 +1152,7 @@ function saveNgGroup(type, code, body) {
     ...mf.rows.filter((r) => r.group_code !== code),
     ...members.map((m, i) => {
       const p = memberPool.get(m.employeeNo)
-      return { no: 0, interview_type: type, group_code: code, member_no: i + 1, member_id: '', category: '', employee_no: p.employeeNo, name: p.name, birth_date: '', company: p.company || '', department: p.department, last_logout: '', closed: '', knox_id: p.knoxId || '' }
+      return { no: 0, interview_type: type, group_code: code, member_no: i + 1, member_id: '', category: '', employee_no: p.employeeNo, name: p.name, birth_date: '', company: p.company || '', department: p.department, last_logout: '', closed: '', knox_id: p.employeeNo }
     }),
   ].sort((x, y) => x.group_code.localeCompare(y.group_code, 'ko', { numeric: true }) || x.member_no - y.member_no).map((r, i) => ({ ...r, no: i + 1 }))
   db.newGradSchedule[slotKey(type, 'INTERVIEWER')] = { ...mf, rows: memberRows, ...stamp }
