@@ -2103,7 +2103,7 @@ const routes = [
     // 일정에 든 면접위원은 사용자 화면을 연 적이 없어도 로그인할 수 있어야 한다: 찾기 전에 일정으로 사용자를 맞춘다
     syncGrants()
     const user = db.users.find((u) => u.employeeNo === String(body.employeeNo || '').trim().toUpperCase())
-    if (!user) throw new ApiError(401, 'UNAUTHORIZED', '등록되지 않은 Knox ID 입니다.')
+    if (!user) throw new ApiError(401, 'UNAUTHORIZED', '등록되지 않은 계정입니다.')
     if (roleOf(user) === 'INTERVIEWER') {
       // 권한 줄이 모두 끝난 사람은 견본을 채우기 전에 막는다(막힌 로그인이 데이터를 바꾸지 않게)
       if (user.grant && grantView(user).state === 'NONE') throw new ApiError(403, 'GRANT_NONE', '맡은 면접이 없어 면접위원 권한이 없습니다. 면접 일정에 들어가면 권한이 생깁니다.')
@@ -3012,7 +3012,7 @@ const routes = [
     const no = String(params?.employeeNo || '').trim().toUpperCase()
     notListedYet(no)
     const p = D.hrDirectory.find((x) => x.employeeNo === no)
-    if (!p) throw new ApiError(404, 'HR_NOT_FOUND', '인사 정보에서 찾을 수 없는 Knox ID 입니다(재직 중인 사람만 찾습니다).')
+    if (!p) throw new ApiError(404, 'HR_NOT_FOUND', '인사 정보에서 찾을 수 없는 Knox ID 입니다(재직 · 휴직 중인 사람만 찾습니다).')
     return p
   }],
   ['POST', '/admin/users', (_, { body }) => {
@@ -3030,7 +3030,7 @@ const routes = [
     const no = String(body.employeeNo || '').trim().toUpperCase()
     notListedYet(no)
     const p = D.hrDirectory.find((x) => x.employeeNo === no) || db.users.find((x) => x.employeeNo === no)
-    if (!p) throw new ApiError(404, 'HR_NOT_FOUND', '인사 정보에서 찾을 수 없는 Knox ID 입니다(재직 중인 사람만 찾습니다).')
+    if (!p) throw new ApiError(404, 'HR_NOT_FOUND', '인사 정보에서 찾을 수 없는 Knox ID 입니다(재직 · 휴직 중인 사람만 찾습니다).')
     if (body.role !== 'ADMIN') throw new ApiError(400, 'ROLE_INVALID', '면접위원은 면접 일정이 들어오면 저절로 추가됩니다. 여기서는 관리자만 추가합니다.')
     if (deptByName(p.department)) throw new ApiError(409, 'ALREADY_ADMIN', `부서(${p.department})로 이미 관리자 권한이 있습니다.`)
     // 관리자 추가 = 개인 관리자 줄을 넣는다. 사용자로 이미 있던 사람(권한 줄이 끝나 목록에서 빠진 사람)은 그 줄에 붙인다
