@@ -164,7 +164,7 @@ export const adminApi = {
   // 역할 바꾸기 = 개인 관리자 권한 주기 · 빼기. 사람은 사번으로 가리킨다(2026-12-06). 응답의 listed: 바꾼 뒤에도 목록에 나오는가
   setRole: (employeeNo, role) => http.patch(`/admin/users/${encodeURIComponent(employeeNo)}`, { role }),
   departments: (q) => http.get('/admin/departments', { q }), // 관리자 추가 > 부서 찾기 { items[{ code, name, memberCount, admin }] }
-  removeDepartment: (code) => http.del(`/admin/departments/${code}`), // 관리자 부서 빼기(그 부서의 관리자 권한을 뺀다)
+  removeDepartment: (code) => http.del(`/admin/departments/${encodeURIComponent(code)}`), // 관리자 부서 빼기(그 부서의 관리자 권한을 뺀다)
 }
 
 // 시스템 관리 > AI 모델(보기 전용. API 명세 13장, 제안). ADMIN 전용
