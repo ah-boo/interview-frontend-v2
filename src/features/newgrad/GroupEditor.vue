@@ -121,7 +121,7 @@ watch(() => `${props.interviewType}:${code.value}`, () => {
         <li v-for="m in group.interviewers" :key="m.employeeNo" class="row-line flex items-center gap-3 py-2">
           <span class="min-w-0 flex-1">
             <span class="flex flex-wrap items-baseline gap-2"><span class="font-semibold">{{ m.name }}</span><span class="text-[0.84rem] tabular-nums text-faint">{{ m.employeeNo }}</span></span>
-            <span class="block truncate text-[0.84rem] text-sub">{{ m.department }}<template v-if="m.knoxId"> · Knox {{ m.knoxId }}</template></span>
+            <span class="block truncate text-[0.84rem] text-sub">{{ m.department }}</span>
           </span>
           <button type="button" class="btn btn-ghost btn-sm shrink-0 text-sub" :disabled="busy" :title="`${m.name} 면접위원을 이 조에서 뺍니다`" @click="removing = { kind: 'member', item: m }"><X :size="14" />빼기</button>
         </li>
@@ -130,7 +130,7 @@ watch(() => `${props.interviewType}:${code.value}`, () => {
 
       <div class="mt-2 rounded-md bg-sunken p-3">
         <p class="label mb-1">면접위원 넣기</p>
-        <SearchBox v-model="mq" placeholder="이름 또는 사번" style="width: 100%" />
+        <SearchBox v-model="mq" placeholder="이름 또는 Knox ID" style="width: 100%" />
         <ul v-if="memberHits" class="mt-2 divide-y divide-line rounded-md border border-line bg-surface">
           <li v-for="p in memberHits" :key="p.employeeNo" class="flex items-center gap-3 px-3 py-2">
             <span class="min-w-0 flex-1">
@@ -139,7 +139,7 @@ watch(() => `${props.interviewType}:${code.value}`, () => {
             <span v-if="hasMember(p.employeeNo)" class="shrink-0 text-[0.84rem] text-faint">이 조에 있음</span>
             <button v-else type="button" class="btn btn-sm shrink-0" :disabled="busy" @click="addMember(p)"><Plus :size="14" />넣기</button>
           </li>
-          <li v-if="!memberHits.length" class="px-3 py-2.5 text-[0.88rem] text-sub">찾는 사람이 없습니다. 이름이나 사번을 다시 확인해 주세요.</li>
+          <li v-if="!memberHits.length" class="px-3 py-2.5 text-[0.88rem] text-sub">찾는 사람이 없습니다. 이름이나 Knox ID 를 다시 확인해 주세요.</li>
         </ul>
         <p class="mt-1 text-[0.82rem] leading-snug text-faint">일정 파일에 있는 면접위원과 인사 정보에서 찾습니다. 넣으면 바로 저장되고 맨 아래에 들어갑니다.</p>
       </div>

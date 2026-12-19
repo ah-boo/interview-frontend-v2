@@ -25,7 +25,7 @@ const MAX = 4
 const KINDS = computed(() => [...new Set(props.slots.map((s) => s.kindName))])
 const COLS = [
   { file: 'APPLICANT', name: '지원자 일정', icon: Users, hint: '접수번호 · 평가위원조 · 평가조 · 면접일자' },
-  { file: 'INTERVIEWER', name: '면접위원', icon: UserCheck, hint: '평가위원조 · 사번 · 녹스아이디' },
+  { file: 'INTERVIEWER', name: '면접위원', icon: UserCheck, hint: '평가위원조 · 녹스아이디' },
 ]
 const slotOf = (kindName, file) => props.slots.find((s) => s.kindName === kindName && s.file === file)
 

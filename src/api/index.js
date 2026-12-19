@@ -159,12 +159,12 @@ export const personaApi = {
 // 시스템 관리 > 사용자와 권한(API 명세 8장. 제안, 세 레포 합의 전). ADMIN 전용
 export const adminApi = {
   users: () => http.get('/admin/users'),
-  lookupUser: (employeeNo) => http.get('/admin/users/lookup', { employeeNo }), // 인사 정보에서 사번으로 찾기
+  lookupUser: (employeeNo) => http.get('/admin/users/lookup', { employeeNo }), // 인사 정보에서 Knox ID 로 찾기(필드 이름은 employeeNo 그대로. 2026-12-18)
   addUser: (body) => http.post('/admin/users', body), // { employeeNo, role } 또는 { departmentCode, role }(부서에 관리자 권한 주기. API 명세 8장. 2026-12-06)
   // 역할 바꾸기 = 개인 관리자 권한 주기 · 빼기. 사람은 사번으로 가리킨다(2026-12-06). 응답의 listed: 바꾼 뒤에도 목록에 나오는가
   setRole: (employeeNo, role) => http.patch(`/admin/users/${encodeURIComponent(employeeNo)}`, { role }),
   departments: (q) => http.get('/admin/departments', { q }), // 관리자 추가 > 부서 찾기 { items[{ code, name, memberCount, admin }] }
-  removeDepartment: (code) => http.del(`/admin/departments/${code}`), // 관리자 부서 빼기(그 부서의 관리자 권한을 뺀다)
+  removeDepartment: (code) => http.del(`/admin/departments/${encodeURIComponent(code)}`), // 관리자 부서 빼기(그 부서의 관리자 권한을 뺀다)
 }
 
 // 시스템 관리 > AI 모델(보기 전용. API 명세 13장, 제안). ADMIN 전용

@@ -110,7 +110,7 @@ docs/                문서. docs/contract/api-contract.md가 API 명세 복사�
 
 - 백엔드 REST: `VITE_API_BASE_URL`(기본 `http://localhost:8080/api/v1`), JWT Bearer.
 - Agent WebSocket: 주소와 입장권은 백엔드 `POST /rooms/{id}/ticket`이 준다. 프론트는 Agent 주소를 설정으로 갖지 않는다.
-- 로그인: 지금은 개발용(사번 선택). 사내에서는 AD SSO → `docs/auth.md`.
+- 로그인: 지금은 개발용(Knox ID 선택). 사내에서는 AD SSO → `docs/auth.md`.
 
 ## 문서와 skill
 

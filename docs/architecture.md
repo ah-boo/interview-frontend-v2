@@ -24,7 +24,7 @@ features/room/use-pc-sound.js ── use-microphone.js 의 mixIn (화상 면접:
 
 ## 화면의 묶음
 
-로그인한 사람의 역할에 따라 메뉴가 다르다(`components/AppShell.vue`의 `allNav`). 라우트는 `router/index.js`에 있고, 관리자 화면은 `meta.admin`, 면접위원 화면은 `meta.interviewer`로 가른다(실제 권한 검사는 백엔드). 관리자는 머리줄의 이름 오른쪽에 있는 두 칸 버튼 `관리자 | 면접위원`(`components/SegmentedButtons.vue`)으로 두 화면을 오간다. 지금 어느 화면인지는 주소가 정하고(면접위원 화면의 주소면 면접위원 화면) 왼쪽 메뉴와 DS 로고의 홈이 그 화면 것으로 바뀐다. 면접위원 화면에서는 관리자도 자기가 면접위원으로 들어가는 면접만 본다(서버가 사번으로 거른다). 면접위원에게는 버튼이 없다(2026-12-09. 전에는 면접위원 권한도 있는 관리자에게 `내 신입` · `내 경력` 메뉴를 함께 보였다).
+로그인한 사람의 역할에 따라 메뉴가 다르다(`components/AppShell.vue`의 `allNav`). 라우트는 `router/index.js`에 있고, 관리자 화면은 `meta.admin`, 면접위원 화면은 `meta.interviewer`로 가른다(실제 권한 검사는 백엔드). 관리자는 머리줄의 이름 오른쪽에 있는 두 칸 버튼 `관리자 | 면접위원`(`components/SegmentedButtons.vue`)으로 두 화면을 오간다. 지금 어느 화면인지는 주소가 정하고(면접위원 화면의 주소면 면접위원 화면) 왼쪽 메뉴와 DS 로고의 홈이 그 화면 것으로 바뀐다. 면접위원 화면에서는 관리자도 자기가 면접위원으로 들어가는 면접만 본다(서버가 녹스아이디로 거른다). 면접위원에게는 버튼이 없다(2026-12-09. 전에는 면접위원 권한도 있는 관리자에게 `내 신입` · `내 경력` 메뉴를 함께 보였다).
 
 어느 화면에서나 `Ctrl+K`(맥은 `⌘K`)로 빠른 이동 창을 열어 메뉴와 지금 화면의 탭으로 가고, `?` 키로 화면의 긴 안내문(`.help-note`)을 펴고 접는다(`components/QuickNav.vue`, 위쪽 줄의 단추는 `components/QuickNavButtons.vue`). 빠른 이동 창의 목록은 화면에 그려진 왼쪽 메뉴와 본문 `<nav>` 의 탭 단추에서 읽으므로 메뉴나 탭을 더해도 따로 고칠 것이 없다. 면접 방처럼 왼쪽 메뉴가 없는 화면에서는 창에 메뉴가 나오지 않고, 로그인 전이나 팝업이 떠 있을 때는 창이 열리지 않는다.
 
@@ -34,7 +34,7 @@ features/room/use-pc-sound.js ── use-microphone.js 의 mixIn (화상 면접:
 | 관리자 | 경력 | `features/experienced/` | 탭 넷: 지원자 · 질문(둘 다 `ApplicantsTab.vue`. 2026-12-15 신입과 같은 구성으로 나눔. 시즌은 없다), 면접 일정(`ScheduleTab.vue`. 처음에는 오늘, 오늘 면접이 없으면 다음 면접일. 일정은 100건씩 쪽으로 받는다. 2026-12-07), 면접 평가(`ReportTab.vue`) |
 | 관리자 | 에이전트 관리 | `features/agent/` | 한 화면(`AgentPage.vue`. 2026-12-14): 구분 · 유형 칩 · 면접 종류 탭 → 면접 종류 줄(`AgentKindBar.vue`. 이름 · 코드는 "면접 종류 고치기" 창, 면접 AI 스위치는 경력만. 2026-12-15) → 아래 탭(질문 유형 · 생성 설정 `AgentQuestionTab.vue`(탭마다 따로 저장. 2026-12-15) + `QuestionTypeForm.vue`, 꼬리 질문 추천, 리포트 작성). 저장은 탭마다 아래 저장 줄(`SaveBar.vue`) |
 | 관리자 | 페르소나 | `features/personas/` | `PersonaPage.vue`(목록), `PersonaDialog.vue`(추가 · 수정, 배지 색. 사용 중 다섯 개가 차 있으면 사용 안 함으로 저장하고 안내. 2026-12-15), `PersonaCompare.vue`(테스트), `persona-examples.js`(견본 틀 · 예시 질문) |
-| 관리자 | 시스템 관리 | `features/admin/` | 탭 셋: 사용자와 권한, AI 모델, 시스템 상태(코드 관리 · 질문 은행 탭은 2026-12-15 에 없앴다). 여기에 제안 탭 '시스템 상태(합친 안)'(`SystemOverviewTab.vue`: AI 모델과 시스템 상태를 한 화면에. 비교용)이 하나 더 있다 |
+| 관리자 | 시스템 관리 | `features/admin/` | 탭 셋: 사용자와 권한, AI 모델, 시스템 상태(코드 관리 · 질문 은행 탭은 2026-12-15 에 없앴다). 사용자와 권한(`UsersTab.vue`)에서 사람은 Knox ID 로, 부서는 부서 코드로 가리킨다. 부서 코드는 120자까지라 목록에서는 줄여 보이고(마우스를 올리면 전체) 창에서는 줄을 바꾼다. 부서 지우기는 코드를 주소에 넣을 때 인코딩한다. 모의 서버도 부서를 이름이 아니라 코드로 맞춘다(2026-12-19. 백엔드와 같다: 코드가 정확히 같은 부서의 사람만 그 부서 사람). 여기에 제안 탭 '시스템 상태(합친 안)'(`SystemOverviewTab.vue`: AI 모델과 시스템 상태를 한 화면에. 비교용)이 하나 더 있다 |
 | 면접위원 | 첫 화면 | `features/interviewer/` | 면접 일정(`HomePage.vue`. 2026-12-16): 신입 · 경력 카드에 오늘 · 다가오는 면접을 세어 보이고, 눌러 그쪽 화면으로 간다. `GET /me/new-grad/groups` · `GET /me/experienced/interviews` 를 함께 읽는다 |
 | 면접위원 | 신입 | `features/interviewer/` | 내 조(`NewGradPage.vue`) → 조 준비(`GroupPrepPage.vue`. 페르소나 칩. 질문 다시 만들기는 2026-12-15 에 없앴다) → 조 면접(`GroupRoomPage.vue`. 물었음 표시 · 질문 창 · 페르소나 칩). 조 읽기는 `useNewGradGroup.js`. 물었음 표시는 서버에 둔다(면접위원마다 따로). 조 면접이 열리면 `useGroupEnter.js` 가 입장을 알려 참석을 남긴다(2026-12-17. 조 준비는 부르지 않는다. 실패하면 조용히 다시 보내고, 전날 열어 둔 화면은 사람이 누를 때 다시 알린다) |
 | 면접위원 | 경력 | `features/interviewer/`, `features/room/` | 내 면접(`ExperiencedPage.vue`) → 면접 전(`PrepPage.vue`) → 면접 방(`room/RoomPage.vue`) → 면접 후(`ReviewPage.vue`). 뒤의 세 화면은 들머리(`ExpInterviewEntry.vue`)를 거쳐 열린다(아래 표) |

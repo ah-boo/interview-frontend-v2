@@ -248,11 +248,11 @@ const MEMBERS = Array.from({ length: MEMBER_COUNT }, (_, i) => {
 const MEMBERS_PER_GROUP = 3
 
 // 엑셀 파일의 열(올리는 양식과 내려받는 양식이 같다). [열 이름, 값의 키]. 면접위원 파일의 직급명 칸은 양식에만 있고 값은 비워 둔다.
-// 면접위원 파일에서 저장하는 것은 조 · 평가위원번호 · 사번 · 녹스아이디뿐이다(설계 new_grad_interviewer_schedule. 이름 · 부서는 사람 정보에서 찾는다).
+// 면접위원 파일에서 저장하는 것은 조 · 평가위원번호 · 녹스아이디뿐이다(사번 열은 읽지 않고 내려받을 때도 빈칸이다. 사람 ID 가 녹스아이디다. 2026-12-19)(설계 new_grad_interviewer_schedule. 이름 · 부서는 사람 정보에서 찾는다).
 // 평가위원아이디 · 구분 · 생년월일 · 직급명 · 최종로그아웃 · 마감여부는 저장하지 않아 견본도 빈칸이고 내려받을 때도 빈칸이다(API 명세 10.2. 2026-12-16)
 export const SCHEDULE_COLUMNS = {
   APPLICANT: [['번호', 'no'], ['이름', 'name'], ['접수번호', 'applicant_no'], ['부문', 'division'], ['직군', 'job_category'], ['전공계열', 'major_field'], ['평가위원조', 'group_code'], ['평가조', 'order_no'], ['면접일자', 'interview_date'], ['시간', 'half']],
-  INTERVIEWER: [['번호', 'no'], ['평가위원조', 'group_code'], ['평가위원번호', 'member_no'], ['평가위원아이디', 'member_id'], ['구분', 'category'], ['사번', 'employee_no'], ['이름', 'name'], ['생년월일', 'birth_date'], ['회사명', 'company'], ['부서명', 'department'], ['직급명', ''], ['최종로그아웃', 'last_logout'], ['마감여부', 'closed'], ['녹스아이디', 'knox_id']],
+  INTERVIEWER: [['번호', 'no'], ['평가위원조', 'group_code'], ['평가위원번호', 'member_no'], ['평가위원아이디', 'member_id'], ['구분', 'category'], ['사번', ''], ['이름', 'name'], ['생년월일', 'birth_date'], ['회사명', 'company'], ['부서명', 'department'], ['직급명', ''], ['최종로그아웃', 'last_logout'], ['마감여부', 'closed'], ['녹스아이디', 'employee_no']],
 }
 
 /** 면접위원 파일의 행: 번호, 평가위원조, 평가위원번호, 평가위원아이디, 구분, 사번, 이름, 생년월일, 회사명, 부서명, 최종로그아웃, 마감여부, 녹스아이디(파일의 직급명 칸은 읽지 않는다).

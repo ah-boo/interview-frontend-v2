@@ -1,5 +1,5 @@
 <script setup>
-// 개발용 로그인(사번 선택). 사내에서는 AD SSO로 바뀐다.
+// 개발용 로그인(Knox ID 선택). 사내에서는 AD SSO로 바뀐다.
 // 개발팀 interview-frontend 의 LoginPage.vue 그대로다. 바꾼 것: 계정 설명 "면접위원", 로그인 뒤 역할의 처음 화면으로,
 // 맡은 면접이 없는 견본 계정 E1009(2026-11-27. 로그인하면 서버가 403 GRANT_NONE 으로 막고 그 글을 아래에 보여 준다). 끝난 권한 줄은 지우므로(2026-12-06 GRANT_EXPIRED 를 없앰)
 // 권한이 끝난 사람과 권한 줄이 없는 사람은 같다. 백엔드 견본 사람 정보와 모의 서버 모두에 있다(2026-12-06 점검 M4).
@@ -88,7 +88,7 @@ async function submit() {
           </div>
         </div>
         <div>
-          <label class="label mb-1.5 block" for="emp">사번</label>
+          <label class="label mb-1.5 block" for="emp">Knox ID</label>
           <input id="emp" v-model="employeeNo" class="input h-10" autocomplete="off" />
         </div>
         <p v-if="error" class="border-l-2 border-bad pl-3 text-[0.9rem] font-medium leading-snug text-bad" role="alert">{{ error }}</p>

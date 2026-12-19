@@ -210,7 +210,7 @@ const openPrep = (x, applicantNo) => router.push({ name: 'group-prep', params: p
               </button>
             </li>
           </ul>
-          <p class="help-note border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">관리자가 올린 면접 일정 파일에서 내 사번이 들어 있는 조를 면접일마다 묶었습니다. 지난 면접일은 흐리게 보입니다.</p>
+          <p class="help-note border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">관리자가 올린 면접 일정 파일에서 내 Knox ID 가 들어 있는 조를 면접일마다 묶었습니다. 지난 면접일은 흐리게 보입니다.</p>
         </section>
       </div>
     </template>
