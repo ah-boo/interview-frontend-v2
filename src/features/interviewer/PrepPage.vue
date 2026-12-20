@@ -11,7 +11,7 @@
 // 2026-12-15(E4. 신입 조 준비와 같다. API 명세 12.2): 면접위원의 경력 질문 다시 만들기를 없앴다. "고른 질문 다시 만들기" · 질문 스타일 팝업(RegenerateDialog) ·
 //   "처음 질문으로" 띠(RegenBand) · 질문 체크 칸을 뺐다. 대신 준비된 질문 머리 아래에 질문 스타일 칩(기본 + 사용 중인 질문 스타일)을 두고, 칩을 누르면 그 말투로 바꾼 질문을 읽는다.
 //   고른 칩은 이 브라우저에 기억해 면접 방과 다른 면접에도 그대로 쓴다(experiencedPersona.js). 질문은 관리자 화면에서만 다시 만든다.
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { FileText, Info, ListChecks, Mic } from 'lucide-vue-next'
 import InterviewHead from './InterviewHead.vue'
@@ -22,12 +22,20 @@ import EmptyState from '@/components/EmptyState.vue'
 import PreparedQuestionList from '@/components/PreparedQuestionList.vue'
 import { myApi } from '@/api/index.js'
 import { expTo } from '@/lib/expRoute.js'
+import { dropHandedFloat, openAndHandFloat } from '@/lib/floatWindow.js'
 import { useUi } from '@/stores/ui.js'
 import { agentLabel } from '@/lib/labels.js'
 import { readExperiencedPersona, saveExperiencedPersona } from './experiencedPersona.js'
 
 const props = defineProps({ id: { type: String, required: true } })
 const router = useRouter()
+// 면접 방 입장(2026-12-18 사용자 지시): 누른 이 자리에서 면접 준비 창을 먼저 띄워 면접 방에 넘긴다(lib/floatWindow.js 의 openAndHandFloat).
+// 창은 사용자가 누른 자리에서만 뜬다. 막혀서 띄우지 못해도 면접 방으로는 간다(거기서 ‘면접 준비 창 열기’를 누른다)
+async function enterRoom(x) {
+  await openAndHandFloat({ title: `${x.applicant.name} 면접 준비`, note: '면접 방을 여는 중입니다…' })
+  router.push(expTo('room', x))
+}
+onBeforeUnmount(() => dropHandedFloat()) // 면접 방이 받아 가지 않은 빈 창은 닫는다
 const ui = useUi()
 const it = ref(null)
 const personaId = ref(readExperiencedPersona()) // 고른 질문 스타일(기본이면 null)
@@ -73,8 +81,8 @@ function pickPersona(id) {
     <template v-else>
       <InterviewHead :it="it" step="prep">
         <template #actions>
-          <button v-if="it.status === 'DONE'" class="btn btn-primary" @click="router.push(expTo('review', it))"><FileText :size="16" />면접 후 보기</button>
-          <button v-else class="btn btn-primary" @click="router.push(expTo('room', it))"><Mic :size="16" />면접 방 입장</button>
+          <RouterLink v-if="it.status === 'DONE'" :to="expTo('review', it)" class="btn btn-primary"><FileText :size="16" />면접 후 보기</RouterLink>
+          <button v-else class="btn btn-primary" @click="enterRoom(it)"><Mic :size="16" />면접 방 입장</button>
         </template>
       </InterviewHead>
 

@@ -18,6 +18,7 @@ import LoadFailed from '@/components/LoadFailed.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { myApi } from '@/api/index.js'
 import { expTo } from '@/lib/expRoute.js'
+import { dropHandedFloat, openAndHandFloat } from '@/lib/floatWindow.js'
 import { useAuth } from '@/stores/auth.js'
 import { useUi } from '@/stores/ui.js'
 import { usePolling } from '@/lib/poll.js'
@@ -76,6 +77,13 @@ const live = (it) => it.status === 'IN_PROGRESS'
 const now = ref(Date.now())
 const clock = setInterval(() => (now.value = Date.now()), 30000)
 onBeforeUnmount(() => clearInterval(clock))
+// 면접 방 입장(2026-12-18 사용자 지시): 누른 이 자리에서 면접 준비 창을 먼저 띄워 면접 방에 넘긴다(lib/floatWindow.js 의 openAndHandFloat).
+// 막혀서 띄우지 못해도 면접 방으로는 간다(거기서 ‘면접 준비 창 열기’를 누른다)
+async function enterRoom(x) {
+  await openAndHandFloat({ title: `${x.applicant.name} 면접 준비`, note: '면접 방을 여는 중입니다…' })
+  router.push(expTo('room', x))
+}
+onBeforeUnmount(() => dropHandedFloat()) // 면접 방이 받아 가지 않은 빈 창은 닫는다
 const nowIso = computed(() => new Date(now.value).toISOString())
 // 오늘부터 며칠 뒤인가(날짜만 본다)
 const daysAway = (it) => Math.round((new Date(`${ymd(it.scheduledAt)}T00:00:00`) - new Date(`${todayYmd()}T00:00:00`)) / 86400000)
@@ -109,7 +117,8 @@ const upcomingDays = computed(() => {
 const dup = (it) => it.matchStatus === 'DUPLICATE'
 const go = (it) => (dup(it)
   ? ui.toast('같은 지원자의 같은 면접 종류로 겹쳐 들어온 일정이라 열 수 없습니다. 채용 담당자에게 일정을 확인해 주세요.', 'bad')
-  : router.push(expTo(ended(it) ? 'review' : it.status === 'IN_PROGRESS' ? 'room' : 'prep', it)))
+  : !ended(it) && it.status === 'IN_PROGRESS' ? enterRoom(it) // 진행 중인 면접: 누른 자리에서 질문 창을 띄워 면접 방에 넘긴다(2026-12-18)
+  : router.push(expTo(ended(it) ? 'review' : 'prep', it)))
 </script>
 
 <template>
@@ -158,7 +167,7 @@ const go = (it) => (dup(it)
           </div>
           <div class="flex gap-2">
             <button class="btn btn-lg" @click="router.push(expTo('prep', next))"><FileText :size="18" />사전 리포트 보기</button>
-            <button class="btn btn-primary btn-lg" @click="router.push(expTo('room', next))"><Mic :size="18" />면접 방 입장</button>
+            <button class="btn btn-primary btn-lg" @click="enterRoom(next)"><Mic :size="18" />면접 방 입장</button>
           </div>
         </div>
       </section>
