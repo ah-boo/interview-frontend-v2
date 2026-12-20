@@ -1,4 +1,5 @@
 <script setup>
+// 2026-12-18 사용자 지시: 장소(회의실)는 화면에서 뺐다. 받은 채용 시스템 DB 에 회의실 장소가 없어 받아 올 수 없다.
 // 2026-12-18 사용자 지시 "면접방에서 어떤 면접위원이 참여했는지": 면접위원 칩에 참석 표시(체크. 도움말 "참석")를 붙인다(interviewers[].attended. API 명세 11.2). 열을 더하지 않는다.
 // 경력 > 면접 일정: 지원자 정보를 가져올 때 채용 시스템에서 함께 들어온 면접 일정을 날짜별로 본다. 보기만 한다.
 // 가져온 곳: 기존 목업(interview-mockup-2026-w53.html)의 채용 시즌 상세 > 일정 관리 탭(경력). 개발팀 원본에 없는 화면이라 모양을 보고 새로 썼다.
@@ -9,7 +10,7 @@
 //   - 들어오면 오늘 날짜 탭이 골라져 있다. 오늘 면접이 없으면 전체(2026-11-27 사용자 지시)이고, 그때는 오늘 뒤의 첫 면접일로 내려가 있다(2026-11-30).
 //     2026-12-07: 전체는 모든 면접을 한 번에 읽어 느리므로, 오늘 면접이 없으면 오늘 뒤의 첫 면접일 탭을 고른다(없으면 마지막 지난 면접일). 전체는 직접 고를 수 있다.
 //   - 시간이 지났는데 열리지 않은 면접은 상태 칸에 "지남 · 열리지 않음"으로 적는다(2026-11-30 사용자 결정. 상태는 바꾸지 않는다).
-// 면접 일정의 값(면접일, 시간, 장소, 면접위원)은 받은 경력 DB 구조에 없는 제안 값이다(api/index.js 의 experiencedApi.schedule).
+// 면접 일정의 값(면접일, 시간, 면접위원)은 받은 경력 DB 구조에 없는 제안 값이다(api/index.js 의 experiencedApi.schedule).
 // 2026-11-29 사용자 지시: (1) 읽지 못했으면 빈 카드 대신 읽지 못했다는 것과 "다시 읽기"를 보여 준다.
 //   (2) 1366 화면에서는 오른쪽 카드가 목록 아래로 내려가 "일정이 없는 지원자" 명단과 "마지막으로 가져온 때"가 첫 화면에 없었다. 명단을 위쪽 경고 줄 아래에도 적고(1400px 미만에서만), 가져온 때는 숫자 줄에 적는다.
 // [디자인 시안 2026-11-29] 숫자 줄을 작은 한 줄로 낮추고, 손볼 것(일정이 없는 지원자, 면접 종류 확인)만 왼쪽 세로선으로 따로 적었다. 목록은 시작 시각을 굵게 하고 날짜 묶음의 머리를 선과 여백으로 바꿨으며, 오늘 묶음에는 지금 시각을 줄로 표시한다. 동작과 데이터는 그대로다.
@@ -186,7 +187,6 @@ const typeLabel = (t) => (t ? labelOf(APPLICANT_TYPE, t) : '유형 없음')
                 <th class="th w-[124px] whitespace-nowrap border-l-2 border-transparent">시간</th>
                 <th class="th w-[150px] whitespace-nowrap">지원자</th>
                 <th class="th w-[130px] whitespace-nowrap">면접</th>
-                <th class="th w-[110px] whitespace-nowrap">장소</th>
                 <th class="th whitespace-nowrap">면접위원</th>
                 <th class="th w-[90px] whitespace-nowrap">상태</th>
               </tr>
@@ -194,11 +194,11 @@ const typeLabel = (t) => (t ? labelOf(APPLICANT_TYPE, t) : '유형 없음')
             <tbody v-for="g in groups" :key="g.date">
               <!-- 날짜 묶음의 머리: 색 면 대신 선과 여백. 오늘은 글자로도 적는다 -->
               <tr :id="`exp-day-${g.date}`" class="scroll-mt-20 border-b border-line">
-                <td colspan="6" class="border-l-2 border-transparent px-3 pb-1.5 pt-4 text-[0.93rem] font-bold">{{ longDay(g.date) }}<span v-if="g.date === today" class="ml-2 text-[0.84rem] font-semibold text-brand">오늘</span><span class="ml-2 text-[0.84rem] font-semibold tabular-nums text-faint">{{ g.items.length }}건</span></td>
+                <td colspan="5" class="border-l-2 border-transparent px-3 pb-1.5 pt-4 text-[0.93rem] font-bold">{{ longDay(g.date) }}<span v-if="g.date === today" class="ml-2 text-[0.84rem] font-semibold text-brand">오늘</span><span class="ml-2 text-[0.84rem] font-semibold tabular-nums text-faint">{{ g.items.length }}건</span></td>
               </tr>
               <template v-for="x in g.items" :key="x.interviewId">
               <tr v-if="x.interviewId === nowBefore" :aria-label="`지금 시각 ${hm(nowIso)}`">
-                <td colspan="6" class="border-l-2 border-transparent px-3 py-1">
+                <td colspan="5" class="border-l-2 border-transparent px-3 py-1">
                   <span class="flex items-center gap-3">
                     <span class="text-[0.84rem] font-bold tabular-nums text-brand">{{ hm(nowIso) }}</span>
                     <span class="h-2 w-2 shrink-0 rounded-full bg-brand" />
@@ -219,7 +219,6 @@ const typeLabel = (t) => (t ? labelOf(APPLICANT_TYPE, t) : '유형 없음')
                   <span v-else-if="x.kindMissing" class="badge tone-bad mt-0.5" :title="`면접 종류 코드 ${x.interviewType}와 맞는 면접 종류가 없습니다. 에이전트 관리에서 이 유형에 그 코드의 면접 종류를 추가하거나 사용 여부를 켜 주세요.`">확인 필요</span>
                   <span class="block whitespace-nowrap text-[0.84rem] text-faint">{{ typeLabel(x.applicant.applicantType) }}</span>
                 </td>
-                <td class="td whitespace-nowrap">{{ x.room }}</td>
                 <td class="td"><NameChips :names="x.interviewers.map((v) => v.name)" :attended="x.interviewers.map((v) => !!v.attended)" :max="3" empty="면접위원 없음" /></td>
                 <td class="td whitespace-nowrap"><span v-if="missedIds.has(x.interviewId)" class="badge tone-warn" title="면접 시간이 지났는데 면접위원이 면접을 시작하지 않았습니다. 미뤄졌거나 취소됐으면 채용 시스템에서 일정을 고친 뒤 지원자 정보를 다시 가져와 주세요.">지남 · 열리지 않음</span><StatusBadge v-else :map="INTERVIEW_STATUS" :value="x.status" /></td>
               </tr>
@@ -251,7 +250,7 @@ const typeLabel = (t) => (t ? labelOf(APPLICANT_TYPE, t) : '유형 없음')
               <template v-if="synced"><CircleCheckBig :size="17" class="text-ok" />지원자 {{ data.applicantCount - data.unscheduled.length }}명의 면접 일정을 가져왔습니다</template>
               <template v-else><CircleOff :size="17" class="text-faint" />아직 가져온 적이 없습니다</template>
             </p>
-            <p class="help-note text-[0.86rem] leading-relaxed text-sub">경력은 지원자 정보를 가져올 때 채용 시스템에 등록된 면접 일정(면접일, 시간, 장소, 면접위원)도 함께 가져옵니다. 일정을 바꾸려면 채용 시스템에서 고친 뒤 지원자 · 질문 탭에서 다시 가져옵니다. 면접일이 지났거나 면접 방에서 시작한 일정은 다시 가져와도 바뀌지 않습니다.</p>
+            <p class="help-note text-[0.86rem] leading-relaxed text-sub">경력은 지원자 정보를 가져올 때 채용 시스템에 등록된 면접 일정(면접일, 시간, 면접위원)도 함께 가져옵니다. 일정을 바꾸려면 채용 시스템에서 고친 뒤 지원자 · 질문 탭에서 다시 가져옵니다. 면접일이 지났거나 면접 방에서 시작한 일정은 다시 가져와도 바뀌지 않습니다.</p>
             <ul v-if="synced" class="divide-y divide-line rounded-md bg-sunken text-[0.88rem]">
               <li v-for="t in sortKinds(data.byType)" :key="t.interviewType" class="flex items-center justify-between gap-3 px-3 py-2">
                 <span class="font-semibold">{{ kindName(t.interviewType, t.interviewTypeName, 'EXPERIENCED') }}</span>
