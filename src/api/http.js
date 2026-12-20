@@ -127,7 +127,7 @@ export const http = {
   post: (path, body, params) => request('POST', path, { body: body ?? {}, params }),
   put: (path, body) => request('PUT', path, { body }),
   patch: (path, body) => request('PATCH', path, { body }),
-  del: (path) => request('DELETE', path),
+  del: (path, params) => request('DELETE', path, { params }),
   upload: (path, form) => request('POST', path, { form }),
   /** 파일 내려받기(샘플 엑셀). mock에서는 null */
   async blob(path) {
