@@ -22,7 +22,8 @@ import { dropHandedFloat, openAndHandFloat } from '@/lib/floatWindow.js'
 import { useAuth } from '@/stores/auth.js'
 import { useUi } from '@/stores/ui.js'
 import { usePolling } from '@/lib/poll.js'
-import { hm, isToday, md, mdhm, todayYmd, ymd } from '@/lib/format.js'
+import { hm, isToday, md, mdhm } from '@/lib/format.js'
+import { live, missed, pickNext, untilText } from './next-interview.js'
 import { APPLICANT_TYPE, INTERVIEW_STATUS, kindName, REPORT_JOB, labelOf } from '@/lib/labels.js'
 
 const auth = useAuth()
@@ -56,12 +57,11 @@ usePolling(load, { interval: 60000 })
 const ended = (it) => it.status === 'DONE'
 const todays = computed(() => items.value.filter((it) => isToday(it.scheduledAt)))
 // 날짜가 지났는데 시작하지 않은 면접(2026-11-28): "다음 면접"과 "다가오는 면접"에 넣지 않고 "지난 면접"에 "시작하지 않음"으로 보여 준다
-const missed = (it) => it.status === 'SCHEDULED' && !isToday(it.scheduledAt) && new Date(it.scheduledAt) < new Date()
 const upcoming = computed(() => items.value.filter((it) => !isToday(it.scheduledAt) && !ended(it) && !missed(it)))
 // 지난 면접: 오늘이 아닌 날에 끝났거나, 날짜가 지나도록 시작하지 않은 면접. 최근 것이 위
 const past = computed(() => items.value.filter((it) => !isToday(it.scheduledAt) && (ended(it) || missed(it))).reverse())
 // 다음 면접: 진행 중인 면접, 없으면 오늘 가장 이른 예정 면접, 그것도 없으면 가장 가까운 앞날의 면접
-const next = computed(() => items.value.find((it) => it.status === 'IN_PROGRESS') || items.value.find((it) => it.status === 'SCHEDULED' && !missed(it) && it.matchStatus !== 'DUPLICATE') || null)
+const next = computed(() => pickNext(items.value))
 const stats = computed(() => [
   { label: '오늘 면접', value: todays.value.length, tone: '' },
   { label: '남은 면접', value: items.value.filter((it) => !ended(it) && !missed(it)).length, tone: '' },
@@ -72,7 +72,6 @@ const others = (it) => it.interviewers.map((x) => x.name).join(', ')
 // 리포트를 만들지 않는 면접(에이전트의 면접 AI 사용 여부 N 등)은 "리포트 보기"라고 하지 않는다
 const action = (it) => (ended(it) ? (it.report?.status === 'SKIPPED' ? '면접 후' : '리포트 보기') : it.status === 'IN_PROGRESS' ? '면접 방' : '준비하기')
 // ---- 일정표에 쓰는 값 ----
-const live = (it) => it.status === 'IN_PROGRESS'
 // 지금 시각. 1분마다 고쳐 "얼마 뒤"와 "지금" 줄이 따라 움직이게 한다
 const now = ref(Date.now())
 const clock = setInterval(() => (now.value = Date.now()), 30000)
@@ -85,18 +84,10 @@ async function enterRoom(x) {
 }
 onBeforeUnmount(() => dropHandedFloat()) // 면접 방이 받아 가지 않은 빈 창은 닫는다
 const nowIso = computed(() => new Date(now.value).toISOString())
-// 오늘부터 며칠 뒤인가(날짜만 본다)
-const daysAway = (it) => Math.round((new Date(`${ymd(it.scheduledAt)}T00:00:00`) - new Date(`${todayYmd()}T00:00:00`)) / 86400000)
 // 큰 글자: 오늘(또는 진행 중)이면 시각, 다른 날이면 날짜
 const bigDay = (it) => !isToday(it.scheduledAt) && !live(it)
 // 다음 면접까지: '진행 중 · 12분째', '다음 면접 · 32분 뒤', '다음 면접 · 2시간 10분 뒤', '다음 면접 · 4일 뒤 · 14:00'
-function until(it) {
-  const diff = Math.round((new Date(it.scheduledAt) - now.value) / 60000)
-  if (live(it)) return diff < 0 ? `진행 중 · ${-diff}분째` : '진행 중'
-  if (!isToday(it.scheduledAt)) return `다음 면접 · ${daysAway(it) === 1 ? '내일' : `${daysAway(it)}일 뒤`} · ${hm(it.scheduledAt)}`
-  if (diff <= 0) return '다음 면접 · 시작할 시각입니다'
-  return `다음 면접 · ${diff < 60 ? `${diff}분` : `${Math.floor(diff / 60)}시간${diff % 60 ? ` ${diff % 60}분` : ''}`} 뒤`
-}
+const until = (it) => untilText(it, now.value)
 // "지금" 줄을 그 앞에 그릴 면접: 오늘 면접 가운데 아직 시작 시각이 안 된 첫 면접. 첫 면접 전이거나 모두 지났으면 그리지 않는다
 const nowBefore = computed(() => {
   const at = todays.value.findIndex((it) => new Date(it.scheduledAt) > now.value)
