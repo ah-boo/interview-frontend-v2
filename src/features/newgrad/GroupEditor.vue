@@ -1,4 +1,5 @@
 <script setup>
+// 2026-12-18 사용자 지시 "면접방에서 어떤 면접위원이 참여했는지": 면접위원 이름 옆에 참석 표시(체크)를 붙인다(interviewers[].attended. API 명세 10.2).
 // 신입 > 면접 일정(목록 보기): 고른 조의 면접위원과 지원자를 그 자리에서 바로 고친다.
 // 2026-11-27 사용자 요청: 면접위원과 지원자를 자유롭게 고칠 수 있어야 한다. 면접 당일에도 급하게 고칠 수 있어야 한다. 면접일이 지난 조는 고칠 수 없다.
 // 처음에는 "고치기"를 눌러 들어가 "저장"하는 방식이었는데 불편하다고 해서 바꿨다(2026-11-27 사용자 지시 "바로 수정을 하게"):
@@ -12,7 +13,7 @@
 // 2026-11-29 사용자 지시: "빼기"는 누르면 바로 저장되므로 잘못 누르면 그대로 빠진다. 면접위원 · 지원자를 빼기 전에 한 번 묻는다. 넣기와 순번 바꾸기는 묻지 않는다(바로 되돌릴 수 있다).
 // [디자인 시안 2026-11-29] 이름 옆 머리글자 동그라미를 빼고, 줄마다 되풀이되는 단추를 테두리 없는 단추로 낮췄다. 면접위원 · 지원자가 없는 조는 왼쪽 세로선으로 알린다. 동작과 데이터는 그대로다.
 import { computed, ref, watch } from 'vue'
-import { ArrowDown, ArrowUp, Plus, TriangleAlert, UserCheck, Users, X } from 'lucide-vue-next'
+import { ArrowDown, ArrowUp, Check, Plus, TriangleAlert, UserCheck, Users, X } from 'lucide-vue-next'
 import SearchBox from '@/components/SearchBox.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { newGradApi } from '@/api/index.js'
@@ -120,7 +121,7 @@ watch(() => `${props.interviewType}:${code.value}`, () => {
       <ul v-if="group.interviewers.length">
         <li v-for="m in group.interviewers" :key="m.employeeNo" class="row-line flex items-center gap-3 py-2">
           <span class="min-w-0 flex-1">
-            <span class="flex flex-wrap items-baseline gap-2"><span class="font-semibold">{{ m.name }}</span><span class="text-[0.84rem] tabular-nums text-faint">{{ m.employeeNo }}</span></span>
+            <span class="flex flex-wrap items-baseline gap-2"><span class="font-semibold">{{ m.name }}</span><span v-if="m.attended" class="inline-flex shrink-0 self-center text-ok" role="img" aria-label="참석" title="참석: 면접일에 이 조의 면접 화면에 들어왔습니다"><Check :size="14" /></span><span class="text-[0.84rem] tabular-nums text-faint">{{ m.employeeNo }}</span></span>
             <span class="block truncate text-[0.84rem] text-sub">{{ m.department }}</span>
           </span>
           <button type="button" class="btn btn-ghost btn-sm shrink-0 text-sub" :disabled="busy" :title="`${m.name} 면접위원을 이 조에서 뺍니다`" @click="removing = { kind: 'member', item: m }"><X :size="14" />빼기</button>

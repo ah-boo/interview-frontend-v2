@@ -1,4 +1,6 @@
 <script setup>
+// 2026-12-18 사용자 지시 "면접방에서 어떤 면접위원이 참여했는지": 고른 조의 면접위원 이름 옆에 참석 표시(체크. 도움말 "참석")를 붙인다. 열을 더하지 않는다.
+//   값은 조 응답의 interviewers[].attended(API 명세 10.2. 면접일에 그 조의 면접 화면에 들어왔는가). 거짓은 "아직"이라 아무것도 붙이지 않는다. 고칠 수 있는 조는 GroupEditor 가 같은 표시를 그린다.
 // 신입 > 면접 일정: 엑셀 파일 2개(지원자 일정, 면접위원)를 올리고, 두 파일을 평가위원조로 이어 본다.
 //  - 지원자 일정 파일: 번호, 이름, 접수번호, 부문, 직군, 전공계열, 평가위원조, 평가조(그 조 안의 순번), 면접일자, 시간(오전/오후)
 //    (시간 = 오전 · 오후는 조가 아니라 지원자마다의 값이다. 저장하고 엑셀로 돌려주기만 하고 화면에는 내지 않는다. 2026-11-27 사용자 지시)
@@ -28,7 +30,7 @@
 import { computed, inject, onMounted, ref, shallowRef, watch } from 'vue'
 import { INTERVIEW_TYPE, KIND_ORDER, labelOf, sortKinds } from '@/lib/labels.js'
 import { useRoute, useRouter } from 'vue-router'
-import { CalendarDays, Download, LayoutGrid, List, Lock, Table2, TriangleAlert, Upload, UserCheck, UserX, Users } from 'lucide-vue-next'
+import { CalendarDays, Check, Download, LayoutGrid, List, Lock, Table2, TriangleAlert, Upload, UserCheck, UserX, Users } from 'lucide-vue-next'
 import NewGradHead from './NewGradHead.vue'
 import ScheduleUploadDialog from './ScheduleUploadDialog.vue'
 import GroupEditor from './GroupEditor.vue'
@@ -485,7 +487,7 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
                   <ul v-if="group.interviewers.length">
                     <li v-for="m in group.interviewers" :key="m.employeeNo" class="row-line flex items-center gap-3 py-2">
                       <span class="min-w-0 flex-1">
-                        <span class="flex flex-wrap items-baseline gap-2"><span class="font-semibold">{{ m.name }}</span><span class="text-[0.84rem] tabular-nums text-faint">{{ m.employeeNo }}</span></span>
+                        <span class="flex flex-wrap items-baseline gap-2"><span class="font-semibold">{{ m.name }}</span><span v-if="m.attended" class="inline-flex shrink-0 self-center text-ok" role="img" aria-label="참석" title="참석: 면접일에 이 조의 면접 화면에 들어왔습니다"><Check :size="14" /></span><span class="text-[0.84rem] tabular-nums text-faint">{{ m.employeeNo }}</span></span>
                         <span class="block truncate text-[0.84rem] text-sub">{{ m.department }}</span>
                       </span>
                     </li>

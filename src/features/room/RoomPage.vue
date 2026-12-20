@@ -18,6 +18,9 @@
 //   - 대면 / 화상, "N차 면접 이름"이 없다(가져온 일정에 그 값이 없다). 장소를 보여 준다.
 //   - 예전 세 칸 배치(왼쪽 질문 · 가운데 대화 · 오른쪽 꼬리 질문과 메모)와 시연용 설명 띠(멈춤 · 배속), "질문 직접 추가"는 가져오지 않았다.
 //   - 질문 창 안에 탭(질문 / 사전 리포트)을 두었다(신입 조 면접의 질문 창과 같게).
+// 2026-12-18 사용자 지시 "면접방에서 어떤 면접위원이 참여했는지 … 접속중으로 하면 좋을 거 같아": 면접위원 칩(PresenceChips)을 왼쪽 칸 맨 위(사전 리포트 위)에 둔다.
+//   접속 중 = 초록 점, 참석(자리 비움) = 체크, 미접속 = 흐리게. 방을 연 뒤(참석은 방 열기가 남긴다) 한 번, 그 뒤 20초마다 POST /me/experienced/interviews/{id}/presence 를 부른다(lib/presence.js. Agent 를 거치지 않아 실시간 기능을 쓰지 않는 면접도 같다).
+//   위쪽 줄은 진행 중에 단추로 꽉 차서(1366) 칩을 넣지 않았다. 별도 창(면접 준비 창 · 질문 창)에도 같은 칩을 작게 둔다. 주 면접위원 값은 API 에 없다: 마이크 표시는 내가 마이크를 맡았을 때 내 칩에만 붙인다.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, AudioLines, FileText, ListChecks, ListTree, Lock, Mic, MicOff, MonitorSpeaker, PanelRightClose, PanelRightOpen, PictureInPicture2, Play, Square, TriangleAlert, Wifi, WifiOff } from 'lucide-vue-next'
@@ -26,6 +29,7 @@ import TranscriptPane from './TranscriptPane.vue'
 import QuestionTreePane from './QuestionTreePane.vue'
 import BriefCard from '@/components/BriefCard.vue'
 import FloatModePick from '@/components/FloatModePick.vue'
+import PresenceChips from '@/components/PresenceChips.vue'
 import { useRoom } from './use-room.js'
 import PersonaChips from '@/features/interviewer/PersonaChips.vue'
 import { readExperiencedPersona, saveExperiencedPersona } from '@/features/interviewer/experiencedPersona.js'
@@ -37,6 +41,7 @@ import { isMock } from '@/api/index.js'
 import { expTo } from '@/lib/expRoute.js'
 import { useUi } from '@/stores/ui.js'
 import { usePolling } from '@/lib/poll.js'
+import { usePresence } from '@/lib/presence.js'
 import { floatMode, openFloatWindow } from '@/lib/floatWindow.js'
 import { APPLICANT_TYPE, SPEAKER, kindName, labelOf, toneOf } from '@/lib/labels.js'
 import { clock, isToday, md } from '@/lib/format.js'
@@ -72,6 +77,10 @@ const canPip = typeof window !== 'undefined' && 'documentPictureInPicture' in wi
 const personaId = ref(readExperiencedPersona())
 const { state, room, connection, audioOwner, audioFree, takeOverAudio, load, restyle, connect, disconnect, sendAudio, send, setRole, fixSpeaker, toggleAsked, adoptFollowUp } = useRoom(props.id, personaId)
 const chips = computed(() => it.value?.personas || [])
+// 이 면접 면접위원의 참석 · 접속 중(2026-12-18). 방을 연 뒤에 부르기 시작한다(아래 onMounted)
+const { people: presence, stale: presenceStale, start: startPresence } = usePresence(() => myApi.experiencedPresence(props.id))
+// 내가 마이크를 맡고 있는가(내 칩의 마이크 표시)
+const holdsMic = computed(() => phase.value === 'live' && !locked.value && audioOwner.value)
 const pickedPersona = computed(() => chips.value.find((c) => c.id === personaId.value) || null)
 const restyling = ref(false)
 async function pickPersona(id) {
@@ -120,6 +129,7 @@ onMounted(async () => {
     }
     await load()
     if (room.value.status === 'ENDED') return router.replace(reviewTo())
+    startPresence() // 방을 열었다(면접일이면 서버가 내 참석을 남겼다): "지금 있다"를 알리기 시작한다
     if (room.value.status === 'LIVE') {
       // 진행 중인 방에 늦게 들어왔다: 질문 창은 저절로 띄우지 않고 물어본다(브라우저가 스스로 뜨는 창을 막는다)
       startedAt.value = room.value.startedAt || new Date().toISOString()
@@ -428,6 +438,8 @@ async function closeFloat() {
       :class="talkOpen && !locked ? 'grid-cols-[minmax(230px,20%)_minmax(0,1fr)_minmax(300px,30%)]' : 'grid-cols-[minmax(260px,24%)_minmax(0,1fr)]'"
     >
       <div class="flex min-h-0 flex-col bg-surface">
+        <!-- 면접위원 칩(2026-12-18): 접속 중 · 참석(자리 비움) · 미접속. 별도 창이 떠 있어도 여기에 늘 보인다 -->
+        <PresenceChips v-if="presence.length" class="shrink-0 border-b border-line px-3 py-2" :people="presence" :stale="presenceStale" :mic="holdsMic" />
         <!-- 사전 리포트(면접 전 화면과 같은 부품). 칸을 다 쓰고 넘치면 스크롤 -->
         <div class="min-h-0 flex-1 overflow-y-auto">
           <BriefCard flat person="none" :name="it.applicant.name" :brief="it.brief" :kind="it.kindSummary || null" :interview-type="it.interviewType || ''" :kind-label="it.interviewTypeName || ''" compact ready />
@@ -473,6 +485,7 @@ async function closeFloat() {
                 </template>
                 <span class="badge shrink-0" :class="float.alwaysOnTop ? 'tone-brand' : ''">{{ float.alwaysOnTop ? '항상 위' : '일반 창' }}</span>
               </div>
+              <PresenceChips v-if="presence.length" class="shrink-0" compact :people="presence" :stale="presenceStale" :mic="holdsMic" />
               <!-- 말하는 사람을 손으로 바꿨을 때: 이름을 밀어내지 않게 아래 줄에 따로 적는다 -->
               <p v-if="live && !locked && role !== 'AUTO'" class="flex shrink-0 items-center gap-2 text-[0.8rem] text-sub">
                 <span class="badge tone-warn shrink-0">{{ labelOf(SPEAKER, role) }}의 말로 기록 중</span>
@@ -533,6 +546,7 @@ async function closeFloat() {
         <!-- 시작 전 덮개 -->
         <div v-if="phase === 'ready'" class="absolute inset-0 flex items-center justify-center bg-surface/85 px-6 backdrop-blur-sm">
           <div class="w-full max-w-md space-y-4 text-center">
+            <PresenceChips v-if="float && presence.length" class="justify-center" compact :people="presence" :stale="presenceStale" />
             <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-lg bg-brand-soft text-brand"><ListTree v-if="locked" :size="26" /><Mic v-else :size="26" /></span>
             <div>
               <h2 class="text-xl font-bold tracking-tight">면접을 시작할 준비가 됐나요?</h2>

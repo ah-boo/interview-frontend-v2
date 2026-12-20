@@ -1,4 +1,5 @@
 <script setup>
+// 2026-12-18 사용자 지시 "면접방에서 어떤 면접위원이 참여했는지": 면접위원 칩에 참석 표시(체크. 도움말 "참석")를 붙인다(interviewers[].attended. API 명세 11.2). 열을 더하지 않는다.
 // 경력 > 면접 일정: 지원자 정보를 가져올 때 채용 시스템에서 함께 들어온 면접 일정을 날짜별로 본다. 보기만 한다.
 // 가져온 곳: 기존 목업(interview-mockup-2026-w53.html)의 채용 시즌 상세 > 일정 관리 탭(경력). 개발팀 원본에 없는 화면이라 모양을 보고 새로 썼다.
 // 바꾼 것:
@@ -219,7 +220,7 @@ const typeLabel = (t) => (t ? labelOf(APPLICANT_TYPE, t) : '유형 없음')
                   <span class="block whitespace-nowrap text-[0.84rem] text-faint">{{ typeLabel(x.applicant.applicantType) }}</span>
                 </td>
                 <td class="td whitespace-nowrap">{{ x.room }}</td>
-                <td class="td"><NameChips :names="x.interviewers.map((v) => v.name)" :max="3" empty="면접위원 없음" /></td>
+                <td class="td"><NameChips :names="x.interviewers.map((v) => v.name)" :attended="x.interviewers.map((v) => !!v.attended)" :max="3" empty="면접위원 없음" /></td>
                 <td class="td whitespace-nowrap"><span v-if="missedIds.has(x.interviewId)" class="badge tone-warn" title="면접 시간이 지났는데 면접위원이 면접을 시작하지 않았습니다. 미뤄졌거나 취소됐으면 채용 시스템에서 일정을 고친 뒤 지원자 정보를 다시 가져와 주세요.">지남 · 열리지 않음</span><StatusBadge v-else :map="INTERVIEW_STATUS" :value="x.status" /></td>
               </tr>
               </template>

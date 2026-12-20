@@ -68,6 +68,8 @@ const db = {
   ngRegenPlan: null, // 시각을 정해 예약한 "확인 필요 모두 다시 만들기" 면접 종류 코드 → { startAt, requestedAt, requestedBy, interviewType }(면접 종류마다 하나. 2026-12-18. ngPlans())
   // 신입 "사전 리포트 · 질문 n명 만들기"를 면접 종류를 골라 누른 것(2026-12-18): 면접 종류 코드 → { queue, by, nextAt }. 고르지 않고 누른 것은 ngFill
   ngFillKinds: {},
+  // 면접 방의 참석 · 접속 중(API 명세 12.1. 2026-12-18): 방 열쇠("EXP:면접 키" · "NG:시즌:면접 종류:조") → Map(사번 → { attended, lastAt(마지막으로 알린 때), sim(견본: 늘 접속 중) })
+  presence: new Map(),
   // 신입 채용 시즌(API 명세 10.4). 신입의 지원자 · 면접 일정 · 면접위원 매칭 · 질문은 모두 시즌 아래에 있다.
   // { id(글자. NGR…), name, applicantType, status(READY 면접 준비 · OPEN 면접 진행 · CLOSED 마감. 면접 날짜로 바뀐다), autoClosed, isDeleted, … }
   ngSeasons: [],
@@ -572,12 +574,57 @@ const expInterviewRow = (r, now) => ({
   ...expKindOf(r),
   matchStatus: 'MATCHED', // 견본의 일정은 모두 맞춰진다(API 명세 11.2)
   date: r.interview_date, startTime: r.start_time, endTime: r.end_time, scheduledAt: new Date(expIvAt(r, r.start_time)).toISOString(), endedAt: new Date(expRoomState(r, now).endedAt ?? expIvAt(r, r.end_time)).toISOString(),
-  room: r.room_name, interviewers: r.interviewers.map((v) => ({ employeeNo: v.employee_no, name: v.name, department: v.dept_name, knoxId: v.employee_no })), // 사람 ID 가 녹스아이디다(백엔드와 같다. 2026-12-19)
+  room: r.room_name, interviewers: r.interviewers.map((v) => ({ employeeNo: v.employee_no, name: v.name, department: v.dept_name, knoxId: v.employee_no, attended: attendedOf(`EXP:${r.interview_id}`, r.interviewers.map((x) => x.employee_no), r.interview_date, v.employee_no, expIvStatus(r, now) !== 'SCHEDULED') })), // 사람 ID 가 녹스아이디다(백엔드와 같다. 2026-12-19)
   status: expIvStatus(r, now),
 })
 
+// ---- 면접 방의 참석 · 접속 중(API 명세 12.1 "접속 중". 2026-12-18) ----
+// 진짜 서버는 일정 줄의 참석 여부(ATND_YN)와 마지막 참석 일시(LAST_ATND_DT)로 답한다. 모의 서버는 메모리에 둔다(새로 고치면 처음으로 돌아간다).
+const PRESENCE_ONLINE_SECONDS = 60
+/** 그 방의 기록. 면접일인 방을 처음 볼 때 견본을 넣는다: 나 말고 첫 면접위원은 접속 중(계속), 그다음 면접위원은 참석(자리 비움) */
+function presenceRoom(key, members, date) {
+  if (!db.presence.has(key)) {
+    const room = new Map()
+    if (date === todayYmd()) {
+      const others = members.filter((no) => no !== me().employeeNo)
+      if (others[0]) room.set(others[0], { attended: true, lastAt: Date.now(), sim: true })
+      if (others[1]) room.set(others[1], { attended: true, lastAt: Date.now() - 20 * 60000, sim: false })
+    }
+    db.presence.set(key, room)
+  }
+  return db.presence.get(key)
+}
+/** 관리자 일정 응답의 attended: 면접일에 그 방에 들어왔는가. 견본에서 지난 면접(done)은 모두 들어온 것으로 본다 */
+function attendedOf(key, members, date, employeeNo, done) {
+  if (!date || date > todayYmd()) return false
+  if (date < todayYmd()) return !!done
+  return !!presenceRoom(key, members, date).get(employeeNo)?.attended
+}
+/** 면접일이면 내 참석을 남긴다(경력: 방 열기, 신입: presence · enter). seen: "지금 있다"도 함께 남긴다 */
+function markPresence(key, members, date, seen) {
+  if (date !== todayYmd()) return
+  const room = presenceRoom(key, members, date)
+  const mine = room.get(me().employeeNo) || { attended: false, lastAt: 0, sim: false }
+  room.set(me().employeeNo, { attended: true, lastAt: seen ? Date.now() : mine.lastAt, sim: false })
+}
+/** presence 의 응답: { onlineSeconds, interviewers[{ employeeNo, name, attended, online, me }] }(녹스아이디 순). 면접일이 아니면 모두 online: false */
+function presenceView(key, people, date) {
+  const today = date === todayYmd()
+  const room = today ? presenceRoom(key, people.map((p) => p.employeeNo), date) : new Map()
+  const now = Date.now()
+  return {
+    onlineSeconds: PRESENCE_ONLINE_SECONDS,
+    interviewers: [...people].sort((a, b) => String(a.employeeNo).localeCompare(String(b.employeeNo))).map((p) => {
+      const x = room.get(p.employeeNo)
+      const online = !!x?.attended && (x.sim || now - x.lastAt < PRESENCE_ONLINE_SECONDS * 1000)
+      return { employeeNo: p.employeeNo, name: p.name || '-', attended: !!x?.attended, online, me: p.employeeNo === me().employeeNo }
+    }),
+  }
+}
 /** 신입 "모두 다시 만들기" 예약: 면접 종류 코드(고르지 않았으면 '') → 예약. 시즌마다 따로(db.ngRegenPlan) */
 const ngPlans = () => (db.ngRegenPlan ||= {})
+const ngPresenceKey = (type, code) => `NG:${db.ngActive}:${type}:${code}`
+
 /**
  * 자동 작업 하나의 지금 상태. spec: { startAt, runMs, gapMs, fails[실패한 시도의 오류 글] }
  * 상태: PENDING(시작 전) · RUNNING(하는 중) · RETRY(실패해서 다시 시도를 기다림) · SUCCEEDED(끝남) · FAILED(정한 횟수를 모두 실패)
@@ -1084,7 +1131,8 @@ function scheduleGroups(type) {
       // 면접일이 지난 조는 고칠 수 없다. 오늘의 조는 고칠 수 있다(2026-11-27 사용자 결정)
       locked: !!date && date < todayYmd(),
       applicants: a.map((r) => ({ order: r.order_no, applicantNo: r.applicant_no, name: r.name, applyDivision: r.division, jobCategory: r.job_category, majorField: r.major_field, known: known.has(r.applicant_no) })),
-      interviewers: m.map((r) => ({ memberNo: r.member_no, employeeNo: r.employee_no, name: r.name, company: r.company, department: r.department, knoxId: r.employee_no })),
+      // attended(2026-12-18): 면접일에 그 조의 면접 화면에 들어왔는가(API 명세 10.2)
+      interviewers: m.map((r) => ({ memberNo: r.member_no, employeeNo: r.employee_no, name: r.name, company: r.company, department: r.department, knoxId: r.employee_no, attended: attendedOf(ngPresenceKey(type, code), m.map((x) => x.employee_no), date, r.employee_no, true) })),
       // 조의 수정일 · 고친 사람. 조를 고칠 때 이 값을 보낸다
       updatedAt: st.at, updatedBy: st.by,
     }
@@ -2811,11 +2859,20 @@ const routes = [
     seedForInterviewer()
     return myGroup(type, decodeURIComponent(code))
   }],
-  // 신입 조 면접 화면에 들어왔음(2026-12-17. API 명세 12.1). 진짜 서버는 면접일이면 참석을 남긴다. 화면에 내지 않는 값이라 모의 서버는 조만 확인한다
+  // 신입 조 면접 화면에 들어왔음(2026-12-17. API 명세 12.1). 면접일이면 참석을 남긴다(2026-12-18 부터 화면은 아래 presence 만 부른다)
   ['POST', '/me/new-grad/groups/:type/:code/enter', ([type, code]) => {
     seedForInterviewer()
-    myGroup(type, decodeURIComponent(code))
+    const g = myGroup(type, decodeURIComponent(code))
+    markPresence(ngPresenceKey(g.interviewType, g.groupCode), g.interviewers.map((m) => m.employeeNo), g.date, false)
     return null
+  }],
+  // 접속 중(2026-12-18. API 명세 12.1): "지금 있다"고 알리고 그 조 면접위원의 참석 · 접속 중을 받는다. 면접일이면 참석도 남긴다
+  ['POST', '/me/new-grad/groups/:type/:code/presence', ([type, code]) => {
+    seedForInterviewer()
+    const g = myGroup(type, decodeURIComponent(code))
+    const key = ngPresenceKey(g.interviewType, g.groupCode)
+    markPresence(key, g.interviewers.map((m) => m.employeeNo), g.date, true)
+    return presenceView(key, g.interviewers, g.date)
   }],
   // 신입 조 면접: 지원자 한 명의 사전 리포트와 질문. 그 유형의 면접 종류마다 그 에이전트의 질문을 준다
   ['GET', '/me/new-grad/groups/:type/:code/applicants/:no', ([type, code, no], { params }) => {
@@ -2885,7 +2942,20 @@ const routes = [
 
   // ---- 경력 면접 방(경로와 이름은 개발팀 API 명세 그대로). 내가 면접위원인 면접만 ----
   // 방 열기: 없으면 만든다
-  ['POST', '/interviews/:id/room', ([id]) => roomView(roomExpInterview(id))],
+  // 면접일이면 내 참석을 남긴다(API 명세 12.1 참석 기록)
+  ['POST', '/interviews/:id/room', ([id]) => {
+    const r = roomExpInterview(id)
+    markPresence(`EXP:${r.interview_id}`, r.interviewers.map((v) => v.employee_no), r.interview_date, false)
+    return roomView(r)
+  }],
+  // 접속 중(2026-12-18. API 명세 12.1 · 12.2): "지금 있다"고 알리고 그 면접 면접위원의 참석 · 접속 중을 받는다. 참석은 방 열기가 남긴 사람만(방을 열기 전이면 읽기만)
+  ['POST', '/me/experienced/interviews/:id/presence', ([id]) => {
+    const r = roomExpInterview(id)
+    const key = `EXP:${r.interview_id}`
+    const members = r.interviewers.map((v) => v.employee_no)
+    if (r.interview_date === todayYmd() && presenceRoom(key, members, r.interview_date).get(me().employeeNo)?.attended) markPresence(key, members, r.interview_date, true)
+    return presenceView(key, r.interviewers.map((v) => ({ employeeNo: v.employee_no, name: v.name })), r.interview_date)
+  }],
   ['GET', '/rooms/:id', ([id]) => roomView(expRoomById(id).r)],
   // 면접 시작: 면접일에만 된다(날짜만 본다)
   ['POST', '/rooms/:id/start', ([id]) => {

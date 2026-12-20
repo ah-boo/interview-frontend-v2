@@ -184,6 +184,10 @@ export const myApi = {
   newGradGroup: (season, type, code) => http.get(`/me/new-grad/seasons/${season}/groups/${type}/${encodeURIComponent(code)}`), // 조 하나(조 면접 화면)
   // 조 면접 화면에 들어왔음을 알린다(2026-12-17. API 명세 12.1). 면접일이면 서버가 내 참석을 남긴다 → 204
   enterNewGradGroup: (season, type, code) => http.post(`/me/new-grad/seasons/${season}/groups/${type}/${encodeURIComponent(code)}/enter`),
+  // 접속 중(2026-12-18. API 명세 12.1): "지금 있다"고 알리고 그 방 면접위원의 참석 · 접속 중을 받는다 → { onlineSeconds, interviewers[{ employeeNo, name, attended, online, me }] }. 요청 본문 없음.
+  // 신입은 조마다(면접일이면 참석도 남긴다. enter 를 따로 부르지 않아도 된다), 경력은 면접마다(참석은 방 열기가 남기므로 방을 연 뒤에 부른다)
+  newGradGroupPresence: (season, type, code) => http.post(`/me/new-grad/seasons/${season}/groups/${type}/${encodeURIComponent(code)}/presence`),
+  experiencedPresence: (id) => http.post(`/me/experienced/interviews/${id}/presence`),
   // { applicant, brief, interviews[그 조의 면접 종류 하나: { interviewType, agent, questions, personas[], personaId, personaStale, note }] }
   // personaId: 그 질문 스타일의 말투로 바꾼 질문(2026-12-15. API 명세 12.1). 면접위원의 신입 질문 다시 만들기 · 처음 질문으로는 없앴다
   newGradGroupApplicant: (season, type, code, applicantNo, personaId) => http.get(`/me/new-grad/seasons/${season}/groups/${type}/${encodeURIComponent(code)}/applicants/${applicantNo}`, personaId ? { personaId } : undefined),

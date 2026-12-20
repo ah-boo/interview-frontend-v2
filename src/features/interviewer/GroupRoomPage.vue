@@ -16,9 +16,12 @@
 //     창에서 다른 지원자로 넘어가면 사전 리포트 탭이 먼저 나온다(2026-11-27 사용자 결정 "먼저 리포트를 확인하고 질문을 확인할 수 있도록").
 //   - 면접일이 지난 조(group.locked. 면접일 다음 날부터)는 볼 수만 있다: 질문 창을 띄우지 않고 이 화면에서 본다(2026-12-06 임시로 열어 두었던 것을 막음. 아래 PAST_OPEN).
 // 가져오지 않은 것: 내 메모, 진행 시간, 면접일 전에 시작하지 못하게 막는 것.
-// 2026-12-15(C-5. 12/14 설계 6-4): 다시 만든 질문의 띠 · 배지를 빼고 페르소나 칩을 두었다(조 준비와 같이 쓴다. 고른 칩은 이 브라우저에 기억한다).
-//   물었음 표시는 늘 기본 질문에 붙는다: 페르소나 질문은 defaultQuestionId(짝인 기본 질문)로 표시를 찾고 보낸다. 그래서 칩을 바꿔도 표시가 그대로 보인다.
-// API 는 명세 12.1(api/index.js 의 myApi.newGradGroup · newGradGroupApplicant · newGradAsked · markNewGradAsked · enterNewGradGroup). 데이터 읽기는 조 준비와 같이 쓴다(useNewGradGroup.js).
+// 2026-12-15(C-5. 12/14 설계 6-4): 다시 만든 질문의 띠 · 배지를 빼고 질문 스타일 칩을 두었다(조 준비와 같이 쓴다. 고른 칩은 이 브라우저에 기억한다).
+//   물었음 표시는 늘 기본 질문에 붙는다: 질문 스타일 질문은 defaultQuestionId(짝인 기본 질문)로 표시를 찾고 보낸다. 그래서 칩을 바꿔도 표시가 그대로 보인다.
+// API 는 명세 12.1(api/index.js 의 myApi.newGradGroup · newGradGroupApplicant · newGradAsked · markNewGradAsked · newGradGroupPresence). 데이터 읽기는 조 준비와 같이 쓴다(useNewGradGroup.js).
+// 2026-12-18 사용자 지시 "면접방에서 어떤 면접위원이 참여했는지 … 접속중으로 하면 좋을 거 같아": 제목 줄 아래에 면접위원 칩(PresenceChips)을 둔다. 접속 중 = 초록 점, 참석(자리 비움) = 체크, 미접속 = 흐리게.
+//   조마다 본다(시즌 × 면접 종류 × 조). 들어올 때와 20초마다 …/presence 를 부르고(useGroupEnter.js), 그 호출이 면접일이면 내 참석도 남긴다(…/enter 를 따로 부르지 않는다). 질문 창에도 같은 칩을 작게 둔다.
+//   칩을 아직 받지 못했으면(처음 · 실패) 앞과 같이 면접위원 이름만 적는다.
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, ArrowRight, Check, FileText, Flag, Info, ListChecks, Lock, PictureInPicture2, RefreshCw, Users } from 'lucide-vue-next'
@@ -27,6 +30,7 @@ import PersonaChips from './PersonaChips.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import LoadFailed from '@/components/LoadFailed.vue'
 import FloatModePick from '@/components/FloatModePick.vue'
+import PresenceChips from '@/components/PresenceChips.vue'
 import { useGroupEnter } from './useGroupEnter.js'
 import { useNewGradGroup } from './useNewGradGroup.js'
 import { myApi } from '@/api/index.js'
@@ -37,7 +41,7 @@ import { agentLabel } from '@/lib/labels.js'
 const props = defineProps({ season: { type: String, required: true }, kind: { type: String, required: true }, code: { type: String, required: true } })
 const router = useRouter()
 const ui = useUi()
-const { entered, present } = useGroupEnter(props)
+const { entered, present, people: presence, stale: presenceStale } = useGroupEnter(props)
 
 // 물었음 표시: 질문은 "접수번호:질문 id", 그 질문의 예상 꼬리 질문은 "접수번호:질문 id#번호" → true.
 // 2026-12-05부터 서버에 둔다(DB new_grad_question_asked_mark. 면접위원마다 따로). 전에는 이 브라우저 창(sessionStorage)에만 두었다.
@@ -46,7 +50,7 @@ const asked = reactive({})
 const askedFailed = ref(false) // 내 표시를 읽지 못했다(0개로 보이지 않게 적는다)
 const { group, detail, loadingDetail, detailError, applicants, currentNo, index, current, last, typeBadge, interview, questions, chips, personaId, closed, dayLabel, params, pick, prev, next, loadDetail, pickPersona } = useNewGradGroup(props, 'group-room', {
   onGroup: () => {
-    entered() // 면접일이면 서버가 내 참석을 남긴다(2026-12-17. useGroupEnter.js)
+    entered() // "지금 있다"를 알리기 시작한다. 면접일이면 서버가 내 참석도 남긴다(2026-12-17 · 2026-12-18. useGroupEnter.js)
     restoreAsked()
   },
   // 질문 창이 떠 있으면 다른 지원자로 넘어갈 때 사전 리포트부터 보여 준다(2026-11-27 사용자 결정)
@@ -175,7 +179,9 @@ async function finish() {
       <div class="flex min-w-0 flex-wrap items-baseline gap-x-3">
         <span class="badge tone-brand self-center">{{ group.interviewTypeName }}</span>
         <h1 class="h-page">{{ group.groupCode }} 조 면접</h1>
-        <p class="text-[0.9rem] tabular-nums text-sub">{{ dayLabel(group.date) }} · 면접위원 {{ group.interviewers.map((x) => x.name).join(', ') }}</p>
+        <p class="text-[0.9rem] tabular-nums text-sub">{{ dayLabel(group.date) }}<template v-if="!presence.length"> · 면접위원 {{ group.interviewers.map((x) => x.name).join(', ') }}</template></p>
+        <!-- 면접위원 칩(2026-12-18): 접속 중 · 참석(자리 비움) · 미접속 -->
+        <PresenceChips v-if="presence.length" class="mt-1 basis-full" :people="presence" :stale="presenceStale" />
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <span v-if="closed" class="flex items-center gap-1.5 text-[0.9rem] font-semibold text-faint"><Lock :size="15" />{{ floatClosed ? '면접일이 지나 볼 수만 있습니다' : '면접일이 지난 조입니다' }}</span>
@@ -242,6 +248,7 @@ async function finish() {
                 </span>
                 <span class="badge shrink-0" :class="float.alwaysOnTop ? 'tone-brand' : ''">{{ float.alwaysOnTop ? '항상 위' : '일반 창' }}</span>
               </div>
+              <PresenceChips v-if="presence.length" compact :people="presence" :stale="presenceStale" />
               <div class="flex gap-2">
                 <button type="button" class="btn btn-sm flex-1 justify-center" :disabled="floatTab === 'brief' && index === 0" @click="floatPrev"><ArrowLeft :size="15" />{{ floatTab === 'brief' ? '이전 지원자' : '사전 리포트' }}</button>
                 <button type="button" class="btn btn-primary btn-sm flex-1 justify-center" :disabled="floatTab === 'questions' && applicants.length < 2" :title="floatTab === 'questions' && last ? '첫 번째 지원자로 돌아갑니다' : ''" @click="floatNext">{{ floatTab === 'brief' ? '다음 · 질문' : '다음 지원자' }}<ArrowRight :size="15" /></button>
