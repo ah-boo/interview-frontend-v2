@@ -793,19 +793,26 @@ const kindExtra = (q) => (q.fallback ? { firstScore: null, answerTypes: [], guid
 // 면접 종류마다의 학력 · 경력 요약(API 명세 10.2 kindSummary.career. 2026-12-15). 직무는 학력 · 경력, 인성은 활동 · 수상을 앞에 둔다
 function kindCareer(type, brief) {
   if (!brief?.history?.length) return null
-  const pick = (labels) => brief.history.filter((h) => labels.includes(h.label)).map((h) => h.text)
   if (type === 'JOB') {
-    const lines = pick(['학력', '경력', '근무경력', '연구경력'])
-    return { headline: brief.headline, text: lines.slice(0, 2).join(' / ') }
+    // 글은 "이름표: 글" 줄로 준다(2026-12-18 사전 리포트 모양: 학력 · 경력을 줄로 보인다)
+    const lines = brief.history.filter((h) => ['학력', '경력', '근무경력', '연구경력'].includes(h.label)).map((h) => `${h.label}: ${h.text}`)
+    return { headline: brief.headline, text: lines.slice(0, 3).join('\n') }
   }
-  const lines = pick(['대내외활동', '수상', '활동'])
-  return lines.length ? { headline: `활동 ${pick(['대내외활동', '활동']).length}건 · 수상 ${pick(['수상']).length}건`, text: lines.slice(0, 2).join(' / ') } : null
+  // 인성(임원)도 같은 틀이다(2026-12-18 사용자 지시 "인성쪽도 비슷한 템플릿으로"): 학력 · 경력 줄 뒤에 활동 · 수상 줄을 잇는다
+  const rows = (labels, n) => brief.history.filter((h) => labels.includes(h.label)).slice(0, n).map((h) => `${h.label === '대내외활동' ? '활동' : h.label}: ${h.text}`)
+  const lines = [...rows(['학력', '경력', '근무경력'], 2), ...rows(['대내외활동', '활동', '수상'], 2)]
+  return lines.length ? { headline: brief.headline, text: lines.join('\n') } : null
 }
+// 면접위원 평가 요약(제안 값. API 명세 · 백엔드에 아직 없다. 2026-12-18 사용자 지시: 인성 · 임원 면접의 사전 리포트에 앞선 면접의 면접위원 평가를 보여 줄 칸)
+const MOCK_EVALUATIONS = [
+  { name: '박준호', role: '기술면접 면접위원', summary: '맡았던 과제의 범위와 본인 기여를 수치로 설명했습니다. 원인 분석은 탄탄하나 다른 공정으로 넓혀 본 경험은 더 확인이 필요합니다.' },
+  { name: '이하린', role: '기술면접 면접위원', summary: '문제를 정의하는 순서가 분명하고 근거 자료를 스스로 챙깁니다. 협업 중 의견이 갈렸을 때의 대처는 답이 짧았습니다.' },
+]
 function withKindSummary(x, running, brief) {
   const made = x.questions.filter((q) => !q.fallback)
   const point = kindPoint
   const items = [...new Map(made.map((q, i) => [q.typeName, { questionTypeName: q.typeName, summary: KIND_FACTS[i % KIND_FACTS.length], sources: q.basis.length ? q.basis : ['자기소개서.내용'], checkPoint: point(q.typeName) }])).values()]
-  const kindSummary = { status: running ? 'RUNNING' : made.length ? 'SUCCEEDED' : 'NONE', generatedAt: made.length ? x.generatedAt : null, reason: '', items, career: made.length ? kindCareer(x.interviewType, brief) : null }
+  const kindSummary = { status: running ? 'RUNNING' : made.length ? 'SUCCEEDED' : 'NONE', generatedAt: made.length ? x.generatedAt : null, reason: '', items, career: made.length ? kindCareer(x.interviewType, brief) : null, ...(x.interviewType === 'PERSONALITY' && made.length ? { evaluations: MOCK_EVALUATIONS } : {}) }
   const questions = x.questions.map((q) => ({ ...q, checkPoint: q.fallback ? null : point(q.typeName), ...kindExtra(q) }))
   return { ...x, kindSummary, questions }
 }
