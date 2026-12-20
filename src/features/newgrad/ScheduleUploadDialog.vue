@@ -1,8 +1,8 @@
 <script setup>
 // 신입 > 면접 일정 > 일정 파일 올리기(2026-12-03 사용자 결정 "1번으로 수정하자"). 새로 썼다(개발팀 원본 · 기존 목업에 없는 화면. 지원자 파일에 쓰는 ExcelUploadDialog.vue 의 모양을 따랐다).
-// 일정 파일은 칸 넷이다: 줄 = 면접 종류(인성 면접 · 직무 면접, 둘로 고정), 열 = 파일(지원자 일정 · 면접위원). 칸 하나에 파일 하나라 최대 4개다.
-//  - 면접 종류는 파일을 넣은 칸이 정한다(파일 안에 면접 종류 열은 없다). 인성 면접과 직무 면접은 조를 따로 짜서, 같은 조 이름이라도 인성 A1과 직무 A1은 다른 조다.
-//  - 위의 자리에 여러 파일을 한꺼번에 놓으면 파일 이름으로 칸을 맞춘다(면접 종류 낱말 "인성" · "직무"와 파일 낱말 "지원자" · "면접위원"(평가위원 · 면접관 · 위원)이 둘 다 있어야 한다).
+// 일정 파일은 칸 넷이다: 줄 = 면접 종류(기술면접 · 임원면접, 둘로 고정. 순서는 2026-12-18 사용자 지시), 열 = 파일(지원자 일정 · 면접위원). 칸 하나에 파일 하나라 최대 4개다.
+//  - 면접 종류는 파일을 넣은 칸이 정한다(파일 안에 면접 종류 열은 없다). 임원면접과 기술면접은 조를 따로 짜서, 같은 조 이름이라도 인성 A1과 직무 A1은 다른 조다.
+//  - 위의 자리에 여러 파일을 한꺼번에 놓으면 파일 이름으로 칸을 맞춘다(면접 종류 낱말 "기술" · "임원"(옛 낱말 "직무" · "인성"도 알아본다)과 파일 낱말 "지원자" · "면접위원"(평가위원 · 면접관 · 위원)이 둘 다 있어야 한다).
 //    맞추지 못한 파일은 아래에 빨간 세로선으로 따로 보이고 칸을 고르게 한다. 칸을 눌러 하나씩 골라도 된다. 4개가 넘으면 막는다.
 //  - 이미 올린 칸에 새 파일을 넣으면 "지금 파일(n행)을 바꿉니다"를 적고, 확인 체크를 해야 올린다.
 //  - 올리는 순서: 면접 종류마다 지원자 일정 → 면접위원.
@@ -42,7 +42,10 @@ const squash = (s) => s.replace(/\s+/g, '').toLowerCase()
 /** 파일 이름으로 칸 맞추기. 면접 종류 낱말과 파일 낱말이 둘 다 있어야 한다. 못 맞추면 '' */
 function guess(name) {
   const n = squash(name)
-  const kind = KINDS.value.find((k) => n.includes(squash(k).replace('면접', '')))
+  // 2026-12-18 에 이름이 바뀌었다(직무 면접 → 기술면접, 인성 면접 → 임원면접). 옛 낱말로 지은 파일 이름도 계속 알아본다
+  const OLD = { JOB: '직무', PERSONALITY: '인성' }
+  const words = (k) => [squash(k).replace('면접', ''), OLD[props.slots.find((s) => s.kindName === k)?.interviewType]].filter(Boolean)
+  const kind = KINDS.value.find((k) => words(k).some((w) => n.includes(w)))
   const file = /면접위원|평가위원|면접관|위원/.test(n) ? 'INTERVIEWER' : /지원자/.test(n) ? 'APPLICANT' : ''
   return kind && file ? slotOf(kind, file)?.key || '' : ''
 }
@@ -95,7 +98,7 @@ const ready = computed(() => count.value > 0 && !loose.value.length && (!replaci
 // 목업 전용: 빈 칸마다 견본 파일을 넣는다(이름으로 칸이 맞춰지는 모양)
 function putSamples() {
   const next = { ...picked.value }
-  props.slots.forEach((s) => next[s.key] || (next[s.key] = new File(['mock'], `2026_신입_${s.kindName.replace(' 면접', '')}_${s.fileName}.xlsx`)))
+  props.slots.forEach((s) => next[s.key] || (next[s.key] = new File(['mock'], `2026_신입_${s.kindName.replace(/\s*면접$/, '')}_${s.fileName}.xlsx`)))
   picked.value = next
 }
 async function start() {
@@ -136,7 +139,7 @@ const stamp = (u) => [`${md(u.uploadedAt)} ${hm(u.uploadedAt)}`, u.uploadedBy].f
         <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-sunken text-sub"><UploadCloud :size="20" /></span>
         <span class="min-w-0">
           <span class="block font-semibold">파일을 한꺼번에 끌어다 놓거나 눌러서 고르세요</span>
-          <span class="block text-[0.84rem] text-sub">최대 {{ MAX }}개 · 파일 이름에 "인성" · "직무"와 "지원자" · "면접위원"이 있으면 칸을 알아서 맞춥니다</span>
+          <span class="block text-[0.84rem] text-sub">최대 {{ MAX }}개 · 파일 이름에 "기술" · "임원"과 "지원자" · "면접위원"이 있으면 칸을 알아서 맞춥니다</span>
         </span>
       </label>
       <input ref="input" type="file" accept=".xlsx,.xls" class="sr-only" @change="onInput" />
@@ -202,7 +205,7 @@ const stamp = (u) => [`${md(u.uploadedAt)} ${hm(u.uploadedAt)}`, u.uploadedBy].f
       </label>
 
       <ul class="space-y-1 text-[0.84rem] leading-snug text-sub">
-        <li>· 넣은 줄이 면접 종류를 정합니다. 파일 안에 면접 종류 열은 없습니다. 인성 면접과 직무 면접은 조가 따로라서, 같은 조 이름이라도 다른 조입니다.</li>
+        <li>· 넣은 줄이 면접 종류를 정합니다. 파일 안에 면접 종류 열은 없습니다. 기술면접과 임원면접은 조가 따로라서, 같은 조 이름이라도 다른 조입니다.</li>
         <li>· 한 면접 종류의 두 파일은 평가위원조로 이어집니다. 네 칸을 모두 채우지 않아도 되고, 면접 종류마다 지원자 일정 → 면접위원 순서로 올립니다.</li>
         <li>· 다시 올리면 그 칸의 일정 전체가 새 파일의 내용으로 바뀝니다. 면접일이 지난 조는 그대로 둡니다.</li>
       </ul>
@@ -228,7 +231,7 @@ const stamp = (u) => [`${md(u.uploadedAt)} ${hm(u.uploadedAt)}`, u.uploadedBy].f
       </ul>
     </div>
 
-    <p v-if="!jobs && granted" class="mt-3 text-[0.84rem] leading-snug text-faint">면접위원 파일에 든 사람은 저절로 면접위원 권한을 받습니다. 지금 <b class="tabular-nums text-sub">{{ granted }}명</b>(인성 · 직무 합쳐)이 받았고, 각자 마지막 면접일 + 3일까지입니다(그다음 날 0시에 회수).</p>
+    <p v-if="!jobs && granted" class="mt-3 text-[0.84rem] leading-snug text-faint">면접위원 파일에 든 사람은 저절로 면접위원 권한을 받습니다. 지금 <b class="tabular-nums text-sub">{{ granted }}명</b>(기술 · 임원 합쳐)이 받았고, 각자 마지막 면접일 + 3일까지입니다(그다음 날 0시에 회수).</p>
 
     <template #footer>
       <template v-if="!jobs">

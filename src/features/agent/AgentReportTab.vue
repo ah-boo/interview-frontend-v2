@@ -131,7 +131,7 @@ async function copyFrom(other) {
                 <p class="label mb-1">리포트 항목마다 정리할 내용</p>
                 <div class="grid gap-2 sm:grid-cols-2">
                   <label v-for="c in INCLUDE" :key="c.key" class="flex cursor-pointer items-start gap-2 rounded-md border p-3 transition-colors" :class="form.include[c.key] ? 'border-brand bg-brand-soft/40' : 'border-line hover:bg-sunken/70'">
-                    <input v-model="form.include[c.key]" type="checkbox" class="mt-1 accent-[rgb(var(--brand))]" />
+                    <input v-model="form.include[c.key]" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 accent-[rgb(var(--brand))]" />
                     <span><span class="block font-semibold">{{ c.label }}</span><span class="block text-[0.82rem] leading-snug text-faint">{{ c.help }}</span></span>
                   </label>
                 </div>

@@ -17,7 +17,7 @@
 //     공통 줄의 핵심(points) · 확인할 점(checks)은 여기서는 보이지 않는다(질문 탭 지원자 팝업에는 그대로 있다).
 //     다시 만들기 · 잠김은 질문 탭 팝업과 같은 규칙.
 //   - 오른쪽 "질문": 주 질문과 예상 꼬리 질문만(2026-12-15 사용자 결정. 확인할 점은 왼쪽 ③ 에 있다). 읽기만 하고 "질문 탭에서 보기"로 질문 탭에 간다.
-//   - 사전 리포트 안의 소제목에는 면접 종류 이름("인성 면접" 등)을 붙이지 않는다(2026-12-15 사용자 결정. 위 버튼으로 구분한다).
+//   - 사전 리포트 안의 소제목에는 면접 종류 이름("임원면접" 등)을 붙이지 않는다(2026-12-15 사용자 결정. 위 버튼으로 구분한다).
 //   - 넓은 화면(lg 이상)에서는 두 칸의 높이를 팝업에 맞추고 칸마다 따로 내린다. 지원자를 넘기거나 탭을 바꾸면 맨 위로.
 // 이 부품은 서버를 부르지 않는다. 읽기와 다시 만들기는 부모(지원자 탭)가 한다.
 import { computed, nextTick, ref, watch } from 'vue'
@@ -27,7 +27,7 @@ import CardHead from '@/components/CardHead.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import PreReport from '@/components/PreReport.vue'
 import { hm, initials, md } from '@/lib/format.js'
-import { APPLICANT_TYPE, kindName, labelOf } from '@/lib/labels.js'
+import { APPLICANT_TYPE, kindName, labelOf, sortKinds } from '@/lib/labels.js'
 
 const props = defineProps({
   detail: { type: Object, default: null }, // API 명세 10.2 · 11.2 지원자 한 명(질문 탭의 지원자 팝업과 같은 응답)
@@ -56,13 +56,13 @@ watch(type, () => toTop(leftEl, listEl))
 watch(() => props.detail?.applicant, (x, old) => {
   if (!x || (old && idOf(old) === idOf(x))) return
   toTop(leftEl, listEl)
-  type.value = (props.detail.interviews.find((i) => i.interviewType === props.initialType) || props.detail.interviews[0])?.interviewType || ''
+  type.value = (props.detail.interviews.find((i) => i.interviewType === props.initialType) || sortKinds(props.detail.interviews)[0])?.interviewType || '' // 처음에는 직무부터(2026-12-18)
   confirmingBrief.value = false
 }, { immediate: true })
 const set = computed(() => props.detail?.interviews.find((x) => x.interviewType === type.value) || null)
 const kindLabel = computed(() => (set.value ? kindName(set.value.interviewType, set.value.interviewTypeName, props.track) : ''))
-// 면접 종류 버튼: "인성 면접 5"(질문 수). 확인이 필요하면 "인성 면접 · 확인 필요"
-const kindOptions = computed(() => (props.detail?.interviews || []).map((x) => {
+// 면접 종류 버튼: "임원면접 5"(질문 수). 확인이 필요하면 "임원면접 · 확인 필요"
+const kindOptions = computed(() => sortKinds(props.detail?.interviews).map((x) => { // 직무 → 인성 순서(2026-12-18 사용자 지시)
   const name = kindName(x.interviewType, x.interviewTypeName, props.track)
   return { value: x.interviewType, label: x.check ? `${name} · 확인 필요` : `${name} ${x.questions.length}`, title: x.check ? `${name}: 질문 확인이 필요합니다` : `${name}: 질문 ${x.questions.length}개` }
 }))
@@ -117,9 +117,10 @@ const emptyText = computed(() => {
       </div>
 
       <!-- 넓은 화면에서는 두 칸의 높이를 팝업에 맞추고 칸마다 따로 내린다 -->
-      <div class="grid items-start gap-4 lg:h-[calc(88vh-224px)] lg:grid-cols-2 lg:items-stretch">
+      <!-- 2026-12-19 검토: 창(상자) 안에 테두리 상자 둘이 또 있던 것을 없애고 가운데 세로선 하나로 나눈다 -->
+      <div class="-mx-4 grid items-start gap-y-4 [&>section>header]:min-h-[54px] lg:h-[calc(88*var(--vh)-224px)] lg:grid-cols-2 lg:items-stretch lg:divide-x lg:divide-line">
         <!-- 왼쪽: 사전 리포트(① 공통 · ② ③ 면접 종류별) -->
-        <section class="card flex min-w-0 flex-col lg:min-h-0">
+        <section class="flex min-w-0 flex-col lg:min-h-0">
           <CardHead :icon="FileText" title="사전 리포트">
             <span class="flex min-w-0 items-center gap-2">
               <span v-if="briefRunning" class="flex items-center gap-1.5 text-[0.86rem] text-sub"><RefreshCw :size="14" class="animate-spin text-brand" />다시 만드는 중입니다</span>
@@ -138,7 +139,7 @@ const emptyText = computed(() => {
         </section>
 
         <!-- 오른쪽: 확인할 점과 질문(읽기만) -->
-        <section class="card flex min-w-0 flex-col lg:min-h-0">
+        <section class="flex min-w-0 flex-col lg:min-h-0">
           <CardHead :icon="ListChecks" title="질문">
             <button v-if="set" type="button" class="btn btn-sm" title="질문 탭에서 이 지원자의 질문을 보고 다시 만듭니다" @click="emit('to-questions', set.interviewType)">질문 탭에서 보기<ChevronRight :size="15" /></button>
           </CardHead>

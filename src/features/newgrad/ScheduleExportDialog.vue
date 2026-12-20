@@ -10,6 +10,7 @@ import Modal from '@/components/Modal.vue'
 import { newGradApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
 import { md } from '@/lib/format.js'
+import { sortKinds } from '@/lib/labels.js'
 import { makeXlsx, saveBlob } from '@/lib/xlsx-lite.js'
 
 const props = defineProps({
@@ -17,7 +18,7 @@ const props = defineProps({
   date: { type: String, default: '' }, // 지금 보고 있는 면접일(면접일 하루를 받을 때의 처음 값)
   files: { type: Array, required: true }, // 그 면접 종류의 두 파일(전체면 넷) [{ interviewType, interviewTypeName, kind, name, upload }]
   interviewType: { type: String, required: true }, // 받을 면접 종류(PERSONALITY · JOB · ALL)
-  kindName: { type: String, required: true }, // 그 이름(인성 면접 · 직무 면접 · 인성 · 직무)
+  kindName: { type: String, required: true }, // 그 이름(기술면접 · 임원면접 · 직무 · 인성)
 })
 const emit = defineEmits(['close'])
 const ui = useUi()
@@ -38,7 +39,7 @@ async function run() {
   busy.value = true
   try {
     const r = await newGradApi.scheduleExport(props.interviewType, scope.value === 'DAY' ? day.value : '')
-    const picked = r.files.filter((f) => kinds.value.includes(fileKey(f)))
+    const picked = sortKinds(r.files).filter((f) => kinds.value.includes(fileKey(f))) // 직무 → 인성 순서로 받는다(2026-12-18 사용자 지시)
     for (const f of picked) {
       saveBlob(makeXlsx(f.name, f.columns, f.rows), f.fileName)
       // 파일을 잇달아 받으면 브라우저가 둘째 파일을 놓칠 수 있어 조금 띄운다

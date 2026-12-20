@@ -6,7 +6,7 @@ import { onMounted, ref } from 'vue'
 import { RefreshCw, RotateCcw } from 'lucide-vue-next'
 import { agentApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
-import { agentLabel } from '@/lib/labels.js'
+import { agentLabel, kindRank } from '@/lib/labels.js'
 
 const props = defineProps({ agentId: { type: String, required: true }, track: { type: String, default: '' }, stamp: { type: String, default: '' } })
 const emit = defineEmits(['copy', 'default'])
@@ -18,7 +18,11 @@ const loaded = ref(false)
 const failed = ref(false) // 목록을 읽지 못했다(복사할 것이 없는 것과 나눈다)
 async function load() {
   try {
-    agents.value = (await agentApi.list()).items.filter((a) => a.id !== props.agentId && a.liveEnabled && (!props.track || a.track === props.track))
+    const items = (await agentApi.list()).items.filter((a) => a.id !== props.agentId && a.liveEnabled && (!props.track || a.track === props.track))
+    // 유형은 받은 순서대로 묶고, 한 유형 안에서는 직무 → 인성 → 그 밖의 순서로 늘어놓는다(2026-12-18 사용자 지시)
+    const groups = [...new Set(items.map((a) => `${a.track}:${a.applicantType}`))]
+    const groupOf = (a) => groups.indexOf(`${a.track}:${a.applicantType}`)
+    agents.value = [...items].sort((x, y) => groupOf(x) - groupOf(y) || kindRank(x.interviewType) - kindRank(y.interviewType))
     failed.value = false
   } catch (e) {
     failed.value = true

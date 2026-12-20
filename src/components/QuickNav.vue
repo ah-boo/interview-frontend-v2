@@ -2,6 +2,7 @@
 // 빠른 이동 창과 단축키 (2026-12-07 사용자 요청. 공통 문서 레포 32번의 목업에서 옮김).
 // - Ctrl+K(맥은 ⌘K): 창을 열고 닫는다. 메뉴, 지금 화면의 탭, "설명 보기"가 목록으로 나오고 글자를 치면 걸러진다. ↑ ↓ 로 고르고 Enter 로 간다.
 // - ? : 화면의 긴 안내문(.help-note)을 펴고 접는다(stores/ui.js 의 help). 글을 치는 중에는 듣지 않는다.
+// 단축키로 여는 창이라 나올 때 움직임을 두지 않는다(2026-12-18: 자주 쓰는 동작은 바로 떠야 한다).
 // 로그인한 뒤에만 듣는다. 팝업(Modal)이 떠 있을 때는 창을 열지 않는다(팝업 아래 화면이 바뀌지 않게).
 // App.vue 에 한 번만 둔다. 왼쪽 메뉴가 없는 화면(면접 방)에서도 단축키는 듣는다. 위쪽 줄의 단추는 QuickNavButtons.vue.
 //
@@ -38,16 +39,30 @@ const items = computed(() => {
   return q ? all.value.filter((i) => i.label.toLowerCase().includes(q)) : all.value
 })
 watch(query, () => (at.value = 0))
+// 화살표로 고른 항목이 목록 밖으로 가려지지 않게 따라 내린다
+watch(at, async (n) => {
+  await nextTick()
+  document.getElementById(`quick-nav-${n}`)?.scrollIntoView({ block: 'nearest' })
+})
 
 const close = () => (ui.quickNav = false)
+// 닫으면 열기 전에 있던 자리로 초점을 돌려놓는다(2026-12-18 검토 ③). 고른 곳으로 갈 때는 그 화면이 알아서 한다
+let opener = null
+let went = false
 watch(
   () => ui.quickNav,
   async (on) => {
-    if (!on) return
+    if (!on) {
+      if (!went && opener?.isConnected) opener.focus({ preventScroll: true })
+      opener = null
+      return
+    }
+    went = false
     // 로그인 전이거나 팝업이 떠 있으면 열지 않는다
     if (!auth.isLoggedIn || document.querySelector('[role="dialog"][aria-modal="true"]')) return close()
     query.value = ''
     at.value = 0
+    opener = document.activeElement
     all.value = collect()
     await nextTick()
     input.value?.focus()
@@ -57,6 +72,7 @@ watch(
 watch(() => route.fullPath, close)
 
 function run(i) {
+  went = !!i
   close()
   i?.go()
 }
@@ -66,7 +82,9 @@ function onInputKey(e) {
   else if (e.key === 'ArrowUp') at.value = Math.max(at.value - 1, 0)
   else if (e.key === 'Enter') run(items.value[at.value])
   else if (e.key === 'Escape') close()
-  else return
+  else if (e.key === 'Tab') {
+    /* 창 안에는 입력 칸 하나뿐이라 Tab 은 아무 데도 가지 않는다(2026-12-19 검토: 뒤 화면으로 초점이 나갔다) */
+  } else return
   e.preventDefault()
   e.stopPropagation()
 }
@@ -87,8 +105,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
 <template>
   <Teleport to="body">
-    <div v-if="ui.quickNav" class="fixed inset-0 z-[70] flex animate-fade items-start justify-center bg-black/40 px-4 pt-[14vh] backdrop-blur-[2px]" @mousedown.self="close">
-      <div class="card flex max-h-[60vh] w-full max-w-lg animate-pop flex-col shadow-pop" role="dialog" aria-modal="true" aria-label="빠른 이동">
+    <div v-if="ui.quickNav" class="fixed inset-0 z-[70] flex items-start justify-center bg-scrim/40 px-4 pt-[calc(14*var(--vh))] backdrop-blur-[2px]" @mousedown.self="close">
+      <div class="card flex max-h-[calc(60*var(--vh))] w-full max-w-lg flex-col shadow-pop" role="dialog" aria-modal="true" aria-label="빠른 이동">
         <label class="flex items-center gap-2 border-b border-line px-4">
           <Search :size="16" class="shrink-0 text-faint" />
           <input

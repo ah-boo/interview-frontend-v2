@@ -2,6 +2,8 @@
 // 지원자 탭 맨 위의 요약 한 줄(2026-12-16 사용자 결정: 참고 목업 v9 의 요약 4칸을 옮기되 "전체 데이터 상태"는 "사전 리포트 생성 상태"로 바꾼다).
 // 자리 · 내용(지원자 수 · 사전 리포트 생성 · 면접 종류마다 질문 생성 · 면접 종류마다 일정)만 옮겼다. 모양은 질문 탭의 요약(QuestionKindStats.vue)과 같다.
 // 값은 목록 응답의 것이다(API 명세 10.2 · 11.2): total(지원자 수), brief = briefSummary{ total, ready, running, failed, none }, kinds = interviewKinds[{ name, total, generated, scheduled }]
+// 2026-12-18 사용자 지시 "직무/인성 따로따로 … 사전리포트도 따로 만들고": 신입의 "사전 리포트 · 질문 n명 만들기" 단추 하나를 면접 종류마다 한 줄씩으로 바꿨다(직무 → 인성. kinds 의 차례).
+//   수는 kinds[].briefTargets(그 면접 종류를 골라 누르면 잡힐 지원자 수), 도는 동안은 kinds[].briefFilling 이 참이라 그 줄이 "차례로 만드는 중"이 된다. 0 이면 그 줄이 없다. fill 은 면접 종류 코드를 싣는다.
 import { computed } from 'vue'
 
 const props = defineProps({
@@ -10,7 +12,7 @@ const props = defineProps({
   subWarn: { type: Boolean, default: false },
   brief: { type: Object, default: null },
   kinds: { type: Array, default: () => [] },
-  // "사전 리포트가 없는 지원자 모두 만들기" 단추(2026-12-16 사용자 요청. 신입만): 미생성 · 실패가 있을 때만 보인다
+  // "사전 리포트가 없는 지원자 모두 만들기" 단추(2026-12-16 사용자 요청. 신입만. 2026-12-18 부터 면접 종류마다 하나): 그 면접 종류에 만들 지원자가 있을 때만 보인다
   canFill: { type: Boolean, default: false },
   fillBusy: { type: Boolean, default: false },
   // 첨부파일 추출 상태 칸(2026-12-16 사용자 결정 "안내 메시지 대신 상황판 식으로". 경력만): 목록 응답의 attachmentSummary(API 명세 11.2).
@@ -27,7 +29,9 @@ const fileRest = computed(() => {
   if (!f) return ''
   return [f.check ? `확인 필요 ${f.check}명` : '', f.running ? `추출 중 ${f.running}명` : '', f.noFile ? `첨부파일 없음 ${f.noFile}명` : ''].filter(Boolean).join(' · ')
 })
-const fillCount = computed(() => (props.brief ? (props.brief.none || 0) + (props.brief.failed || 0) : 0))
+// 면접 종류마다의 만들기 줄: 만들 지원자가 있거나(briefTargets) 지금 차례로 만드는 중(briefFilling)인 면접 종류만
+const fillKinds = computed(() => (props.canFill ? props.kinds.filter((k) => k.briefTargets > 0 || k.briefFilling) : []))
+const kindShort = (name) => String(name || '').replace(/ ?면접$/, '') || name
 const pct = computed(() => (props.brief?.total ? (props.brief.ready / props.brief.total) * 100 : 0))
 // 다 만들어지지 않았을 때 아래 한 줄: 미생성 · 만드는 중 · 실패 가운데 있는 것만
 const briefRest = computed(() => {
@@ -54,8 +58,14 @@ const briefRest = computed(() => {
           <span class="block h-full bg-ok" :style="{ width: `${pct}%` }" />
         </div>
         <p v-if="briefRest" class="mt-1.5 text-[0.84rem] font-semibold tabular-nums text-warn">{{ briefRest }}</p>
-        <p v-if="brief.filling" class="mt-1.5 text-[0.84rem] text-sub">한 명씩 차례로 만드는 중입니다.</p>
-        <button v-else-if="canFill && fillCount" type="button" class="btn btn-sm mt-2" :disabled="fillBusy" title="사전 리포트가 미생성 · 실패인 지원자의 사전 리포트를 만들고 이어서 질문을 다시 만듭니다" @click="$emit('fill')">사전 리포트 · 질문 {{ fillCount }}명 만들기</button>
+        <!-- 면접 종류마다 한 줄(2026-12-18): 만들 지원자가 있으면 단추, 차례로 만드는 중이면 글 -->
+        <ul v-if="fillKinds.length" class="mt-2 space-y-1" aria-label="면접 종류마다 리포트와 질문 만들기">
+          <li v-for="k in fillKinds" :key="k.interviewType">
+            <p v-if="k.briefFilling" class="text-[0.84rem] text-sub" role="status"><b class="font-semibold">{{ k.name }}</b> 한 명씩 차례로 만드는 중<template v-if="k.briefTargets"> · 남은 {{ k.briefTargets }}명</template></p>
+            <button v-else type="button" class="btn btn-sm" :disabled="fillBusy" :title="`${k.name} 리포트가 미생성 · 실패인 지원자 ${k.briefTargets}명: ${k.name} 리포트를 만들고 이어서 ${k.name} 질문을 다시 만듭니다. 다른 면접 종류는 건드리지 않습니다`" @click="$emit('fill', k.interviewType)">{{ kindShort(k.name) }} 리포트 · 질문 {{ k.briefTargets }}명 만들기</button>
+          </li>
+        </ul>
+        <p v-else-if="brief.filling" class="mt-1.5 text-[0.84rem] text-sub">한 명씩 차례로 만드는 중입니다.</p>
       </template>
     </section>
     <section v-if="files" class="border-line xl:border-l xl:px-5">

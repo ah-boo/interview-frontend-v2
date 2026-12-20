@@ -121,8 +121,8 @@ function openTallPopup(width) {
   return win
 }
 
-// ---- 다른 화면에서 띄운 창을 넘겨받기(2026-12-03 사용자 지시: 조 준비의 "조 면접 입장"을 누르면 고른 방식으로 질문 창을 띄운다) ----
-// 브라우저는 사용자가 누른 그 자리에서 띄운 창만 허락한다. 그래서 조 준비가 누른 자리에서 창을 띄워 여기에 맡기고,
+// ---- 다른 화면에서 띄운 창을 넘겨받기(2026-12-03 사용자 지시: "조 면접 입장"을 누르면 고른 방식으로 질문 창을 띄운다. 2026-12-20 부터 그 단추는 신입 목록 · 첫 화면에 있다) ----
+// 브라우저는 사용자가 누른 그 자리에서 띄운 창만 허락한다. 그래서 단추가 있는 화면이 누른 자리에서 창을 띄워 여기에 맡기고,
 // 조 면접 화면이 열리면서 받아 간다(handFloat → takeFloat). 받아 가지 않으면 창은 비어 있으니 맡긴 쪽이 닫는다.
 let handed = null
 export function handFloat(f) {
@@ -134,3 +134,19 @@ export function takeFloat() {
   handed = null
   return f
 }
+
+// ---- 경력 면접 방: 입장 단추를 누른 자리에서 창을 먼저 띄워 맡긴다(2026-12-18 사용자 지시 "면접 전 안내사항부터 팝업이 뜨게끔") ----
+// 면접 방은 이 창 안에서 시작 전 단계(안내 · 체크 · 면접 시작)를 그리고, 시작하면 같은 창을 질문 창으로 쓴다(features/room/RoomPage.vue).
+/**
+ * 창을 띄워 다음 화면에 맡긴다. 그 화면이 받아 가기 전까지 창에는 note 한 줄만 보인다.
+ * 띄우지 못하면(팝업 차단) false 다. 그때는 다음 화면이 단추로 다시 띄우게 한다(여기서 되풀이하지 않는다).
+ */
+export async function openAndHandFloat({ note = '', ...opts } = {}) {
+  const f = await openFloatWindow(opts)
+  if (!f) return false
+  f.root.textContent = note
+  handFloat(f)
+  return true
+}
+/** 맡겨 둔 창을 아무도 받아 가지 않았으면 닫는다(맡긴 화면이 닫힐 때 부른다) */
+export const dropHandedFloat = (ms = 3000) => setTimeout(() => takeFloat()?.win.close(), ms)

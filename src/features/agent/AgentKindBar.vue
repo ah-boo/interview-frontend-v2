@@ -142,7 +142,7 @@ async function remove() {
       </div>
       <div v-if="exp">
         <label class="label mb-1 block" for="kind-edit-code">면접 종류 코드</label>
-        <input id="kind-edit-code" v-model="draft.code" class="input uppercase" maxlength="30" autocomplete="off" :disabled="busy === 'edit' || !!codeBlock" @keydown.enter="saveEdit" />
+        <input id="kind-edit-code" v-model="draft.code" class="input uppercase" spellcheck="false" maxlength="30" autocomplete="off" :disabled="busy === 'edit' || !!codeBlock" @keydown.enter="saveEdit" />
         <p class="mt-1 text-[0.82rem] leading-snug" :class="codeBlock ? 'text-warn' : 'text-faint'">{{ codeBlock || '채용 시스템이 면접 일정에 주는 면접 종류 코드와 같게 적습니다. 이 코드로 면접 일정과 이어집니다.' }}</p>
       </div>
     </div>

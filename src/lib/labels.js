@@ -24,14 +24,15 @@ export const APPLICANT_TYPE = {
 }
 
 // 견본 면접 종류의 처음 이름. 면접 종류는 유형마다 관리자가 더하고 이름을 고친다(2026-11-27 사용자 결정) — 화면은 서버가 준 이름(interviewTypeName · name)을 먼저 쓰고(kindName), 없을 때만 이 표를 쓴다
+// 순서는 직무 → 인성이다(2026-12-18 사용자 지시. 대부분 기술면접을 먼저 보고 임원면접을 본다). 아래 sortKinds 를 본다
 export const INTERVIEW_TYPE = {
-  PERSONALITY: { label: '인성 면접' },
-  JOB: { label: '직무 면접' },
+  JOB: { label: '기술면접' },
+  PERSONALITY: { label: '임원면접' },
 }
 // 경력은 이름이 다르다(2026-12-17 고객 요청. 코드는 신입과 같다)
 export const EXP_INTERVIEW_TYPE = {
-  PERSONALITY: { label: 'HR면접' },
   JOB: { label: '기술면접' },
+  PERSONALITY: { label: 'HR면접' },
 }
 /** 면접 종류의 처음 이름(구분마다 다르다). 정해 둔 이름이 없으면 코드 */
 export const firstKindName = (track, code) => labelOf(track === 'EXPERIENCED' ? EXP_INTERVIEW_TYPE : INTERVIEW_TYPE, code, code || '')
@@ -221,7 +222,7 @@ export const MODEL_ROLE = {
   'stt.live': { label: '면접 중 받아 적기', desc: '면접 중의 말을 글로 옮긴다' },
   'stt.post': { label: '면접 뒤 다시 받아 적기', desc: '면접이 끝나면 전체 음성을 다시 글로 옮긴다' },
 }
-// 시스템 상태(합친 안. features/admin/SystemOverviewTab.vue)에서 쓰는 이름: 모델 자리의 이름(slot), 언제 쓰는가(when), 그 모델을 부르는 일 모두(uses).
+// 시스템 상태(features/admin/SystemStatusTab.vue)에서 쓰는 이름: 모델 자리의 이름(slot), 언제 쓰는가(when), 그 모델을 부르는 일 모두(uses).
 // 2026-12-07 사용자 지시 "쓰는 곳을 모두 표기": Agent 의 graphs/runner.py · speaker/chain.py · live/ 에서 센 것이다. 부르는 일이 늘면 여기에도 더한다.
 // 넣지 않은 것: 평가 채점(Agent 에 기능은 있으나 화면에서 쓰는지 확인하지 못했다), 임베딩(지금 설정은 쓰지 않음이고 /health 가 내려 주지 않는다)
 export const MODEL_SLOT = {
@@ -246,15 +247,26 @@ export const REPORT_SKIP_REASON = {
   MAIL_OFF: { label: '메일 기능 없음' },
 }
 // 사용자 역할
-// tone 은 시스템 관리 > 사용자와 권한의 역할 배지 색이다(한 표에서 두 배지 모두 점이 있게 둘 다 색을 준다)
+// tone 은 시스템 관리 > 사용자와 권한의 역할 배지 색이다. 면접위원은 점 없는 회색이다(2026-12-18: 같은 줄의 '사용 중' 초록 점과 겹쳐 상태가 둘처럼 보였다). 관리자만 색을 준다
 export const ROLE = {
   ADMIN: { label: '관리자', tone: 'brand' },
-  INTERVIEWER: { label: '면접위원', tone: 'ok' },
+  INTERVIEWER: { label: '면접위원', tone: 'neutral' },
 }
 
 /** 면접 종류의 이름: 서버가 준 이름, 없으면 그 구분(track)의 처음 이름, 그것도 없으면 코드 */
 export const kindName = (code, name, track) => name || firstKindName(track, code)
-/** 에이전트(= 면접 종류 하나)의 이름: "신입 · 공채 · 인성 면접", "경력 · 기업경력 · HR면접" */
+/**
+ * 면접 종류의 순서(2026-12-18 사용자 지시): 한 화면에 두 면접 종류가 함께 나오면 직무(JOB. 경력은 기술면접) → 인성(PERSONALITY. 경력은 HR면접) 순서로 보인다.
+ * 관리자가 더한 그 밖의 면접 종류는 받은 순서 그대로 두 종류의 뒤에 온다. 서버가 준 순서에 기대지 않고, 목록을 그리는 곳에서 sortKinds 로 늘어놓는다.
+ */
+export const KIND_ORDER = ['JOB', 'PERSONALITY']
+export const kindRank = (code) => (KIND_ORDER.includes(code) ? KIND_ORDER.indexOf(code) : KIND_ORDER.length)
+/** 면접 종류가 든 목록을 직무 → 인성 → 그 밖(받은 순서)으로 늘어놓은 새 배열. key: 면접 종류 코드가 든 칸 이름이나 꺼내는 함수 */
+export function sortKinds(list, key = 'interviewType') {
+  const codeOf = typeof key === 'function' ? key : (x) => x?.[key]
+  return [...(list || [])].sort((a, b) => kindRank(codeOf(a)) - kindRank(codeOf(b)))
+}
+/** 에이전트(= 면접 종류 하나)의 이름: "신입 · 공채 · 임원면접", "경력 · 기업경력 · HR면접" */
 export const agentLabel = (a) => (a ? [labelOf(TRACK, a.track), labelOf(APPLICANT_TYPE, a.applicantType), kindName(a.interviewType, a.name, a.track)].join(' · ') : '')
 
 /** 값의 이름: 이 파일의 이름 → fallback(주지 않았으면 코드 값 글자, 값이 비면 '-') */
@@ -278,7 +290,7 @@ export function codeOptions(map, { keys } = {}) {
   return codeOrder(map, keys || Object.keys(map)).map((k) => ({ value: k, label: labelOf(map, k) }))
 }
 
-// 페르소나의 질문 길이(명세에 없는 제안 값. 2026-12-02 참고 목업의 칸). short 는 목록에 적는 짧은 이름
+// 질문 스타일의 질문 길이(명세에 없는 제안 값. 2026-12-02 참고 목업의 칸). short 는 목록에 적는 짧은 이름
 export const QUESTION_LENGTH = {
   SHORT: { label: '짧게 (한 문장)', short: '짧게' },
   MEDIUM: { label: '보통', short: '보통' },

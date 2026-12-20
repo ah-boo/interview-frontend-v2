@@ -11,8 +11,11 @@ import { mdhm } from '@/lib/format.js'
  * - 만드는 중인 것이 있으면 15초마다 다시 읽어 결과가 저절로 바뀌게 한다(2026-12-07: 1.5초 → 5초, 탭이 가려진 동안은 쉰다. 2026-12-16: 5초 → 15초. 사용자 결정 - 한 건을 만드는 데 수십 초가 걸리고 서버도 15초마다 접수한다)
  * - 경력만: 첨부파일의 글자 추출 확인(요약, 다시 추출, 추출 중이면 다시 읽기). api 에 reextract · reextractCheck 를 넘긴 탭에서만 쓴다
  *
+ * - 2026-12-18 사용자 지시 "직무/인성 따로따로 다시 만들기": "모두 다시 만들기"는 면접 종류 하나를 골라 부른다(regenerateCheck 의 kind).
+ *   그 면접 종류의 리포트를 먼저 다시 만들고 그 면접 종류의 질문을 만든다. 다른 면접 종류는 건드리지 않는다. 알림에 면접 종류 이름을 적는다
+ *
  * list: 목록 응답 ref({ items, total, questionSummary }), loadList: 목록을 다시 읽는 함수, idOf: 줄 → 지원자 번호,
- * api: { detail(id), regenerate(id, interviewType?), regenerateBrief(id), regenerateCheck(), reextract?(id, seq?), reextractCheck?() } — 탭이 api/index.js 의 함수를 넘긴다
+ * api: { detail(id), regenerate(id, interviewType?), regenerateBrief(id), regenerateCheck(startAt, interviewType), reextract?(id, seq?), reextractCheck?() } — 탭이 api/index.js 의 함수를 넘긴다
  */
 /** 이 지원자는 확인이 필요한 면접 종류가 모두 "만들기 전"이다(한 번도 만든 적이 없다). 그때는 "다시 만들기"가 아니라 "질문 만들기"라고 적는다 */
 export const neverMade = (a) => a.questions.filter((x) => x.check).every((x) => x.status === 'NONE')
@@ -72,6 +75,8 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
   const partialRunning = () => !!detail.value?.interviews.some((x) => x.partialRunning)
   // 마지막으로 건 질문 만들기가 사전 리포트도 함께 만드는가(줄 · 한꺼번에는 그렇다고 알리고, 팝업의 "질문 만들기" · "질문 다시 만들기"는 질문만. 2026-12-09)
   let questionWithBrief = true
+  // 마지막으로 건 "모두 다시 만들기"의 면접 종류 이름(끝났을 때 알림에 적는다. 2026-12-18). 다른 만들기를 걸면 지운다
+  let bulkKindName = ''
   // 열린 지원자의 질문을 만드는 중(고른 질문만 다시 만들기는 빼다)
   const detailQuestionRunning = () => !!detail.value?.interviews.some((x) => x.status === 'RUNNING' || x.status === 'RETRY')
   // 사전 리포트만 다시 만드는 중: 열린 지원자의 질문을 만드는 중이 아닐 때(2026-12-09). 시즌의 다른 지원자가 질문을 만드는 것과는 상관없다(2026-12-10. 점검 M2)
@@ -99,7 +104,8 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
       else ui.toast('사전 리포트를 다시 만들었습니다. 질문은 그대로입니다.', 'ok')
     }
     was.brief = br
-    const made = questionWithBrief ? '질문과 사전 리포트를' : '질문을'
+    const made = bulkKindName ? `${bulkKindName} 리포트와 질문을` : questionWithBrief ? '질문과 사전 리포트를' : '질문을'
+    if (was.question && !q) bulkKindName = ''
     if (was.question && !q) ui.toast(summary.value?.check ? `${made} 만들었습니다. 확인이 필요한 지원자가 ${summary.value.check}명 남았습니다.` : `${made} 만들었습니다. 모든 지원자의 질문이 정상입니다.`, 'ok')
     if (was.extract && !x) ui.toast(attachmentSummary.value?.check ? `첨부파일을 다시 추출했습니다. 확인이 필요한 지원자가 ${attachmentSummary.value.check}명 남았습니다.` : '첨부파일을 다시 추출했습니다. 모든 첨부파일이 정상입니다.', 'ok')
     was.question = q
@@ -125,12 +131,14 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
   /** 줄의 "다시 만들기": 그 지원자의 확인이 필요한 면접 종류 모두 */
   const regenerateRow = (a) => run(async () => {
     questionWithBrief = true
+    bulkKindName = ''
     await api.regenerate(idOf(a))
     ui.toast(`${a.name} 지원자의 질문과 사전 리포트를 ${neverMade(a) ? '' : '다시 '}만들기 시작했습니다.`)
   })
   /** 팝업의 "질문 만들기" · "질문 다시 만들기": 보고 있는 면접 종류. 배열로 주면 그 면접 종류들을 차례로 접수한다(처음 만들 때 질문이 없는 다른 면접 종류도 같이). 사전 리포트는 그대로다 */
   const regenerateOne = (interviewType) => run(async () => {
     questionWithBrief = false
+    bulkKindName = ''
     const id = openId.value
     for (const t of Array.isArray(interviewType) ? interviewType : [interviewType]) {
       const d = await api.regenerate(id, t)
@@ -159,12 +167,23 @@ export function useQuestionCheck({ list, loadList, idOf, api }) {
   }, 'brief')
   /** 제목 줄의 "질문 n명 다시 만들기"(확인이 필요한 지원자 모두) */
   // startAt("HH:mm". 신입만): 주면 지금 만들지 않고 그 시각으로 예약한다. 실패하면 던진다(창이 닫히지 않게)
-  const regenerateCheck = (startAt) => run(async () => {
-    const again = allNeverMade(summary.value) ? '' : '다시 '
+  // kind({ interviewType, name, byStatus }. 2026-12-18): 그 면접 종류만. 그 면접 종류의 리포트를 먼저 다시 만들고 질문을 만든다(다른 면접 종류는 그대로). 주지 않으면 앞과 같이 모든 면접 종류
+  const regenerateCheck = (startAt, kind = null) => run(async () => {
+    const again = allNeverMade(kind || summary.value) ? '' : '다시 '
+    const at = typeof startAt === 'string' ? startAt : ''
     questionWithBrief = true
-    const r = await api.regenerateCheck(typeof startAt === 'string' ? startAt : '')
-    if (r.startAt) ui.toast(`확인이 필요한 지원자 ${r.applicants}명의 질문 ${r.sets}건을 ${mdhm(r.startAt)}부터 ${again}만들도록 예약했습니다.`, 'ok')
-    else ui.toast(`확인이 필요한 지원자 ${r.applicants}명의 질문 ${r.sets}건과 사전 리포트를 차례로 ${again}만들기 시작했습니다.`)
+    const r = await api.regenerateCheck(at, kind?.interviewType || '')
+    if (!kind) {
+      bulkKindName = ''
+      if (r.startAt) ui.toast(`확인이 필요한 지원자 ${r.applicants}명의 질문 ${r.sets}건을 ${mdhm(r.startAt)}부터 ${again}만들도록 예약했습니다.`, 'ok')
+      else ui.toast(`확인이 필요한 지원자 ${r.applicants}명의 질문 ${r.sets}건과 사전 리포트를 차례로 ${again}만들기 시작했습니다.`)
+      return
+    }
+    if (r.startAt) ui.toast(`${kind.name}: 지원자 ${r.applicants}명의 리포트와 질문을 ${mdhm(r.startAt)}부터 ${again}만들도록 예약했습니다. 다른 면접 종류는 그대로 둡니다.`, 'ok')
+    else {
+      bulkKindName = kind.name
+      ui.toast(`${kind.name}: 지원자 ${r.applicants}명의 리포트와 질문을 차례로 ${again}만들기 시작했습니다. 다른 면접 종류는 그대로 둡니다.`)
+    }
   }, typeof startAt === 'string' && startAt ? 'none' : 'question', true)
 
   /** 팝업의 "다시 추출": 그 파일 하나(정상이어도) */

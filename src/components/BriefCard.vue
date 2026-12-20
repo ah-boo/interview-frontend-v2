@@ -42,7 +42,7 @@ defineProps({
         <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-sunken text-[1rem] font-bold text-sub">{{ initials(name) }}</span>
         <div class="min-w-0">
           <p class="flex flex-wrap items-center gap-2 font-semibold">{{ name }}<span v-if="badge" class="badge tone-neutral">{{ badge }}</span></p>
-          <p class="truncate text-[0.84rem] tabular-nums text-faint" :title="sub">{{ sub }}</p>
+          <p v-if="sub" class="truncate text-[0.84rem] tabular-nums text-sub" :title="sub">{{ sub }}</p>
         </div>
       </div>
       <div v-if="loading" class="space-y-2"><div v-for="n in 3" :key="n" class="h-10 animate-pulse rounded-md bg-sunken" /></div>

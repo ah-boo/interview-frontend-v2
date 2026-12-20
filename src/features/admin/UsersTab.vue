@@ -47,7 +47,7 @@ const ROLE_TABS = [{ value: '', label: '전체' }, { value: 'INTERVIEWER', label
 // 역할 카드: 고르면 무엇이 되는지 한 줄로 적는다. 면접위원 = 관리자 권한을 뺀다(면접위원 권한은 면접 일정으로만 생긴다)
 const ROLE_OPTS = [
   { key: 'INTERVIEWER', desc: '관리자 권한을 뺍니다. 면접 일정에 들어 있으면 맡은 면접의 지원자와 질문을 보고 면접을 진행합니다.' },
-  { key: 'ADMIN', desc: '신입, 경력, 에이전트 관리(질문 준비, 꼬리 질문 추천, 리포트 작성), 페르소나, 시스템 관리를 씁니다.' },
+  { key: 'ADMIN', desc: '신입, 경력, 에이전트 관리(질문 준비, 꼬리 질문 추천, 리포트 작성), 질문 스타일, 시스템 관리를 씁니다.' },
 ]
 
 // 관리자 추가: 사람 / 부서
@@ -188,7 +188,18 @@ async function find() {
 }
 async function create() {
   const a = adding.value
-  if (!canCreate.value || saving.value) return
+  if (saving.value) return
+  // 추가 단추는 꺼 두지 않는다(2026-12-19 검토): 아직 찾지 않았으면 까닭을 칸 아래에 적는다
+  if (!canCreate.value) {
+    if (a.kind === 'USER') {
+      a.err = 'Knox ID를 넣고 찾기를 눌러 추가할 사람을 먼저 확인해 주세요.'
+      document.getElementById('user-no')?.focus()
+    } else {
+      a.err = '부서를 찾아 하나를 골라 주세요.'
+      document.getElementById('dept-q')?.focus()
+    }
+    return
+  }
   saving.value = true
   try {
     if (a.kind === 'DEPARTMENT') {
@@ -243,7 +254,7 @@ async function create() {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="u in paged" :key="rowKey(u)" class="row-line cursor-pointer" tabindex="0" :title="isDept(u) ? '눌러서 부서의 관리자 권한 보기' : '눌러서 역할 바꾸기'" @click="openRow(u)" @keydown.enter="openRow(u)">
+          <tr v-for="u in paged" :key="rowKey(u)" class="row-line cursor-pointer" tabindex="0" :title="isDept(u) ? '눌러서 부서의 관리자 권한 보기' : '눌러서 역할 바꾸기'" @click="openRow(u)" @keydown.enter="openRow(u)" @keydown.space.prevent="openRow(u)">
             <!-- 관리자 부서: 부서 한 줄(부서 이름 + "부서"). 그 부서에 든 사람은 모두 관리자다 -->
             <template v-if="isDept(u)">
               <td class="td pl-4">
@@ -354,7 +365,7 @@ async function create() {
       <template v-else>
       <label class="label mb-1 block" for="user-no">Knox ID</label>
       <div class="flex gap-2">
-        <input id="user-no" v-model="adding.no" class="input" autocomplete="off" placeholder="예: E1010" @input="onNo" @keydown.enter.prevent="find" />
+        <input id="user-no" v-model="adding.no" class="input" autocomplete="off" spellcheck="false" placeholder="예: E1010" @input="onNo" @keydown.enter.prevent="find" />
         <button type="button" class="btn shrink-0" :disabled="!adding.no.trim() || adding.finding" @click="find"><Search :size="15" />{{ adding.finding ? '찾는 중…' : '찾기' }}</button>
       </div>
       <p v-if="adding.err" class="mt-1 text-[0.82rem] leading-snug text-bad">{{ adding.err }}</p>
@@ -365,12 +376,12 @@ async function create() {
           <p class="font-semibold">{{ adding.found.name }}</p>
           <p class="text-[0.86rem] tabular-nums text-faint">{{ adding.found.department }} · {{ adding.found.employeeNo }}</p>
         </div>
-        <p class="mt-3 text-[0.82rem] leading-snug text-faint">관리자로 추가합니다. 관리자는 기한 없이 신입, 경력, 에이전트 관리, 페르소나, 시스템 관리를 씁니다.</p>
+        <p class="mt-3 text-[0.82rem] leading-snug text-faint">관리자로 추가합니다. 관리자는 기한 없이 신입, 경력, 에이전트 관리, 질문 스타일, 시스템 관리를 씁니다.</p>
       </template>
       </template>
       <template #footer>
         <button class="btn" :disabled="saving" @click="adding = null">취소</button>
-        <button class="btn btn-primary" :disabled="!canCreate || saving" @click="create">{{ saving ? '추가하는 중…' : '추가' }}</button>
+        <button class="btn btn-primary" :disabled="saving" @click="create">{{ saving ? '추가하는 중…' : '추가' }}</button>
       </template>
     </Modal>
   </div>

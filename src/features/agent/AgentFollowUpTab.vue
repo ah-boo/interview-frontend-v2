@@ -22,7 +22,7 @@ defineEmits(['changed'])
 
 const ui = useUi()
 const failed = ref(false) // 지침을 읽지 못했다
-const form = ref(null) // { prompt, count, ban, updatedAt, updatedBy }. 페르소나 반영(usePersonaTone)은 2026-12-15 에 없앴다: 면접 중 추천은 질문 묶음의 페르소나를 늘 따른다
+const form = ref(null) // { prompt, count, ban, updatedAt, updatedBy }. 질문 스타일 반영(usePersonaTone)은 2026-12-15 에 없앴다: 면접 중 추천은 질문 묶음의 질문 스타일을 늘 따른다
 const saved = ref('') // 저장된 값(되돌리기 · 바뀜 확인용)
 const busy = ref(false)
 const answer = ref('')

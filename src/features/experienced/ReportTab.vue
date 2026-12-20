@@ -125,7 +125,7 @@ const reportNote = (r) => {
               </tr>
             </thead>
             <tbody>
-              <tr v-for="x in list.items" :key="x.interviewId" class="row-line cursor-pointer" tabindex="0" title="눌러서 리포트와 메일 발송 보기" @click="opened = x.interviewId" @keydown.enter="opened = x.interviewId">
+              <tr v-for="x in list.items" :key="x.interviewId" class="row-line cursor-pointer" tabindex="0" title="눌러서 리포트와 메일 발송 보기" @click="opened = x.interviewId" @keydown.enter="opened = x.interviewId" @keydown.space.prevent="opened = x.interviewId">
                 <td class="td border-l-2" :class="x.state === 'CHECK' ? 'border-bad' : 'border-transparent'">
                   <span class="block whitespace-nowrap font-semibold">{{ x.applicant.name }}</span>
                   <span class="block whitespace-nowrap text-[0.84rem] tabular-nums text-faint">{{ x.applicant.applicantId }}</span>

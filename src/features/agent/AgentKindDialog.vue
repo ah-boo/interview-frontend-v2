@@ -11,7 +11,7 @@ import UnsavedDialog from '@/components/UnsavedDialog.vue'
 import { agentApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
 import { useUnsavedGuard } from '@/lib/unsaved.js'
-import { APPLICANT_TYPE, TRACK, kindName, labelOf } from '@/lib/labels.js'
+import { APPLICANT_TYPE, TRACK, kindName, kindRank, labelOf } from '@/lib/labels.js'
 
 const props = defineProps({
   track: { type: String, required: true },
@@ -27,7 +27,7 @@ const name = ref('')
 const code = ref('')
 const mode = ref('COPY') // BLANK | COPY
 // 복사할 수 있는 것: 같은 구분의 면접 종류. 이 유형의 것을 먼저 둔다
-const sources = computed(() => props.agents.filter((a) => a.track === props.track).sort((x, y) => (x.applicantType === props.applicantType ? 0 : 1) - (y.applicantType === props.applicantType ? 0 : 1) || x.order - y.order))
+const sources = computed(() => props.agents.filter((a) => a.track === props.track).sort((x, y) => (x.applicantType === props.applicantType ? 0 : 1) - (y.applicantType === props.applicantType ? 0 : 1) || kindRank(x.interviewType) - kindRank(y.interviewType) || x.order - y.order)) // 직무 → 인성(2026-12-18)
 const fromId = ref(sources.value[0]?.id ?? null)
 const from = computed(() => sources.value.find((a) => a.id === fromId.value) || null)
 const PARTS = [
@@ -42,16 +42,19 @@ watch([mode, from], () => (live.value = exp.value && mode.value === 'COPY' ? !!f
 const togglePart = (k) => (parts.value = parts.value.includes(k) ? parts.value.filter((x) => x !== k) : [...parts.value, k])
 
 const siblings = computed(() => props.agents.filter((a) => a.track === props.track && a.applicantType === props.applicantType))
+// 추가 단추는 꺼 두지 않는다(2026-12-19 검토): 누르면 빈 칸 아래에 까닭을 적는다
+const tried = ref(false)
 const nameError = computed(() => {
   const n = name.value.trim()
-  if (!n) return ''
+  if (!n) return tried.value ? '면접 종류 이름을 적어 주세요.' : ''
   if (n.length > NAME_MAX) return `${NAME_MAX}자까지 쓸 수 있습니다.`
   if (siblings.value.some((a) => a.name === n)) return '같은 유형에 같은 이름의 면접 종류가 있습니다.'
   return ''
 })
 const codeError = computed(() => {
   const c = code.value.trim().toUpperCase()
-  if (!exp.value || !c) return ''
+  if (!exp.value) return ''
+  if (!c) return tried.value ? '면접 종류 코드를 적어 주세요.' : ''
   if (!/^[A-Z0-9_-]{1,30}$/.test(c)) return '영문 대문자 · 숫자 · _ · - 로 30자까지 적어 주세요.'
   if (siblings.value.some((a) => a.interviewType === c)) return '같은 유형에 같은 코드의 면접 종류가 있습니다.'
   return ''
@@ -62,7 +65,12 @@ const busy = ref(false)
 const guard = useUnsavedGuard(computed(() => !!(name.value.trim() || code.value.trim())))
 const close = () => busy.value || guard.ask(() => emit('close'))
 async function submit() {
-  if (!ready.value || busy.value) return
+  if (busy.value) return
+  if (!ready.value) {
+    tried.value = true
+    document.getElementById(nameError.value ? 'kind-name' : 'kind-code')?.focus()
+    return
+  }
   busy.value = true
   try {
     const a = await agentApi.create({
@@ -87,12 +95,12 @@ const sourceLabel = (a) => `${labelOf(APPLICANT_TYPE, a.applicantType)} · ${kin
       <div class="grid gap-4" :class="exp ? 'sm:grid-cols-2' : ''">
         <div>
           <label class="label mb-1 block" for="kind-name">면접 종류 이름</label>
-          <input id="kind-name" v-model="name" class="input" :maxlength="NAME_MAX + 5" placeholder="예: 임원 면접" :disabled="busy" />
+          <input id="kind-name" v-model="name" class="input" autocomplete="off" spellcheck="false" :maxlength="NAME_MAX + 5" placeholder="예: 임원 면접" :disabled="busy" />
           <p class="mt-1 text-[0.82rem] leading-snug" :class="nameError ? 'text-bad' : 'text-faint'">{{ nameError || `화면과 리포트에 보이는 이름입니다. 나중에 고칠 수 있습니다. (${NAME_MAX}자까지)` }}</p>
         </div>
         <div v-if="exp">
           <label class="label mb-1 block" for="kind-code">면접 종류 코드</label>
-          <input id="kind-code" v-model="code" class="input uppercase" maxlength="30" placeholder="예: EXECUTIVE" :disabled="busy" />
+          <input id="kind-code" v-model="code" class="input uppercase" autocomplete="off" spellcheck="false" maxlength="30" placeholder="예: EXECUTIVE" :disabled="busy" />
           <p class="mt-1 text-[0.82rem] leading-snug" :class="codeError ? 'text-bad' : 'text-faint'">{{ codeError || '채용 시스템이 면접 일정에 주는 면접 종류 코드와 같게 적습니다. 이 코드로 면접 일정과 이어집니다.' }}</p>
         </div>
       </div>
@@ -134,7 +142,7 @@ const sourceLabel = (a) => `${labelOf(APPLICANT_TYPE, a.applicantType)} · ${kin
     </div>
     <template #footer>
       <button type="button" class="btn" :disabled="busy" @click="close">취소</button>
-      <button type="button" class="btn btn-primary" :disabled="!ready || busy" @click="submit"><Plus :size="16" />{{ busy ? '추가하는 중…' : '추가' }}</button>
+      <button type="button" class="btn btn-primary" :disabled="busy" @click="submit"><Plus :size="16" />{{ busy ? '추가하는 중…' : '추가' }}</button>
     </template>
   </Modal>
   <UnsavedDialog :guard="guard" message="적던 면접 종류를 추가하지 않았습니다. 버리면 적던 내용이 사라집니다." />

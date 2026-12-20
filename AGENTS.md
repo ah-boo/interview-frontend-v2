@@ -32,15 +32,15 @@ src/
   mocks/             가짜 백엔드(server.js), 가짜 Agent 소켓(socket.js), 견본 데이터(data.js, newgrad.js, experienced.js, question-types.js, applicant-sources.js: 대상 조건에서 고르는 지원자 정보와 항목)
   stores/            pinia: auth(로그인한 사람, 처음 화면), ui(테마, 알림, 설명 보기, 빠른 이동 창).
   lib/               labels.js(열거형→한국어·색), format.js(날짜·시각), poll.js(기다리며 다시 읽기), question-check.js(지원자 · 질문 탭의 질문 확인. 신입 · 경력이 같이 쓴다),
-                     unsaved.js(저장하지 않은 변경 지키기), floatWindow.js(질문 창), xlsx-lite.js(엑셀 파일 만들기), badge-colors.js(페르소나 배지 색의 고정 목록), links.js(다른 시스템으로 가는 주소)
+                     unsaved.js(저장하지 않은 변경 지키기), floatWindow.js(질문 창), presence.js(면접 방의 접속 중 · 참석을 20초마다 알리고 받는다), xlsx-lite.js(엑셀 파일 만들기), badge-colors.js(질문 스타일 배지 색의 고정 목록), links.js(다른 시스템으로 가는 주소), ui-scale.js(창이 1366px보다 좁으면 화면 전체를 비례로 줄인다), expRoute.js(경력 면접 화면 주소를 면접 종류 코드 + 지원자 번호로 만든다. expTo)
   components/        여러 화면이 같이 쓰는 것. 틀: AppShell, Modal, SegmentedButtons(머리줄의 관리자 | 면접위원 화면 전환). 상태 표시: StatusBadge, TrackBadge, YnBadge, EmptyState, LoadFailed(읽기 실패), Toasts.
                      묻는 창: ConfirmDialog(되돌릴 수 없는 일), UnsavedDialog(저장하지 않은 변경). 목록 도구: SearchBox, FilterTabs, Pager, StatStrip.
-                     지원자: BriefCard(사전 리포트 카드) · PreReport(사전 리포트 내용. 관리자 지원자 상세와 면접위원 화면이 같이 쓴다), ApplicantDetailDialog(지원자 탭의 지원자 상세), ApplicantQuestionDialog(질문 탭의 질문 상세), QuestionKindStats(면접 종류 요약 카드), PreparedQuestionList, QuestionResultBadges, AttachmentBadge, AttachmentList, AiReportView(AI 리포트 본문. 핵심 검증사항 확인 결과 포함), PersonaBadge(질문에 적용된 페르소나).
-                     그 밖: ToggleSwitch, NumberStepper, NameChips, CardHead, FloatModePick, SystemStatusChip, SystemStatusPanel, QuickNav(빠른 이동 창과 단축키 Ctrl+K · ?), QuickNavButtons(위쪽 줄의 단추 둘)
+                     지원자: BriefCard(사전 리포트 카드) · PreReport(사전 리포트 내용. 관리자 지원자 상세와 면접위원 화면이 같이 쓴다), ApplicantDetailDialog(지원자 탭의 지원자 상세), ApplicantQuestionDialog(질문 탭의 질문 상세), QuestionKindStats(면접 종류 요약 카드), ApplicantSummary(지원자 탭 맨 위의 요약 한 줄), PreparedQuestionList, QuestionResultBadges, AttachmentBadge, AttachmentList, AiReportView(AI 리포트 본문. 핵심 검증사항 확인 결과 포함), PersonaBadge(질문에 적용된 질문 스타일).
+                     그 밖: ToggleSwitch, NumberStepper, NameChips(참석 표시 포함), PresenceChips(면접 방의 면접위원 칩: 접속 중 · 참석 · 미접속), CardHead, FloatModePick, SystemStatusChip, SystemStatusPanel, QuickNav(빠른 이동 창과 단축키 Ctrl+K · ?), QuickNavButtons(위쪽 줄의 단추 둘)
   features/<기능>/   화면. 한 기능의 파일은 그 폴더 안에만 둔다
     auth/            LoginPage(개발용 로그인)
-    newgrad/         관리자 > 신입. SeasonListPage(채용 시즌 목록 · 만들기 창 SeasonCreateDialog) → NewGradPage(시즌 하나. 탭 둘)
-                     → ApplicantsTab(지원자 · 질문. view 로 나눔), ScheduleTab(면접 일정). 올리기 창 ExcelUploadDialog · ScheduleUploadDialog(일정 네 칸),
+    newgrad/         관리자 > 신입. SeasonListPage(채용 시즌 목록 · 만들기 창 SeasonCreateDialog) → NewGradPage(시즌 하나. 탭 셋)
+                     → ApplicantsTab(지원자 · 질문 두 탭. view 로 나눔), ScheduleTab(면접 일정). 올리기 창 ExcelUploadDialog · ScheduleUploadDialog(일정 네 칸),
                      다시 만들기 창 RegenerateAllDialog, 엑셀 내려받기 QuestionExportDialog · ScheduleExportDialog, 조 고치기 GroupEditor,
                      일정의 보기(목록은 ScheduleTab, 카드 ScheduleCards · ScheduleCardsFolded, 현황판 ScheduleBoard, 달력 ScheduleCalendar),
                      schedule-kind.js(조를 면접 종류 + 조 코드로 가리키는 열쇠와 이름),
@@ -49,10 +49,10 @@ src/
     agent/           관리자 > 에이전트 관리. 한 화면 AgentPage(구분 · 유형 · 면접 종류 탭, 2026-12-14) → AgentKindBar(이름 · 코드 · 두 스위치 · 지우기),
                      아래 탭 AgentQuestionTab(질문 유형 순위 묶음 · 생성 설정) + QuestionTypeForm(오른쪽에서 고치기 · 지원자 정보 항목 칸. 실제 지원자로 테스트는 2026-12-15 에 없앴다),
                      AgentFollowUpTab, AgentReportTab, SaveBar(아래 저장 줄), QuestionTypeAddDialog(새로 만들기 · 다른 면접 종류에서 가져오기), rule-text.js(대상 조건 글 검사), AgentKindDialog, CopySettingsCard
-    personas/        관리자 > 페르소나. PersonaPage(목록) · PersonaDialog(추가 · 수정) · PersonaCompare(테스트) · persona-examples.js
-    admin/           관리자 > 시스템 관리. AdminPage(탭 셋 + 제안 하나) → UsersTab, ModelsTab, SystemStatusTab. 코드 관리 · 질문 은행 탭은 2026-12-15 에 없앴다(이름 · 색은 lib/labels.js 가 정본). SystemOverviewTab 은 AI 모델과 시스템 상태를 합친 안(제안. 비교하려고 옆에 둔 탭). 머리 AdminHead
-    interviewer/     면접위원. HomePage(첫 화면 "면접 일정": 신입 · 경력 카드. 2026-12-16). NewGradPage(내 조) → GroupPrepPage(조 준비) → GroupRoomPage(조 면접). ExperiencedPage(내 면접) → PrepPage(면접 전) → ReviewPage(면접 후). 경력 면접 화면 셋은 ExpInterviewEntry(들머리)가 주소의 면접 종류 코드 + 지원자 번호로 면접 키를 찾아 연다(2026-12-18).
-                     PersonaChips · experiencedPersona.js(페르소나 칩), InterviewHead, useNewGradGroup.js(조 읽기)
+    personas/        관리자 > 질문 스타일. PersonaPage(목록) · PersonaDialog(추가 · 수정) · PersonaCompare(테스트) · persona-examples.js
+    admin/           관리자 > 시스템 관리. AdminPage(탭 둘) → UsersTab, SystemStatusTab(AI 모델 탭을 2026-12-18 에 합쳤다). 코드 관리 · 질문 은행 탭은 2026-12-15 에 없앴다(이름 · 색은 lib/labels.js 가 정본). 머리 AdminHead
+    interviewer/     면접위원. HomePage(첫 화면 "면접 일정": 맨 위 "다음 면접" 한 줄 + 신입 · 경력 카드. 2026-12-16, 다음 면접은 2026-12-19. 다음 면접을 고르는 규칙은 next-interview.js 를 ExperiencedPage 와 같이 쓴다). NewGradPage(내 조) → GroupRoomPage(조 화면. 2026-12-20 에 조 준비 · 조 면접을 하나로 합쳤다: 면접 당일은 "조 면접 입장"이 질문 창을 띄우고 들어가고, 면접일 전에는 읽기만 한다). ExperiencedPage(내 면접) → PrepPage(면접 전) → ReviewPage(면접 후). 경력 면접 화면 셋은 ExpInterviewEntry(들머리)가 주소의 면접 종류 코드 + 지원자 번호로 면접 키를 찾아 연다(2026-12-18).
+                     PersonaChips · experiencedPersona.js(질문 스타일 칩), InterviewHead, useNewGradGroup.js(조 읽기), useGroupEnter.js(조 면접 화면에서 "지금 있다"를 서버에 알리고 그 조 면접위원의 참석 · 접속 중을 받는다)
     room/            면접위원 > 경력 > 면접 방(면접 중). RoomPage, QuestionTreePane, TranscriptPane, use-room.js, room-state.js, room-socket.js, use-microphone.js, use-pc-sound.js(화상 면접의 지원자 소리)
   router/index.js    라우트 표
   styles/main.css    색 토큰(CSS 변수)과 공용 클래스(.btn .card .badge .input .tab …)
@@ -62,15 +62,15 @@ scripts/check-docs.mjs            문서에 적힌 파일 이름이 실제로 �
 docs/                문서. docs/contract/api-contract.md가 API 명세 복사본
 ```
 
-메뉴는 역할마다 다르다(`components/AppShell.vue`의 `allNav`). 관리자: 신입, 경력, 에이전트 관리, 페르소나, 시스템 관리. 면접위원: 면접 일정(첫 화면), 신입, 경력. 관리자는 머리줄의 "관리자 | 면접위원" 버튼으로 면접위원 메뉴로 바꿔 본다(2026-12-09).
+메뉴는 역할마다 다르다(`components/AppShell.vue`의 `allNav`). 관리자: 신입, 경력, 에이전트 관리, 질문 스타일, 시스템 관리. 면접위원: 면접 일정(첫 화면), 신입, 경력. 관리자는 머리줄의 "관리자 | 면접위원" 버튼으로 면접위원 메뉴로 바꿔 본다(2026-12-09).
 
 ## 규칙
 
 1. **API 명세가 먼저다.** 필드·경로·열거형은 `docs/contract/api-contract.md`를 따른다. 화면에서 필요한 값이 API 명세에 없으면 임의로 만들지 말고 API 변경 절차(skill `change-api-contract`)를 따른다.
 2. **API를 더하면 세 곳을 같이 고친다**: `api/index.js` → `mocks/server.js`(같은 경로·같은 모양) → 화면. 가짜 서버에 빠지면 `npm run dev`와 목업에서 `MOCK_ROUTE_MISSING`이 난다.
-3. **열거형을 화면에 그대로 쓰지 않는다.** `lib/labels.js`의 표로 한국어와 색을 얻는다(`StatusBadge`).
+3. **열거형을 화면에 그대로 쓰지 않는다.** `lib/labels.js`의 표로 한국어와 색을 얻는다(`StatusBadge`). 한 화면에 면접 종류가 둘 이상 나오면 직무 → 인성 순서로 보인다(2026-12-18. `lib/labels.js`의 `sortKinds`. 경력은 기술면접 → HR면접).
 4. **색은 토큰으로만.** `bg-surface text-ink border-line text-brand …`처럼 `tailwind.config.js`에 이어진 이름을 쓴다. `#hex`·`bg-blue-500` 같은 직접 색을 쓰지 않는다(다크 모드가 깨진다).
-5. **노트북 화면이 기준이다(1366×768).** 면접 방(`features/room`)은 페이지 스크롤이 없어야 하고, 칸 안에서만 스크롤한다. 경고와 핵심 단추는 첫 화면에 보여야 한다. 화면을 고치면 그 크기로 확인한다. 자세한 것은 `docs/ui-guide.md`.
+5. **노트북 화면이 기준이다(1366×768).** 면접 방(`features/room`)은 페이지 스크롤이 없어야 하고, 칸 안에서만 스크롤한다. 경고와 핵심 단추는 첫 화면에 보여야 한다. 화면을 고치면 그 크기로 확인한다. 창이 그보다 좁으면 화면 전체가 같은 비율로 줄어든다(2026-12-19. `lib/ui-scale.js`). 좁은 화면용 배치를 따로 만들지 않고, 높이는 `100vh` 대신 `--vh` 로 맞춘다. 자세한 것은 `docs/ui-guide.md`.
 6. Tailwind 기본 유틸리티와 같은 이름의 공용 클래스를 만들지 않는다(예: `table-row`는 `display: table-row`와 겹친다).
 7. 사용자에게 보이는 글은 한국어, 짧고 구체적으로. 오류는 "무엇이 안 됐고 무엇을 하면 되는지". 용어는 지원자, 면접위원, 리포트, 꼬리 질문.
 8-1. **경력 면접 화면(면접 전 · 방 · 후)으로 가는 링크는 `lib/expRoute.js` 의 `expTo(이름, 면접)` 로 만든다.** 주소는 면접 키가 아니라 면접 종류 코드와 지원자 번호다(`/interviews/exp/{면접 종류 코드}/{지원자 번호}`. 글로벌인재채용이 같은 규칙으로 바로가기를 만든다). `{ name: 'room', params: { id } }` 처럼 면접 키로 가지 않는다. 화면이 받는 `id` prop 은 들머리가 찾아 준 면접 키이고 API 는 그대로 그 키를 쓴다.
@@ -91,15 +91,15 @@ docs/                문서. docs/contract/api-contract.md가 API 명세 복사�
 
 자세한 절차는 skill `add-screen`.
 
-## 협업 (3명, `dev` + `main`)
+## 협업 (`main` 하나)
 
-- 길게 사는 브랜치는 둘이다. `dev`는 작업을 모으는 곳이고, `main`은 매주 화요일에 올리는 확인된 지점이다.
-- 작업 브랜치는 `dev`에서 따서 하루 이틀 안에 PR로 `dev`에 합친다(스쿼시 병합: 작업 하나가 커밋 하나로 남는다). 오래 사는 작업 브랜치를 두지 않는다.
-- `main`에는 직접 커밋하지 않는다. 화요일에 병합 담당이 세 서비스를 함께 띄워 확인한 뒤 `dev`를 `main`으로 올리고(일반 병합) 태그를 붙인다(예: `2026-w47`). 세 레포는 같은 날 같은 태그로 올린다.
-- `dev`는 항상 빌드되고 테스트가 통과해야 한다. 깨졌으면 새 작업보다 복구가 먼저다.
-- 작업 브랜치 이름은 `feat/<짧은-설명>`, `fix/<짧은-설명>`.
+- 길게 사는 브랜치는 `main` 하나다. `dev` 브랜치와 주마다 붙이는 태그는 쓰지 않는다(2026-12-18 실제에 맞춰 고침).
+- 작업 브랜치는 `main`에서 따서 PR로 `main`에 합친다(일반 병합). 오래 사는 작업 브랜치를 두지 않는다.
+- `main`에는 직접 커밋하지 않는다.
+- `main`은 항상 `npm run check`(린트 · 문서 검사 · 목업 빌드)가 통과해야 한다. 단위 테스트는 없다. 깨졌으면 새 작업보다 복구가 먼저다.
+- 작업 브랜치 이름은 정해진 꼴이 없다. 무엇을 하는지 알 수 있게 짓고 한글도 쓴다(예: `경력-면접-바로가기-주소`).
 - PR은 작게 올린다(리뷰하는 사람이 15분 안에 읽을 크기, 한 가지 목적). PR에 `npm run check` 결과를 붙인다.
-- 커밋 메시지(= PR 제목)는 `<영역>: <무엇을 왜>` 한 줄, 한국어. 예: `speaker: 되묻기 구간 규칙 추가`. 영역은 기능 폴더나 패키지 이름이다. API 명세를 바꾸면 앞에 `[API 변경]`을 붙인다. `dev`에는 스쿼시로 합치므로 PR 제목이 그대로 커밋 한 줄이 된다.
+- 커밋 메시지는 `<영역>: <무엇을 왜>` 한 줄, 한국어. 예: `speaker: 되묻기 구간 규칙 추가`. 영역은 기능 폴더나 패키지 이름이다. API 명세를 바꾸면 앞에 `[API 변경]`을 붙인다. PR의 커밋은 일반 병합으로 그대로 남는다.
 - 리뷰는 1명, 영역이 다른 사람이 본다. API 명세를 바꾸는 PR은 세 명 모두 확인한다.
 - 덜 끝난 화면은 라우트·메뉴에 연결하지 않은 채 합친다. 기능을 켜고 끄는 스위치(예전의 주차별 목업 스위치, `VITE_FEATURE_*`)는 지금 없다.
 - 작업 중에 범위 밖의 아이디어나 개선점이 나오면 그 자리에서 만들지 않고 세 레포 공통 문서의 `09-backlog.md`(할 목록)에 적는다. 적는 법은 그 문서 맨 위에 있다.

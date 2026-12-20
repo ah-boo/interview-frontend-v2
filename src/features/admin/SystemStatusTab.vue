@@ -1,5 +1,6 @@
 <script setup>
-// 시스템 관리 > 시스템 상태: 서비스 연결 상태, 지금 요청하면 기다리는 시간, 일별 면접 세션, 분석 작업 대기열.
+// 시스템 관리 > 시스템 상태: 예전 '시스템 상태' 탭과 'AI 모델' 탭을 한 화면에 합쳤다(2026-12-07 제안, 2026-12-18 사용자 결정으로 이 안만 남김. ModelsTab.vue 는 지웠다).
+// 서비스 연결 상태, 지금 요청하면 기다리는 시간, 일별 면접 세션, 분석 작업 대기열.
 // 위쪽 줄의 상태 단추(components/SystemStatusChip.vue)는 앞의 두 가지를 모든 사용자에게 보여 준다.
 // 가져온 곳: 개발팀 interview-frontend 의 features/admin/SystemStatusPage.vue(기존 목업의 /admin/system 과 같은 화면).
 // 바꾼 것: 머리를 AdminHead 로, 카드 머리를 CardHead 로 바꿈. "AI 참고 평가" 줄을 뺌(4차 미팅: 평가 기능 제외. 견본 데이터에서 뺐다).
@@ -19,19 +20,22 @@ import SystemStatusPanel from '@/components/SystemStatusPanel.vue'
 import { modelApi, newGradApi, seasonApi, systemApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
 import { usePolling } from '@/lib/poll.js'
-import { SYSTEM_STATUS } from '@/lib/labels.js'
+import { MODEL_SLOT, SYSTEM_STATUS, labelOf } from '@/lib/labels.js'
 import { hm, mdhm } from '@/lib/format.js'
 
 const ui = useUi()
 const status = ref(null)
 // 연결은 "정상"이어도 붙어 있는 것이 가짜 모델일 수 있다(개발용). AI 모델 탭이 읽는 값(GET /admin/models)으로 알린다.
 // 이 값을 읽지 못해도 상태 화면은 그대로 보여 준다
-const fakeModels = ref(false)
+// 2026-12-07 사용자 지시: AI 모델 탭을 이 화면에 합친다(두 탭이 서로를 가리키고 있다). 모델마다 그 모델을 쓰는 일을 모두 적는다(lib/labels.js 의 MODEL_SLOT.uses)
+const models = ref(null) // { checkedAt, agentStatus, items[{ role, kind, model, impl, fake, status }] } | null(읽지 못함)
+const modelItems = computed(() => models.value?.items || [])
+const fakeModels = computed(() => modelItems.value.some((x) => x.fake))
 const failed = ref(false) // 상태를 읽지 못했다(10초마다 다시 읽다가 읽히면 풀린다)
 async function load() {
   status.value = await systemApi.status()
   failed.value = false
-  fakeModels.value = await modelApi.get().then((m) => (m.items || []).some((x) => x.fake), () => false)
+  models.value = await modelApi.get().catch(() => null)
 }
 const read = () =>
   load().catch((e) => {
@@ -137,7 +141,7 @@ const md = (iso) => {
       </p>
       <p v-if="fakeModels" class="flex max-w-[90ch] gap-2 border-l-2 border-warn pl-3.5 text-[0.86rem] leading-snug text-warn" role="status">
         <TriangleAlert :size="15" class="mt-0.5 shrink-0" />
-        <span>지금 붙어 있는 AI 모델은 가짜 모델입니다(개발용). 아래의 "정상"은 연결이 된다는 뜻이고, 질문 · 받아쓰기 · 리포트의 내용은 실제 모델의 결과가 아닙니다. 어떤 모델인지는 AI 모델 탭에서 볼 수 있습니다.</span>
+        <span>지금 붙어 있는 AI 모델은 가짜 모델입니다(개발용). 아래의 "정상"은 연결이 된다는 뜻이고, 질문 · 받아쓰기 · 리포트의 내용은 실제 모델의 결과가 아닙니다. 어떤 모델인지는 아래 ‘AI 모델’에 있습니다.</span>
       </p>
 
     <div class="grid items-start gap-x-8 gap-y-7 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -145,6 +149,48 @@ const md = (iso) => {
         <section>
           <h2 class="h-sec border-b border-line pb-2.5">서비스별 상태</h2>
           <div class="pt-3"><SystemStatusPanel :status="status" :columns="3" /></div>
+        </section>
+
+        <!-- AI 모델(보기 전용): 모델 자리마다 지금 붙은 모델과 그 모델을 쓰는 일 모두 -->
+        <section>
+          <header class="flex items-center justify-between gap-3 border-b border-line pb-2.5">
+            <h2 class="h-sec">AI 모델</h2>
+            <span class="text-[0.82rem] text-faint">보기 전용 · Agent 의 설정 파일에서 정하고, Agent 를 다시 띄워야 바뀝니다</span>
+          </header>
+          <p v-if="!models" class="pt-3 text-[0.9rem] text-sub" role="status">AI 모델 정보를 읽지 못했습니다. 10초 뒤에 다시 읽습니다.</p>
+          <p v-else-if="models.agentStatus === 'DOWN'" class="pt-3 text-[0.9rem] text-sub">Agent 에 연결할 수 없어 모델 정보를 읽지 못했습니다. 위의 서비스별 상태에서 Agent 를 확인해 주세요.</p>
+          <p v-else-if="!modelItems.length" class="pt-3 text-[0.9rem] text-sub">Agent 가 모델 정보를 주지 않았습니다. Agent 가 이 기능이 들어가기 전의 것이면 모델 정보가 오지 않습니다.</p>
+          <table v-else class="w-full">
+            <thead>
+              <tr class="border-b border-line">
+                <th class="th w-[168px] whitespace-nowrap pl-0">모델 자리</th>
+                <th class="th w-[200px] whitespace-nowrap">지금 붙은 모델</th>
+                <th class="th w-[80px] whitespace-nowrap">상태</th>
+                <th class="th whitespace-nowrap pr-0">이 모델을 쓰는 일</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="m in modelItems" :key="m.role" class="border-b border-line align-top">
+                <td class="td pl-0">
+                  <span class="block font-semibold">{{ labelOf(MODEL_SLOT, m.role) }}</span>
+                  <span class="block text-[0.8rem] text-faint">{{ MODEL_SLOT[m.role]?.when }}</span>
+                </td>
+                <td class="td">
+                  <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span class="break-all font-semibold">{{ m.model }}</span>
+                    <span v-if="m.fake" class="badge tone-warn">가짜 모델</span>
+                  </span>
+                </td>
+                <td class="td"><StatusBadge :map="SYSTEM_STATUS" :value="m.status" /></td>
+                <td class="td pr-0">
+                  <ul class="flex flex-wrap gap-1.5" :aria-label="`${labelOf(MODEL_SLOT, m.role)}을 쓰는 일`">
+                    <li v-for="u in MODEL_SLOT[m.role]?.uses || []" :key="u" class="rounded bg-sunken px-2 py-0.5 text-[0.84rem] text-sub">{{ u }}</li>
+                  </ul>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p v-if="models && modelItems.length" class="pt-2.5 text-[0.8rem] leading-snug text-faint">모델이 지연되거나 멈추면 그 줄의 일이 함께 늦어지거나 멈춥니다. 면접위원의 말이 준비한 질문 가운데 어느 것인지 찾는 일은 지금 AI 모델 없이 글자 비교로 합니다.</p>
         </section>
 
         <section v-if="days.length">
@@ -177,7 +223,7 @@ const md = (iso) => {
             </tr>
           </tbody>
         </table>
-        <p class="help-note pt-2.5 text-[0.8rem] leading-snug text-faint">대기가 쌓이면 ‘지금 요청하면 기다리는 시간’이 늘어납니다. 면접위원에게는 위쪽 줄의 상태 단추로 연결 상태와 기다리는 시간이 보입니다.</p>
+        <p class="pt-2.5 text-[0.8rem] leading-snug text-faint">대기가 쌓이면 ‘지금 요청하면 기다리는 시간’이 늘어납니다. 면접위원에게는 위쪽 줄의 상태 단추로 연결 상태와 기다리는 시간이 보입니다.</p>
       </section>
       <!-- 저녁 자동 생성: 신입의 질문을 밤에 만드는 일의 상태 -->
       <section v-if="night || nightFailed">
@@ -214,7 +260,7 @@ const md = (iso) => {
             </div>
           </dl>
           <p v-if="nightState?.note" class="mt-1 border-l-2 pl-3 text-[0.84rem] leading-snug" :class="nightState.tone === 'warn' ? 'border-warn text-warn' : 'border-line text-sub'">{{ nightState.note }}</p>
-          <p class="help-note pt-2.5 text-[0.8rem] leading-snug text-faint">{{ mdhm(night.window.from) }} ~ {{ mdhm(night.window.to) }}에 접수된 사전 리포트 작업을 센 것입니다(그 시간에 화면에서 누른 것과 경력의 것도 들어갑니다). 실패한 것은 밤에 다시 만들지 않으니 신입 > 채용 시즌 > 질문 탭에서 다시 만들어 주세요. 1분마다 다시 읽습니다.</p>
+          <p class="pt-2.5 text-[0.8rem] leading-snug text-faint">{{ mdhm(night.window.from) }} ~ {{ mdhm(night.window.to) }}에 접수된 사전 리포트 작업을 센 것입니다(그 시간에 화면에서 누른 것과 경력의 것도 들어갑니다). 실패한 것은 밤에 다시 만들지 않으니 신입 > 채용 시즌 > 질문 탭에서 다시 만들어 주세요. 1분마다 다시 읽습니다.</p>
         </template>
       </section>
       </div>

@@ -30,13 +30,13 @@ features/room/use-pc-sound.js ── use-microphone.js 의 mixIn (화상 면접:
 
 | 역할 | 메뉴 | 폴더 | 화면 |
 | --- | --- | --- | --- |
-| 관리자 | 신입 | `features/newgrad/` | 채용 시즌 목록(`SeasonListPage.vue`) → 시즌 하나(`NewGradPage.vue`. 주소 `/new-grad/seasons/{시즌 ID}`). 탭 셋: 지원자 · 질문(둘 다 `ApplicantsTab.vue`. 2026-12-14 나눔), 면접 일정(`ScheduleTab.vue`. 인성 · 직무 면접마다 조가 따로) |
-| 관리자 | 경력 | `features/experienced/` | 탭 넷: 지원자 · 질문(둘 다 `ApplicantsTab.vue`. 2026-12-15 신입과 같은 구성으로 나눔. 시즌은 없다), 면접 일정(`ScheduleTab.vue`. 처음에는 오늘, 오늘 면접이 없으면 다음 면접일. 일정은 100건씩 쪽으로 받는다. 2026-12-07), 면접 평가(`ReportTab.vue`) |
+| 관리자 | 신입 | `features/newgrad/` | 채용 시즌 목록(`SeasonListPage.vue`) → 시즌 하나(`NewGradPage.vue`. 주소 `/new-grad/seasons/{시즌 ID}`). 탭 셋: 지원자 · 질문(둘 다 `ApplicantsTab.vue`. 2026-12-14 나눔), 면접 일정(`ScheduleTab.vue`. 인성 · 기술면접마다 조가 따로) |
+| 관리자 | 경력 | `features/experienced/` | 탭 넷: 지원자 · 질문(둘 다 `ApplicantsTab.vue`. 2026-12-15 신입과 같은 구성으로 나눔. 시즌은 없다), 면접 일정(`ScheduleTab.vue`. 처음에는 오늘, 오늘 면접이 없으면 다음 면접일. 일정은 100건씩 쪽으로 받는다. 2026-12-07), AI 리포트(`ReportTab.vue`. 2026-12-05 "면접 평가"에서 이름을 바꿨다) |
 | 관리자 | 에이전트 관리 | `features/agent/` | 한 화면(`AgentPage.vue`. 2026-12-14): 구분 · 유형 칩 · 면접 종류 탭 → 면접 종류 줄(`AgentKindBar.vue`. 이름 · 코드는 "면접 종류 고치기" 창, 면접 AI 스위치는 경력만. 2026-12-15) → 아래 탭(질문 유형 · 생성 설정 `AgentQuestionTab.vue`(탭마다 따로 저장. 2026-12-15) + `QuestionTypeForm.vue`, 꼬리 질문 추천, 리포트 작성). 저장은 탭마다 아래 저장 줄(`SaveBar.vue`) |
-| 관리자 | 페르소나 | `features/personas/` | `PersonaPage.vue`(목록), `PersonaDialog.vue`(추가 · 수정, 배지 색. 사용 중 다섯 개가 차 있으면 사용 안 함으로 저장하고 안내. 2026-12-15), `PersonaCompare.vue`(테스트), `persona-examples.js`(견본 틀 · 예시 질문) |
-| 관리자 | 시스템 관리 | `features/admin/` | 탭 셋: 사용자와 권한, AI 모델, 시스템 상태(코드 관리 · 질문 은행 탭은 2026-12-15 에 없앴다). 사용자와 권한(`UsersTab.vue`)에서 사람은 Knox ID 로, 부서는 부서 코드로 가리킨다. 부서 코드는 120자까지라 목록에서는 줄여 보이고(마우스를 올리면 전체) 창에서는 줄을 바꾼다. 부서 지우기는 코드를 주소에 넣을 때 인코딩한다. 모의 서버도 부서를 이름이 아니라 코드로 맞춘다(2026-12-19. 백엔드와 같다: 코드가 정확히 같은 부서의 사람만 그 부서 사람). 여기에 제안 탭 '시스템 상태(합친 안)'(`SystemOverviewTab.vue`: AI 모델과 시스템 상태를 한 화면에. 비교용)이 하나 더 있다 |
-| 면접위원 | 첫 화면 | `features/interviewer/` | 면접 일정(`HomePage.vue`. 2026-12-16): 신입 · 경력 카드에 오늘 · 다가오는 면접을 세어 보이고, 눌러 그쪽 화면으로 간다. `GET /me/new-grad/groups` · `GET /me/experienced/interviews` 를 함께 읽는다 |
-| 면접위원 | 신입 | `features/interviewer/` | 내 조(`NewGradPage.vue`) → 조 준비(`GroupPrepPage.vue`. 페르소나 칩. 질문 다시 만들기는 2026-12-15 에 없앴다) → 조 면접(`GroupRoomPage.vue`. 물었음 표시 · 질문 창 · 페르소나 칩). 조 읽기는 `useNewGradGroup.js`. 물었음 표시는 서버에 둔다(면접위원마다 따로). 조 면접이 열리면 `useGroupEnter.js` 가 입장을 알려 참석을 남긴다(2026-12-17. 조 준비는 부르지 않는다. 실패하면 조용히 다시 보내고, 전날 열어 둔 화면은 사람이 누를 때 다시 알린다) |
+| 관리자 | 질문 스타일 | `features/personas/` | `PersonaPage.vue`(목록), `PersonaDialog.vue`(추가 · 수정, 배지 색. 사용 중 다섯 개가 차 있으면 사용 안 함으로 저장하고 안내. 2026-12-15), `PersonaCompare.vue`(테스트), `persona-examples.js`(견본 틀 · 예시 질문) |
+| 관리자 | 시스템 관리 | `features/admin/` | 탭 둘: 사용자와 권한, 시스템 상태(코드 관리 · 질문 은행 탭은 2026-12-15 에 없앴다. 사용자와 권한(`UsersTab.vue`)에서 사람은 Knox ID 로, 부서는 부서 코드로 가리킨다. 부서 코드는 120자까지라 목록에서는 줄여 보이고(마우스를 올리면 전체) 창에서는 줄을 바꾼다. 부서 지우기는 코드를 주소에 넣을 때 인코딩한다. 모의 서버도 부서를 이름이 아니라 코드로 맞춘다(2026-12-19. 백엔드와 같다: 코드가 정확히 같은 부서의 사람만 그 부서 사람). AI 모델 탭은 2026-12-18 에 시스템 상태에 합쳤다) |
+| 면접위원 | 첫 화면 | `features/interviewer/` | 면접 일정(`HomePage.vue`. 2026-12-16): 신입 · 경력 카드에 오늘 · 다가오는 면접을 세어 보이고, 눌러 그쪽 화면으로 간다. 카드 위의 "다음 면접" 한 줄(2026-12-19)에서 사전 리포트 · 면접 방(경력)이나 조 화면(신입. 오늘이면 "조 면접 입장"으로 질문 창을 띄우고 들어간다)으로 바로 간다(`next-interview.js`). `GET /me/new-grad/groups` · `GET /me/experienced/interviews` 를 함께 읽는다 |
+| 면접위원 | 신입 | `features/interviewer/` | 내 조(`NewGradPage.vue`) → 조 화면(`GroupRoomPage.vue`. 2026-12-20 에 조 준비 · 조 면접을 하나로 합쳤다. 물었음 표시 · 질문 창 · 질문 스타일 칩. 질문 다시 만들기는 2026-12-15 에 없앴다). 면접 당일은 목록의 "조 면접 입장"이 누른 자리에서 질문 창을 띄워 넘기고(`useNewGradGroup.js` 의 `enterGroup`), 면접일 전에는 제목이 "조 준비"이고 질문을 읽기만 한다(팝업 없음). 지원자 줄은 언제나 팝업 없이 연다(경력과 같은 규칙). 조 읽기는 `useNewGradGroup.js`. 물었음 표시는 서버에 둔다(면접위원마다 따로). 면접 당일(과 지난 조)에 조 화면이 열리면 `useGroupEnter.js` 가 "지금 있다"를 20초마다 알리고(`…/presence`. 2026-12-18. 면접일이면 참석도 남겨 `…/enter` 를 따로 부르지 않는다) 받은 목록을 면접위원 칩(`components/PresenceChips.vue`)으로 보인다. 면접일 전에는 부르지 않는다. 실패해도 알리지 않고 다음 차례에 다시 부르며, 전날 열어 둔 화면은 사람이 누르거나 돌아올 때부터 다시 알린다(밤새 켜 둔 화면이 참석이 되지 않게) |
 | 면접위원 | 경력 | `features/interviewer/`, `features/room/` | 내 면접(`ExperiencedPage.vue`) → 면접 전(`PrepPage.vue`) → 면접 방(`room/RoomPage.vue`) → 면접 후(`ReviewPage.vue`). 뒤의 세 화면은 들머리(`ExpInterviewEntry.vue`)를 거쳐 열린다(아래 표) |
 
 - 탭이 있는 화면은 탭을 주소의 `?tab=`에 남긴다.
@@ -48,24 +48,28 @@ features/room/use-pc-sound.js ── use-microphone.js 의 mixIn (화상 면접:
 | 단계 | 화면 | 읽는 것 | 쓰는 것 |
 | --- | --- | --- | --- |
 | 면접 전 · 면접 중 · 면접 후의 들머리 | `features/interviewer/ExpInterviewEntry.vue` | 주소의 면접 종류 코드 + 지원자 번호로 면접 키를 찾아(API 명세 12.2 면접 키 찾기) 아래 세 화면을 연다(열 화면은 라우터가 `view` 로 준다). 주소는 `lib/expRoute.js` 의 `expTo` 로 만든다(2026-12-18. 글로벌인재채용이 같은 두 값으로 바로가기를 만든다). 아직 가져오지 않은 면접이면 안내를 보인다 | 없음 |
-| 면접 전 | `features/interviewer/PrepPage.vue` | 내 면접 하나(사전 리포트, 준비된 질문, 예상 꼬리 질문) | 페르소나 칩(`PersonaChips.vue`, 고른 칩은 `experiencedPersona.js` 가 브라우저에 기억. 2026-12-15 에 내 질문 다시 만들기를 없앴다) |
+| 면접 전 | `features/interviewer/PrepPage.vue` | 내 면접 하나(사전 리포트, 준비된 질문, 예상 꼬리 질문) | 질문 스타일 칩(`PersonaChips.vue`, 고른 칩은 `experiencedPersona.js` 가 브라우저에 기억. 2026-12-15 에 내 질문 다시 만들기를 없앴다) |
 | 면접 중 | `features/room/RoomPage.vue` | 방, 질문, 받아 적은 말, 꼬리 질문 + 소켓 이벤트 | 방 시작·종료, 질문 "물음" 표시, 꼬리 질문 채택 |
 | 면접 후 | `features/interviewer/ReviewPage.vue` | 탭 둘: AI 리포트(핵심 검증사항이 확인됐는지 포함), 대화 기록(API 명세 12.2 의 `transcript`). 글로벌인재포털 바로가기(`lib/links.js`) | 없음(보기만) |
 
 - 면접위원이 면접 후에 평가를 적는 곳은 없다(2026-12-16 사용자 요청으로 "내 평가"를 없앴다. API 명세 12.2).
 - 면접 방을 실시간으로 쓰는지는 신입 · 경력이 아니라 그 면접의 에이전트(면접 AI 사용 여부)로 정한다([realtime-room.md](realtime-room.md)).
-- 신입은 면접 한 건이 아니라 조 단위다. 면접 전에는 조 준비 화면(`GroupPrepPage.vue`), 면접 중에는 조 면접 화면(`GroupRoomPage.vue`)에서 지원자를 순번대로 넘기며 사전 리포트와 질문을 본다(2026-12-05 둘로 나눔). 녹음과 실시간 꼬리 질문은 쓰지 않는다.
+- 신입은 면접 한 건이 아니라 조 단위다. 조 화면(`GroupRoomPage.vue`) 하나에서 지원자를 순번대로 넘기며 사전 리포트와 질문을 본다(2026-12-05 에 조 준비 · 조 면접 둘로 나눴다가 2026-12-20 에 다시 합쳤다. 면접일 전에는 읽기만 하고, 당일에는 물은 질문을 체크한다). 녹음과 실시간 꼬리 질문은 쓰지 않는다.
 
 ## AI 작업을 기다리는 방식
 
 질문 · 사전 리포트 · 리포트는 백엔드가 작업으로 돌린다. 프론트는 결과의 상태(만드는 중 → 정상 / 실패)를 `lib/poll.js`의 `usePolling`으로 다시 읽는다.
 
 - 지원자 · 질문 탭: 만드는 중인 것이 있는 동안 15초마다(2026-12-16 에 5초에서 바꿨다) 목록(과 열린 지원자)을 함께 다시 읽고(탭이 가려진 동안은 쉰다), 끝나면 한 번 알린다(`lib/question-check.js`).
-- 시스템 상태: 10초마다, 그 안의 "저녁 자동 생성"은 1분마다 다시 읽는다(`features/admin/SystemStatusTab.vue`. 제안 탭 `SystemOverviewTab.vue` 도 같다). 위쪽 줄의 상태 표시(`components/SystemStatusChip.vue`)는 30초마다 읽는다.
+- 시스템 상태: 10초마다, 그 안의 "저녁 자동 생성"은 1분마다 다시 읽는다(`features/admin/SystemStatusTab.vue`). 위쪽 줄의 상태 표시(`components/SystemStatusChip.vue`)는 30초마다 읽는다.
 - 지원자 탭 · 질문 탭의 검색 줄은 고르기(select)로 통일했다(2026-12-16). 신입: 지원부문 · 지원 직군 · 전공계열 + 사전 리포트 상태(지원자 탭) 또는 질문 상태(질문 탭: 전체 · 정상 · 확인 필요). 경력: 유형 · 지원부서 + 같은 넷째 고르기. 조건이나 검색어가 있으면 "조건 지우기"가 보인다. 두 탭은 같은 컴포넌트지만 탭을 바꾸면 새로 그려 조건이 넘어가지 않는다. 신입 시즌 목록의 상태도 고르기다.
 - 요약 줄(`components/ApplicantSummary.vue`): 신입은 사전 리포트가 미생성 · 실패인 지원자가 있으면 "사전 리포트 · 질문 n명 만들기" 단추가 있다(서버가 한 명씩 차례로 만든다. 그동안 `briefSummary.filling` 이 켜져 있고 화면은 계속 다시 읽다가 다 끝나면 한 번 알린다). 경력은 다섯째 칸 "첨부파일 추출 상태"가 있고 다시 추출 단추가 그 안에 있다(앞의 주황색 안내 줄을 대신한다). 경력의 지원자 정보는 단추로도 가져오고 서버가 매일 저녁 7시 30분에 스스로도 가져온다(2026-12-17. 그때의 마지막 가져오기 기록은 사람 이름 자리에 "시스템"이 온다. 화면은 고친 것이 없다). 경력 목록은 처음 받은 때가 최신인 순서이고, 처음 받은 날과 그다음 날까지 이름 옆에 NEW 를 보인다(`isNew`).
 - 신입 면접 일정 탭: 파일마다 올린 때 · 올린 사람은 "일정 파일 올리기" 단추의 설명에, 면접위원 권한 안내는 올리기 창에 있다(2026-12-16). 알림도 보기 고르기도 없으면 위쪽 띠를 그리지 않는다.
 - 신입의 질문은 올린다고 바로 만들어지지 않는다(밤에 만든다). "질문 n명 만들기"(한 번도 만들지 않은 지원자뿐일 때) · "질문 n명 다시 만들기"(실패 · 개수 부족 · 대체 질문이 섞였을 때)는 지금 바로(차례로) 또는 시각을 정해 예약할 수 있고, 예약은 `ApplicantsTab.vue` 위쪽에 보인다.
+- **모두 다시 만들기는 면접 종류마다 따로 누른다(2026-12-18 사용자 지시. 신입 · 경력)**: 사전 리포트의 면접 종류 리포트를 먼저 다시 만들고 그 리포트로 그 면접 종류의 질문을 만든다. 다른 면접 종류는 건드리지 않는다.
+  - 질문 탭의 단추는 보고 있는 면접 종류 탭의 것이다("기술면접 질문 n명 다시 만들기". 직무 → 인성, 경력은 기술면접 → HR면접). 수는 목록 응답의 `interviewKinds[].regenTargets`, 0 이면 단추가 없다. 묻는 창 · 알림에 면접 종류 이름을 적는다(`lib/question-check.js`의 `regenerateCheck(startAt, kind)`).
+  - 신입 지원자 탭 요약(`components/ApplicantSummary.vue`)의 "리포트 · 질문 n명 만들기"도 면접 종류마다 한 줄이다(`briefTargets`, 도는 동안 `briefFilling`).
+  - 신입의 예약은 면접 종류마다 하나다(2026-12-18 사용자 확인): `regenerate-plan` 의 `plans[]` 를 예약마다 한 줄로 보이고 그 줄의 면접 종류만 취소한다. `plans` 를 주지 않는 서버면 최상위 칸의 예약 하나를 한 줄로 본다.
 
 ## 화면이 지키는 공통 동작
 
@@ -77,6 +81,7 @@ features/room/use-pc-sound.js ── use-microphone.js 의 mixIn (화상 면접:
 | 떠 있는 창(Esc 와 바깥 누르기로 닫힘, 겹치면 맨 위만) | `components/Modal.vue` |
 | 알림(토스트)과 오류 알림 | `stores/ui.js`의 `toast`, `fail`, `components/Toasts.vue` |
 | 열거형 값을 한국어 배지로 | `components/StatusBadge.vue` + `lib/labels.js` |
+| 면접 종류의 순서(직무 → 인성 → 관리자가 더한 것. 2026-12-18) | `lib/labels.js`의 `sortKinds` · `kindRank`. 두 면접 종류가 함께 나오는 탭 · 요약 · 목록 · 내려받기 창은 서버가 준 순서에 기대지 않고 이것으로 늘어놓는다 |
 | 검색 칸은 0.3초 동안 치지 않으면 알린다(한글은 조합이 끝난 뒤). 화면이 따로 기다리지 않는다(2026-12-07) | `components/SearchBox.vue` |
 
 ## 바꿀 때 손대는 곳
@@ -93,6 +98,7 @@ features/room/use-pc-sound.js ── use-microphone.js 의 mixIn (화상 면접:
 | 견본 데이터 | `mocks/newgrad.js`(신입 지원자), `mocks/experienced.js`(경력 지원자), `mocks/question-types.js`(질문 유형), `mocks/data.js`(그 밖) |
 | 로그인 방식(AD SSO) | `features/auth/LoginPage.vue`, `stores/auth.js` ([auth.md](auth.md)) |
 | 질문 창(항상 위 창 · 일반 창) | `lib/floatWindow.js`, `components/FloatModePick.vue` |
+| 면접 방의 접속 중 · 참석(면접위원 칩, 관리자 일정의 참석 표시) | `lib/presence.js`, `components/PresenceChips.vue`, `features/interviewer/useGroupEnter.js`, `features/room/RoomPage.vue`, `components/NameChips.vue`(경력 일정), `features/newgrad/ScheduleTab.vue` · `GroupEditor.vue`(신입 일정) |
 | 엑셀 파일로 내려받기 | `lib/xlsx-lite.js` |
 
 ## 가짜 서버가 있는 이유

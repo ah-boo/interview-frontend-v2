@@ -41,8 +41,8 @@ const failText = computed(() => `${r.value.attempts}번 시도했지만 리포�
         <p class="text-[0.93rem] leading-relaxed">{{ c.overall }}</p>
       </div>
       <div v-if="c.checks?.length">
-        <p class="label mb-1">핵심 검증사항 확인 결과</p>
-        <p class="mb-2 text-[0.82rem] text-faint">면접 전에 만든 핵심 검증사항 {{ c.checks.length }}개가 이번 면접에서 확인됐는지입니다.</p>
+        <p class="label mb-1">핵심 검증 사항 확인 결과</p>
+        <p class="mb-2 text-[0.82rem] text-faint">면접 전에 만든 핵심 검증 사항 {{ c.checks.length }}개가 이번 면접에서 확인됐는지입니다.</p>
         <ul class="divide-y divide-line rounded-md border border-line">
           <li v-for="(k, i) in c.checks" :key="i" class="flex gap-3 px-3 py-2.5">
             <span class="w-[84px] shrink-0"><StatusBadge :map="CHECK_RESULT" :value="k.status" /></span>

@@ -1,19 +1,16 @@
 <script setup>
 // 시스템 관리 화면의 머리(탭 공통): 제목과 설명, 탭 줄, 오른쪽에 그 탭의 주요 단추(#actions).
-// 가져온 곳: 개발팀 features/admin/AdminTabs.vue + 기존 목업의 탭(사용자와 권한, AI 모델, 시스템 상태). 질문 은행 탭은 2026-12-15 에 없앴다(API 명세 9.5).
-// 바꾼 것: 주소를 따로 두지 않고 ?tab= 으로 옮긴다. 개발팀 원본의 운영 현황 · 등록 · 일정 달력 · AI 품질 · 면접관 편차 · 면접 페르소나 탭은 가져오지 않았다.
+// 가져온 곳: 개발팀 features/admin/AdminTabs.vue + 기존 목업의 탭(사용자와 권한, AI 모델, 시스템 상태). 질문 은행 탭은 2026-12-15 에 없앴다(API 명세 9.5). 2026-12-18 사용자 결정: 'AI 모델' 탭을 '시스템 상태' 탭에 합쳤다(탭 둘).
+// 바꾼 것: 주소를 따로 두지 않고 ?tab= 으로 옮긴다. 개발팀 원본의 운영 현황 · 등록 · 일정 달력 · AI 품질 · 면접관 편차 · 면접 질문 스타일 탭은 가져오지 않았다.
 import { useRouter } from 'vue-router'
-import { Cpu, HeartPulse, ShieldCheck } from 'lucide-vue-next'
+import { HeartPulse, ShieldCheck } from 'lucide-vue-next'
 
 const props = defineProps({ tab: { type: String, required: true } })
 const router = useRouter()
 
 const TABS = [
   { key: 'users', label: '사용자와 권한', icon: ShieldCheck },
-  { key: 'models', label: 'AI 모델', icon: Cpu },
   { key: 'system', label: '시스템 상태', icon: HeartPulse },
-  // 제안(2026-12-07): 'AI 모델'과 '시스템 상태'를 합친 안. 비교하려고 옆에 둔다. 정해지면 위의 두 탭과 하나로 정리한다
-  { key: 'overview', label: '시스템 상태(합친 안)', icon: HeartPulse },
 ]
 const go = (key) => {
   if (key !== props.tab) router.push({ name: 'admin', query: key === 'users' ? {} : { tab: key } })

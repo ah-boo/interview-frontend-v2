@@ -69,7 +69,7 @@ const mailLine = computed(() => {
         <li class="border-l-2 border-ok pl-3.5">
           <p class="label">1 · 면접 종료</p>
           <p class="text-[0.93rem] font-semibold tabular-nums">{{ mdhm(d.endedAt) }}</p>
-          <p class="text-[0.82rem] text-faint">{{ d.startTime }} ~ {{ d.endTime }} · {{ d.room }}</p>
+          <p class="text-[0.82rem] text-faint">{{ d.startTime }} ~ {{ d.endTime }}</p>
         </li>
         <li class="border-l-2 pl-3.5" :class="jobLine(r.status)">
           <p class="label">2 · AI 리포트</p>

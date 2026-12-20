@@ -13,6 +13,9 @@
 // 경력만의 것은 그대로다: 엑셀을 올리지 않고 채용 시스템에서 가져온다(2026-12-17: 없는 지원자는 새로 받고, 내용이 달라진 지원자는 지우고 새로 만든다. 면접 일정은 따로 받아 갱신한다). 가져오기는 한 번에 하나만 돌고, 다른 사람이 가져오는 중이면 3초마다 다시 읽는다.
 //   유형은 서버가 학력 · 근무경력으로 정하고, 정하지 못한 지원자는 "유형 없음"이라 질문과 사전 리포트를 만들지 않는다. 첨부파일은 원본에서 글자를 뽑고, 잘못 뽑힌 지원자를 한꺼번에 다시 추출한다.
 //   읽지 못했으면 "없습니다" 대신 읽지 못했다는 것과 "다시 읽기"를 보이고 가져오기 단추를 잠근다. 여러 명에게 하는 일은 먼저 묻는다.
+// 2026-12-18 사용자 지시 "직무/인성 따로따로 다시 만들기 … (경력도) 둘 다 적용하자": 질문 탭의 "질문 n명 다시 만들기"를 면접 종류마다 따로 누르게 바꿨다.
+//   단추는 보고 있는 면접 종류 탭의 것이다("기술면접 질문 n명 다시 만들기". 탭 차례 = 기술면접 → HR면접). 수는 목록 응답의 interviewKinds[].regenTargets, 0 이면 단추가 없다.
+//   누르면 그 면접 종류의 리포트를 먼저 다시 만들고 그 면접 종류의 질문을 만든다(다른 면접 종류는 그대로). 묻는 창 · 알림에 면접 종류 이름을 적는다(API 명세 11.3 regenerate-check 의 interviewType).
 // (나누기 전의 기록은 git 이력에 있다: 2026-11-27 첫 화면, 11-29 숫자 줄 시안, 12-05 새 DB 구상 11.2 · 11.3)
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -35,7 +38,7 @@ import { allNeverMade, useQuestionCheck } from '@/lib/question-check.js'
 import { usePolling } from '@/lib/poll.js'
 import { useUi } from '@/stores/ui.js'
 import { md, mdhm } from '@/lib/format.js'
-import { APPLICANT_QUESTION_STATE, APPLICANT_TYPE, BRIEF_STATE, QUESTION_RESULT, SCHEDULE_STATE, codeOptions, kindName, labelOf, toneOf } from '@/lib/labels.js'
+import { APPLICANT_QUESTION_STATE, APPLICANT_TYPE, BRIEF_STATE, QUESTION_RESULT, SCHEDULE_STATE, codeOptions, kindName, labelOf, sortKinds, toneOf } from '@/lib/labels.js'
 
 const props = defineProps({ view: { type: String, default: 'applicants' } }) // 'applicants' 지원자 탭 | 'questions' 질문 탭
 const isQ = computed(() => props.view === 'questions')
@@ -63,10 +66,10 @@ const SIZE = 50
 const TYPE_TABS = computed(() => [{ value: '', label: '전체' }, ...codeOptions(APPLICANT_TYPE, { keys: ['PHD', 'CAREER', 'CAREER_PHD', 'CAREER_MASTER'], keep: type.value }), { value: 'NONE', label: '유형 없음' }])
 
 // ---- 면접 질문: 제대로 만들어졌는지 보고, 필요한 지원자만 다시 만든다(lib/question-check.js) ----
-const { summary, attachmentSummary, onlyCheck, busy, openId, detail, openIndex, open, close, prev, next, regenerateOne, regeneratePicked, regenerateBrief, regenerateCheck, reextractOne, reextractCheck } = useQuestionCheck({
+const { attachmentSummary, onlyCheck, busy, openId, detail, openIndex, open, close, prev, next, regenerateOne, regeneratePicked, regenerateBrief, regenerateCheck, reextractOne, reextractCheck } = useQuestionCheck({
   list, loadList, idOf: (a) => a.applicantId,
   api: {
-    detail: experiencedApi.applicant, regenerate: experiencedApi.regenerateQuestions, regenerateBrief: experiencedApi.regenerateBrief, regenerateCheck: experiencedApi.regenerateCheckQuestions,
+    detail: experiencedApi.applicant, regenerate: experiencedApi.regenerateQuestions, regenerateBrief: experiencedApi.regenerateBrief, regenerateCheck: (_startAt, interviewType) => experiencedApi.regenerateCheckQuestions(interviewType),
     reextract: experiencedApi.reextractAttachments, reextractCheck: experiencedApi.reextractCheckAttachments,
   },
 })
@@ -88,7 +91,8 @@ function confirmReextract() {
   reextractOne(seq)
 }
 // 질문 탭의 면접 종류 탭: 목록 응답의 interviewKinds(면접 종류마다의 요약). 고른 것은 ?kind=
-const qKinds = computed(() => list.value.interviewKinds || [])
+// 면접 종류는 기술 → HR 순서로 보인다(2026-12-18 사용자 지시. lib/labels.js 의 sortKinds). 탭 · 요약 · 처음 고르는 면접 종류가 모두 이 순서를 따른다
+const qKinds = computed(() => sortKinds(list.value.interviewKinds))
 const kind = computed(() => (qKinds.value.find((k) => k.interviewType === String(route.query.kind || '')) || qKinds.value[0])?.interviewType || '')
 const kindSum = computed(() => qKinds.value.find((k) => k.interviewType === kind.value) || null)
 const setKind = (k) => router.replace({ query: { ...route.query, kind: k } })
@@ -244,7 +248,7 @@ const qStateOf = (a) => {
 
 // 지원자 탭의 질문 · 면접 일정 칸(2026-12-16 사용자 결정: 참고 목업 v9 처럼 "n / n 생성" · "n / n 일정 있음" + "상세 보기").
 // 만들지 않는 면접 종류(쓰다가 끈 것 · SKIPPED)는 세지 않는다. "생성"은 지금 쓰는 질문이 있는 면접 종류다(요약의 generated 와 같은 뜻).
-const countedQs = (a) => (a.questions || []).filter((x) => !x.kindOff && x.status !== 'SKIPPED')
+const countedQs = (a) => sortKinds(a.questions).filter((x) => !x.kindOff && x.status !== 'SKIPPED')
 const qCell = (a) => {
   const ks = countedQs(a)
   const running = ks.some((x) => x.status === 'RUNNING' || x.status === 'RETRY')
@@ -255,18 +259,22 @@ const sCell = (a) => {
   const have = sc.filter((x) => x.date).length
   return { has: have > 0, text: sc.length ? `${have} / ${sc.length} 일정 있음` : '일정 없음' }
 }
-const firstKind = (a) => (countedQs(a)[0] || (a.questions || [])[0])?.interviewType || ''
+const firstKind = (a) => (countedQs(a)[0] || sortKinds(a.questions)[0])?.interviewType || ''
 const rowToQuestions = (a) => router.push({ name: 'experienced', query: { tab: 'questions', ...(firstKind(a) ? { kind: firstKind(a) } : {}), applicant: a.applicantId } })
 // 이름은 주소에 싣지 않는다(AGENTS.md 13번: 지원자 개인정보를 URL 쿼리에 넣지 않는다. 2026-12-17 PR 검토). 지원자ID만 넘기고 일정 탭이 읽은 뒤 지운다
 const rowToSchedule = (a) => router.push({ name: 'experienced', query: { tab: 'schedule', applicant: a.applicantId } })
 const kindShort = (name) => name.replace(/ ?면접$/, '') // 기술면접 → 기술, HR면접 → HR. 관리자가 더한 "임원 면접" → 임원
 const stateCells = (a) => [
   [BRIEF_STATE, a.briefState, { READY: '사전 리포트가 있습니다', RUNNING: '사전 리포트를 만드는 중입니다', FAILED: '사전 리포트를 만들지 못했습니다', NONE: '첨부파일 추출이 끝나면 만듭니다' }[a.briefState] || ''],
-  [APPLICANT_QUESTION_STATE, qStateOf(a), a.questions.map((x) => `${kindShort(kindName(x.interviewType, x.interviewTypeName, 'EXPERIENCED'))} ${labelOf(QUESTION_RESULT, x.status)}`).join(' · ')],
-  [SCHEDULE_STATE, a.scheduleState, (a.schedules || []).map((x) => `${kindShort(x.name)} ${x.date ? md(`${x.date}T00:00:00`) : '일정 없음'}`).join(' · ')],
+  [APPLICANT_QUESTION_STATE, qStateOf(a), sortKinds(a.questions).map((x) => `${kindShort(kindName(x.interviewType, x.interviewTypeName, 'EXPERIENCED'))} ${labelOf(QUESTION_RESULT, x.status)}`).join(' · ')],
+  [SCHEDULE_STATE, a.scheduleState, sortKinds(a.schedules).map((x) => `${kindShort(x.name)} ${x.date ? md(`${x.date}T00:00:00`) : '일정 없음'}`).join(' · ')],
 ]
-// 한 번도 만든 적이 없는 것뿐이면 "다시 만들기"가 아니라 "만들기"다
-const fresh = computed(() => allNeverMade(summary.value))
+// 한 번도 만든 적이 없는 것뿐이면 "다시 만들기"가 아니라 "만들기"다(보고 있는 면접 종류의 것으로 본다. 2026-12-18)
+const fresh = computed(() => allNeverMade(kindSum.value))
+// 보고 있는 면접 종류를 골라 "모두 다시 만들기"를 누르면 접수될 지원자 수(API 명세 11.2 regenTargets)
+const regenCount = computed(() => kindSum.value?.regenTargets || 0)
+// 그 밖의 면접 종류 이름(묻는 창의 "건드리지 않습니다")
+const otherKinds = computed(() => qKinds.value.filter((k) => k.interviewType !== kind.value).map((k) => k.name).join(' · '))
 
 // ---- 한꺼번에 하는 일은 먼저 묻는다: 'regen'(질문 다시 만들기) | 'reextract'(첨부파일 다시 추출) ----
 const bulk = ref('')
@@ -274,7 +282,7 @@ function confirmBulk() {
   const what = bulk.value
   bulk.value = ''
   // 실패는 question-check 가 알림으로 띄운다
-  if (what === 'regen') regenerateCheck().catch(() => {})
+  if (what === 'regen') regenerateCheck('', kindSum.value).catch(() => {})
   else reextractCheck()
 }
 </script>
@@ -285,7 +293,7 @@ function confirmBulk() {
       <template #actions>
         <div class="flex flex-wrap items-center justify-end gap-2">
           <template v-if="isQ">
-            <button v-if="summary?.check" type="button" class="btn" :disabled="busy" :title="fresh ? '아직 질문을 만들지 않은 지원자 모두의 질문을 만듭니다' : '질문이 정상적으로 만들어지지 않은 지원자 모두의 질문을 다시 만듭니다'" @click="bulk = 'regen'"><RefreshCw :size="16" />질문 {{ summary.check }}명 {{ fresh ? '만들기' : '다시 만들기' }}</button>
+            <button v-if="regenCount" type="button" class="btn" :disabled="busy" :title="`${kindSum.name} 질문이 ${fresh ? '아직 만들어지지 않은' : '정상적으로 만들어지지 않은'} 지원자 모두: ${kindSum.name} 리포트를 먼저 ${fresh ? '' : '다시 '}만들고 그 리포트로 질문을 만듭니다. 다른 면접 종류는 건드리지 않습니다`" @click="bulk = 'regen'"><RefreshCw :size="16" />{{ kindSum.name }} 질문 {{ regenCount }}명 {{ fresh ? '만들기' : '다시 만들기' }}</button>
           </template>
           <template v-else>
             <button class="btn" :class="{ 'btn-primary': loaded && !failed && !total }" :disabled="!sync || importing || failed" :title="failed ? '지금 내용을 읽지 못했습니다. 먼저 다시 읽어 주세요' : '채용 시스템에서 새 지원자와 면접 일정을 가져옵니다. 이미 있는 지원자의 정보는 다시 받지 않습니다'" @click="runSync">
@@ -299,7 +307,7 @@ function confirmBulk() {
     <!-- 면접 종류 탭: 면접 종류마다 대상 지원자 수를 흐리게 붙인다 -->
     <div v-if="isQ && qKinds.length" class="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line">
       <nav class="flex" role="tablist" aria-label="면접 종류">
-        <button v-for="k in qKinds" :key="k.interviewType" type="button" role="tab" :aria-selected="kind === k.interviewType" class="tab" :class="{ 'tab-on': kind === k.interviewType }" @click="setKind(k.interviewType)">
+        <button v-for="k in qKinds" :key="k.interviewType" type="button" role="tab" :aria-selected="kind === k.interviewType" class="tab tab-sub" :class="{ 'tab-on': kind === k.interviewType }" @click="setKind(k.interviewType)">
           {{ k.name }}<span class="text-[0.82rem] font-medium tabular-nums text-faint">{{ k.total }}명</span><span v-if="k.check" class="h-1.5 w-1.5 rounded-full bg-bad" :title="`${k.name} 질문의 확인이 필요한 지원자가 있습니다`" role="img" aria-label="확인 필요" />
         </button>
       </nav>
@@ -369,7 +377,7 @@ function confirmBulk() {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="a in list.items" :key="a.applicantId" class="row-line cursor-pointer" tabindex="0" :title="`${a.closed ? `${closedTip(a)} · ` : ''}${isQ ? '눌러서 질문 상세 보기' : '눌러서 지원자 상세 보기'}`" @click="open(a)" @keydown.enter="open(a)">
+            <tr v-for="a in list.items" :key="a.applicantId" class="row-line cursor-pointer" tabindex="0" :title="`${a.closed ? `${closedTip(a)} · ` : ''}${isQ ? '눌러서 질문 상세 보기' : '눌러서 지원자 상세 보기'}`" @click="open(a)" @keydown.enter="open(a)" @keydown.space.prevent="open(a)">
               <!-- 질문 탭: 확인이 필요한 줄은 왼쪽 세로선으로 표시한다 -->
               <td class="td border-l-2" :class="isQ && kindQ(a)?.check ? 'border-l-bad' : 'border-l-transparent'">
                 <span class="flex items-center gap-1 whitespace-nowrap font-semibold">{{ a.name }}<span v-if="a.isNew" class="rounded bg-brand px-1 text-[0.68rem] font-bold leading-[1.15rem] tracking-wide text-on-tone" title="처음 받은 날과 그다음 날까지 보입니다">NEW</span><Lock v-if="a.closed" :size="12" class="shrink-0 text-faint" :aria-label="closedTip(a)" /></span>
@@ -492,9 +500,10 @@ function confirmBulk() {
       @close="close"
     />
 
-    <ConfirmDialog v-if="bulk === 'regen'" :title="`질문 ${summary?.check || 0}명 ${fresh ? '만들기' : '다시 만들기'}`" :confirm-label="fresh ? '만들기' : '다시 만들기'" @confirm="confirmBulk" @cancel="bulk = ''">
-      <p>질문이 정상적으로 만들어지지 않은 지원자 <b class="tabular-nums text-ink">{{ summary?.check || 0 }}명</b>의 질문과 사전 리포트를 지금 다시 만듭니다.</p>
-      <p>지금 있는 질문은 새 질문으로 바뀌고 <b class="text-ink">되돌릴 수 없습니다.</b> 지원자가 많으면 다 만드는 데 시간이 걸립니다.</p>
+    <ConfirmDialog v-if="bulk === 'regen'" :title="`${kindSum?.name || ''} 질문 ${regenCount}명 ${fresh ? '만들기' : '다시 만들기'}`" :confirm-label="fresh ? '만들기' : '다시 만들기'" @confirm="confirmBulk" @cancel="bulk = ''">
+      <p><b class="text-ink">{{ kindSum?.name }}</b> 질문이 정상적으로 만들어지지 않은 지원자 <b class="tabular-nums text-ink">{{ regenCount }}명</b>이 대상입니다. 먼저 <b class="text-ink">{{ kindSum?.name }} 리포트</b>를 {{ fresh ? '' : '다시 ' }}만들고, 그 리포트로 {{ kindSum?.name }} 질문을 만듭니다.</p>
+      <p v-if="otherKinds">{{ otherKinds }}의 리포트와 질문은 건드리지 않습니다.</p>
+      <p>지금 있는 {{ kindSum?.name }} 질문은 새 질문으로 바뀌고 <b class="text-ink">되돌릴 수 없습니다.</b> 지원자가 많으면 다 만드는 데 시간이 걸립니다.</p>
     </ConfirmDialog>
     <ConfirmDialog v-if="bulk === 'reextract'" :title="`첨부파일 ${attachmentSummary?.check || 0}명 다시 추출`" confirm-label="다시 추출" @confirm="confirmBulk" @cancel="bulk = ''">
       <p>첨부파일의 글자가 제대로 추출되지 않은 지원자 <b class="tabular-nums text-ink">{{ attachmentSummary?.check || 0 }}명</b>의 첨부파일을 지금 다시 추출합니다.</p>

@@ -12,16 +12,18 @@
 //   (2) 다음 면접이 오늘이 아니면 큰 글자를 시각이 아니라 날짜로 적는다(시각만 크면 오늘 그 시각으로 읽힌다). 시각과 "n일 뒤"는 그 아래 줄에 적는다.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowRight, CalendarClock, Clock, FileText, MapPin, Mic, Users } from 'lucide-vue-next'
+import { ArrowRight, CalendarClock, Clock, FileText, Mic, Users } from 'lucide-vue-next'
 import EmptyState from '@/components/EmptyState.vue'
 import LoadFailed from '@/components/LoadFailed.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { myApi } from '@/api/index.js'
 import { expTo } from '@/lib/expRoute.js'
+import { dropHandedFloat, openAndHandFloat } from '@/lib/floatWindow.js'
 import { useAuth } from '@/stores/auth.js'
 import { useUi } from '@/stores/ui.js'
 import { usePolling } from '@/lib/poll.js'
-import { hm, isToday, md, mdhm, todayYmd, ymd } from '@/lib/format.js'
+import { hm, isToday, md, mdhm } from '@/lib/format.js'
+import { live, missed, pickNext, untilText } from './next-interview.js'
 import { APPLICANT_TYPE, INTERVIEW_STATUS, kindName, REPORT_JOB, labelOf } from '@/lib/labels.js'
 
 const auth = useAuth()
@@ -55,12 +57,11 @@ usePolling(load, { interval: 60000 })
 const ended = (it) => it.status === 'DONE'
 const todays = computed(() => items.value.filter((it) => isToday(it.scheduledAt)))
 // 날짜가 지났는데 시작하지 않은 면접(2026-11-28): "다음 면접"과 "다가오는 면접"에 넣지 않고 "지난 면접"에 "시작하지 않음"으로 보여 준다
-const missed = (it) => it.status === 'SCHEDULED' && !isToday(it.scheduledAt) && new Date(it.scheduledAt) < new Date()
 const upcoming = computed(() => items.value.filter((it) => !isToday(it.scheduledAt) && !ended(it) && !missed(it)))
 // 지난 면접: 오늘이 아닌 날에 끝났거나, 날짜가 지나도록 시작하지 않은 면접. 최근 것이 위
 const past = computed(() => items.value.filter((it) => !isToday(it.scheduledAt) && (ended(it) || missed(it))).reverse())
 // 다음 면접: 진행 중인 면접, 없으면 오늘 가장 이른 예정 면접, 그것도 없으면 가장 가까운 앞날의 면접
-const next = computed(() => items.value.find((it) => it.status === 'IN_PROGRESS') || items.value.find((it) => it.status === 'SCHEDULED' && !missed(it) && it.matchStatus !== 'DUPLICATE') || null)
+const next = computed(() => pickNext(items.value))
 const stats = computed(() => [
   { label: '오늘 면접', value: todays.value.length, tone: '' },
   { label: '남은 면접', value: items.value.filter((it) => !ended(it) && !missed(it)).length, tone: '' },
@@ -71,24 +72,22 @@ const others = (it) => it.interviewers.map((x) => x.name).join(', ')
 // 리포트를 만들지 않는 면접(에이전트의 면접 AI 사용 여부 N 등)은 "리포트 보기"라고 하지 않는다
 const action = (it) => (ended(it) ? (it.report?.status === 'SKIPPED' ? '면접 후' : '리포트 보기') : it.status === 'IN_PROGRESS' ? '면접 방' : '준비하기')
 // ---- 일정표에 쓰는 값 ----
-const live = (it) => it.status === 'IN_PROGRESS'
 // 지금 시각. 1분마다 고쳐 "얼마 뒤"와 "지금" 줄이 따라 움직이게 한다
 const now = ref(Date.now())
 const clock = setInterval(() => (now.value = Date.now()), 30000)
 onBeforeUnmount(() => clearInterval(clock))
+// 면접 방 입장(2026-12-18 사용자 지시): 누른 이 자리에서 면접 준비 창을 먼저 띄워 면접 방에 넘긴다(lib/floatWindow.js 의 openAndHandFloat).
+// 막혀서 띄우지 못해도 면접 방으로는 간다(거기서 ‘면접 준비 창 열기’를 누른다)
+async function enterRoom(x) {
+  await openAndHandFloat({ title: `${x.applicant.name} 면접 준비`, note: '면접 방을 여는 중입니다…' })
+  router.push(expTo('room', x))
+}
+onBeforeUnmount(() => dropHandedFloat()) // 면접 방이 받아 가지 않은 빈 창은 닫는다
 const nowIso = computed(() => new Date(now.value).toISOString())
-// 오늘부터 며칠 뒤인가(날짜만 본다)
-const daysAway = (it) => Math.round((new Date(`${ymd(it.scheduledAt)}T00:00:00`) - new Date(`${todayYmd()}T00:00:00`)) / 86400000)
 // 큰 글자: 오늘(또는 진행 중)이면 시각, 다른 날이면 날짜
 const bigDay = (it) => !isToday(it.scheduledAt) && !live(it)
 // 다음 면접까지: '진행 중 · 12분째', '다음 면접 · 32분 뒤', '다음 면접 · 2시간 10분 뒤', '다음 면접 · 4일 뒤 · 14:00'
-function until(it) {
-  const diff = Math.round((new Date(it.scheduledAt) - now.value) / 60000)
-  if (live(it)) return diff < 0 ? `진행 중 · ${-diff}분째` : '진행 중'
-  if (!isToday(it.scheduledAt)) return `다음 면접 · ${daysAway(it) === 1 ? '내일' : `${daysAway(it)}일 뒤`} · ${hm(it.scheduledAt)}`
-  if (diff <= 0) return '다음 면접 · 시작할 시각입니다'
-  return `다음 면접 · ${diff < 60 ? `${diff}분` : `${Math.floor(diff / 60)}시간${diff % 60 ? ` ${diff % 60}분` : ''}`} 뒤`
-}
+const until = (it) => untilText(it, now.value)
 // "지금" 줄을 그 앞에 그릴 면접: 오늘 면접 가운데 아직 시작 시각이 안 된 첫 면접. 첫 면접 전이거나 모두 지났으면 그리지 않는다
 const nowBefore = computed(() => {
   const at = todays.value.findIndex((it) => new Date(it.scheduledAt) > now.value)
@@ -109,7 +108,8 @@ const upcomingDays = computed(() => {
 const dup = (it) => it.matchStatus === 'DUPLICATE'
 const go = (it) => (dup(it)
   ? ui.toast('같은 지원자의 같은 면접 종류로 겹쳐 들어온 일정이라 열 수 없습니다. 채용 담당자에게 일정을 확인해 주세요.', 'bad')
-  : router.push(expTo(ended(it) ? 'review' : it.status === 'IN_PROGRESS' ? 'room' : 'prep', it)))
+  : !ended(it) && it.status === 'IN_PROGRESS' ? enterRoom(it) // 진행 중인 면접: 누른 자리에서 질문 창을 띄워 면접 방에 넘긴다(2026-12-18)
+  : router.push(expTo(ended(it) ? 'review' : 'prep', it)))
 </script>
 
 <template>
@@ -143,7 +143,7 @@ const go = (it) => (dup(it)
       <section v-if="next" class="border-y border-line py-5">
         <div class="flex flex-wrap items-center gap-x-8 gap-y-4 border-l-2 pl-5" :class="live(next) ? 'border-live' : isToday(next.scheduledAt) ? 'border-brand' : 'border-line'">
           <div class="min-w-[170px]">
-            <p class="font-bold leading-none tabular-nums tracking-[-0.04em]" :class="[live(next) ? 'text-live' : '', bigDay(next) ? 'text-[2.6rem]' : 'text-[3rem]']">{{ bigDay(next) ? md(next.scheduledAt) : hm(next.scheduledAt) }}</p>
+            <p class="font-bold leading-none tabular-nums tracking-[-0.04em]" :class="bigDay(next) ? 'text-[2.6rem]' : 'text-[3rem]'">{{ bigDay(next) ? md(next.scheduledAt) : hm(next.scheduledAt) }}</p>
             <p class="mt-2 text-[0.95rem] font-semibold" :class="live(next) ? 'text-live' : 'text-brand'">{{ until(next) }}</p>
           </div>
           <div class="min-w-0 flex-1">
@@ -151,14 +151,13 @@ const go = (it) => (dup(it)
             <p class="mt-0.5 truncate text-[0.95rem] text-sub">{{ labelOf(APPLICANT_TYPE, next.applicant.applicantType) }} · {{ next.applicant.applyDeptName }}</p>
             <p class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.88rem] text-sub">
               <span class="badge tone-neutral">{{ kindName(next.interviewType, next.interviewTypeName, 'EXPERIENCED') }}</span>
-              <span class="flex items-center gap-1"><MapPin :size="15" class="text-faint" />{{ next.room }}</span>
               <span class="flex items-center gap-1 tabular-nums"><Clock :size="15" class="text-faint" />{{ minutes(next) }}분</span>
               <span class="flex min-w-0 items-center gap-1"><Users :size="15" class="shrink-0 text-faint" /><span class="truncate">면접위원 {{ others(next) }}</span></span>
             </p>
           </div>
           <div class="flex gap-2">
-            <button class="btn btn-lg" @click="router.push(expTo('prep', next))"><FileText :size="18" />사전 리포트 보기</button>
-            <button class="btn btn-primary btn-lg" @click="router.push(expTo('room', next))"><Mic :size="18" />면접 방 입장</button>
+            <RouterLink :to="expTo('prep', next)" class="btn btn-lg"><FileText :size="18" />사전 리포트 보기</RouterLink>
+            <button class="btn btn-primary btn-lg" @click="enterRoom(next)"><Mic :size="18" />면접 방 입장</button>
           </div>
         </div>
       </section>
@@ -183,14 +182,14 @@ const go = (it) => (dup(it)
               </li>
               <li>
                 <button class="row-line flex w-full items-center gap-4 px-2 py-3 text-left" @click="go(it)">
-                  <span class="w-14 text-right text-[1.05rem] font-bold tabular-nums" :class="ended(it) ? 'text-faint' : live(it) ? 'text-live' : ''">{{ hm(it.scheduledAt) }}</span>
+                  <span class="w-14 text-right text-[1.05rem] font-bold tabular-nums" :class="ended(it) ? 'text-faint' : ''">{{ hm(it.scheduledAt) }}</span>
                   <span class="relative flex w-3 justify-center self-stretch" aria-hidden="true">
                     <span class="absolute -inset-y-3 w-px bg-line" />
                     <span class="relative my-auto h-2.5 w-2.5 rounded-full border-2" :class="ended(it) ? 'border-line bg-line' : live(it) ? 'border-live bg-live' : it === next ? 'border-brand bg-brand' : 'border-faint bg-surface'" />
                   </span>
                   <span class="min-w-0 flex-1" :class="ended(it) ? 'opacity-70' : ''">
                     <span class="block truncate font-semibold">{{ it.applicant.name }} <span class="font-normal text-sub">· {{ labelOf(APPLICANT_TYPE, it.applicant.applicantType) }}</span></span>
-                    <span class="block truncate text-[0.84rem] text-faint">{{ kindName(it.interviewType, it.interviewTypeName, 'EXPERIENCED') }} · {{ it.room }} · {{ it.applicant.applyDeptName }}</span>
+                    <span class="block truncate text-[0.84rem] text-faint">{{ kindName(it.interviewType, it.interviewTypeName, 'EXPERIENCED') }} · {{ it.applicant.applyDeptName }}</span>
                   </span>
                   <span v-if="dup(it)" class="badge tone-warn" title="같은 지원자의 같은 면접 종류로 겹쳐 들어온 일정입니다. 열 수 없습니다">겹친 일정</span>
                   <StatusBadge v-else :map="INTERVIEW_STATUS" :value="it.status" />
@@ -218,7 +217,7 @@ const go = (it) => (dup(it)
                       <span class="w-11 shrink-0 text-[0.95rem] font-bold tabular-nums">{{ hm(it.scheduledAt) }}</span>
                       <span class="min-w-0 flex-1">
                         <span class="block truncate font-semibold">{{ it.applicant.name }}</span>
-                        <span class="block truncate text-[0.82rem] text-faint">{{ kindName(it.interviewType, it.interviewTypeName, 'EXPERIENCED') }} · {{ it.room }}</span>
+                        <span class="block truncate text-[0.82rem] text-faint">{{ kindName(it.interviewType, it.interviewTypeName, 'EXPERIENCED') }}</span>
                       </span>
                       <span v-if="dup(it)" class="badge tone-warn" title="같은 지원자의 같은 면접 종류로 겹쳐 들어온 일정입니다. 열 수 없습니다">겹친 일정</span>
                     </button>
@@ -227,7 +226,7 @@ const go = (it) => (dup(it)
               </div>
             </template>
             <button v-if="upcoming.length > 6" type="button" class="btn btn-ghost btn-sm mt-1 w-full justify-center" @click="upcomingOpen = !upcomingOpen">
-              {{ upcomingOpen ? '접기' : `${upcoming.length}건 모두 보기` }}
+              {{ upcomingOpen ? '접기' : '모두 보기' }}
             </button>
           </section>
 

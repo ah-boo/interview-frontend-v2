@@ -20,7 +20,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import LoadFailed from '@/components/LoadFailed.vue'
 import { agentApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
-import { APPLICANT_TYPE, TRACK, kindName, labelOf } from '@/lib/labels.js'
+import { APPLICANT_TYPE, TRACK, kindName, kindRank, labelOf } from '@/lib/labels.js'
 
 const ui = useUi()
 const route = useRoute()
@@ -58,7 +58,8 @@ const types = computed(() => {
     if (!m.has(a.applicantType)) m.set(a.applicantType, [])
     m.get(a.applicantType).push(a)
   }
-  return [...m].map(([key, agents]) => ({ key, agents: [...agents].sort((x, y) => x.order - y.order) }))
+  // 면접 종류 탭은 직무 → 인성 → 관리자가 더한 것(order 순서)이다(2026-12-18 사용자 지시). 주소에 에이전트가 없으면 첫 탭(직무)을 연다
+  return [...m].map(([key, agents]) => ({ key, agents: [...agents].sort((x, y) => kindRank(x.interviewType) - kindRank(y.interviewType) || x.order - y.order) }))
 })
 const type = computed(() => types.value.find((t) => t.key === (byId.value?.applicantType || route.query.type)) || types.value[0] || null)
 const agent = computed(() => (byId.value && byId.value.applicantType === type.value?.key ? byId.value : type.value?.agents[0]) || null)
@@ -123,7 +124,7 @@ function added(a) {
       <span class="h-6 border-l border-line" aria-hidden="true" />
       <span class="text-[0.86rem] text-faint">유형</span>
       <span class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="유형">
-        <button v-for="t in types" :key="t.key" type="button" role="radio" :aria-checked="type?.key === t.key" class="h-9 rounded-full border px-4 text-[0.9rem] font-semibold transition" :class="type?.key === t.key ? 'border-brand bg-brand-soft text-brand' : 'border-line text-sub hover:border-ink/30 hover:text-ink'" @click="pickType(t.key)">
+        <button v-for="t in types" :key="t.key" type="button" role="radio" :aria-checked="type?.key === t.key" class="h-9 rounded-md border px-3.5 text-[0.9rem] font-semibold transition-colors active:bg-line/60" :class="type?.key === t.key ? 'border-ink bg-sunken text-ink' : 'border-transparent text-sub hover:bg-sunken hover:text-ink'" @click="pickType(t.key)">
           {{ labelOf(APPLICANT_TYPE, t.key) }}
         </button>
       </span>
