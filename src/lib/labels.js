@@ -222,7 +222,7 @@ export const MODEL_ROLE = {
   'stt.live': { label: '면접 중 받아 적기', desc: '면접 중의 말을 글로 옮긴다' },
   'stt.post': { label: '면접 뒤 다시 받아 적기', desc: '면접이 끝나면 전체 음성을 다시 글로 옮긴다' },
 }
-// 시스템 상태(합친 안. features/admin/SystemOverviewTab.vue)에서 쓰는 이름: 모델 자리의 이름(slot), 언제 쓰는가(when), 그 모델을 부르는 일 모두(uses).
+// 시스템 상태(features/admin/SystemStatusTab.vue)에서 쓰는 이름: 모델 자리의 이름(slot), 언제 쓰는가(when), 그 모델을 부르는 일 모두(uses).
 // 2026-12-07 사용자 지시 "쓰는 곳을 모두 표기": Agent 의 graphs/runner.py · speaker/chain.py · live/ 에서 센 것이다. 부르는 일이 늘면 여기에도 더한다.
 // 넣지 않은 것: 평가 채점(Agent 에 기능은 있으나 화면에서 쓰는지 확인하지 못했다), 임베딩(지금 설정은 쓰지 않음이고 /health 가 내려 주지 않는다)
 export const MODEL_SLOT = {
