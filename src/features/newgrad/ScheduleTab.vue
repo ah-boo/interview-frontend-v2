@@ -322,7 +322,7 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
     <!-- 2026-12-03 디자인 점검: 고르는 것은 채운 버튼 묶음이 아니라 밑줄 탭(규칙). 면접 종류마다 조 수를 흐리게 붙인다 -->
     <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line">
       <nav class="flex" role="tablist" aria-label="면접 종류">
-        <button v-for="k in TABS" :key="k.code" type="button" role="tab" :aria-selected="kind === k.code" class="tab" :class="{ 'tab-on': kind === k.code }" @click="setKind(k.code)">
+        <button v-for="k in TABS" :key="k.code" type="button" role="tab" :aria-selected="kind === k.code" class="tab tab-sub" :class="{ 'tab-on': kind === k.code }" @click="setKind(k.code)">
           {{ k.name }}<span class="text-[0.82rem] font-medium tabular-nums text-faint">{{ groupCountOf(k.code) ? `조 ${groupCountOf(k.code)}개` : '일정 없음' }}</span>
         </button>
       </nav>
@@ -349,9 +349,9 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
       <div v-if="files && (halfKinds.length || data.summary?.unknownApplicants || days.length)" class="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-b border-line px-4 py-2.5 text-[0.86rem]">
         <span v-for="k in halfKinds" :key="k.code" class="flex items-center gap-1.5 text-warn"><TriangleAlert :size="15" />{{ k.name }} 파일 1개를 아직 올리지 않았습니다</span>
         <span v-if="data.summary?.unknownApplicants" class="flex items-center gap-1.5 text-warn"><TriangleAlert :size="15" />지원자 목록에 없는 접수번호 {{ data.summary.unknownApplicants }}명</span>
-        <!-- 보기 고르기도 밑줄 탭(2026-12-03 디자인 점검) -->
-        <nav v-if="days.length" class="-mb-2.5 ml-auto flex self-end" role="tablist" aria-label="보기">
-          <button v-for="v in VIEWS" :key="v.key" type="button" role="tab" :aria-selected="view === v.key" class="tab h-9" :class="{ 'tab-on': view === v.key }" @click="setView(v.key)"><component :is="v.icon" :size="14" />{{ v.label }}</button>
+        <!-- 보기 고르기는 묶음 단추(2026-12-18 검토 ⑤: 밑줄 탭이 세 줄 겹쳐 무엇이 무엇의 아래인지 읽기 어려웠다. 내용을 고르는 것이 아니라 보는 방식을 바꾸는 것이라 모양을 달리한다. docs/ui-guide.md) -->
+        <nav v-if="days.length" class="seg ml-auto" role="tablist" aria-label="보기">
+          <button v-for="v in VIEWS" :key="v.key" type="button" role="tab" :aria-selected="view === v.key" class="seg-item" :class="{ 'seg-on': view === v.key }" @click="setView(v.key)"><component :is="v.icon" :size="14" />{{ v.label }}</button>
         </nav>
       </div>
 

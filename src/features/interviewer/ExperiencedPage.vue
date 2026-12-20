@@ -143,7 +143,7 @@ const go = (it) => (dup(it)
       <section v-if="next" class="border-y border-line py-5">
         <div class="flex flex-wrap items-center gap-x-8 gap-y-4 border-l-2 pl-5" :class="live(next) ? 'border-live' : isToday(next.scheduledAt) ? 'border-brand' : 'border-line'">
           <div class="min-w-[170px]">
-            <p class="font-bold leading-none tabular-nums tracking-[-0.04em]" :class="[live(next) ? 'text-live' : '', bigDay(next) ? 'text-[2.6rem]' : 'text-[3rem]']">{{ bigDay(next) ? md(next.scheduledAt) : hm(next.scheduledAt) }}</p>
+            <p class="font-bold leading-none tabular-nums tracking-[-0.04em]" :class="bigDay(next) ? 'text-[2.6rem]' : 'text-[3rem]'">{{ bigDay(next) ? md(next.scheduledAt) : hm(next.scheduledAt) }}</p>
             <p class="mt-2 text-[0.95rem] font-semibold" :class="live(next) ? 'text-live' : 'text-brand'">{{ until(next) }}</p>
           </div>
           <div class="min-w-0 flex-1">
@@ -156,7 +156,7 @@ const go = (it) => (dup(it)
             </p>
           </div>
           <div class="flex gap-2">
-            <button class="btn btn-lg" @click="router.push(expTo('prep', next))"><FileText :size="18" />사전 리포트 보기</button>
+            <RouterLink :to="expTo('prep', next)" class="btn btn-lg"><FileText :size="18" />사전 리포트 보기</RouterLink>
             <button class="btn btn-primary btn-lg" @click="enterRoom(next)"><Mic :size="18" />면접 방 입장</button>
           </div>
         </div>
@@ -182,7 +182,7 @@ const go = (it) => (dup(it)
               </li>
               <li>
                 <button class="row-line flex w-full items-center gap-4 px-2 py-3 text-left" @click="go(it)">
-                  <span class="w-14 text-right text-[1.05rem] font-bold tabular-nums" :class="ended(it) ? 'text-faint' : live(it) ? 'text-live' : ''">{{ hm(it.scheduledAt) }}</span>
+                  <span class="w-14 text-right text-[1.05rem] font-bold tabular-nums" :class="ended(it) ? 'text-faint' : ''">{{ hm(it.scheduledAt) }}</span>
                   <span class="relative flex w-3 justify-center self-stretch" aria-hidden="true">
                     <span class="absolute -inset-y-3 w-px bg-line" />
                     <span class="relative my-auto h-2.5 w-2.5 rounded-full border-2" :class="ended(it) ? 'border-line bg-line' : live(it) ? 'border-live bg-live' : it === next ? 'border-brand bg-brand' : 'border-faint bg-surface'" />
@@ -226,7 +226,7 @@ const go = (it) => (dup(it)
               </div>
             </template>
             <button v-if="upcoming.length > 6" type="button" class="btn btn-ghost btn-sm mt-1 w-full justify-center" @click="upcomingOpen = !upcomingOpen">
-              {{ upcomingOpen ? '접기' : `${upcoming.length}건 모두 보기` }}
+              {{ upcomingOpen ? '접기' : '모두 보기' }}
             </button>
           </section>
 

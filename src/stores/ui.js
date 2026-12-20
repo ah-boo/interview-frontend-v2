@@ -46,9 +46,12 @@ export const useUi = defineStore('ui', {
     toast(message, tone = 'neutral') {
       const id = Date.now() + Math.random()
       this.toasts.push({ id, message, tone })
-      setTimeout(() => {
-        this.toasts = this.toasts.filter((t) => t.id !== id)
-      }, 3800)
+      // 오류는 닫을 때까지 남긴다(2026-12-18). 쌓이지 않게 넷까지만 둔다. 주의는 글이 길어 조금 더 둔다
+      if (this.toasts.length > 4) this.toasts = this.toasts.slice(-4)
+      if (tone !== 'bad') setTimeout(() => this.dismiss(id), tone === 'warn' ? 7000 : 3800)
+    },
+    dismiss(id) {
+      this.toasts = this.toasts.filter((t) => t.id !== id)
     },
     /** API 오류를 사용자에게 보여 준다 */
     fail(error, fallback = '요청을 처리하지 못했습니다.') {

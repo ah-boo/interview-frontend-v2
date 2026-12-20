@@ -30,7 +30,9 @@
 //   위쪽 줄은 진행 중에 단추로 꽉 차서(1366) 칩을 넣지 않았다. 별도 창(면접 준비 창 · 질문 창)에도 같은 칩을 작게 둔다. 주 면접위원 값은 API 에 없다: 마이크 표시는 내가 마이크를 맡았을 때 내 칩에만 붙인다.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowLeft, AudioLines, FileText, ListChecks, ListTree, Lock, Mic, MicOff, MonitorSpeaker, PanelRightClose, PanelRightOpen, PictureInPicture2, Play, Square, TriangleAlert, Wifi, WifiOff } from 'lucide-vue-next'
+import { ArrowLeft, AudioLines, FileText, ListChecks, ListTree, Lock, Mic, MicOff, MonitorSpeaker, PanelRightClose, PanelRightOpen, PictureInPicture2, Play, Square, TriangleAlert, Wifi, WifiOff, X } from 'lucide-vue-next'
+// 창 안 알림의 색(components/Toasts.vue 와 같게. 2026-12-19 검토: 오류는 닫기 단추로 닫고 주의 색을 둔다)
+const TOAST_TONE = { bad: 'bg-bad text-on-tone', ok: 'bg-ok text-on-tone', warn: 'bg-warn text-on-tone' }
 import Modal from '@/components/Modal.vue'
 import TranscriptPane from './TranscriptPane.vue'
 import QuestionTreePane from './QuestionTreePane.vue'
@@ -366,7 +368,7 @@ async function closeFloat() {
 </script>
 
 <template>
-  <div class="flex h-screen flex-col overflow-hidden bg-bg">
+  <div class="flex h-[calc(100*var(--vh))] flex-col overflow-hidden bg-bg">
     <!-- 위쪽 줄 -->
     <header class="flex h-[52px] shrink-0 items-center gap-3 border-b border-line bg-surface px-3">
       <button type="button" class="btn btn-ghost btn-icon btn-sm" aria-label="나가기" title="나가기 (면접은 계속됩니다)" @click="askLeave"><ArrowLeft :size="18" /></button>
@@ -426,7 +428,7 @@ async function closeFloat() {
             >
               <MonitorSpeaker :size="15" />
               <span v-if="pc.active.value" class="flex h-3.5 w-8 items-end gap-[2px]" aria-hidden="true">
-                <span v-for="n in 6" :key="n" class="w-1 rounded-sm transition-[height,background-color]" :class="pc.level.value * 6 >= n ? 'bg-ok' : 'bg-line'" :style="{ height: `${30 + n * 11}%` }" />
+                <span v-for="n in 6" :key="n" class="w-1 rounded-sm transition-colors" :class="pc.level.value * 6 >= n ? 'bg-ok' : 'bg-line'" :style="{ height: `${30 + n * 11}%` }" />
               </span>
               <span v-else class="font-semibold">지원자 소리 켜기</span>
             </button>
@@ -443,7 +445,7 @@ async function closeFloat() {
               <!-- 꺼져 있으면 소리 막대 대신 글자로 적는다(색만으로 알리지 않는다) -->
               <span v-if="mic.muted.value || !mic.active.value" class="font-semibold">마이크 꺼짐</span>
               <span v-else class="flex h-3.5 w-14 items-end gap-[2px]" aria-hidden="true">
-                <span v-for="n in 10" :key="n" class="w-1 rounded-sm transition-[height,background-color]" :class="mic.level.value * 10 >= n ? 'bg-ok' : 'bg-line'" :style="{ height: `${30 + n * 7}%` }" />
+                <span v-for="n in 10" :key="n" class="w-1 rounded-sm transition-colors" :class="mic.level.value * 10 >= n ? 'bg-ok' : 'bg-line'" :style="{ height: `${30 + n * 7}%` }" />
               </span>
             </button>
             <span v-else class="badge tone-neutral" :title="audioFree ? '마이크를 맡은 단말이 없습니다' : '다른 면접위원의 노트북이 마이크를 맡고 있습니다'">듣기 전용</span>
@@ -577,7 +579,7 @@ async function closeFloat() {
             />
             <!-- 창 안의 알림: 본문의 알림은 창에 가려 보이지 않을 수 있다 -->
             <div v-if="qFloat && ui.toasts.length" class="pointer-events-none fixed inset-x-3 bottom-3 z-10 flex flex-col items-center gap-1.5">
-              <p v-for="t in ui.toasts" :key="t.id" class="animate-rise rounded-md px-3 py-2 text-[0.86rem] font-semibold shadow-pop" :class="t.tone === 'bad' ? 'bg-bad text-on-tone' : t.tone === 'ok' ? 'bg-ok text-on-tone' : 'bg-ink text-surface'" role="status">{{ t.message }}</p>
+              <p v-for="t in ui.toasts" :key="t.id" class="pointer-events-auto flex animate-rise items-start gap-1.5 rounded-md py-2 pl-3 text-[0.86rem] font-semibold shadow-pop" :class="[TOAST_TONE[t.tone] || 'bg-ink text-surface', t.tone === 'bad' ? 'pr-1.5' : 'pr-3']" :role="t.tone === 'bad' ? 'alert' : 'status'"><span class="min-w-0">{{ t.message }}</span><button v-if="t.tone === 'bad'" type="button" class="toast-close -my-0.5 grid h-6 w-6 shrink-0 place-items-center rounded" aria-label="알림 닫기" @click="ui.dismiss(t.id)"><X :size="14" /></button></p>
             </div>
           </div>
         </Teleport>

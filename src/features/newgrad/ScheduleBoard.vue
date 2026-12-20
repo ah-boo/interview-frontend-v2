@@ -48,7 +48,7 @@ const stats = computed(() => [
   { label: '오늘의 조', value: todayDay.value?.groups.length ?? 0, unit: '개' },
   { label: '오늘 지원자', value: todayDay.value ? count(todayDay.value) : 0, unit: '명' },
   { label: '남은 면접일', value: props.days.filter((d) => d.date && d.date >= today).length, unit: '일' },
-  { label: '확인할 것', value: todo.value.length, unit: '건', tone: todo.value.length ? 'text-bad' : '' },
+  // '확인할 것'은 화면 맨 위 숫자 줄(확인 필요)과 아래 목록 제목에 이미 있어 여기서는 뺐다(2026-12-19 검토)
 ])
 // 칸의 왼쪽 세로선과 까닭 글의 색(색 이름을 글자로 조립하면 Tailwind가 클래스를 만들지 못한다)
 const LINE = { ok: 'border-l-transparent', warn: 'border-l-warn', bad: 'border-l-bad' }
@@ -89,11 +89,12 @@ const TEXT = { ok: 'text-faint', warn: 'text-warn', bad: 'text-bad' }
                 v-if="n.cells[i]"
                 type="button"
                 class="block w-full border-l-2 px-1.5 py-1 text-left hover:bg-sunken"
-                :class="[LINE[n.cells[i].check.tone], d.groups[0]?.locked ? 'opacity-60' : '']"
+                :class="LINE[n.cells[i].check.tone]"
                 :title="`${groupLabel(n.cells[i].group, showKind)} 조 · ${n.cells[i].check.label} · 지원자 ${n.cells[i].group.applicants.length}명 · 면접위원 ${n.cells[i].group.interviewers.map((m) => m.name).join(', ') || '없음'} · 눌러서 목록 보기에서 열기`"
                 @click="emit('open', d.date, groupKey(n.cells[i].group))"
               >
-                <span class="block font-bold tabular-nums">{{ n.cells[i].group.groupCode }}</span>
+                <!-- 잠긴 날(지난 면접일)은 반투명이 아니라 흐린 글자로 알린다(2026-12-19 검토: 반투명과 흐린 글자가 겹쳐 대비가 약 2.4:1 이었다) -->
+                <span class="block font-bold tabular-nums" :class="d.groups[0]?.locked ? 'text-faint' : ''">{{ n.cells[i].group.groupCode }}</span>
                 <!-- 준비된 조는 숫자만 조용히, 확인이 필요한 조는 그 까닭을 글로 -->
                 <span v-if="n.cells[i].check.tone === 'ok'" class="block truncate text-[0.76rem] tabular-nums tracking-[-0.02em] text-faint">지원자 {{ n.cells[i].group.applicants.length }} · 면접위원 {{ n.cells[i].group.interviewers.length }}</span>
                 <span v-else class="block truncate text-[0.78rem] font-semibold tabular-nums tracking-[-0.02em]" :class="TEXT[n.cells[i].check.tone]">{{ n.cells[i].check.label }}</span>

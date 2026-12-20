@@ -16,6 +16,8 @@ const parts = computed(() => {
   const by = props.kind?.byStatus || {}
   return ORDER.filter((s) => ALWAYS.includes(s) || by[s]).map((s) => ({ status: s, label: labelOf(QUESTION_RESULT, s), n: by[s] || 0, color: colorOf(s) }))
 })
+// 범례에는 있는 것만 적는다(2026-12-18 검토 ⑩: 0건짜리가 다섯 줄씩 나와 읽을 것이 묻혔다). 하나도 없으면(만들기 전) 모두 적는다
+const legend = computed(() => (parts.value.some((p) => p.n) ? parts.value.filter((p) => p.n) : parts.value))
 const sum = computed(() => parts.value.reduce((n, p) => n + p.n, 0))
 const pct = (n) => (sum.value ? Math.round((n / sum.value) * 100) : 0)
 </script>
@@ -32,12 +34,12 @@ const pct = (n) => (sum.value ? Math.round((n / sum.value) * 100) : 0)
       <div class="mt-2.5 flex h-2.5 overflow-hidden rounded bg-sunken" role="img" :aria-label="parts.filter((p) => p.n).map((p) => `${p.label} ${p.n}명`).join(', ')">
         <span v-for="p in parts.filter((x) => x.n)" :key="p.status" class="h-full" :style="{ width: `${(p.n / sum) * 100}%`, background: p.color }" :title="`${p.label} ${p.n}명`" />
       </div>
-      <ul class="mt-2.5 grid grid-cols-2 gap-x-5 gap-y-1 text-[0.86rem] sm:grid-cols-3">
-        <li v-for="p in parts" :key="p.status" class="flex items-center gap-1.5">
+      <ul class="mt-2.5 flex flex-wrap gap-x-6 gap-y-1 text-[0.86rem]">
+        <li v-for="p in legend" :key="p.status" class="flex items-center gap-1.5">
           <span class="h-2 w-2 shrink-0 rounded-sm" :style="{ background: p.color }" />
           <span class="text-sub">{{ p.label }}</span>
           <b class="tabular-nums">{{ p.n }}</b>
-          <span class="ml-auto tabular-nums text-faint">{{ pct(p.n) }}%</span>
+          <span class="tabular-nums text-faint">{{ pct(p.n) }}%</span>
         </li>
       </ul>
     </section>

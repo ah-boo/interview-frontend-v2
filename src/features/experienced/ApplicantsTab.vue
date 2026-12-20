@@ -307,7 +307,7 @@ function confirmBulk() {
     <!-- 면접 종류 탭: 면접 종류마다 대상 지원자 수를 흐리게 붙인다 -->
     <div v-if="isQ && qKinds.length" class="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line">
       <nav class="flex" role="tablist" aria-label="면접 종류">
-        <button v-for="k in qKinds" :key="k.interviewType" type="button" role="tab" :aria-selected="kind === k.interviewType" class="tab" :class="{ 'tab-on': kind === k.interviewType }" @click="setKind(k.interviewType)">
+        <button v-for="k in qKinds" :key="k.interviewType" type="button" role="tab" :aria-selected="kind === k.interviewType" class="tab tab-sub" :class="{ 'tab-on': kind === k.interviewType }" @click="setKind(k.interviewType)">
           {{ k.name }}<span class="text-[0.82rem] font-medium tabular-nums text-faint">{{ k.total }}명</span><span v-if="k.check" class="h-1.5 w-1.5 rounded-full bg-bad" :title="`${k.name} 질문의 확인이 필요한 지원자가 있습니다`" role="img" aria-label="확인 필요" />
         </button>
       </nav>
@@ -377,7 +377,7 @@ function confirmBulk() {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="a in list.items" :key="a.applicantId" class="row-line cursor-pointer" tabindex="0" :title="`${a.closed ? `${closedTip(a)} · ` : ''}${isQ ? '눌러서 질문 상세 보기' : '눌러서 지원자 상세 보기'}`" @click="open(a)" @keydown.enter="open(a)">
+            <tr v-for="a in list.items" :key="a.applicantId" class="row-line cursor-pointer" tabindex="0" :title="`${a.closed ? `${closedTip(a)} · ` : ''}${isQ ? '눌러서 질문 상세 보기' : '눌러서 지원자 상세 보기'}`" @click="open(a)" @keydown.enter="open(a)" @keydown.space.prevent="open(a)">
               <!-- 질문 탭: 확인이 필요한 줄은 왼쪽 세로선으로 표시한다 -->
               <td class="td border-l-2" :class="isQ && kindQ(a)?.check ? 'border-l-bad' : 'border-l-transparent'">
                 <span class="flex items-center gap-1 whitespace-nowrap font-semibold">{{ a.name }}<span v-if="a.isNew" class="rounded bg-brand px-1 text-[0.68rem] font-bold leading-[1.15rem] tracking-wide text-on-tone" title="처음 받은 날과 그다음 날까지 보입니다">NEW</span><Lock v-if="a.closed" :size="12" class="shrink-0 text-faint" :aria-label="closedTip(a)" /></span>

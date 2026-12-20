@@ -45,7 +45,7 @@ async function submit() {
 </script>
 
 <template>
-  <div class="flex min-h-screen items-center justify-center bg-bg px-6 py-8">
+  <div class="flex min-h-[calc(100*var(--vh))] items-center justify-center bg-bg px-6 py-8">
     <!-- 왼쪽: 무엇을 하는 서비스인지 한 문장. 오른쪽: 로그인. 좁은 화면에서는 위아래로 쌓인다 -->
     <div class="grid w-full max-w-[940px] items-center gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,1fr)_420px]">
       <div>
@@ -89,7 +89,7 @@ async function submit() {
         </div>
         <div>
           <label class="label mb-1.5 block" for="emp">Knox ID</label>
-          <input id="emp" v-model="employeeNo" class="input h-10" autocomplete="off" />
+          <input id="emp" v-model="employeeNo" class="input h-11" autocomplete="off" spellcheck="false" />
         </div>
         <p v-if="error" class="border-l-2 border-bad pl-3 text-[0.9rem] font-medium leading-snug text-bad" role="alert">{{ error }}</p>
         <button class="btn btn-primary btn-lg w-full" :disabled="busy">

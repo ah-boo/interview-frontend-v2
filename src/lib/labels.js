@@ -247,10 +247,10 @@ export const REPORT_SKIP_REASON = {
   MAIL_OFF: { label: '메일 기능 없음' },
 }
 // 사용자 역할
-// tone 은 시스템 관리 > 사용자와 권한의 역할 배지 색이다(한 표에서 두 배지 모두 점이 있게 둘 다 색을 준다)
+// tone 은 시스템 관리 > 사용자와 권한의 역할 배지 색이다. 면접위원은 점 없는 회색이다(2026-12-18: 같은 줄의 '사용 중' 초록 점과 겹쳐 상태가 둘처럼 보였다). 관리자만 색을 준다
 export const ROLE = {
   ADMIN: { label: '관리자', tone: 'brand' },
-  INTERVIEWER: { label: '면접위원', tone: 'ok' },
+  INTERVIEWER: { label: '면접위원', tone: 'neutral' },
 }
 
 /** 면접 종류의 이름: 서버가 준 이름, 없으면 그 구분(track)의 처음 이름, 그것도 없으면 코드 */

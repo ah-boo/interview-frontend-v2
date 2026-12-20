@@ -58,7 +58,7 @@ async function logout() {
 </script>
 
 <template>
-  <div class="flex h-screen overflow-hidden">
+  <div class="flex h-[calc(100*var(--vh))] overflow-hidden">
     <aside class="flex w-[76px] shrink-0 flex-col items-center border-r border-line bg-sunken/50 py-3">
       <RouterLink :to="{ name: viewHome }" class="mb-4 flex h-9 w-9 items-center justify-center rounded-md bg-brand text-[0.84rem] font-extrabold tracking-tight text-on-tone" aria-label="DSInterview 홈">
         DS

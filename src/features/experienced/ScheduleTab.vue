@@ -231,7 +231,7 @@ const typeLabel = (t) => (t ? labelOf(APPLICANT_TYPE, t) : '유형 없음')
         <template v-else-if="data">
           <EmptyState v-if="!synced" title="가져온 면접 일정이 없습니다" hint="지원자 · 질문 탭에서 지원자 정보를 가져오면 면접 일정이 함께 들어옵니다.">
             <template #icon><CalendarDays :size="22" /></template>
-            <button type="button" class="btn btn-primary" @click="router.push({ name: 'experienced' })">지원자 정보 가져오러 가기</button>
+            <RouterLink :to="{ name: 'experienced' }" class="btn btn-primary">지원자 정보 가져오러 가기</RouterLink>
           </EmptyState>
           <EmptyState v-else-if="filtered" title="찾는 면접 일정이 없습니다" hint="이름이나 지원자ID, 면접일을 다시 확인해 주세요.">
             <template #icon><CalendarDays :size="22" /></template>

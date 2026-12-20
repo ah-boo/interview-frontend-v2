@@ -120,7 +120,7 @@ const answer = (a, k) => (item.value.rule = appendSentence(item.value.rule, a.ad
       <div>
         <p class="label mb-1">대상</p>
         <div class="flex gap-2" role="group" aria-label="질문 대상">
-          <button v-for="{ value: v } in codeOptions(QUESTION_TARGET, { keys: ['ALL', 'RULE'] })" :key="v" type="button" class="h-9 rounded-full border px-4 text-[0.88rem] font-semibold" :class="item.target === v ? 'border-brand bg-brand-soft text-brand' : 'border-line text-sub hover:text-ink'" :aria-pressed="item.target === v" @click="item.target = v">{{ labelOf(QUESTION_TARGET, v) }}</button>
+          <button v-for="{ value: v } in codeOptions(QUESTION_TARGET, { keys: ['ALL', 'RULE'] })" :key="v" type="button" class="h-9 rounded-md border px-3.5 text-[0.88rem] font-semibold transition-colors active:bg-line/60" :class="item.target === v ? 'border-ink bg-sunken text-ink' : 'border-line text-sub hover:bg-sunken hover:text-ink'" :aria-pressed="item.target === v" @click="item.target = v">{{ labelOf(QUESTION_TARGET, v) }}</button>
         </div>
         <p v-if="all" class="mt-2 text-[0.86rem] leading-snug text-sub">대상 조건 없이 모든 지원자에게 이 질문 유형의 질문을 만듭니다.</p>
         <template v-else>
@@ -158,7 +158,7 @@ const answer = (a, k) => (item.value.rule = appendSentence(item.value.rule, a.ad
         </div>
       </div>
       <div class="space-y-2 border-t border-line pt-3">
-        <label class="flex items-start gap-2 text-[0.9rem]"><input v-model="item.onlyFill" type="checkbox" class="mt-1" /><span>위 순위로 질문 수를 채우지 못할 때만 사용<span class="block text-[0.82rem] leading-snug text-faint">목록에 ‘모자랄 때만’으로 보입니다. 우선순위대로 만든 질문이 최대 질문 수보다 적을 때만 이 유형으로 만듭니다.</span></span></label>
+        <label class="flex items-start gap-2 text-[0.9rem]"><input v-model="item.onlyFill" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 accent-[rgb(var(--brand))]" /><span>위 순위로 질문 수를 채우지 못할 때만 사용<span class="block text-[0.82rem] leading-snug text-faint">목록에 ‘모자랄 때만’으로 보입니다. 우선순위대로 만든 질문이 최대 질문 수보다 적을 때만 이 유형으로 만듭니다.</span></span></label>
       </div>
       <p v-if="!isNew && item.updatedAt" class="text-[0.78rem] text-faint">마지막 저장 {{ ymd(item.updatedAt) }} · {{ item.updatedBy }}</p>
     </div>

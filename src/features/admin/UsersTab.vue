@@ -188,7 +188,18 @@ async function find() {
 }
 async function create() {
   const a = adding.value
-  if (!canCreate.value || saving.value) return
+  if (saving.value) return
+  // 추가 단추는 꺼 두지 않는다(2026-12-19 검토): 아직 찾지 않았으면 까닭을 칸 아래에 적는다
+  if (!canCreate.value) {
+    if (a.kind === 'USER') {
+      a.err = 'Knox ID를 넣고 찾기를 눌러 추가할 사람을 먼저 확인해 주세요.'
+      document.getElementById('user-no')?.focus()
+    } else {
+      a.err = '부서를 찾아 하나를 골라 주세요.'
+      document.getElementById('dept-q')?.focus()
+    }
+    return
+  }
   saving.value = true
   try {
     if (a.kind === 'DEPARTMENT') {
@@ -243,7 +254,7 @@ async function create() {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="u in paged" :key="rowKey(u)" class="row-line cursor-pointer" tabindex="0" :title="isDept(u) ? '눌러서 부서의 관리자 권한 보기' : '눌러서 역할 바꾸기'" @click="openRow(u)" @keydown.enter="openRow(u)">
+          <tr v-for="u in paged" :key="rowKey(u)" class="row-line cursor-pointer" tabindex="0" :title="isDept(u) ? '눌러서 부서의 관리자 권한 보기' : '눌러서 역할 바꾸기'" @click="openRow(u)" @keydown.enter="openRow(u)" @keydown.space.prevent="openRow(u)">
             <!-- 관리자 부서: 부서 한 줄(부서 이름 + "부서"). 그 부서에 든 사람은 모두 관리자다 -->
             <template v-if="isDept(u)">
               <td class="td pl-4">
@@ -354,7 +365,7 @@ async function create() {
       <template v-else>
       <label class="label mb-1 block" for="user-no">Knox ID</label>
       <div class="flex gap-2">
-        <input id="user-no" v-model="adding.no" class="input" autocomplete="off" placeholder="예: E1010" @input="onNo" @keydown.enter.prevent="find" />
+        <input id="user-no" v-model="adding.no" class="input" autocomplete="off" spellcheck="false" placeholder="예: E1010" @input="onNo" @keydown.enter.prevent="find" />
         <button type="button" class="btn shrink-0" :disabled="!adding.no.trim() || adding.finding" @click="find"><Search :size="15" />{{ adding.finding ? '찾는 중…' : '찾기' }}</button>
       </div>
       <p v-if="adding.err" class="mt-1 text-[0.82rem] leading-snug text-bad">{{ adding.err }}</p>
@@ -370,7 +381,7 @@ async function create() {
       </template>
       <template #footer>
         <button class="btn" :disabled="saving" @click="adding = null">취소</button>
-        <button class="btn btn-primary" :disabled="!canCreate || saving" @click="create">{{ saving ? '추가하는 중…' : '추가' }}</button>
+        <button class="btn btn-primary" :disabled="saving" @click="create">{{ saving ? '추가하는 중…' : '추가' }}</button>
       </template>
     </Modal>
   </div>

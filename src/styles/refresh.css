@@ -34,6 +34,8 @@ main .card:not(.shadow-pop) tbody tr .td:last-child { border-top-right-radius: 0
 /* 머리글이 있는 묶음: 상자 대신 제목 아래 선 하나 */
 main .card:not(.shadow-pop) > header { padding-inline: 0; padding-top: 0; border-bottom: 1px solid rgb(var(--line)); }
 main .card:not(.shadow-pop) > header + div { padding-inline: 0; }
+/* 표가 든 묶음은 좌우로 0.5rem 넓게 깔리므로(위), 머리글은 그만큼 들여 페이지 제목과 같은 선에 맞춘다(2026-12-19 검토) */
+main .card:not(.shadow-pop):has(> table) > header { padding-inline: 0.5rem; }
 
 /* 목록 위의 찾기 · 고르기 칸: 테두리 대신 옅은 면. 누르면 테두리가 생긴다 */
 main .card:not(.shadow-pop) > div.border-b:first-child .input { border-color: transparent; background-color: rgb(var(--sunken)); }
@@ -45,7 +47,7 @@ article > .grid.gap-px.rounded-lg.border > * { border-radius: 0.375rem; }
 article > .grid.gap-px.rounded-lg.border > * + * { border-left: 1px solid rgb(var(--line)); border-top-left-radius: 0; border-bottom-left-radius: 0; }
 
 /* 떠 있는 창: 상자 그대로. 모서리를 조금 더 둥글게, 그림자는 넓고 옅게 */
-.card.shadow-pop { border-radius: 0.75rem; box-shadow: 0 24px 48px -12px rgb(15 23 42 / 0.22), 0 0 0 1px rgb(15 23 42 / 0.06); }
+.card.shadow-pop { border-radius: 0.75rem; box-shadow: 0 24px 48px -12px rgb(var(--shadow-ink) / 0.22), 0 0 0 1px rgb(var(--shadow-ink) / 0.06); }
 
 /* ===== 2. 평소에는 조용하게, 문제만 눈에 띄게 ===== */
 /* 배지: 표 안의 정상은 점과 글자만, 문제 · 주의 · 진행 중은 테두리 없이 옅은 색 면과 굵은 글자 */
@@ -100,13 +102,74 @@ body { text-rendering: optimizeLegibility; }
 /* 페이지 위아래 여백을 조금 넓힌다 */
 main > div.mx-auto { padding-top: 1.75rem; padding-bottom: 2.5rem; }
 /* 버튼: 아주 얕은 그림자. 주 버튼만 한 단계 더 */
-.btn:not(.btn-ghost) { box-shadow: 0 1px 1px rgb(15 23 42 / 0.04); }
-.btn-primary:not(:disabled) { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 1px 2px rgb(var(--brand) / 0.32); }
-.btn-primary:not(:disabled):hover { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 2px 6px rgb(var(--brand) / 0.34); }
+.btn:not(.btn-ghost) { box-shadow: 0 1px 1px rgb(var(--shadow-ink) / 0.04); }
+.btn-primary:not(:disabled) { box-shadow: inset 0 1px 0 rgb(var(--on-tone) / 0.16), 0 1px 2px rgb(var(--brand) / 0.32); }
+.btn-primary:not(:disabled):hover { box-shadow: inset 0 1px 0 rgb(var(--on-tone) / 0.16), 0 2px 6px rgb(var(--brand) / 0.34); }
 /* 누를 수 있는 줄 끝의 화살표: 평소에는 옅게, 올리면 진해지고 조금 움직인다 */
-main tbody tr .td { transition: background-color 0.12s var(--ease-out); }
+/* 줄 배경은 전환 없이 바로 바뀐다(2026-12-18 검토 ⑭: 긴 목록에서 마우스를 빨리 움직이면 색이 끌려 남았다) */
 main tbody tr.cursor-pointer .td:last-child svg { opacity: 0.3; transition: opacity 0.15s var(--ease-out), transform 0.15s var(--ease-out); }
 main tbody tr.cursor-pointer:hover .td:last-child svg { opacity: 1; transform: translateX(2px); }
 @media (prefers-reduced-motion: reduce) {
   main tbody tr.cursor-pointer:hover .td:last-child svg { transform: none; }
 }
+
+/* ===== 6. 접근성 · 편의성 다듬기 (2026-12-18. interview2 의 design-review · dsinterview-ui 안에서 옮겼다. 색은 모두 토큰) ===== */
+/* 가장 흐린 글자색을 진하게 한 것과 color-scheme 은 main.css 의 토큰 블록에 있다 */
+/* 어두운 화면에서 떠 있는 창(모달 · 토스트): 그림자가 묻히므로 가장자리에 가는 선을 더한다 */
+.dark .shadow-pop { --tw-shadow: 0 8px 24px -6px rgb(var(--shadow-ink) / 0.5), 0 0 0 1px rgb(var(--line)); box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow); }
+/* 꺼진 버튼: 통째로 반투명하게 하지 않고 흐린 글자로. 채운 버튼(주 · 위험)만 회색 면으로 바꾼다
+   (보통 버튼에 면을 깔지 않는 까닭: 켜고 끄는 필터의 "켜짐"과 헷갈린다) */
+.btn:disabled { opacity: 1; color: rgb(var(--faint)); }
+.btn-primary:disabled, .btn-danger:disabled { border-color: rgb(var(--line)); background-color: rgb(var(--sunken)); color: rgb(var(--faint)); box-shadow: none; }
+/* 한글 줄바꿈: 낱말 가운데에서 끊기지 않게. 긴 영문 · 번호는 넘치지 않게 끊는다. 문단 끝에 한 낱말만 남지 않게 */
+body { word-break: keep-all; overflow-wrap: break-word; }
+p { text-wrap: pretty; }
+/* 키보드 초점: 고리를 더 진하게, 서서히가 아니라 바로 보이게(전환에서 box-shadow 를 뺀다). 표의 줄은 안쪽 선으로 그린다 */
+/* 2026-12-19 검토: 고리를 box-shadow(ring)가 아니라 outline 으로 그린다. 자기 그림자가 있는 것(테두리 단추, 고른 왼쪽 메뉴, 묶음 단추)에서 ring 이 덮여 초점이 보이지 않았다.
+   입력 칸(.input)은 테두리 색 + 옅은 고리로 따로 알리고, 초점 표시를 일부러 끈 것(.focus-visible:ring-0)은 그대로 둔다 */
+*:focus-visible { transition-property: color, background-color, border-color, opacity, transform; }
+*:focus-visible:where(:not(.input, .focus-visible\:ring-0)) { outline: 2px solid rgb(var(--brand) / 0.75); outline-offset: 2px; --tw-ring-shadow: 0 0 #0000; --tw-ring-offset-shadow: 0 0 #0000; }
+tr:focus-visible { outline: 2px solid rgb(var(--brand) / 0.75); outline-offset: -2px; box-shadow: none; }
+.input:focus { --tw-ring-color: rgb(var(--brand) / 0.3); }
+.input { caret-color: rgb(var(--brand)); }
+/* 스크롤이 있는 화면과 없는 화면에서 본문이 좌우로 움직이지 않게 스크롤 막대 자리를 늘 잡아 둔다 */
+main.overflow-y-auto { scrollbar-gutter: stable; }
+/* 누름 표시: 누를 수 있는 줄과 탭도 누르는 순간 색으로 반응한다(움직임 없음) */
+.row-line.cursor-pointer:active, main tbody tr.cursor-pointer:active .td { background-color: rgb(var(--sunken)); }
+.tab:active { color: rgb(var(--ink)); }
+/* 스위치(36×20): 보이는 크기는 그대로 두고 누르는 영역만 44×32 로 넓힌다 */
+button[role="switch"]::after { content: ""; position: absolute; top: -6px; bottom: -6px; left: -4px; right: -4px; }
+/* 옅은 면 위의 상태 글자(배지가 아닌 tone-*): 본문 색을 20% 섞어 읽기 쉽게 */
+.tone-ok:not(.badge) { color: color-mix(in srgb, rgb(var(--ok)) 80%, rgb(var(--ink))); }
+.tone-warn:not(.badge) { color: color-mix(in srgb, rgb(var(--warn)) 80%, rgb(var(--ink))); }
+.tone-bad:not(.badge) { color: color-mix(in srgb, rgb(var(--bad)) 80%, rgb(var(--ink))); }
+.tone-live:not(.badge) { color: color-mix(in srgb, rgb(var(--live)) 80%, rgb(var(--ink))); }
+/* 전환 곡선을 --ease-out 하나로(스위치 손잡이). "움직임 줄이기" 설정에서는 손잡이 이동과 높이 전환을 멈춘다 */
+.transition-transform { transition-timing-function: var(--ease-out); }
+@media (prefers-reduced-motion: reduce) {
+  .transition-transform { transition-duration: 0s; }
+  .transition-\[height\,background-color\] { transition-property: background-color; }
+  .animate-fade { animation: none !important; }
+}
+
+/* ===== 7. 검토 반영 (2026-12-18. ui-ux-pro-max · impeccable · unslop · emil-design-eng 로 본 것) ===== */
+/* 알림: 사라질 때 짧게 흐려진다(나올 때보다 빠르게). 닫기 단추 */
+/* 나올 때의 animation(.animate-toast)이 남아 있으면 Vue 가 그 길이(0.4초)만큼 기다린다. 사라질 때는 끈다 */
+.toast-leave-active { animation: none !important; transition: opacity 0.15s ease-out, transform 0.15s ease-out; }
+.toast-leave-to { opacity: 0; transform: translateY(6px); }
+.toast-close { opacity: 0.8; }
+.toast-close:hover { opacity: 1; background: rgb(var(--on-tone) / 0.16); }
+.toast-close:active { background: rgb(var(--on-tone) / 0.26); }
+@media (prefers-reduced-motion: reduce) {
+  .toast-leave-active { transition: none; }
+}
+/* 둘째 줄 탭(면접 종류): 화면 탭(지원자 · 질문 · 면접 일정) 아래에 또 놓이는 탭은 한 단계 작게 */
+.tab.tab-sub { height: 2.25rem; font-size: 0.8667rem; }
+/* 보는 방식을 바꾸는 묶음 단추(목록 · 카드 · 현황판 · 달력). 머리줄의 SegmentedButtons 와 같은 모양 */
+.seg { display: flex; align-items: center; gap: 2px; height: 2rem; padding: 0 3px; border-radius: 0.375rem; background: rgb(var(--sunken)); }
+.seg-item { display: flex; align-items: center; gap: 0.375rem; height: 26px; padding: 0 0.625rem; border-radius: 0.25rem; font-size: 0.84rem; font-weight: 600; white-space: nowrap; color: rgb(var(--sub)); transition: color 0.12s var(--ease-out), background-color 0.12s var(--ease-out); }
+.seg-item:hover { color: rgb(var(--ink)); }
+.seg-item:active { background: rgb(var(--line) / 0.7); }
+.seg-item.seg-on { background: rgb(var(--surface)); color: rgb(var(--brand)); font-weight: 700; box-shadow: 0 0 0 1px rgb(var(--line)); }
+/* 누름 표시가 없던 곳(검토 ⑫): 단추로 만든 줄, 고르는 목록의 항목 */
+button.row-line:active, [role="option"]:active, [role="menuitem"]:active { background-color: rgb(var(--sunken)); }

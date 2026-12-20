@@ -26,6 +26,7 @@ const trimmed = computed(() => name.value.trim())
 const taken = computed(() => props.names.includes(trimmed.value))
 const error = computed(() => (!applicantType.value ? '유형을 골라 주세요.' : !trimmed.value ? '채용 시즌 이름을 적어 주세요.' : trimmed.value.length > 60 ? '60자까지 적을 수 있습니다.' : taken.value ? '이미 있는 채용 시즌 이름입니다.' : ''))
 
+// 등록 단추는 꺼 두지 않는다(2026-12-18 검토 ⑮: 왜 꺼져 있는지 보이지 않았다). 누르면 이름 칸 아래에 까닭을 적는다
 async function submit() {
   touched.value = true
   if (error.value || busy.value) return
@@ -60,7 +61,7 @@ async function submit() {
     </div>
     <template #footer>
       <button type="button" class="btn" :disabled="busy" @click="emit('close')">취소</button>
-      <button type="button" class="btn btn-primary" :disabled="!!error || busy" @click="submit">{{ busy ? '등록하는 중…' : '등록' }}</button>
+      <button type="button" class="btn btn-primary" :disabled="busy" @click="submit">{{ busy ? '등록하는 중…' : '등록' }}</button>
     </template>
   </Modal>
 </template>

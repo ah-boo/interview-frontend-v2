@@ -5,7 +5,8 @@
 /** 고를 수 있는 배지 색, 순서대로 */
 export const BADGE_COLORS = [
   { code: 'NAVY', name: '남색', light: '20 40 160', dark: '116 148 255' },
-  { code: 'GREEN', name: '초록', light: '4 133 96', dark: '52 199 148' },
+  // 초록은 상태 색(--ok. '사용 중' · '생성')과 같은 값이었고 청록과도 거의 같아 보였다. 2026-12-18 에 잎사귀 쪽 초록으로 옮겼다(백엔드 BadgeColor 와 함께)
+  { code: 'GREEN', name: '초록', light: '34 136 51', dark: '96 205 110' },
   { code: 'GRAY', name: '회색', light: '139 149 161', dark: '112 117 128' },
   { code: 'TEAL', name: '청록', light: '13 128 140', dark: '45 190 200' },
   { code: 'SKY', name: '하늘', light: '2 132 199', dark: '56 189 248' },

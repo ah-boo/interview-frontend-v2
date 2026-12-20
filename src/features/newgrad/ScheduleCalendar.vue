@@ -116,7 +116,7 @@ const TEXT = { warn: 'text-warn', bad: 'text-bad' }
           <button type="button" class="btn btn-sm ml-1" @click="goToday">오늘</button>
         </header>
         <div class="grid grid-cols-7 border-b border-line text-center text-[0.8rem] font-semibold text-faint">
-          <span v-for="(w, i) in WEEKDAYS" :key="w" class="py-1.5" :class="i === 0 ? 'text-bad' : ''">{{ w }}</span>
+          <span v-for="w in WEEKDAYS" :key="w" class="py-1.5">{{ w }}</span>
         </div>
         <div class="grid grid-cols-7" role="group" :aria-label="`${monthLabel} 면접 일정`">
           <button
@@ -137,7 +137,7 @@ const TEXT = { warn: 'text-warn', bad: 'text-bad' }
             <span class="flex w-full items-center justify-between" :class="c.inMonth ? '' : 'opacity-50'">
               <span
                 class="flex h-[22px] min-w-[22px] items-center justify-center rounded-md px-1 text-[0.84rem] tabular-nums"
-                :class="c.key === today ? 'bg-brand font-bold text-on-tone' : c.weekday === 0 ? 'text-bad' : c.key < today ? 'text-faint' : 'font-medium text-sub'"
+                :class="c.key === today ? 'bg-brand font-bold text-on-tone' : c.key < today ? 'text-faint' : 'font-medium text-sub'"
               >{{ c.day }}</span>
               <span v-if="c.count" class="text-[1.05rem] font-bold leading-none tabular-nums tracking-tight" :class="c.key < today ? 'text-sub' : 'text-brand-ink'">{{ c.count }}<span class="text-[0.76rem] font-semibold">명</span></span>
             </span>

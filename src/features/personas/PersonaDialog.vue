@@ -75,6 +75,10 @@ const close = () => !busy.value && guard.ask(() => emit('close'))
 // 질문 길이: lib/labels.js 의 이름 · 순서를 따른다
 const LENGTHS = computed(() => codeOptions(QUESTION_LENGTH, { keys: ['SHORT', 'MEDIUM', 'LONG'] }))
 const ok = computed(() => ['name', 'description', 'interviewStyle'].every((k) => form.value[k].trim()) && toneOk.value)
+// 주 단추는 꺼 두지 않는다(2026-12-19 검토. 시즌 등록과 같게): 누르면 비어 있는 칸을 단추 옆에 적고 첫 칸으로 초점을 옮긴다
+const REQUIRED = [['name', '질문 스타일 이름', 'ps-name'], ['description', '설명', 'ps-desc'], ['interviewStyle', '면접 스타일', 'ps-style']]
+const tried = ref(false)
+const missing = computed(() => [...REQUIRED.filter(([k]) => !form.value[k].trim()).map(([, label]) => label), ...(toneOk.value ? [] : ['배지 색'])])
 const weak = computed(() => styleIsWeak(form.value.interviewStyle))
 
 // 견본에서 시작하기: 참고 목업 그대로 빈 칸만 채우고(면접 스타일 · 꼬리 질문 가이드 · 지침), 질문 길이는 견본 값으로 바꾼다
@@ -94,7 +98,13 @@ const ex = computed(() => PERSONA_EXAMPLES[pv.value])
 const sample = computed(() => personaSample(form.value, pv.value))
 
 async function save() {
-  if (!ok.value || busy.value) return
+  if (busy.value) return
+  if (!ok.value) {
+    tried.value = true
+    const first = REQUIRED.find(([k]) => !form.value[k].trim())
+    if (first) document.getElementById(first[2])?.focus()
+    return
+  }
   busy.value = true
   try {
     // 고칠 때는 읽은 때의 updatedAt 을 함께 보내 그 사이 다른 사람이 고쳤는지 본다(409 PERSONA_CHANGED. 2026-12-15)
@@ -255,15 +265,15 @@ async function remove() {
             <p class="text-[0.78rem] font-semibold text-faint">꼬리 질문 · 꼬리 질문 가이드 적용</p>
             <p class="mt-1 border-l-2 border-brand pl-3 text-[0.9rem] leading-relaxed">{{ sample.follow }}</p>
           </div>
-          <p class="text-[0.78rem] leading-snug text-faint">{{ sample.authored ? '직접 작성한 예시 질문입니다.' : '규칙으로 흉내 낸 목업 결과입니다.' }} 실제로는 면접위원이 이 페르소나를 고르면 AI가 원래 질문의 의도는 그대로 두고 묻는 방식만 바꿉니다.</p>
-          <p v-if="!ok" class="text-[0.78rem] leading-snug text-faint">페르소나명, 설명, 배지 색, 면접 스타일을 채우면 {{ isNew ? '추가' : '저장' }}할 수 있습니다.</p>
+          <p class="text-[0.78rem] leading-snug text-faint">{{ sample.authored ? '직접 작성한 예시 질문입니다.' : '규칙으로 흉내 낸 목업 결과입니다.' }} 실제로는 면접위원이 이 질문 스타일을 고르면 AI가 원래 질문의 의도는 그대로 두고 묻는 방식만 바꿉니다.</p>
         </div>
       </section>
     </div>
     <template #footer>
-      <button v-if="!isNew" type="button" class="btn btn-ghost mr-auto text-bad" :disabled="busy" @click="confirmDelete = true"><Trash2 :size="15" />페르소나 지우기</button>
+      <button v-if="!isNew" type="button" class="btn btn-ghost mr-auto text-bad" :disabled="busy" @click="confirmDelete = true"><Trash2 :size="15" />질문 스타일 지우기</button>
+      <p v-if="tried && !ok" class="self-center text-[0.84rem] text-bad" :class="isNew ? 'mr-auto' : ''" role="alert">아직 비어 있습니다: {{ missing.join(', ') }}</p>
       <button type="button" class="btn" :disabled="busy" @click="close">취소</button>
-      <button type="button" class="btn btn-primary" :disabled="!ok || busy" @click="save">{{ busy ? '저장하는 중…' : isNew ? '페르소나 추가' : '저장' }}</button>
+      <button type="button" class="btn btn-primary" :disabled="busy" @click="save">{{ busy ? '저장하는 중…' : isNew ? '질문 스타일 추가' : '저장' }}</button>
     </template>
   </Modal>
   <ConfirmDialog v-if="confirmDelete" title="질문 스타일을 지울까요?" confirm-label="지우기" danger :busy="busy" @confirm="remove" @cancel="confirmDelete = false">
