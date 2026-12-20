@@ -47,7 +47,7 @@ const ROLE_TABS = [{ value: '', label: '전체' }, { value: 'INTERVIEWER', label
 // 역할 카드: 고르면 무엇이 되는지 한 줄로 적는다. 면접위원 = 관리자 권한을 뺀다(면접위원 권한은 면접 일정으로만 생긴다)
 const ROLE_OPTS = [
   { key: 'INTERVIEWER', desc: '관리자 권한을 뺍니다. 면접 일정에 들어 있으면 맡은 면접의 지원자와 질문을 보고 면접을 진행합니다.' },
-  { key: 'ADMIN', desc: '신입, 경력, 에이전트 관리(질문 준비, 꼬리 질문 추천, 리포트 작성), 페르소나, 시스템 관리를 씁니다.' },
+  { key: 'ADMIN', desc: '신입, 경력, 에이전트 관리(질문 준비, 꼬리 질문 추천, 리포트 작성), 질문 스타일, 시스템 관리를 씁니다.' },
 ]
 
 // 관리자 추가: 사람 / 부서
@@ -365,7 +365,7 @@ async function create() {
           <p class="font-semibold">{{ adding.found.name }}</p>
           <p class="text-[0.86rem] tabular-nums text-faint">{{ adding.found.department }} · {{ adding.found.employeeNo }}</p>
         </div>
-        <p class="mt-3 text-[0.82rem] leading-snug text-faint">관리자로 추가합니다. 관리자는 기한 없이 신입, 경력, 에이전트 관리, 페르소나, 시스템 관리를 씁니다.</p>
+        <p class="mt-3 text-[0.82rem] leading-snug text-faint">관리자로 추가합니다. 관리자는 기한 없이 신입, 경력, 에이전트 관리, 질문 스타일, 시스템 관리를 씁니다.</p>
       </template>
       </template>
       <template #footer>

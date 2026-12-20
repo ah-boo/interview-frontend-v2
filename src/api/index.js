@@ -15,7 +15,7 @@ export const authApi = {
 // 경력 면접(API 명세 17장). id 는 면접 키(EIV…), 질문 id 는 EQI…(채택한 답변 추천은 EFR…)
 export const interviewApi = {
   // 경력 면접 방의 내 질문(API 명세 17장의 Question). 준비된 질문 · 예상 꼬리 질문 · 채택한 꼬리 질문이 한 목록이다
-  questions: (id, personaId) => http.get(`/interviews/${id}/questions`, personaId ? { personaId } : undefined), // personaId(2026-12-15): 글만 그 페르소나의 것으로(id 는 기본 질문 그대로. API 명세 17.1)
+  questions: (id, personaId) => http.get(`/interviews/${id}/questions`, personaId ? { personaId } : undefined), // personaId(2026-12-15): 글만 그 질문 스타일의 것으로(id 는 기본 질문 그대로. API 명세 17.1)
   patchQuestion: (questionId, body) => http.patch(`/questions/${encodeURIComponent(questionId)}`, body), // { interviewId(꼭. 면접 키 EIV), asked, askedAtSeq? } 내 물었음만
   // 면접 방의 내 메모는 2026-12-16 에 없앴다(API 명세 8장)
 }
@@ -59,7 +59,7 @@ export const agentApi = {
   // 2026-12-15: 가져오기 API(POST import)를 없앴다. 화면이 고른 것을 "새로 추가"로 붙이고 저장 줄의 "저장"으로 addQuestionType 한다
   importableQuestionTypes: (id) => http.get(`/agents/${id}/question-types/importable`),
   saveQuestionBan: (id, ban) => http.put(`/agents/${id}/question-ban`, { ban }),
-  // 질문 생성 설정: { maxQuestions(1~10), maxFollowUps(0~4. 질문마다 예상 꼬리 질문) }. 기본 페르소나(personaId)는 2026-12-05에 뺐다. 답은 questionTypes 와 같은 모양(setting · limits 가 들어 있다)
+  // 질문 생성 설정: { maxQuestions(1~10), maxFollowUps(0~4. 질문마다 예상 꼬리 질문) }. 기본 질문 스타일(personaId)는 2026-12-05에 뺐다. 답은 questionTypes 와 같은 모양(setting · limits 가 들어 있다)
   saveQuestionSetting: (id, body) => http.put(`/agents/${id}/question-setting`, body),
   // 꼬리 질문 추천: 면접 중 실시간 꼬리 질문의 지침
   followUp: (id) => http.get(`/agents/${id}/follow-up`),
@@ -85,7 +85,7 @@ export const experiencedApi = {
   runApplicantSync: () => http.post('/experienced/applicant-sync'), // 지금 불러온다(지원자 정보 받기 → 면접 일정 받기. 없는 지원자는 새로, 수정된 지원자는 바꿔 받는다. 2026-12-17). 끝나면 위와 같은 모양. 불러오는 중이면 409 IMPORT_RUNNING
   // { q, applicantType, needsCheck('Y' 면 질문이나 첨부파일에 확인이 필요한 지원자만), page, size } → 줄마다 questions[] · questionState · attachments{ total, ok, low, failed, running, check, state }, 응답에 questionSummary · attachmentSummary · checkCount
   applicants: (params) => http.get('/experienced/applicants', params),
-  applicant: (applicantId, personaId) => http.get(`/experienced/applicants/${applicantId}`, personaId ? { personaId } : undefined), // 지원자 팝업: { applicant, brief, interviews[면접 종류마다 생성 결과와 질문, personas[페르소나 칩]], questionState, attachments[첨부파일마다 추출 결과와 뽑힌 글], attachmentState }
+  applicant: (applicantId, personaId) => http.get(`/experienced/applicants/${applicantId}`, personaId ? { personaId } : undefined), // 지원자 팝업: { applicant, brief, interviews[면접 종류마다 생성 결과와 질문, personas[질문 스타일 칩]], questionState, attachments[첨부파일마다 추출 결과와 뽑힌 글], attachmentState }
   // 그 지원자의 질문을 다시 만든다. interviewType 을 주면 그 면접 종류(정상이어도), 안 주면 확인이 필요한 면접 종류 모두. 답은 applicant 와 같은 모양
   // questionIds 를 주면 그 면접 종류에서 고른 질문만 요청 안에서 다시 만든다(사전 리포트는 그대로. API 명세 11.3. 2026-12-06). 지금 질문이 아니면 409 QUESTION_CHANGED
   regenerateBrief: (applicantId) => http.post(`/experienced/applicants/${applicantId}/pre-interview-report/regenerate`), // 사전 리포트만 다시 만든다(질문은 그대로. 2026-12-09). 답은 지원자 팝업과 같은 모양. 409 BRIEF_LOCKED · BRIEF_RUNNING
@@ -117,7 +117,7 @@ export const newGradApi = {
   // 다시 올리면 그 정보 전체가 새 파일의 내용으로 바뀐다(면접일이 지난 지원자는 그대로. 답의 kept). 지원자의 유형은 시즌의 유형이다(2026-12-14. 파일의 유형 값은 보지 않는다)
   uploadApplicantFile: (table, file) => http.upload(ng('/applicant-files'), fileForm({ table }, file)),
   applicants: (params) => http.get(ng('/applicants'), params), // { q, applicantType, applyDivision(지원부문. 같은 값만), jobCategory(지원 직군) · majorField(전공계열) · briefState(사전 리포트 생성 상태. READY · NOT_READY(READY 가 아닌 모두). 2026-12-16), questionState(CHECK 면 확인이 필요한 지원자만), interviewType(2026-12-14: 주면 CHECK 를 그 면접 종류로 거른다), page, size } → 줄마다 questions[] · questionState, 응답에 questionSummary · interviewKinds[면접 종류마다 { interviewType, name, total, ok, check, running, generated, byStatus, locked }] · applyDivisions[지원부문 셀렉트 박스에 넣을 값. 지원자 전체에서 모은 것]
-  applicant: (applicantNo, personaId) => http.get(ng(`/applicants/${applicantNo}`), personaId ? { personaId } : undefined), // 지원자 팝업: { applicant, brief, briefInfo, interviews[면접 종류마다 생성 결과와 질문, personas[페르소나 칩]], questionState }. personaId: 그 페르소나의 질문(2026-12-15)
+  applicant: (applicantNo, personaId) => http.get(ng(`/applicants/${applicantNo}`), personaId ? { personaId } : undefined), // 지원자 팝업: { applicant, brief, briefInfo, interviews[면접 종류마다 생성 결과와 질문, personas[질문 스타일 칩]], questionState }. personaId: 그 질문 스타일의 질문(2026-12-15)
   // 그 지원자의 질문을 다시 만든다. interviewType 을 주면 그 면접 종류(정상이어도), 안 주면 확인이 필요한 면접 종류 모두. 답은 applicant 와 같은 모양
   // questionIds 를 주면 그 면접 종류에서 고른 질문만 요청 안에서 다시 만든다(사전 리포트는 그대로. API 명세 10.3. 2026-12-06). 지금 질문이 아니면 409 QUESTION_CHANGED
   regenerateBrief: (applicantNo) => http.post(ng(`/applicants/${applicantNo}/pre-interview-report/regenerate`)), // 사전 리포트만 다시 만든다(질문은 그대로. 2026-12-09). 409 BRIEF_LOCKED · BRIEF_RUNNING · SEASON_CLOSED
@@ -145,7 +145,7 @@ export const newGradApi = {
   scheduleExport: (interviewType, date) => http.get(ng('/schedule/export'), date ? { interviewType, date } : { interviewType }),
 }
 
-// 페르소나(API 명세 2.12). 고치기 · 더하기 · 지우기는 ADMIN 전용
+// 질문 스타일(API 명세 2.12). 고치기 · 더하기 · 지우기는 ADMIN 전용
 export const personaApi = {
   list: () => http.get('/personas'),
   // 2026-12-02 참고 목업의 칸으로 바꿈: { name, description, interviewStyle, questionLength(SHORT · MEDIUM · LONG), followUpGuide, guard, enabled }
@@ -180,7 +180,7 @@ export const myApi = {
   // 조 면접 화면에 들어왔음을 알린다(2026-12-17. API 명세 12.1). 면접일이면 서버가 내 참석을 남긴다 → 204
   enterNewGradGroup: (season, type, code) => http.post(`/me/new-grad/seasons/${season}/groups/${type}/${encodeURIComponent(code)}/enter`),
   // { applicant, brief, interviews[그 조의 면접 종류 하나: { interviewType, agent, questions, personas[], personaId, personaStale, note }] }
-  // personaId: 그 페르소나의 말투로 바꾼 질문(2026-12-15. API 명세 12.1). 면접위원의 신입 질문 다시 만들기 · 처음 질문으로는 없앴다
+  // personaId: 그 질문 스타일의 말투로 바꾼 질문(2026-12-15. API 명세 12.1). 면접위원의 신입 질문 다시 만들기 · 처음 질문으로는 없앴다
   newGradGroupApplicant: (season, type, code, applicantNo, personaId) => http.get(`/me/new-grad/seasons/${season}/groups/${type}/${encodeURIComponent(code)}/applicants/${applicantNo}`, personaId ? { personaId } : undefined),
   // 조 면접의 내 물었음 표시(면접위원마다 따로. 늘 기본 질문의 id. API 명세 12.1) → { items: { 접수번호: ["질문 id", "질문 id#꼬리 순번"] } }
   newGradAsked: (season, type, code) => http.get(`/me/new-grad/seasons/${season}/groups/${type}/${encodeURIComponent(code)}/asked`),
@@ -188,7 +188,7 @@ export const myApi = {
   markNewGradAsked: (season, type, code, applicantNo, body) => http.put(`/me/new-grad/seasons/${season}/groups/${type}/${encodeURIComponent(code)}/applicants/${applicantNo}/asked`, body),
   experiencedInterviews: () => http.get('/me/experienced/interviews'), // { items[면접 + report(끝난 면접의 AI 리포트 작업 상태)] }
   experiencedInterviewKey: (interviewType, applicantId) => http.get('/me/experienced/interview-key', { interviewType, applicantId }), // { interviewId }. 면접 종류 코드 + 지원자 번호로 면접 키 찾기(2026-12-18. 없으면 404 EXP_INTERVIEW_NOT_READY)
-  experiencedInterview: (id, personaId) => http.get(`/me/experienced/interviews/${id}`, personaId ? { personaId } : undefined), // 면접 하나: { …면접, agent, brief, myPersona, defaultPersona, regen(늘 null), personas[페르소나 칩], personaId, personaStale, questions, report, myMail, transcript(끝난 면접의 대화 전체. 2026-12-16) }. personaId: 그 페르소나의 질문(2026-12-15)
+  experiencedInterview: (id, personaId) => http.get(`/me/experienced/interviews/${id}`, personaId ? { personaId } : undefined), // 면접 하나: { …면접, agent, brief, myPersona, defaultPersona, regen(늘 null), personas[질문 스타일 칩], personaId, personaStale, questions, report, myMail, transcript(끝난 면접의 대화 전체. 2026-12-16) }. personaId: 그 질문 스타일의 질문(2026-12-15)
 }
 
 // 시스템 상태(API 명세 2.13)

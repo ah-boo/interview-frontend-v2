@@ -290,7 +290,7 @@ export function codeOptions(map, { keys } = {}) {
   return codeOrder(map, keys || Object.keys(map)).map((k) => ({ value: k, label: labelOf(map, k) }))
 }
 
-// 페르소나의 질문 길이(명세에 없는 제안 값. 2026-12-02 참고 목업의 칸). short 는 목록에 적는 짧은 이름
+// 질문 스타일의 질문 길이(명세에 없는 제안 값. 2026-12-02 참고 목업의 칸). short 는 목록에 적는 짧은 이름
 export const QUESTION_LENGTH = {
   SHORT: { label: '짧게 (한 문장)', short: '짧게' },
   MEDIUM: { label: '보통', short: '보통' },

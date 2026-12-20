@@ -82,7 +82,7 @@ async function sendAsked(q, followUp, on) {
   }
 }
 
-// 표시는 기본 질문의 id 에 붙는다(페르소나 질문이면 짝인 기본 질문)
+// 표시는 기본 질문의 id 에 붙는다(질문 스타일 질문이면 짝인 기본 질문)
 const baseId = (q) => q.defaultQuestionId || q.id
 const key = (q) => `${currentNo.value}:${baseId(q)}`
 const askedCount = computed(() => questions.value.filter((q) => asked[key(q)]).length)
@@ -265,7 +265,7 @@ async function finish() {
               <LoadFailed v-if="detailError" :title="`${current.name} 지원자의 질문을 불러오지 못했습니다`" hint="네트워크를 확인한 뒤 다시 읽어 주세요. 다른 지원자의 내용은 보이지 않게 비워 두었습니다." @retry="loadDetail" />
               <div v-else-if="loadingDetail || !detail" class="space-y-2 p-4"><div v-for="n in 4" :key="n" class="h-16 animate-pulse rounded-md bg-sunken" /></div>
               <template v-else>
-                <p v-if="interview?.agent" class="border-b border-line px-4 py-2 text-[0.82rem] text-faint">{{ agentLabel(interview.agent) }} 에이전트의 질문 유형으로 미리 만든 질문입니다{{ personaId ? '. 고른 페르소나의 말투로 바꿔 보여 줍니다' : '' }}</p>
+                <p v-if="interview?.agent" class="border-b border-line px-4 py-2 text-[0.82rem] text-faint">{{ agentLabel(interview.agent) }} 에이전트의 질문 유형으로 미리 만든 질문입니다{{ personaId ? '. 고른 질문 스타일의 말투로 바꿔 보여 줍니다' : '' }}</p>
                 <PersonaChips v-if="chips.length" class="border-b border-line px-4 py-2" :chips="chips" :model-value="personaId" :disabled="loadingDetail" @update:model-value="pickPersona" />
                 <p v-if="personaId && interview?.personaStale" class="border-b border-line px-4 py-2 text-[0.82rem] text-faint">앞의 기본 질문으로 만든 말투입니다. 지금 기본 질문의 말투는 아직 만들지 않았습니다.</p>
                 <EmptyState v-if="!interview?.agent" title="맞는 면접 종류가 없습니다" hint="이 지원자의 유형에 맞는 면접 종류를 찾지 못했습니다. 관리자에게 알려 주세요.">

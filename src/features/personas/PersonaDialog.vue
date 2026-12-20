@@ -1,8 +1,8 @@
 <script setup>
-// 페르소나 추가 · 수정 팝업.
-// 가져온 곳: 참고 목업(dsinterview_mockup.html 12/2판)의 페르소나 편집(psForm). 2026-12-02 사용자 지시 "참고 목업의 기능을 그대로 가져오고 디자인만 우리 쪽".
-// 기능은 참고 목업 그대로: 사용 · 견본에서 시작하기(새로 만들 때만, 빈 칸만 채움) · 페르소나명* · 설명* · 면접 스타일*(형용사만 적으면 안내) · 질문 길이
-//   · 꼬리 질문 가이드 · 이 페르소나만의 지침 · 미리보기(질문 유형 하나로 원래 질문 → 바꾼 질문 → 예시 답변 → 꼬리 질문) · 삭제(되돌릴 수 없다고 묻는다).
+// 질문 스타일 추가 · 수정 팝업.
+// 가져온 곳: 참고 목업(dsinterview_mockup.html 12/2판)의 질문 스타일 편집(psForm). 2026-12-02 사용자 지시 "참고 목업의 기능을 그대로 가져오고 디자인만 우리 쪽".
+// 기능은 참고 목업 그대로: 사용 · 견본에서 시작하기(새로 만들 때만, 빈 칸만 채움) · 질문 스타일 이름* · 설명* · 면접 스타일*(형용사만 적으면 안내) · 질문 길이
+//   · 꼬리 질문 가이드 · 이 질문 스타일만의 지침 · 미리보기(질문 유형 하나로 원래 질문 → 바꾼 질문 → 예시 답변 → 꼬리 질문) · 삭제(되돌릴 수 없다고 묻는다).
 // 모양은 우리 것: 참고 목업은 목록 안에서 펼쳐 고치지만, 우리는 넓은 팝업(왼쪽 입력 · 오른쪽 세로선으로 나눈 미리보기. QuestionTypeDialog.vue 와 같은 구성)으로 그린다.
 //   필수 칸을 다 채우기 전에는 저장 단추가 꺼진다(우리 다른 팝업과 같다). 저장하지 않은 변경이 있으면 닫기 전에 묻는다(lib/unsaved.js).
 // 바꾼 낱말: "면접관 유형에서 시작하기" → "견본에서 시작하기", "LLM" → "AI".
@@ -102,8 +102,8 @@ async function save() {
     const name = saved?.name || form.value.name.trim()
     // 사용 중이 이미 다섯이면 서버가 사용 안 함으로 저장한다(API 명세 2.12)
     if (form.value.enabled && saved && saved.enabled === false) {
-      ui.toast(`사용 중인 페르소나가 다섯 개라 ‘${name}’은(는) 사용 안 함으로 ${isNew ? '추가' : '저장'}했습니다. 사용할 페르소나를 골라 사용 여부를 조정해 주세요.`, 'warn')
-    } else ui.toast(isNew ? '페르소나를 추가했습니다.' : '페르소나를 저장했습니다.', 'ok')
+      ui.toast(`사용 중인 질문 스타일이 다섯 개라 ‘${name}’은(는) 사용 안 함으로 ${isNew ? '추가' : '저장'}했습니다. 사용할 질문 스타일을 골라 사용 여부를 조정해 주세요.`, 'warn')
+    } else ui.toast(isNew ? '질문 스타일을 추가했습니다.' : '질문 스타일을 저장했습니다.', 'ok')
     guard.release()
     emit('saved')
   } catch (e) {
@@ -116,7 +116,7 @@ async function remove() {
   busy.value = true
   try {
     await personaApi.remove(p.id)
-    ui.toast(`‘${p.name}’ 페르소나를 지웠습니다.`, 'ok')
+    ui.toast(`‘${p.name}’ 질문 스타일을 지웠습니다.`, 'ok')
     confirmDelete.value = false
     guard.release()
     emit('saved')
@@ -130,7 +130,7 @@ async function remove() {
 </script>
 
 <template>
-  <Modal :title="isNew ? '페르소나 추가' : `페르소나 고치기 · ${p.name}`" max-width="1080px" @close="close">
+  <Modal :title="isNew ? '질문 스타일 추가' : `질문 스타일 고치기 · ${p.name}`" max-width="1080px" @close="close">
     <p class="mb-3 text-[0.86rem] text-sub">이미 만든 질문을 지원자에게 어떻게 물을지 정합니다. 질문 유형의 의도는 바꾸지 않습니다.</p>
     <div class="grid items-start gap-x-6 gap-y-5 lg:grid-cols-[minmax(0,1fr)_340px]">
       <section class="min-w-0 space-y-6">
@@ -147,13 +147,13 @@ async function remove() {
           <h3 class="h-sec border-b border-line pb-2.5">기본 정보</h3>
           <div class="space-y-4 pt-3">
             <div>
-              <label class="label mb-1 block" for="ps-name">페르소나명</label>
+              <label class="label mb-1 block" for="ps-name">질문 스타일 이름</label>
               <input id="ps-name" v-model="form.name" class="input" maxlength="20" autocomplete="off" placeholder="예: 협업 검증형" />
             </div>
             <div>
               <label class="label mb-1 block" for="ps-desc">설명</label>
               <input id="ps-desc" v-model="form.description" class="input" maxlength="120" autocomplete="off" placeholder="예: 팀 안에서 갈등을 어떻게 다뤘는지 구체적으로 확인합니다" />
-              <p class="mt-1 text-[0.82rem] leading-snug text-faint">면접위원이 페르소나를 고를 때 보는 문장입니다.</p>
+              <p class="mt-1 text-[0.82rem] leading-snug text-faint">면접위원이 질문 스타일을 고를 때 보는 문장입니다.</p>
             </div>
             <div>
               <p id="ps-tone" class="label mb-1">배지 색</p>
@@ -177,7 +177,7 @@ async function remove() {
               <p v-if="colorsState === 'ok' && choices.some((c) => c.off)" class="mt-1.5 text-[0.82rem] leading-snug text-faint">지금 색({{ badgeColorName(p.tone) }})은 지금 고를 수 있는 색이 아닙니다. 그대로 두면 이 색으로 남고, 다른 색으로 바꾸면 다시 고를 수 없습니다.</p>
               <p v-if="colorsState === 'ok'" class="mt-1.5 flex flex-wrap items-center gap-1.5 text-[0.82rem] leading-snug text-faint">
                 목록과 면접위원 화면에 이렇게 보입니다.
-                <span class="badge tone-code h-6 text-[0.86rem] font-semibold text-ink" :style="styleOf(form.tone)">{{ form.name.trim() || '페르소나명' }}</span>
+                <span class="badge tone-code h-6 text-[0.86rem] font-semibold text-ink" :style="styleOf(form.tone)">{{ form.name.trim() || '질문 스타일 이름' }}</span>
               </p>
             </div>
           </div>
@@ -213,15 +213,15 @@ async function remove() {
           <h3 class="h-sec border-b border-line pb-2.5">지침과 범위</h3>
           <div class="space-y-4 pt-3">
             <div>
-              <label class="label mb-1 block" for="ps-guard">이 페르소나만의 지침<span class="ml-1 font-normal text-faint">(선택)</span></label>
+              <label class="label mb-1 block" for="ps-guard">이 질문 스타일만의 지침<span class="ml-1 font-normal text-faint">(선택)</span></label>
               <textarea id="ps-guard" v-model="form.guard" class="input" rows="2" placeholder="예: 팀원 개인을 평가하게 하는 질문은 하지 않는다" />
             </div>
             <div class="flex items-start justify-between gap-3 border-t border-line pt-4">
               <div>
-                <p class="label">이 페르소나 사용</p>
-                <p class="mt-1 text-[0.82rem] leading-snug text-faint">끄면 면접위원 화면의 칩에 보이지 않고, 이 페르소나로 질문을 바꿔 두지 않습니다. 사용 중인 페르소나는 다섯 개까지이고, 넘으면 사용 안 함으로 저장합니다.</p>
+                <p class="label">이 질문 스타일 사용</p>
+                <p class="mt-1 text-[0.82rem] leading-snug text-faint">끄면 면접위원 화면의 칩에 보이지 않고, 이 질문 스타일로 질문을 바꿔 두지 않습니다. 사용 중인 질문 스타일은 다섯 개까지이고, 넘으면 사용 안 함으로 저장합니다.</p>
               </div>
-              <ToggleSwitch v-model="form.enabled" label="이 페르소나 사용" />
+              <ToggleSwitch v-model="form.enabled" label="이 질문 스타일 사용" />
             </div>
           </div>
         </div>
@@ -244,7 +244,7 @@ async function remove() {
             <p class="mt-1 text-[0.88rem] leading-relaxed text-sub">{{ ex.original }}</p>
           </div>
           <div>
-            <p class="text-[0.78rem] font-semibold text-faint">이 페르소나로 바꾼 질문</p>
+            <p class="text-[0.78rem] font-semibold text-faint">이 질문 스타일로 바꾼 질문</p>
             <p class="mt-1 border-l-2 border-brand pl-3 text-[0.9rem] leading-relaxed">{{ sample.main }}</p>
           </div>
           <div>
@@ -266,9 +266,9 @@ async function remove() {
       <button type="button" class="btn btn-primary" :disabled="!ok || busy" @click="save">{{ busy ? '저장하는 중…' : isNew ? '페르소나 추가' : '저장' }}</button>
     </template>
   </Modal>
-  <ConfirmDialog v-if="confirmDelete" title="페르소나를 지울까요?" confirm-label="지우기" danger :busy="busy" @confirm="remove" @cancel="confirmDelete = false">
-    <p>‘{{ p.name }}’ 페르소나를 지웁니다. 지운 뒤에는 되돌릴 수 없습니다.</p>
-    <p>이 페르소나의 말투로 바꾼 질문은 면접위원 화면의 페르소나 칩에서 더 이상 보이지 않습니다. 잠시 쓰지 않으려면 지우는 대신 사용을 꺼 주세요.</p>
+  <ConfirmDialog v-if="confirmDelete" title="질문 스타일을 지울까요?" confirm-label="지우기" danger :busy="busy" @confirm="remove" @cancel="confirmDelete = false">
+    <p>‘{{ p.name }}’ 질문 스타일을 지웁니다. 지운 뒤에는 되돌릴 수 없습니다.</p>
+    <p>이 질문 스타일의 말투로 바꾼 질문은 면접위원 화면의 질문 스타일 칩에서 더 이상 보이지 않습니다. 잠시 쓰지 않으려면 지우는 대신 사용을 꺼 주세요.</p>
   </ConfirmDialog>
   <UnsavedDialog :guard="guard" message="저장하지 않고 닫으면 고치던 내용이 사라집니다." />
 </template>

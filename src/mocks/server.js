@@ -75,8 +75,8 @@ const db = {
 }
 let seq = 9000
 const nextId = () => ++seq
-/** 페르소나 ID: PSN + 오늘 날짜 8자리 + 번호 8자리(API 명세 2.12. 실제 서버는 공용 시퀀스로 번호를 붙인다) */
-// 페르소나: 사용 중은 다섯까지(API 명세 2.12. 2026-12-15), 수정일은 초 단위(동시 수정 검사)
+/** 질문 스타일 ID: PSN + 오늘 날짜 8자리 + 번호 8자리(API 명세 2.12. 실제 서버는 공용 시퀀스로 번호를 붙인다) */
+// 질문 스타일: 사용 중은 다섯까지(API 명세 2.12. 2026-12-15), 수정일은 초 단위(동시 수정 검사)
 const PERSONA_ENABLED_MAX = 5
 const secNow = () => new Date(Math.floor(Date.now() / 1000) * 1000).toISOString()
 const personaRoom = () => db.personas.filter((x) => x.enabled).length < PERSONA_ENABLED_MAX
@@ -86,7 +86,7 @@ const personaStamp = (p) => {
 }
 const datedId = (prefix) => `${prefix}${new Date().toISOString().slice(0, 10).replace(/-/g, '')}${String(nextId()).padStart(8, '0')}`
 // 질문 ID(설계 new_grad_question · exp_question 의 check_2: NGI · EQI + 날짜 8자리 + 번호 8자리. 2026-12-16).
-// 견본 질문은 열쇠(지원자 · 에이전트 · 질문 유형 · 회차, 페르소나 · 다시 만든 회차)마다 처음 볼 때 한 번 정하고, 같은 열쇠는 같은 ID 를 쓴다.
+// 견본 질문은 열쇠(지원자 · 에이전트 · 질문 유형 · 회차, 질문 스타일 · 다시 만든 회차)마다 처음 볼 때 한 번 정하고, 같은 열쇠는 같은 ID 를 쓴다.
 // 질문 유형 · 짝인 기본 질문은 ID 로 찾는다(앞에는 ID 글자를 쪼개 읽었다)
 const qIds = new Map() // 열쇠 → ID
 const qMeta = new Map() // ID → { typeId, base }
@@ -221,25 +221,25 @@ function me() {
   return u
 }
 
-// ---- 페르소나 · 사용자 ----
-/** 관리자가 적는 페르소나의 글 항목만 골라 다듬는다(2026-12-02 참고 목업의 칸으로 바꿈. 색(tone)은 personaTone 으로 따로 검사한다) */
+// ---- 질문 스타일 · 사용자 ----
+/** 관리자가 적는 질문 스타일의 글 항목만 골라 다듬는다(2026-12-02 참고 목업의 칸으로 바꿈. 색(tone)은 personaTone 으로 따로 검사한다) */
 const personaFields = (b) => ({
   description: (b.description || '').trim(), interviewStyle: (b.interviewStyle || '').trim(),
   questionLength: ['SHORT', 'MEDIUM', 'LONG'].includes(b.questionLength) ? b.questionLength : 'MEDIUM',
   followUpGuide: (b.followUpGuide || '').trim(), guard: (b.guard || '').trim(),
 })
-/** 필수 칸(페르소나명 · 설명 · 면접 스타일)을 확인한다. 참고 목업의 저장 검사와 같다 */
+/** 필수 칸(질문 스타일 이름 · 설명 · 면접 스타일)을 확인한다. 참고 목업의 저장 검사와 같다 */
 function personaRequired(name, f) {
-  if (!name) throw new ApiError(400, 'PERSONA_NAME_REQUIRED', '페르소나명을 적어 주세요.')
+  if (!name) throw new ApiError(400, 'PERSONA_NAME_REQUIRED', '질문 스타일 이름을 적어 주세요.')
   if (!f.description) throw new ApiError(400, 'PERSONA_DESCRIPTION_REQUIRED', '설명을 적어 주세요.')
   if (!f.interviewStyle) throw new ApiError(400, 'PERSONA_STYLE_REQUIRED', '면접 스타일을 적어 주세요.')
-  maxLen(name, TEXT_MAX_PERSONA.personaName, '페르소나명은') // 화면과 같은 길이(2026-12-04 DB 대조 점검 C-9. DB 칸은 100자 그대로)
+  maxLen(name, TEXT_MAX_PERSONA.personaName, '질문 스타일 이름은') // 화면과 같은 길이(2026-12-04 DB 대조 점검 C-9. DB 칸은 100자 그대로)
   maxLen(f.description, TEXT_MAX_PERSONA.personaDescription, '설명은') // 화면과 같은 길이(DB 칸은 1000자 그대로)
 }
 // 이름 배지의 색(2026-12-04 사용자 지시 "배지색을 코드값으로 관리하고 선택하는 화면을 만들자".).
-// 고를 수 있는 색 = 고정 목록(lib/badge-colors.js. 2026-12-15 코드 관리를 없앴다). 같은 색을 여러 페르소나가 써도 된다
+// 고를 수 있는 색 = 고정 목록(lib/badge-colors.js. 2026-12-15 코드 관리를 없앴다). 같은 색을 여러 질문 스타일이 써도 된다
 const badgeColors = () => BADGE_COLORS
-/** 새로 만들 때 미리 골라 둘 색: 고를 수 있는 색 가운데 지우지 않은 페르소나 수 번째(끝나면 처음부터). 서버가 색을 붙이지는 않는다 */
+/** 새로 만들 때 미리 골라 둘 색: 고를 수 있는 색 가운데 지우지 않은 질문 스타일 수 번째(끝나면 처음부터). 서버가 색을 붙이지는 않는다 */
 const nextPersonaTone = () => {
   const cs = badgeColors()
   return cs.length ? cs[db.personas.length % cs.length].code : null
@@ -823,7 +823,7 @@ function expTotalCareer(works) {
   const m = months % 12
   return y ? `${y}년${m ? ` ${m}개월` : ''}` : `${m}개월`
 }
-// 페르소나에 맞춘 질문 표현(견본). 개발팀 원본의 규칙 그대로: 기본 페르소나 1 · 2 · 3 · 5만 문장을 덧붙이고, 표준 구조화형(4)과 직접 만든 페르소나는 원래 문장을 쓴다
+// 질문 스타일에 맞춘 질문 표현(견본). 개발팀 원본의 규칙 그대로: 기본 질문 스타일 1 · 2 · 3 · 5만 문장을 덧붙이고, 표준 구조화형(4)과 직접 만든 질문 스타일은 원래 문장을 쓴다
 const PERSONA_REWRITE = {
   PSN2026120400000002: (t) => `천천히 자세히 들려주세요. ${t} 그때의 상황, 맡은 일, 본인이 한 행동, 결과 순서로 말해 주세요.`,
   PSN2026120400000003: (t) => `가상 상황을 하나 드릴게요. ${t}`,
@@ -831,14 +831,14 @@ const PERSONA_REWRITE = {
   PSN2026120400000005: (t) => `${t} 왜 그렇게 하고 싶었는지도 함께 말해 주세요.`,
 }
 /**
- * 질문 상세의 페르소나 칩(API 명세 10.2 "페르소나 질문". 2026-12-15): 기본 질문이 있으면 사용 중인 페르소나마다 READY(가짜 서버는 바로 만든 것으로 본다).
- * personaId 를 주면 그 페르소나의 말투로 바꾼 질문(id 는 따로, defaultQuestionId 가 짝인 기본 질문).
+ * 질문 상세의 질문 스타일 칩(API 명세 10.2 "질문 스타일 질문". 2026-12-15): 기본 질문이 있으면 사용 중인 질문 스타일마다 READY(가짜 서버는 바로 만든 것으로 본다).
+ * personaId 를 주면 그 질문 스타일의 말투로 바꾼 질문(id 는 따로, defaultQuestionId 가 짝인 기본 질문).
  */
 function withPersonas(d, personaId) {
   if (personaId) {
     const p = db.personas.find((x) => x.id === personaId)
-    if (!p) throw new ApiError(404, 'PERSONA_NOT_FOUND', '페르소나를 찾을 수 없습니다.')
-    if (!p.enabled) throw new ApiError(400, 'PERSONA_NOT_AVAILABLE', '쓰지 않는 페르소나입니다. 다른 페르소나를 골라 주세요.')
+    if (!p) throw new ApiError(404, 'PERSONA_NOT_FOUND', '질문 스타일을 찾을 수 없습니다.')
+    if (!p.enabled) throw new ApiError(400, 'PERSONA_NOT_AVAILABLE', '쓰지 않는 질문 스타일입니다. 다른 질문 스타일을 골라 주세요.')
   }
   const enabled = db.personas.filter((x) => x.enabled)
   d.interviews = d.interviews.map((x) => {
@@ -856,7 +856,7 @@ function withPersonas(d, personaId) {
 }
 /**
  * 그 면접의 질문(기본 질문). 2026-12-15(E4. API 명세 12.2): 면접위원의 다시 만들기를 없애 모든 면접위원이 관리자 화면의 생성 결과를 본다.
- * 페르소나 칩은 myExpInterviewView(personaId) · expRoomQuestions(personaId)가 글만 바꿔 준다.
+ * 질문 스타일 칩은 myExpInterviewView(personaId) · expRoomQuestions(personaId)가 글만 바꿔 준다.
  */
 function expQuestionsFor(r) {
   const qset = questionSet('EXPERIENCED', r.applicant_id, expApplicantRef(r.applicant_id).applicantType, r.interview_type)
@@ -869,7 +869,7 @@ function myExpInterviewView(r, personaId = null) {
   const body = expReportBody(r, s)
   const a = expAgentOf(r)
   const { qset, questions } = expQuestionsFor(r)
-  // 페르소나 칩(API 명세 12.2 "페르소나 칩". 관리자 지원자 상세와 같은 withPersonas)
+  // 질문 스타일 칩(API 명세 12.2 "질문 스타일 칩". 관리자 지원자 상세와 같은 withPersonas)
   const chip = withPersonas({ interviews: [{ questions, kindOff: false, status: qset.status }] }, personaId).interviews[0]
   const mine = r.interviewers.findIndex((v) => v.employee_no === me().employeeNo)
   return {
@@ -879,7 +879,7 @@ function myExpInterviewView(r, personaId = null) {
     brief: expBrief(r.applicant_id),
     // 그 면접 종류의 면접 종류별 요약(API 명세 12.2. 2026-12-15): 관리자 지원자 상세와 같은 사전 리포트를 그린다
     kindSummary: withKindSummary(qset, false, expBrief(r.applicant_id)).kindSummary,
-    // 기본 질문은 페르소나 없이 만든다(2026-12-15). 면접위원의 다시 만들기를 없애 regen 은 늘 null
+    // 기본 질문은 질문 스타일 없이 만든다(2026-12-15). 면접위원의 다시 만들기를 없애 regen 은 늘 null
     myPersona: null,
     defaultPersona: null,
     regen: null,
@@ -891,7 +891,7 @@ function myExpInterviewView(r, personaId = null) {
     followUp: { pick: a ? followUpOf(a).count : 0, max: EXP_FOLLOWUP_MAX },
     // 면접이 시작됐다(진행 중 · 완료). 화면은 쓰지 않는다(2026-12-15)
     regenLocked: row.status !== 'SCHEDULED',
-    // 준비된 질문: 관리자 화면(경력 > 지원자 · 질문)의 생성 결과와 같은 것이다(페르소나를 고르면 그 말투). 없으면 questionNote 에 까닭이 온다
+    // 준비된 질문: 관리자 화면(경력 > 지원자 · 질문)의 생성 결과와 같은 것이다(질문 스타일을 고르면 그 말투). 없으면 questionNote 에 까닭이 온다
     questions: chip.questions.map((q) => ({ ...q, baseText: q.text })),
     questionNote: chip.note || questionNote(qset),
     // 끝난 면접에만: AI 리포트와 내게 보내는 메일
@@ -1405,7 +1405,7 @@ function seedForInterviewer() {
   if (!exRows('exp_applicant').length) expSync(admin)
 }
 
-/** 경력 면접 방의 페르소나 글(API 명세 17.1. 2026-12-15): 고른 페르소나의 말투로 바꾸는 함수 둘(질문, 예상 꼬리 질문). 없거나 쓰지 않는 페르소나면 null(기본 글) */
+/** 경력 면접 방의 질문 스타일 글(API 명세 17.1. 2026-12-15): 고른 질문 스타일의 말투로 바꾸는 함수 둘(질문, 예상 꼬리 질문). 없거나 쓰지 않는 질문 스타일이면 null(기본 글) */
 function expRoomRewrite(personaId) {
   const p = personaId ? db.personas.find((x) => x.id === personaId && x.enabled) : null
   if (!p) return null
@@ -1422,7 +1422,7 @@ const ngAskedOf = (type, code) => {
 }
 const ngAskedView = (type, code) => ({ items: Object.fromEntries(Object.entries(ngAskedOf(type, code)).map(([no, m]) => [no, Object.keys(m)]).filter(([, ks]) => ks.length)) })
 /**
- * 조 면접에서 지원자 한 명의 사전 리포트와 질문(기본 질문). personaId 를 주면 그 페르소나의 말투로 바꾼 질문(2026-12-15 C-5. API 명세 12.1).
+ * 조 면접에서 지원자 한 명의 사전 리포트와 질문(기본 질문). personaId 를 주면 그 질문 스타일의 말투로 바꾼 질문(2026-12-15 C-5. API 명세 12.1).
  * 면접위원의 신입 질문 다시 만들기와 그 묶음은 없앴다(2026-12-15).
  */
 function ngApplicantView(type, code, no, personaId = null) {
@@ -1947,7 +1947,7 @@ const agent = (id) => {
   return a
 }
 // 질문 생성 설정(2026-11-27 사용자 결정): 지원자 한 명에게 만드는 질문의 최대 수(1~10), 질문마다 붙이는 예상 꼬리 질문의 최대 수(0~4).
-// 기본 페르소나는 2026-12-03 사용자 지시로 뺐다(질문 준비 탭에서 고르지 않는다).
+// 기본 질문 스타일은 2026-12-03 사용자 지시로 뺐다(질문 준비 탭에서 고르지 않는다).
 // 저장한 뒤에 만드는 질문부터 쓴다. 이미 만든 질문은 바뀌지 않고, 다시 만들 때 새 값이 쓰인다.
 const PREP_DEFAULT = { maxQuestions: 5, maxFollowUps: 2 }
 const PREP_LIMIT = { maxQuestions: { min: 1, max: 10 }, maxFollowUps: { min: 0, max: 4 } }
@@ -2059,7 +2059,7 @@ const questionType = (p, qid) => {
 // 2026-12-02 대상 조건을 글 한 덩이로(참고 목업 방식): target(RULE 조건에 해당하는 지원자 · ALL 모든 지원자), rule(「지원자 정보.항목」을 넣은 글),
 // unsure(판단이 애매하면 SKIP 질문 만들지 않음 · ASK 질문 만들기). 실제 지원자로 테스트(testedRule)는 2026-12-15 에 없앴다.
 // 쓸 수 없는 항목이나 모호한 표현이 있어도 서버는 막지 않는다(화면이 저장 전에 묻는다).
-// 글 칸의 길이(2026-12-04 DB 대조 점검 C-9). 화면의 maxlength 와 같다. 화면이 DB보다 짧은 칸(페르소나 이름 · 설명, 면접 종류 이름)은 화면 길이로, 화면에 제한이 없던 칸은 DB 칸 길이로.
+// 글 칸의 길이(2026-12-04 DB 대조 점검 C-9). 화면의 maxlength 와 같다. 화면이 DB보다 짧은 칸(질문 스타일 이름 · 설명, 면접 종류 이름)은 화면 길이로, 화면에 제한이 없던 칸은 DB 칸 길이로.
 // 질문 생성 기준 · 꼬리 질문 지침 · 리포트 작성 지침은 DB 가 긴 글(CLOB)이라 막지 않는다
 const TEXT_MAX = { typePurpose: 200, typeGroup: 50, typeName: 100, typeDescription: 500, rule: 1000, examples: 1000, fallback: 500, ban: 1000, reportName: 100, reportDescription: 500, personaName: 20, personaDescription: 120 }
 function checkQuestionType(b, others) {
@@ -2200,7 +2200,7 @@ const routes = [
     Object.assign(p, { ban: txt(body?.ban), banAt: new Date().toISOString(), banBy: me().name })
     return prepView(agent(id))
   }],
-  // 질문 생성 설정: 최대 질문 수 · 질문마다 예상 꼬리 질문 수(기본 페르소나는 2026-12-03에 뺐다)
+  // 질문 생성 설정: 최대 질문 수 · 질문마다 예상 꼬리 질문 수(기본 질문 스타일은 2026-12-03에 뺐다)
   ['PUT', '/agents/:id/question-setting', ([id], { body }) => {
     adminOnly()
     const a = agent(id)
@@ -2629,7 +2629,7 @@ const routes = [
   }],
   ['GET', '/experienced/applicants/:id', ([id], { params }) => {
     adminOnly()
-    // 페르소나 칩 · personaId(API 명세 11.2 "페르소나 질문". 2026-12-15. 신입과 같다)
+    // 질문 스타일 칩 · personaId(API 명세 11.2 "질문 스타일 질문". 2026-12-15. 신입과 같다)
     return withPersonas(applicantDetail('EXPERIENCED', id), txt(params?.personaId) || null)
   }],
   // { interviewType, questionIds } 를 주면 그 면접 종류에서 고른 질문만(요청 안에서. API 명세 11.3)
@@ -2787,7 +2787,7 @@ const routes = [
     const g = decodeURIComponent(code)
     const view = ngApplicantView(type, g, no)
     if (body?.interviewType && body.interviewType !== type) throw new ApiError(400, 'INTERVIEW_TYPE_INVALID', '면접 종류를 골라 주세요.')
-    // 표시는 늘 기본 질문에 붙는다: 페르소나 질문의 id 면 짝인 기본 질문으로(2026-12-15)
+    // 표시는 늘 기본 질문에 붙는다: 질문 스타일 질문의 id 면 짝인 기본 질문으로(2026-12-15)
     const qs = view.interviews.find((x) => x.interviewType === type)?.questions || []
     const id = String(body?.questionId ?? '')
     const q = qs.find((x) => String(x.id) === id) || qs.find((x) => String(x.id) === baseOfQuestion(id))
@@ -2829,7 +2829,7 @@ const routes = [
     if (pick.length > 1) throw new ApiError(409, 'EXP_INTERVIEW_AMBIGUOUS', '이 지원자의 같은 종류 면접 일정이 둘 이상입니다. 관리자에게 알려 주세요.')
     return { interviewId: myExpInterview(pick[0].interview_id).interview_id }
   }],
-  // 경력 면접 하나(내가 면접위원인 면접만): 사전 리포트, 준비된 질문, 끝난 뒤에는 AI 리포트. personaId: 그 페르소나의 질문(2026-12-15)
+  // 경력 면접 하나(내가 면접위원인 면접만): 사전 리포트, 준비된 질문, 끝난 뒤에는 AI 리포트. personaId: 그 질문 스타일의 질문(2026-12-15)
   ['GET', '/me/experienced/interviews/:id', ([id], { params }) => {
     seedForInterviewer()
     return myExpInterviewView(myExpInterview(id), txt(params?.personaId) || null)
@@ -2931,9 +2931,9 @@ const routes = [
     }
   }],
 
-  // ---- 페르소나(API 명세 2.12). 개발팀 원본에서 뺀 것: 추천(recommended), 면접에서 고르기(PUT /interviews/:id/persona) ----
+  // ---- 질문 스타일(API 명세 2.12). 개발팀 원본에서 뺀 것: 추천(recommended), 면접에서 고르기(PUT /interviews/:id/persona) ----
   ['GET', '/personas', () => ({ items: db.personas.map(personaStamp) })],
-  // 페르소나 팝업의 "배지 색" 칸(API 명세 2.12 의 badge-colors. 2026-12-04): 고를 수 있는 색과 새로 만들 때 미리 골라 둘 색
+  // 질문 스타일 팝업의 "배지 색" 칸(API 명세 2.12 의 badge-colors. 2026-12-04): 고를 수 있는 색과 새로 만들 때 미리 골라 둘 색
   ['GET', '/admin/personas/badge-colors', () => {
     adminOnly()
     return { items: badgeColors().map((c) => ({ ...c })), next: nextPersonaTone() }
@@ -2943,17 +2943,17 @@ const routes = [
     const name = (body.name || '').trim()
     const f = personaFields(body)
     personaRequired(name, f)
-    if (db.personas.some((x) => x.name === name)) throw new ApiError(409, 'PERSONA_NAME_TAKEN', '같은 이름의 페르소나가 이미 있습니다.')
+    if (db.personas.some((x) => x.name === name)) throw new ApiError(409, 'PERSONA_NAME_TAKEN', '같은 이름의 질문 스타일이 이미 있습니다.')
     // 사용 중이 이미 다섯이면 막지 않고 사용 안 함으로 만든다(2026-12-15. 화면이 응답의 enabled 를 보고 알린다)
     const p = { id: nextPersonaId(), ...f, name, tone: personaTone(body.tone), enabled: body.enabled !== false && personaRoom(), updatedAt: secNow() }
     db.personas.push(p)
     return p
   }],
-  // 2026-12-02: 참고 목업처럼 어느 페르소나든 지울 수 있다(견본도)
+  // 2026-12-02: 참고 목업처럼 어느 질문 스타일이든 지울 수 있다(견본도)
   ['DELETE', '/admin/personas/:id', ([id]) => {
     adminOnly()
     const p = db.personas.find((x) => x.id === id)
-    if (!p) throw new ApiError(404, 'PERSONA_NOT_FOUND', '페르소나를 찾을 수 없습니다.')
+    if (!p) throw new ApiError(404, 'PERSONA_NOT_FOUND', '질문 스타일을 찾을 수 없습니다.')
     // 2026-12-15: 면접위원 묶음을 신입 · 경력 모두 없애 PERSONA_IN_USE 로 막는 일이 없다(API 명세 2.12)
     db.personas = db.personas.filter((x) => x.id !== id)
     return null
@@ -2961,15 +2961,15 @@ const routes = [
   ['PATCH', '/admin/personas/:id', ([id], { body }) => {
     adminOnly()
     const p = db.personas.find((x) => x.id === id)
-    if (!p) throw new ApiError(404, 'PERSONA_NOT_FOUND', '페르소나를 찾을 수 없습니다.')
+    if (!p) throw new ApiError(404, 'PERSONA_NOT_FOUND', '질문 스타일을 찾을 수 없습니다.')
     personaStamp(p)
     if (body.name !== undefined) {
       // 읽은 때의 updatedAt 을 보내면 견준다(2026-12-15)
-      if (body.updatedAt && Date.parse(body.updatedAt) !== Date.parse(p.updatedAt)) throw new ApiError(409, 'PERSONA_CHANGED', '다른 사람이 이 페르소나를 먼저 고쳤습니다. 창을 닫고 다시 열어 주세요.')
+      if (body.updatedAt && Date.parse(body.updatedAt) !== Date.parse(p.updatedAt)) throw new ApiError(409, 'PERSONA_CHANGED', '다른 사람이 이 질문 스타일을 먼저 고쳤습니다. 창을 닫고 다시 열어 주세요.')
       const name = (body.name || '').trim()
       const f = personaFields({ ...p, ...body })
       personaRequired(name, f)
-      if (db.personas.some((x) => x.id !== id && x.name === name)) throw new ApiError(409, 'PERSONA_NAME_TAKEN', '같은 이름의 페르소나가 이미 있습니다.')
+      if (db.personas.some((x) => x.id !== id && x.name === name)) throw new ApiError(409, 'PERSONA_NAME_TAKEN', '같은 이름의 질문 스타일이 이미 있습니다.')
       // 팝업에서 고칠 때는 색도 함께 보낸다. 지금 색 그대로면 확인하지 않는다. 켜고 끄기만 할 때(enabled 만)는 색을 보지 않는다
       const tone = (body.tone ?? p.tone) === p.tone ? p.tone : personaTone(body.tone)
       Object.assign(p, f, { name, tone })
@@ -2978,7 +2978,7 @@ const routes = [
       // 사용 중은 다섯까지(2026-12-15): 스위치로 켜면 409, 수정 창에서 켜고 저장하면 글은 저장하고 사용은 꺼 둔다
       const turningOn = !!body.enabled && !p.enabled
       if (turningOn && !personaRoom()) {
-        if (body.name === undefined) throw new ApiError(409, 'PERSONA_LIMIT', '사용 중인 페르소나는 다섯 개까지입니다. 다른 페르소나의 사용을 먼저 꺼 주세요.')
+        if (body.name === undefined) throw new ApiError(409, 'PERSONA_LIMIT', '사용 중인 질문 스타일은 다섯 개까지입니다. 다른 질문 스타일의 사용을 먼저 꺼 주세요.')
       } else p.enabled = !!body.enabled
     }
     p.updatedAt = secNow()

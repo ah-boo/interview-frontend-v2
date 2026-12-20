@@ -15,7 +15,7 @@ const ReviewView = markRaw(defineAsyncComponent(() => import('@/features/intervi
 const routes = [
   { path: '/login', name: 'login', component: () => import('@/features/auth/LoginPage.vue'), meta: { public: true, bare: true } },
 
-  // 관리자 메뉴(2026-11-26 사용자 요청: 신입, 경력, 에이전트 관리, 페르소나, 시스템 관리). 다섯 메뉴 모두 화면이 있다(페르소나 · 시스템 관리는 2026-11-27 기존 목업에서 가져옴).
+  // 관리자 메뉴(2026-11-26 사용자 요청: 신입, 경력, 에이전트 관리, 질문 스타일, 시스템 관리). 다섯 메뉴 모두 화면이 있다(질문 스타일 · 시스템 관리는 2026-11-27 기존 목업에서 가져옴).
   // 신입: 채용 시즌 목록 → 시즌을 누르면 그 시즌의 지원자 · 질문 / 면접 일정(탭은 ?tab=)
   { path: '/new-grad', name: 'newgrad', component: () => import('@/features/newgrad/SeasonListPage.vue'), meta: { admin: true } },
   { path: '/new-grad/seasons/:id', name: 'newgrad-season', component: () => import('@/features/newgrad/NewGradPage.vue'), props: true, meta: { admin: true } },

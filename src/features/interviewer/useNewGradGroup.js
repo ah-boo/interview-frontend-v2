@@ -18,7 +18,7 @@ export function useNewGradGroup(props, routeName, hooks = {}) {
   const ui = useUi()
 
   const group = ref(null)
-  const personaId = ref(readPersona()) // 고른 페르소나(기본이면 null)
+  const personaId = ref(readPersona()) // 고른 질문 스타일(기본이면 null)
   const detail = ref(null) // 고른 지원자의 { applicant, brief, interviews }
   const loadingDetail = ref(false)
   const detailError = ref(false) // 고른 지원자의 사전 리포트와 질문을 읽지 못했다
@@ -61,7 +61,7 @@ export function useNewGradGroup(props, routeName, hooks = {}) {
       if (my === seq) detail.value = d
     } catch (e) {
       if (my !== seq) return
-      // 기억해 둔 페르소나를 그 사이 지웠거나 끄면 기본으로 돌아가 다시 읽는다
+      // 기억해 둔 질문 스타일을 그 사이 지웠거나 끄면 기본으로 돌아가 다시 읽는다
       if (personaId.value && ['PERSONA_NOT_FOUND', 'PERSONA_NOT_AVAILABLE'].includes(e?.code)) {
         pickPersona(null)
         return
@@ -72,7 +72,7 @@ export function useNewGradGroup(props, routeName, hooks = {}) {
       if (my === seq) loadingDetail.value = false
     }
   }
-  /** 칩을 고른다: 기억해 두고 지금 지원자를 그 페르소나의 질문으로 다시 읽는다 */
+  /** 칩을 고른다: 기억해 두고 지금 지원자를 그 질문 스타일의 질문으로 다시 읽는다 */
   function pickPersona(id) {
     personaId.value = id || null
     savePersona(personaId.value)

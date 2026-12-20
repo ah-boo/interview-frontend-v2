@@ -14,7 +14,7 @@
 // 바꾼 것(4차 미팅과 새 목업의 구조):
 //   - 평가 · 메모가 없다. 끝내면 "평가 화면"이 아니라 면접 후(AI 리포트) 화면으로 간다.
 //   - 실시간 기능을 쓰는지는 신입 · 경력이 아니라 그 면접의 에이전트(면접 AI 사용 여부 · 사용 여부)로 정한다.
-//   - 페르소나는 면접위원마다 따로다. 머리에 내 페르소나를 보여 주고, 질문은 내 페르소나의 표현으로 나온다.
+//   - 질문 스타일은 면접위원마다 따로다. 머리에 내 질문 스타일을 보여 주고, 질문은 내 질문 스타일의 표현으로 나온다.
 //   - 대면 / 화상, "N차 면접 이름"이 없다(가져온 일정에 그 값이 없다). 장소를 보여 준다.
 //   - 예전 세 칸 배치(왼쪽 질문 · 가운데 대화 · 오른쪽 꼬리 질문과 메모)와 시연용 설명 띠(멈춤 · 배속), "질문 직접 추가"는 가져오지 않았다.
 //   - 질문 창 안에 탭(질문 / 사전 리포트)을 두었다(신입 조 면접의 질문 창과 같게).
@@ -48,7 +48,7 @@ const router = useRouter()
 // 면접 전 · 면접 후로 갈 주소: 면접 종류 코드 + 지원자 번호(2026-12-18). 면접을 읽기 전이면 옛 주소(면접 키)로 보내고 들머리가 바꿔 준다
 const prepTo = () => (it.value ? expTo('prep', it.value) : { name: 'prep-id', params: { id: props.id } })
 const reviewTo = () => (it.value ? expTo('review', it.value) : { name: 'review-id', params: { id: props.id } })
-const it = ref(null) // 면접 하나(지원자, 일정, 에이전트, 사전 리포트, 내 페르소나, 꼬리 질문 추천 설정)
+const it = ref(null) // 면접 하나(지원자, 일정, 에이전트, 사전 리포트, 내 질문 스타일, 꼬리 질문 추천 설정)
 const phase = ref('loading') // loading | ready(시작 전) | live | ending
 const role = ref('AUTO')
 const confirmEnd = ref(false)
@@ -68,7 +68,7 @@ const today = computed(() => it.value?.startableToday ?? isToday(it.value?.sched
 const keepsAudio = import.meta.env.VITE_AUDIO_KEEP === 'true'
 const canPip = typeof window !== 'undefined' && 'documentPictureInPicture' in window
 
-// 페르소나 칩(2026-12-15. API 명세 17.1): 사전 리포트 화면에서 고른 칩을 그대로 쓰고 여기서도 바꿀 수 있다. 질문의 글만 바뀐다(id · 물었음 · 채택은 그대로)
+// 질문 스타일 칩(2026-12-15. API 명세 17.1): 사전 리포트 화면에서 고른 칩을 그대로 쓰고 여기서도 바꿀 수 있다. 질문의 글만 바뀐다(id · 물었음 · 채택은 그대로)
 const personaId = ref(readExperiencedPersona())
 const { state, room, connection, audioOwner, audioFree, takeOverAudio, load, restyle, connect, disconnect, sendAudio, send, setRole, fixSpeaker, toggleAsked, adoptFollowUp } = useRoom(props.id, personaId)
 const chips = computed(() => it.value?.personas || [])
@@ -113,7 +113,7 @@ let ticker = null
 onMounted(async () => {
   try {
     it.value = await myApi.experiencedInterview(props.id)
-    // 고른 페르소나를 지웠거나 껐으면 기본으로(칩에 없는 페르소나)
+    // 고른 질문 스타일을 지웠거나 껐으면 기본으로(칩에 없는 질문 스타일)
     if (personaId.value && !chips.value.some((c) => c.id === personaId.value)) {
       personaId.value = null
       saveExperiencedPersona(null)

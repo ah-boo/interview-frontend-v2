@@ -1,4 +1,4 @@
-// 이름 배지(페르소나)의 색. 고정 목록이다(2026-12-15. 코드 관리를 없앴다. 백엔드 enum BadgeColor 와 같게 둔다. API 명세 2.12).
+// 이름 배지(질문 스타일)의 색. 고정 목록이다(2026-12-15. 코드 관리를 없앴다. 백엔드 enum BadgeColor 와 같게 둔다. API 명세 2.12).
 // light = 밝은 화면의 색, dark = 어두운 화면의 색(RGB "20 40 160").
 // 쓰는 법: <span class="badge tone-code" :style="badgeStyle(code)">. 목록에 없는 코드는 회색 점으로 그린다.
 

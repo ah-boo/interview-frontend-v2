@@ -26,7 +26,7 @@ const allNav = [
   { to: { name: 'newgrad' }, label: '신입', icon: GraduationCap, match: ['newgrad', 'newgrad-season'], admin: true },
   { to: { name: 'experienced' }, label: '경력', icon: Briefcase, match: ['experienced'], admin: true },
   { to: { name: 'agent' }, label: '에이전트 관리', icon: Bot, match: ['agent', 'agent-detail'], admin: true },
-  { to: { name: 'personas' }, label: '페르소나', icon: Drama, match: ['personas'], admin: true },
+  { to: { name: 'personas' }, label: '질문 스타일', icon: Drama, match: ['personas'], admin: true },
   { to: { name: 'admin' }, label: '시스템 관리', icon: LayoutGrid, match: ['admin'], admin: true },
   // 면접위원의 첫 화면 "면접 일정"(2026-12-16). 신입 · 경력 메뉴는 그대로 둔다
   { to: { name: 'iv-home' }, label: '면접 일정', icon: CalendarDays, match: ['iv-home'], interviewer: true },

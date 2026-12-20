@@ -3,7 +3,7 @@
 // 가져온 곳: 기존 목업의 "면접자 팝업" 가운데 질문 탭(면접 고르기, 생성 결과 안내, 질문 목록, 다시 만들기)과 넘기기(이전 / 다음).
 // 모양은 면접위원의 경력 사전 리포트 화면과 같게 했다(왼쪽 사전 리포트 카드 + 오른쪽 질문).
 // 사전 리포트와 질문의 폭은 4 : 6 이다(2026-11-27 사용자 결정 "4대 6으로 가자". 처음에는 사전 리포트가 380px 고정이었고 "비율이 작아"라는 지적을 받았다). 팝업의 폭도 1120px 에서 1240px 로 넓혔다.
-// 바꾼 것: 지원서 · 일정 · 평가 탭이 없다(요청이 사전 리포트와 질문이다. 평가는 4차 미팅에서 뺐다). 질문 하나만 다시 만들기, 페르소나 고르기가 없다.
+// 바꾼 것: 지원서 · 일정 · 평가 탭이 없다(요청이 사전 리포트와 질문이다. 평가는 4차 미팅에서 뺐다). 질문 하나만 다시 만들기, 질문 스타일 고르기가 없다.
 // 첨부파일의 추출 결과와 다시 추출은 여기에 없다(2026-12-16 사용자 결정 "첨부파일 추출 정보는 질문 팝업에서는 보이지 않도록"). 경력의 지원자 상세(ApplicantDetailDialog)에서 본다.
 // 사전 리포트와 질문은 따로 다시 만든다(2026-12-09 사용자 결정 "1안으로 만들고". 목업 6a205c7. 2026-11-27의 "질문을 다시 만들면 사전 리포트도 함께"를 이 팝업에서는 바꿨다).
 //   - 사전 리포트 카드의 머리 오른쪽 "사전 리포트 다시 만들기": 사전 리포트만 새로 만든다(API 명세 10.3 · 11.3). 누르면 카드 머리 아래에서 한 번 더 묻는다. 질문은 그대로 둔다.
@@ -55,7 +55,7 @@ const props = defineProps({
   busy: Boolean, // 다시 만들기를 요청하는 중
   initialType: { type: String, default: '' }, // 처음 열 면접 종류(신입 질문 탭에서 고른 면접 종류. 2026-12-14). 없으면 확인이 필요한 면접 종류부터
   questionsOnly: Boolean, // 신입 질문 탭의 "질문 상세"(2026-12-15. 위 주석)
-  // 페르소나 칩(2026-12-15. 2-C): (personaId) => 그 페르소나의 질문이 든 지원자 팝업(API 명세 10.2 personaId). 주면 questionsOnly 에서 칩을 보인다
+  // 질문 스타일 칩(2026-12-15. 2-C): (personaId) => 그 질문 스타일의 질문이 든 지원자 팝업(API 명세 10.2 personaId). 주면 questionsOnly 에서 칩을 보인다
   personaLoader: { type: Function, default: null },
 })
 const emit = defineEmits(['close', 'prev', 'next', 'regenerate', 'regenerate-picked', 'regenerate-brief'])
@@ -152,7 +152,7 @@ function footRegen() {
 const shortMeta = computed(() => [set.value?.generatedAt ? `만든 때 ${mdhm(set.value.generatedAt)}${set.value.round ? ` (다시 만듦${set.value.regeneratedBy ? ` · ${set.value.regeneratedBy}` : ''})` : ''}` : '', set.value?.questions.length ? `질문 ${set.value.questions.length}개` : ''].filter(Boolean).join(' · '))
 // 질문 정렬(questionsOnly. 2026-12-15): 'priority'(서버 순서) · 'score'(첫 질문 지수가 높은 것부터)
 const sortBy = ref('priority')
-// 페르소나 칩(2026-12-15. 2-C): null = 기본 질문. 페르소나 질문은 보기만 한다(고르기 · 다시 만들기는 기본 질문에서)
+// 질문 스타일 칩(2026-12-15. 2-C): null = 기본 질문. 질문 스타일 질문은 보기만 한다(고르기 · 다시 만들기는 기본 질문에서)
 const persona = ref(null)
 const personaDetail = ref(null)
 const personaLoading = ref(false)
@@ -171,7 +171,7 @@ async function loadPersona() {
     const d = await props.personaLoader(persona.value)
     if (seq === personaSeq) personaDetail.value = d
   } catch (e) {
-    if (seq === personaSeq) personaError.value = e?.message || '페르소나 질문을 불러오지 못했습니다.'
+    if (seq === personaSeq) personaError.value = e?.message || '이 질문 스타일의 질문을 불러오지 못했습니다.'
   } finally {
     if (seq === personaSeq) personaLoading.value = false
   }
@@ -183,7 +183,7 @@ function pickPersona(id) {
   clearPicks()
   loadPersona()
 }
-// 지원자 팝업을 새로 읽으면(다른 지원자 · 다시 만든 뒤) 고른 페르소나의 질문도 다시 읽는다. 그 페르소나를 더 쓰지 않으면 기본으로
+// 지원자 팝업을 새로 읽으면(다른 지원자 · 다시 만든 뒤) 고른 질문 스타일의 질문도 다시 읽는다. 그 질문 스타일을 더 쓰지 않으면 기본으로
 watch(() => props.detail, () => {
   if (!persona.value) return
   if (props.detail && !(props.detail.interviews || []).some((x) => (x.personas || []).some((p) => p.id === persona.value))) return pickPersona(null)
@@ -271,7 +271,7 @@ function regenerate() {
         <p v-if="set.needsRegeneration && !running" class="border-b border-line px-4 py-2 text-[0.82rem] leading-snug text-warn">이 질문을 만든 뒤에 지원자 정보가 바뀌었습니다. 저녁 자동 생성이 다시 만듭니다.<template v-if="!set.locked && canRegen"> 지금 바꾸려면 질문을 다시 만들어 주세요.</template></p>
         <p v-if="set.briefChanged && !running && !partialRunning" class="border-b border-line px-4 py-2 text-[0.82rem] leading-snug text-warn">사전 리포트를 다시 만들기 전에 만든 질문입니다.<template v-if="!set.locked && canRegen"> 새 사전 리포트로 만들려면 {{ questionsOnly ? '아래의 질문 다시 만들기를' : '전체 선택 뒤 고른 질문 다시 만들기를' }} 눌러 주세요.</template></p>
         <p v-if="set.locked" class="border-b border-line px-4 py-2 text-[0.82rem] leading-snug text-faint">{{ set.interviewDate ? `면접일(${md(`${set.interviewDate}T00:00:00`)})이 지났거나 면접을 시작해` : '면접이 끝나' }} 질문을 다시 만들 수 없습니다. 면접에 쓴 질문을 기록으로 그대로 둡니다.</p>
-        <p v-else-if="!questionsOnly && set.agent && set.questions.length" class="border-b border-line px-4 py-2 text-[0.82rem] text-faint">{{ agentLabel(set.agent) }} 에이전트의 질문 유형으로 만든 질문입니다. 마음에 들지 않는 질문을 골라 다시 만들 수 있습니다. 모두 바꾸려면 전체 선택을 누르세요. 사전 리포트는 그대로 둡니다.<template v-if="set.defaultPersona"> 면접위원 화면에서는 기본 페르소나 ‘{{ set.defaultPersona.name }}’의 말투로 보입니다.</template></p>
+        <p v-else-if="!questionsOnly && set.agent && set.questions.length" class="border-b border-line px-4 py-2 text-[0.82rem] text-faint">{{ agentLabel(set.agent) }} 에이전트의 질문 유형으로 만든 질문입니다. 마음에 들지 않는 질문을 골라 다시 만들 수 있습니다. 모두 바꾸려면 전체 선택을 누르세요. 사전 리포트는 그대로 둡니다.<template v-if="set.defaultPersona"> 면접위원 화면에서는 기본 질문 스타일 ‘{{ set.defaultPersona.name }}’의 말투로 보입니다.</template></p>
 
         <EmptyState v-if="!set.agent" title="맞는 면접 종류가 없습니다" hint="이 지원자의 유형에 맞는 면접 종류를 찾지 못했습니다.">
           <template #icon><ListChecks :size="22" /></template>
@@ -297,15 +297,15 @@ function regenerate() {
             <button v-if="picked.length" type="button" class="btn btn-ghost btn-sm h-7 px-2" @click="picked = []">고르기 해제</button>
             <button type="button" class="btn btn-sm ml-auto" :class="{ 'btn-primary': picked.length }" :disabled="!picked.length || busy" @click="regeneratePicked"><RefreshCw :size="14" :class="{ 'animate-spin': busy }" />{{ busy ? '다시 만드는 중…' : '고른 질문 다시 만들기' }}</button>
           </div>
-          <div v-if="chips.length" class="flex flex-wrap items-center gap-1.5 border-b border-line px-1 py-2 text-[0.84rem]" role="radiogroup" aria-label="페르소나">
-            <span class="mr-0.5 text-faint">페르소나</span>
+          <div v-if="chips.length" class="flex flex-wrap items-center gap-1.5 border-b border-line px-1 py-2 text-[0.84rem]" role="radiogroup" aria-label="질문 스타일">
+            <span class="mr-0.5 text-faint">질문 스타일</span>
             <button type="button" role="radio" :aria-checked="!persona" class="btn btn-sm h-7 px-2.5" :class="!persona ? 'border-ink bg-sunken font-semibold' : 'text-sub'" @click="pickPersona(null)">기본</button>
             <button v-for="c in chips" :key="c.id" type="button" role="radio" :aria-checked="persona === c.id" class="btn btn-sm h-7 gap-1.5 px-2.5" :class="persona === c.id ? 'border-ink bg-sunken font-semibold' : 'text-sub'" :title="c.state === 'READY' ? `${c.name} 말투로 바꾼 질문` : `${c.name}: ${CHIP_STATE[c.state]}`" @click="pickPersona(c.id)">
               <span class="tone-code h-2 w-2 shrink-0 rounded-full bg-[rgb(var(--tone))]" :style="badgeStyle(c.tone)" aria-hidden="true" />{{ c.name }}<span v-if="c.state !== 'READY'" class="text-[0.78rem] font-normal text-faint">· {{ CHIP_STATE[c.state] }}</span>
             </button>
           </div>
           <p v-if="persona && personaSet?.personaStale" class="px-1 pt-2 text-[0.82rem] text-faint">앞의 기본 질문으로 만든 말투입니다. 지금 기본 질문의 말투는 아직 만들지 않았습니다.</p>
-          <p v-if="persona && !personaLoading && !personaError && personaSet && !personaSet.questions.length" class="px-1 py-6 text-center text-[0.88rem] text-sub">{{ personaSet.note || '이 페르소나의 질문이 없습니다.' }}</p>
+          <p v-if="persona && !personaLoading && !personaError && personaSet && !personaSet.questions.length" class="px-1 py-6 text-center text-[0.88rem] text-sub">{{ personaSet.note || '이 질문 스타일의 질문이 없습니다.' }}</p>
           <p v-if="persona && personaError" class="px-1 py-6 text-center text-[0.88rem] text-bad">{{ personaError }}</p>
           <div v-if="persona && personaLoading" class="space-y-2 py-2"><div v-for="n in 3" :key="n" class="h-14 animate-pulse rounded-md bg-sunken" /></div>
           <div v-if="questionsOnly && canSort && !(persona && personaLoading)" class="flex items-center gap-2 border-b border-line px-1 py-2 text-[0.84rem]" role="radiogroup" aria-label="질문 정렬">
