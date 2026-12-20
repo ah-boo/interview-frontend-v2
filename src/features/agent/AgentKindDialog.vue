@@ -11,7 +11,7 @@ import UnsavedDialog from '@/components/UnsavedDialog.vue'
 import { agentApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
 import { useUnsavedGuard } from '@/lib/unsaved.js'
-import { APPLICANT_TYPE, TRACK, kindName, labelOf } from '@/lib/labels.js'
+import { APPLICANT_TYPE, TRACK, kindName, kindRank, labelOf } from '@/lib/labels.js'
 
 const props = defineProps({
   track: { type: String, required: true },
@@ -27,7 +27,7 @@ const name = ref('')
 const code = ref('')
 const mode = ref('COPY') // BLANK | COPY
 // 복사할 수 있는 것: 같은 구분의 면접 종류. 이 유형의 것을 먼저 둔다
-const sources = computed(() => props.agents.filter((a) => a.track === props.track).sort((x, y) => (x.applicantType === props.applicantType ? 0 : 1) - (y.applicantType === props.applicantType ? 0 : 1) || x.order - y.order))
+const sources = computed(() => props.agents.filter((a) => a.track === props.track).sort((x, y) => (x.applicantType === props.applicantType ? 0 : 1) - (y.applicantType === props.applicantType ? 0 : 1) || kindRank(x.interviewType) - kindRank(y.interviewType) || x.order - y.order)) // 직무 → 인성(2026-12-18)
 const fromId = ref(sources.value[0]?.id ?? null)
 const from = computed(() => sources.value.find((a) => a.id === fromId.value) || null)
 const PARTS = [

@@ -24,14 +24,15 @@ export const APPLICANT_TYPE = {
 }
 
 // 견본 면접 종류의 처음 이름. 면접 종류는 유형마다 관리자가 더하고 이름을 고친다(2026-11-27 사용자 결정) — 화면은 서버가 준 이름(interviewTypeName · name)을 먼저 쓰고(kindName), 없을 때만 이 표를 쓴다
+// 순서는 직무 → 인성이다(2026-12-18 사용자 지시. 대부분 기술면접을 먼저 보고 임원면접을 본다). 아래 sortKinds 를 본다
 export const INTERVIEW_TYPE = {
-  PERSONALITY: { label: '인성 면접' },
-  JOB: { label: '직무 면접' },
+  JOB: { label: '기술면접' },
+  PERSONALITY: { label: '임원면접' },
 }
 // 경력은 이름이 다르다(2026-12-17 고객 요청. 코드는 신입과 같다)
 export const EXP_INTERVIEW_TYPE = {
-  PERSONALITY: { label: 'HR면접' },
   JOB: { label: '기술면접' },
+  PERSONALITY: { label: 'HR면접' },
 }
 /** 면접 종류의 처음 이름(구분마다 다르다). 정해 둔 이름이 없으면 코드 */
 export const firstKindName = (track, code) => labelOf(track === 'EXPERIENCED' ? EXP_INTERVIEW_TYPE : INTERVIEW_TYPE, code, code || '')
@@ -254,7 +255,18 @@ export const ROLE = {
 
 /** 면접 종류의 이름: 서버가 준 이름, 없으면 그 구분(track)의 처음 이름, 그것도 없으면 코드 */
 export const kindName = (code, name, track) => name || firstKindName(track, code)
-/** 에이전트(= 면접 종류 하나)의 이름: "신입 · 공채 · 인성 면접", "경력 · 기업경력 · HR면접" */
+/**
+ * 면접 종류의 순서(2026-12-18 사용자 지시): 한 화면에 두 면접 종류가 함께 나오면 직무(JOB. 경력은 기술면접) → 인성(PERSONALITY. 경력은 HR면접) 순서로 보인다.
+ * 관리자가 더한 그 밖의 면접 종류는 받은 순서 그대로 두 종류의 뒤에 온다. 서버가 준 순서에 기대지 않고, 목록을 그리는 곳에서 sortKinds 로 늘어놓는다.
+ */
+export const KIND_ORDER = ['JOB', 'PERSONALITY']
+export const kindRank = (code) => (KIND_ORDER.includes(code) ? KIND_ORDER.indexOf(code) : KIND_ORDER.length)
+/** 면접 종류가 든 목록을 직무 → 인성 → 그 밖(받은 순서)으로 늘어놓은 새 배열. key: 면접 종류 코드가 든 칸 이름이나 꺼내는 함수 */
+export function sortKinds(list, key = 'interviewType') {
+  const codeOf = typeof key === 'function' ? key : (x) => x?.[key]
+  return [...(list || [])].sort((a, b) => kindRank(codeOf(a)) - kindRank(codeOf(b)))
+}
+/** 에이전트(= 면접 종류 하나)의 이름: "신입 · 공채 · 임원면접", "경력 · 기업경력 · HR면접" */
 export const agentLabel = (a) => (a ? [labelOf(TRACK, a.track), labelOf(APPLICANT_TYPE, a.applicantType), kindName(a.interviewType, a.name, a.track)].join(' · ') : '')
 
 /** 값의 이름: 이 파일의 이름 → fallback(주지 않았으면 코드 값 글자, 값이 비면 '-') */

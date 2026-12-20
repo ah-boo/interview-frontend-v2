@@ -35,7 +35,7 @@ import { allNeverMade, useQuestionCheck } from '@/lib/question-check.js'
 import { usePolling } from '@/lib/poll.js'
 import { useUi } from '@/stores/ui.js'
 import { md, mdhm } from '@/lib/format.js'
-import { APPLICANT_QUESTION_STATE, APPLICANT_TYPE, BRIEF_STATE, QUESTION_RESULT, SCHEDULE_STATE, codeOptions, kindName, labelOf, toneOf } from '@/lib/labels.js'
+import { APPLICANT_QUESTION_STATE, APPLICANT_TYPE, BRIEF_STATE, QUESTION_RESULT, SCHEDULE_STATE, codeOptions, kindName, labelOf, sortKinds, toneOf } from '@/lib/labels.js'
 
 const props = defineProps({ view: { type: String, default: 'applicants' } }) // 'applicants' 지원자 탭 | 'questions' 질문 탭
 const isQ = computed(() => props.view === 'questions')
@@ -88,7 +88,8 @@ function confirmReextract() {
   reextractOne(seq)
 }
 // 질문 탭의 면접 종류 탭: 목록 응답의 interviewKinds(면접 종류마다의 요약). 고른 것은 ?kind=
-const qKinds = computed(() => list.value.interviewKinds || [])
+// 면접 종류는 기술 → HR 순서로 보인다(2026-12-18 사용자 지시. lib/labels.js 의 sortKinds). 탭 · 요약 · 처음 고르는 면접 종류가 모두 이 순서를 따른다
+const qKinds = computed(() => sortKinds(list.value.interviewKinds))
 const kind = computed(() => (qKinds.value.find((k) => k.interviewType === String(route.query.kind || '')) || qKinds.value[0])?.interviewType || '')
 const kindSum = computed(() => qKinds.value.find((k) => k.interviewType === kind.value) || null)
 const setKind = (k) => router.replace({ query: { ...route.query, kind: k } })
@@ -244,7 +245,7 @@ const qStateOf = (a) => {
 
 // 지원자 탭의 질문 · 면접 일정 칸(2026-12-16 사용자 결정: 참고 목업 v9 처럼 "n / n 생성" · "n / n 일정 있음" + "상세 보기").
 // 만들지 않는 면접 종류(쓰다가 끈 것 · SKIPPED)는 세지 않는다. "생성"은 지금 쓰는 질문이 있는 면접 종류다(요약의 generated 와 같은 뜻).
-const countedQs = (a) => (a.questions || []).filter((x) => !x.kindOff && x.status !== 'SKIPPED')
+const countedQs = (a) => sortKinds(a.questions).filter((x) => !x.kindOff && x.status !== 'SKIPPED')
 const qCell = (a) => {
   const ks = countedQs(a)
   const running = ks.some((x) => x.status === 'RUNNING' || x.status === 'RETRY')
@@ -255,15 +256,15 @@ const sCell = (a) => {
   const have = sc.filter((x) => x.date).length
   return { has: have > 0, text: sc.length ? `${have} / ${sc.length} 일정 있음` : '일정 없음' }
 }
-const firstKind = (a) => (countedQs(a)[0] || (a.questions || [])[0])?.interviewType || ''
+const firstKind = (a) => (countedQs(a)[0] || sortKinds(a.questions)[0])?.interviewType || ''
 const rowToQuestions = (a) => router.push({ name: 'experienced', query: { tab: 'questions', ...(firstKind(a) ? { kind: firstKind(a) } : {}), applicant: a.applicantId } })
 // 이름은 주소에 싣지 않는다(AGENTS.md 13번: 지원자 개인정보를 URL 쿼리에 넣지 않는다. 2026-12-17 PR 검토). 지원자ID만 넘기고 일정 탭이 읽은 뒤 지운다
 const rowToSchedule = (a) => router.push({ name: 'experienced', query: { tab: 'schedule', applicant: a.applicantId } })
 const kindShort = (name) => name.replace(/ ?면접$/, '') // 기술면접 → 기술, HR면접 → HR. 관리자가 더한 "임원 면접" → 임원
 const stateCells = (a) => [
   [BRIEF_STATE, a.briefState, { READY: '사전 리포트가 있습니다', RUNNING: '사전 리포트를 만드는 중입니다', FAILED: '사전 리포트를 만들지 못했습니다', NONE: '첨부파일 추출이 끝나면 만듭니다' }[a.briefState] || ''],
-  [APPLICANT_QUESTION_STATE, qStateOf(a), a.questions.map((x) => `${kindShort(kindName(x.interviewType, x.interviewTypeName, 'EXPERIENCED'))} ${labelOf(QUESTION_RESULT, x.status)}`).join(' · ')],
-  [SCHEDULE_STATE, a.scheduleState, (a.schedules || []).map((x) => `${kindShort(x.name)} ${x.date ? md(`${x.date}T00:00:00`) : '일정 없음'}`).join(' · ')],
+  [APPLICANT_QUESTION_STATE, qStateOf(a), sortKinds(a.questions).map((x) => `${kindShort(kindName(x.interviewType, x.interviewTypeName, 'EXPERIENCED'))} ${labelOf(QUESTION_RESULT, x.status)}`).join(' · ')],
+  [SCHEDULE_STATE, a.scheduleState, sortKinds(a.schedules).map((x) => `${kindShort(x.name)} ${x.date ? md(`${x.date}T00:00:00`) : '일정 없음'}`).join(' · ')],
 ]
 // 한 번도 만든 적이 없는 것뿐이면 "다시 만들기"가 아니라 "만들기"다
 const fresh = computed(() => allNeverMade(summary.value))

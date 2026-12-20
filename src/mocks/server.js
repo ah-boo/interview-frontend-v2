@@ -7,7 +7,7 @@ import { questionTypeSeeds } from './question-types.js'
 import * as NG from './newgrad.js'
 import * as EX from './experienced.js'
 // 엑셀 내려받기의 칸에 한국어 이름을 넣는다(실제로는 서버가 파일을 만들 때 같은 표를 쓴다)
-import { APPLICANT_TYPE, firstKindName, labelOf } from '@/lib/labels.js'
+import { APPLICANT_TYPE, firstKindName, kindRank, labelOf } from '@/lib/labels.js'
 import { BADGE_COLORS } from '@/lib/badge-colors.js'
 import { sourceGroups } from './applicant-sources.js'
 
@@ -1035,7 +1035,7 @@ function expReportBasis(r) {
 const expAgentOf = (r) => db.agents.find((a) => a.track === 'EXPERIENCED' && a.applicantType === expApplicantRef(r.applicant_id).applicantType && a.interviewType === r.interview_type)
 
 /** 면접 일정: 두 파일을 평가위원조로 이어 조마다 한 줄로 만든다 */
-// ---- 신입 면접 일정의 면접 종류(2026-12-03 사용자 결정): 인성 면접 · 직무 면접 둘로 고정. 면접 종류마다 조를 따로 짠다 ----
+// ---- 신입 면접 일정의 면접 종류(2026-12-03 사용자 결정): 임원면접 · 기술면접 둘로 고정. 면접 종류마다 조를 따로 짠다 ----
 // 조는 "면접 종류 + 평가위원조"로 가린다(인성 A1과 직무 A1은 다른 조). 면접 종류는 일정 파일을 넣은 칸이 정한다(파일 안의 열이 아니다)
 const NG_KINDS = NG.SCHEDULE_KINDS
 const ngKindName = (type) => NG_KINDS.find((k) => k.code === type)?.name || type
@@ -1044,7 +1044,7 @@ const slotKey = (type, kind) => `${type}:${kind}`
 const schedRows = (type, kind) => (type ? [type] : NG_KINDS.map((k) => k.code)).flatMap((t) => db.newGradSchedule[slotKey(t, kind)]?.rows || [])
 /** 화면이 보낸 면접 종류가 맞는지 본다 */
 function ngKindOf(type) {
-  if (!NG_KINDS.some((k) => k.code === type)) throw new ApiError(400, 'INTERVIEW_TYPE_INVALID', '면접 종류(인성 면접 · 직무 면접)를 골라 주세요.')
+  if (!NG_KINDS.some((k) => k.code === type)) throw new ApiError(400, 'INTERVIEW_TYPE_INVALID', '면접 종류(기술면접 · 임원면접)를 골라 주세요.')
   return type
 }
 /**
@@ -1059,7 +1059,7 @@ function ngGroupStampOf(type, code) {
   }
   return db.ngGroupStamp.get(key)
 }
-/** 평가위원조 목록. type 을 주면 그 면접 종류의 조만, 없으면 인성 → 직무 순서로 모두 */
+/** 평가위원조 목록. type 을 주면 그 면접 종류의 조만, 없으면 직무 → 인성 순서로 모두 */
 function scheduleGroups(type) {
   if (!type) return NG_KINDS.flatMap((k) => scheduleGroups(k.code))
   const apps = schedRows(type, 'APPLICANT')
@@ -1262,7 +1262,7 @@ function pastSeasonData(shift, at, admin) {
   const past = freshSeasonData()
   NG.APPLICANT_TABLES.forEach((t) => { past.newGradTables[t.key] = { fileName: `${t.name}.xlsx`, rows: seasonSampleRows(t.key, 'OPEN'), uploadedAt: at, uploadedBy: admin } }) // 견본 시즌은 모두 공채
   NG_KINDS.forEach((k) => {
-    const short = k.name.replace(' 면접', '')
+    const short = k.name.replace(/\s*면접$/, '')
     past.newGradSchedule[slotKey(k.code, 'APPLICANT')] = { fileName: `면접일정_${short}_지원자.xlsx`, rows: NG.scheduleApplicantRows(k.code).map((r) => ({ ...r, interview_date: r.interview_date ? ymdAdd(r.interview_date, shift) : r.interview_date })), uploadedAt: at, uploadedBy: admin }
     past.newGradSchedule[slotKey(k.code, 'INTERVIEWER')] = { fileName: `면접일정_${short}_면접위원.xlsx`, rows: NG.scheduleInterviewerRows(k.code), uploadedAt: at, uploadedBy: admin }
   })
@@ -1393,7 +1393,7 @@ function seedForInterviewer() {
   if (!Object.keys(db.newGradSchedule).length) {
     const at = new Date().toISOString()
     NG_KINDS.forEach((k) => {
-      const short = k.name.replace(' 면접', '')
+      const short = k.name.replace(/\s*면접$/, '')
       db.newGradSchedule[slotKey(k.code, 'APPLICANT')] = { fileName: `면접일정_${short}_지원자.xlsx`, rows: NG.scheduleApplicantRows(k.code), uploadedAt: at, uploadedBy: admin }
       db.newGradSchedule[slotKey(k.code, 'INTERVIEWER')] = { fileName: `면접일정_${short}_면접위원.xlsx`, rows: NG.scheduleInterviewerRows(k.code), uploadedAt: at, uploadedBy: admin }
     })
@@ -1574,7 +1574,7 @@ function questionLock(track, id, interviewType) {
     if (!r) return { locked: closed, date: null }
     return { locked: closed || r.interview_date < today || expRoomState(r, Date.now()).status !== 'CREATED', date: r.interview_date }
   }
-  // 그 면접 종류의 일정으로 잠근다(인성 면접일과 직무 면접일이 다를 수 있다)
+  // 그 면접 종류의 일정으로 잠근다(임원면접일과 기술면접일이 다를 수 있다)
   const date = ngInterviewDate(id, interviewType)
   return { locked: !!date && date < today, date } // 2026-12-16: 면접일 다음 날부터 잠근다(당일에는 다시 만들 수 있다)
 }
@@ -1806,7 +1806,7 @@ function ngQuestionExport(params) {
   const groups = scheduleGroups()
   const where = new Map(groups.flatMap((g) => g.applicants.map((a) => [`${g.interviewType}:${a.applicantNo}`, { date: g.date, groupCode: g.groupCode, order: a.order }])))
   const wOf = (no, t) => where.get(`${t}:${no}`) || null
-  // 날짜를 고를 때의 면접일: 앞의 면접 종류(인성)의 면접일, 없으면 다음 면접 종류의 면접일
+  // 날짜를 고를 때의 면접일: 앞의 면접 종류(직무)의 면접일, 없으면 다음 면접 종류의 면접일
   const firstW = (no) => NG_KINDS.map((k) => wOf(no, k.code)).find(Boolean) || null
   const known = ngRows('applicant')
   const days = [...new Set(known.map((r) => firstW(r.applicant_no)?.date).filter(Boolean))].sort().map((d) => ({ date: d, applicants: known.filter((r) => firstW(r.applicant_no)?.date === d).length }))
@@ -2665,7 +2665,7 @@ const routes = [
     return reextractCheckAttachments()
   }],
   // interviewType: 볼 면접 종류(인성 PERSONALITY · 직무 JOB · 둘 다 ALL. 없으면 인성). 그 면접 종류의 조만 준다
-  // ALL(2026-12-03 사용자 요청 "전체로 볼 수 있게도"): 두 면접 종류의 조를 인성 → 직무 순서로 함께 준다. 조마다 interviewType 이 있다
+  // ALL(2026-12-03 사용자 요청 "전체로 볼 수 있게도"): 두 면접 종류의 조를 직무 → 인성 순서로 함께 준다. 조마다 interviewType 이 있다
   ['GET', '/new-grad/schedule', (_, { params }) => {
     adminOnly()
     const all = params?.interviewType === 'ALL'
@@ -2736,7 +2736,7 @@ const routes = [
     return {
       date: date || null,
       files: types.flatMap((type) => NG.SCHEDULE_FILES.map((t) => {
-        const short = ngKindName(type).replace(' 면접', '')
+        const short = ngKindName(type).replace(/\s*면접$/, '')
         const rows = schedRows(type, t.key).filter((r) => codesOf.get(type).has(r.group_code)).sort((x, y) => x.no - y.no)
         const cols = NG.SCHEDULE_COLUMNS[t.key]
         return { interviewType: type, kind: t.key, name: t.name, fileName: `면접일정_${short}_${t.key === 'APPLICANT' ? '지원자' : '면접위원'}_${tag}.xlsx`, columns: cols.map((c) => c[0]), rows: rows.map((r, i) => cols.map((c) => (c[1] === 'no' ? i + 1 : c[1] ? r[c[1]] ?? '' : ''))) } // 번호는 받는 파일 안에서 1부터 다시 매긴다

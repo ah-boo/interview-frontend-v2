@@ -39,7 +39,7 @@ import PreparedQuestionList from '@/components/PreparedQuestionList.vue'
 import { badgeStyle } from '@/lib/badge-colors.js'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { hm, md, mdhm } from '@/lib/format.js'
-import { APPLICANT_TYPE, QUESTION_RESULT, agentLabel, kindName, labelOf } from '@/lib/labels.js'
+import { APPLICANT_TYPE, QUESTION_RESULT, agentLabel, kindName, labelOf, sortKinds } from '@/lib/labels.js'
 
 const props = defineProps({
   // { applicant, brief, interviews[{ interviewType, agent, status, reason, target, locked, interviewDate, generatedAt, round, regeneratedBy, check, questions[], missingAttachments[], changedAttachments[] }],
@@ -69,7 +69,9 @@ function clearPicks() {
   confirmingPick.value = false
 }
 
-const type = ref('PERSONALITY')
+// 면접 종류 탭은 직무 → 인성 순서다(2026-12-18 사용자 지시. lib/labels.js 의 sortKinds). 처음 여는 탭도 다른 규칙이 없으면 직무부터
+const kindTabs = computed(() => sortKinds(props.detail?.interviews))
+const type = ref('JOB')
 const confirming = ref(false)
 // 사전 리포트 카드의 머리 오른쪽: 상태 또는 다시 만든 때, 그리고 "사전 리포트 다시 만들기"(2026-12-09)
 const briefSide = computed(() => {
@@ -93,7 +95,7 @@ function regenerateBrief() {
 // 지원자가 바뀌면 확인이 필요한 면접 종류부터 보여 준다
 watch(() => props.detail?.applicant, (a, old) => {
   if (!a || (old && (old.applicantNo || old.applicantId) === (a.applicantNo || a.applicantId))) return
-  type.value = (props.detail.interviews.find((x) => x.interviewType === props.initialType) || props.detail.interviews.find((x) => x.check) || props.detail.interviews[0]).interviewType
+  type.value = (props.detail.interviews.find((x) => x.interviewType === props.initialType) || kindTabs.value.find((x) => x.check) || kindTabs.value[0]).interviewType
   confirming.value = false
   confirmingBrief.value = false
   runningPicks.value = {}
@@ -121,7 +123,7 @@ const meta = computed(() => {
 })
 // 처음 만들 때 같이 만드는 다른 면접 종류: 질문이 하나도 없고 만들 수 있는 것(2026-11-30 사용자 결정 "한 지원자당 직무, 인성을 같이").
 // 이미 질문이 있는 면접 종류는 건드리지 않는다(지워지는 질문이 없어 묻지 않고 만든다)
-const emptyOthers = computed(() => (props.detail?.interviews || []).filter((x) => x.interviewType !== type.value && x.agent?.enabled && !x.locked && x.status !== 'RUNNING' && x.status !== 'SKIPPED' && !x.questions.length))
+const emptyOthers = computed(() => kindTabs.value.filter((x) => x.interviewType !== type.value && x.agent?.enabled && !x.locked && x.status !== 'RUNNING' && x.status !== 'SKIPPED' && !x.questions.length))
 const withOthers = computed(() => (set.value && !set.value.questions.length ? emptyOthers.value : []))
 const othersLabel = computed(() => withOthers.value.map((x) => kindName(x.interviewType, x.interviewTypeName, props.track)).join(' · '))
 // 고르기: 다시 만들 수 있고, 만드는 중이 아니고, 정상으로 만든 질문이 있을 때
@@ -231,7 +233,7 @@ function regenerate() {
         <!-- 질문 상세(questionsOnly): 면접 종류 탭(확인이 필요하면 빨간 점) · 오른쪽에 이전 / 다음 지원자 -->
         <div v-if="questionsOnly" class="-mt-1 flex flex-wrap items-center gap-2 border-b border-line">
           <nav class="flex" role="tablist" aria-label="면접 종류">
-            <button v-for="x in detail.interviews" :key="x.interviewType" type="button" class="tab" :class="{ 'tab-on': type === x.interviewType }" role="tab" :aria-selected="type === x.interviewType" @click="type = x.interviewType">
+            <button v-for="x in kindTabs" :key="x.interviewType" type="button" class="tab" :class="{ 'tab-on': type === x.interviewType }" role="tab" :aria-selected="type === x.interviewType" @click="type = x.interviewType">
               {{ kindName(x.interviewType, x.interviewTypeName, track) }}<span v-if="x.check" class="h-1.5 w-1.5 rounded-full bg-bad" :title="`${kindName(x.interviewType, x.interviewTypeName, track)} 질문의 확인이 필요합니다`" aria-label="확인 필요" />
             </button>
           </nav>
@@ -245,7 +247,7 @@ function regenerate() {
         <div v-else class="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
           <h2 class="h-sec flex items-center gap-2 px-1"><ListChecks :size="17" class="text-brand" />면접 질문</h2>
           <div class="ml-1 flex items-center border-l border-line pl-2" role="tablist" aria-label="면접 종류">
-            <button v-for="x in detail.interviews" :key="x.interviewType" type="button" class="tab h-9" :class="{ 'tab-on': type === x.interviewType }" role="tab" :aria-selected="type === x.interviewType" @click="type = x.interviewType">
+            <button v-for="x in kindTabs" :key="x.interviewType" type="button" class="tab h-9" :class="{ 'tab-on': type === x.interviewType }" role="tab" :aria-selected="type === x.interviewType" @click="type = x.interviewType">
               {{ kindName(x.interviewType, x.interviewTypeName, track) }}<span v-if="x.check" class="text-[0.78rem] font-semibold text-bad">확인 필요</span>
             </button>
           </div>

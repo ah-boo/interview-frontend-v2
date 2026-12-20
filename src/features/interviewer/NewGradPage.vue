@@ -28,6 +28,7 @@ import { myApi } from '@/api/index.js'
 import { useAuth } from '@/stores/auth.js'
 import { useUi } from '@/stores/ui.js'
 import { md, todayYmd } from '@/lib/format.js'
+import { kindRank } from '@/lib/labels.js'
 
 const auth = useAuth()
 const ui = useUi()
@@ -46,12 +47,12 @@ const isToday = (d) => d === today
 const keyOf = (x) => `${x.seasonId}:${x.interviewType}:${x.groupCode}`
 // 내 조가 둘 이상의 채용 시즌에 걸쳐 있으면 조 이름 앞에 시즌 이름을 붙인다
 const manySeasons = computed(() => new Set(groups.value.map((x) => x.seasonId)).size > 1)
-const short = (x) => x.interviewTypeName.replace(/ 면접$/, '') // 인성 · 직무
+const short = (x) => x.interviewTypeName.replace(/\s*면접$/, '') // 기술 · 임원
 const groupName = (x) => `${short(x)} ${x.groupCode} 조`
 // 지원자 수는 접수번호로 한 번만 센다(한 지원자가 내 인성 조와 직무 조에 함께 들 수 있다)
 const count = (list) => new Set(list.flatMap((x) => x.applicants.map((a) => a.applicantNo))).size
 
-// 면접일마다 하나. 서버가 날짜 → 면접 종류(인성 먼저) 순서로 준다
+// 면접일마다 하나. 하루 안의 조는 채용 시즌(받은 순서)마다 직무 → 인성 순서로 늘어놓는다(2026-12-18 사용자 지시. 서버가 준 순서에 기대지 않는다)
 const days = computed(() => {
   const map = new Map()
   groups.value.forEach((x) => {
@@ -59,7 +60,9 @@ const days = computed(() => {
     if (!map.has(k)) map.set(k, [])
     map.get(k).push(x)
   })
-  return [...map.entries()].map(([date, list]) => ({ date, groups: list, applicants: count(list) }))
+  const seasons = [...new Set(groups.value.map((x) => x.seasonId))]
+  const inOrder = (list) => [...list].sort((a, b) => seasons.indexOf(a.seasonId) - seasons.indexOf(b.seasonId) || kindRank(a.interviewType) - kindRank(b.interviewType))
+  return [...map.entries()].map(([date, list]) => ({ date, groups: inOrder(list), applicants: count(list) }))
 })
 const day = computed(() => days.value.find((d) => d.date === pickedDate.value) || null)
 const g = computed(() => day.value?.groups.find((x) => keyOf(x) === picked.value) || null)

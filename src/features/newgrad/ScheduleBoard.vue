@@ -8,7 +8,8 @@
 import { computed } from 'vue'
 import { Lock, TriangleAlert, UserX } from 'lucide-vue-next'
 import { md, todayYmd } from '@/lib/format.js'
-import { KIND_ORDER, applicantCount, groupKey, groupLabel, kindShort } from './schedule-kind.js'
+import { kindRank } from '@/lib/labels.js'
+import { applicantCount, groupKey, groupLabel, kindShort } from './schedule-kind.js'
 
 const props = defineProps({
   days: { type: Array, required: true }, // [{ date, groups, letters }]
@@ -36,7 +37,7 @@ const lookup = computed(() => {
 // 줄마다 면접일 순서대로 칸({ group, check } | null)을 들고 있다
 const rows = computed(() => {
   const map = new Map()
-  props.days.forEach((d) => d.groups.forEach((g) => map.has(rowKey(g)) || map.set(rowKey(g), { key: rowKey(g), n: numOf(g), order: KIND_ORDER[g.interviewType] ?? 9, label: props.showKind ? `${kindShort(g)} ${numOf(g)}` : String(numOf(g)) })))
+  props.days.forEach((d) => d.groups.forEach((g) => map.has(rowKey(g)) || map.set(rowKey(g), { key: rowKey(g), n: numOf(g), order: kindRank(g.interviewType), label: props.showKind ? `${kindShort(g)} ${numOf(g)}` : String(numOf(g)) })))
   return [...map.values()].sort((a, b) => a.order - b.order || a.n - b.n).map((r) => ({ ...r, cells: props.days.map((d) => lookup.value.get(r.key)?.get(d.date) || null) }))
 })
 const todayDay = computed(() => props.days.find((d) => d.date === today) || null)

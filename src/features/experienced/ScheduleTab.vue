@@ -29,7 +29,7 @@ import StatusBadge from '@/components/StatusBadge.vue'
 import { experiencedApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
 import { hm, md, mdhm, todayYmd } from '@/lib/format.js'
-import { APPLICANT_TYPE, INTERVIEW_STATUS, SCHEDULE_MATCH, kindName, labelOf, toneOf } from '@/lib/labels.js'
+import { APPLICANT_TYPE, INTERVIEW_STATUS, SCHEDULE_MATCH, kindName, labelOf, sortKinds, toneOf } from '@/lib/labels.js'
 
 
 const ui = useUi()
@@ -252,7 +252,7 @@ const typeLabel = (t) => (t ? labelOf(APPLICANT_TYPE, t) : '유형 없음')
             </p>
             <p class="help-note text-[0.86rem] leading-relaxed text-sub">경력은 지원자 정보를 가져올 때 채용 시스템에 등록된 면접 일정(면접일, 시간, 장소, 면접위원)도 함께 가져옵니다. 일정을 바꾸려면 채용 시스템에서 고친 뒤 지원자 · 질문 탭에서 다시 가져옵니다. 면접일이 지났거나 면접 방에서 시작한 일정은 다시 가져와도 바뀌지 않습니다.</p>
             <ul v-if="synced" class="divide-y divide-line rounded-md bg-sunken text-[0.88rem]">
-              <li v-for="t in data.byType" :key="t.interviewType" class="flex items-center justify-between gap-3 px-3 py-2">
+              <li v-for="t in sortKinds(data.byType)" :key="t.interviewType" class="flex items-center justify-between gap-3 px-3 py-2">
                 <span class="font-semibold">{{ kindName(t.interviewType, t.interviewTypeName, 'EXPERIENCED') }}</span>
                 <span class="tabular-nums text-sub">{{ t.count }}건</span>
               </li>

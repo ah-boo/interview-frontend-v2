@@ -10,6 +10,7 @@ import Modal from '@/components/Modal.vue'
 import { newGradApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
 import { md } from '@/lib/format.js'
+import { sortKinds } from '@/lib/labels.js'
 import { makeXlsx, saveBlob } from '@/lib/xlsx-lite.js'
 
 const emit = defineEmits(['close'])
@@ -26,7 +27,7 @@ const counting = ref(false)
 const busy = ref(false)
 const days = ref([])
 const toggle = (t) => (types.value = types.value.includes(t) ? types.value.filter((x) => x !== t) : [...types.value, t])
-const params = () => ({ date: scope.value === 'DAY' ? day.value : '', ...(types.value ? { interviewTypes: types.value.join(',') } : {}), followUps: followUps.value ? 'Y' : 'N' })
+const params = () => ({ date: scope.value === 'DAY' ? day.value : '', ...(types.value ? { interviewTypes: sortKinds(types.value, (t) => t).join(',') } : {}), followUps: followUps.value ? 'Y' : 'N' })
 const ready = computed(() => !!types.value?.length && (scope.value === 'ALL' || !!day.value) && !!count.value?.questions && !counting.value)
 const excludedText = computed(() => {
   const e = count.value?.excluded
@@ -44,7 +45,7 @@ async function recount() {
     if (my !== seq) return
     count.value = r
     if (!days.value.length) days.value = r.days
-    if (!kinds.value.length) kinds.value = r.kinds
+    if (!kinds.value.length) kinds.value = sortKinds(r.kinds, 'code') // 직무 → 인성 순서(2026-12-18 사용자 지시)
     if (!types.value) types.value = r.types
   } catch (e) {
     if (my === seq) ui.fail(e)

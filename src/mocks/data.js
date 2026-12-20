@@ -16,7 +16,7 @@ export const users = [
 
 // ---- 에이전트 (API 명세에 아직 없는 제안) ----
 // 에이전트 = 면접 종류 하나. 유형(구분 · 유형) 하나에 면접 종류 여러 개가 매달린다(1대N. 2026-11-27 사용자 결정: 관리자가 추가 · 삭제 · 이름 고치기).
-// 견본은 유형마다 둘로 시작한다(신입 인성 면접 · 직무 면접, 경력 HR면접 · 기술면접). interviewType: 면접 종류 코드(경력은 채용 시스템이 면접 일정에 주는 값과 같다), name: 화면에 보이는 이름(고칠 수 있다), order: 유형 안의 순서.
+// 견본은 유형마다 둘로 시작한다(신입 임원면접 · 기술면접, 경력 HR면접 · 기술면접). interviewType: 면접 종류 코드(경력은 채용 시스템이 면접 일정에 주는 값과 같다), name: 화면에 보이는 이름(고칠 수 있다), order: 유형 안의 순서.
 // liveEnabled: 면접 AI 사용 여부. enabled: 사용 여부. madeSets: 모의 서버만 쓰는 값으로 질문을 만든 적이 있는가(사용 여부를 꺼도 만든 질문은 보인다. 응답에는 싣지 않는다. 2026-12-15 everUsed 를 없앴다). 붙은 질문 유형은 mocks/server.js 가 응답에 붙인다.
 const AGENT_TYPES = [
   ['NEW_GRAD', 'OPEN'], ['NEW_GRAD', 'INTERN'], ['NEW_GRAD', 'SCHOLARSHIP'],
@@ -25,8 +25,9 @@ const AGENT_TYPES = [
 // 에이전트 ID: AGT + 날짜 8자리 + 번호 8자리(API 명세 7절. 2026-12-05 새 DB 구상)
 export const agentId = (n) => `AGT20261204${String(n).padStart(8, '0')}`
 export const agents = AGENT_TYPES.flatMap(([track, applicantType], i) =>
-  ['PERSONALITY', 'JOB'].map((interviewType, j) => ({
-    id: agentId(i * 2 + j + 1), track, applicantType, interviewType, name: firstKindName(track, interviewType), order: j + 1,
+  // 순서는 직무 → 인성이다(2026-12-18 사용자 지시. order 1 = 직무). ID 는 예전 그대로 둔다(인성이 홀수, 직무가 짝수)
+  ['JOB', 'PERSONALITY'].map((interviewType, j) => ({
+    id: agentId(i * 2 + (interviewType === 'JOB' ? 2 : 1)), track, applicantType, interviewType, name: firstKindName(track, interviewType), order: j + 1,
     // 2026-11-26 사용자 결정: 면접 AI 사용 여부는 신입 N · 경력 Y, 사용 여부는 모두 Y
     liveEnabled: track === 'EXPERIENCED', enabled: true, madeSets: true,
   })),

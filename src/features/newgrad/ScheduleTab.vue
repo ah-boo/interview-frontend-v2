@@ -16,7 +16,7 @@
 // [디자인 시안 2026-11-29] 위쪽 숫자에서 확인이 필요한 두 가지(확인 필요한 조, 조가 없는 지원자)만 크게 두고 나머지는 작은 한 줄로 낮췄다. 조 목록의 확인 필요한 조에는 까닭을 글로 적고, 고른 조는 왼쪽 세로선으로 표시한다. 날짜 띠에 오늘을 적었다. 동작과 데이터는 그대로다.
 // 끌어다 놓아 고치기, 조의 날짜 바꾸기, 조 만들기 · 지우기, "다음 문제로"는 넣지 않았다.
 // 2026-11-29 사용자 지시: 일정을 읽지 못했으면 "등록된 면접 일정이 없습니다" 대신 읽지 못했다는 것과 "다시 읽기"를 보여 준다.
-// 2026-12-03 사용자 결정 "1번으로 수정하자": 일정 파일을 면접 종류(인성 면접 · 직무 면접, 둘로 고정)마다 두 개씩, 모두 넷으로 올린다(ScheduleUploadDialog.vue).
+// 2026-12-03 사용자 결정 "1번으로 수정하자": 일정 파일을 면접 종류(임원면접 · 기술면접, 둘로 고정)마다 두 개씩, 모두 넷으로 올린다(ScheduleUploadDialog.vue).
 //   면접 종류는 파일을 넣은 칸이 정하고, 조는 면접 종류마다 따로다(인성 A1과 직무 A1은 다른 조). 맨 위의 "면접 종류"에서 하나를 고르면
 //   아래의 숫자 · 파일 줄 · 날짜 띠 · 조 · 보기 넷 · 엑셀 내려받기가 모두 그 면접 종류의 것이 된다. 고른 면접 종류는 주소의 ?kind= 에 남긴다.
 // 2026-12-03 사용자 요청 "면접 종류도 전체, 인성, 직무로 나눠서 전체로 볼 수 있게도 하자": 면접 종류 고르기에 "전체"를 맨 앞에 두고 처음에 고른다(?kind= 가 없으면 전체).
@@ -26,7 +26,7 @@
 //   범위 "전체"로 다시 올리기 전에 묻던 창(지원자 목록의 유형별 수를 넘겼다)도 없앴다.
 // 2026-12-03 사용자 결정(채용 시즌): 이 탭은 고른 시즌의 면접 일정을 본다. 마감한 시즌이면 "일정 파일 올리기"가 꺼지고, 조는 면접일이 지난 조처럼 보기만 하며, 조가 없는 지원자를 조에 넣을 수 없다.
 import { computed, inject, onMounted, ref, shallowRef, watch } from 'vue'
-import { INTERVIEW_TYPE, labelOf } from '@/lib/labels.js'
+import { INTERVIEW_TYPE, KIND_ORDER, labelOf, sortKinds } from '@/lib/labels.js'
 import { useRoute, useRouter } from 'vue-router'
 import { CalendarDays, Download, LayoutGrid, List, Lock, Table2, TriangleAlert, Upload, UserCheck, UserX, Users } from 'lucide-vue-next'
 import NewGradHead from './NewGradHead.vue'
@@ -84,25 +84,26 @@ const cardPlan = computed(() => (route.query.card === '2' ? '2' : '1'))
 const setCardPlan = (k) => router.replace({ query: { ...route.query, card: k === '1' ? undefined : k } })
 const setView = (v) => router.replace({ query: { ...route.query, view: v === 'list' ? undefined : v } })
 
-// 면접 종류: 인성 면접 · 직무 면접(2026-12-03 사용자 결정. 둘로 고정). 조는 면접 종류마다 따로다
-// 고르기는 전체 · 인성 면접 · 직무 면접(같은 날 사용자 요청). 전체는 두 면접 종류를 함께 본다
-// 일정 파일의 두 칸(인성 · 직무. 값은 고정). 이름은 lib/labels.js 의 INTERVIEW_TYPE
-const KINDS = computed(() => ['PERSONALITY', 'JOB'].map((code) => ({ code, name: labelOf(INTERVIEW_TYPE, code) })))
+// 면접 종류: 임원면접 · 기술면접(2026-12-03 사용자 결정. 둘로 고정). 조는 면접 종류마다 따로다
+// 고르기는 전체 · 기술면접 · 임원면접(같은 날 사용자 요청. 순서는 2026-12-18 사용자 지시). 전체는 두 면접 종류를 함께 본다
+// 일정 파일의 두 칸(직무 · 인성. 값은 고정). 이름은 lib/labels.js 의 INTERVIEW_TYPE
+// 순서는 직무 → 인성이다(2026-12-18 사용자 지시. lib/labels.js 의 KIND_ORDER · sortKinds): 고르기 · 파일 칸 · 내려받기 창 · 하루 안의 조 목록이 모두 따른다
+const KINDS = computed(() => KIND_ORDER.map((code) => ({ code, name: labelOf(INTERVIEW_TYPE, code) })))
 const TABS = computed(() => [{ code: 'ALL', name: '전체' }, ...KINDS.value])
 const kind = computed(() => (TABS.value.some((k) => k.code === route.query.kind) ? String(route.query.kind) : 'ALL'))
 const all = computed(() => kind.value === 'ALL')
-const kindName = computed(() => (all.value ? '인성 · 직무' : KINDS.value.find((k) => k.code === kind.value).name))
-const kindText = computed(() => (all.value ? '면접' : kindName.value)) // 글 안에 넣는 이름: "인성 면접 일정", 전체는 "면접 일정"
+const kindName = computed(() => (all.value ? '기술 · 임원' : KINDS.value.find((k) => k.code === kind.value).name))
+const kindText = computed(() => (all.value ? '면접' : kindName.value)) // 글 안에 넣는 이름: "임원면접 일정", 전체는 "면접 일정"
 const setKind = (k) => router.replace({ query: { ...route.query, kind: k === 'ALL' ? undefined : k } })
 const groupCountOf = (k) => (data.value.kinds || []).filter((x) => k === 'ALL' || x.interviewType === k).reduce((n, x) => n + x.groups, 0)
 // 고른 면접 종류의 두 파일(전체면 네 파일)
-const kindFiles = computed(() => (files.value?.items || []).filter((t) => all.value || t.interviewType === kind.value))
+const kindFiles = computed(() => sortKinds(files.value?.items).filter((t) => all.value || t.interviewType === kind.value))
 // 파일 둘 가운데 하나만 올린 면접 종류
 const halfKinds = computed(() => KINDS.value.filter((k) => kindFiles.value.filter((t) => t.interviewType === k.code && t.upload).length === 1))
 // 단추에 마우스를 올리면 보이는 글: 파일 넷을 올린 때 · 올린 사람(마감한 시즌은 창을 열 수 없어 여기서 본다)
-const fileTip = computed(() => (files.value?.items || []).map((t) => `${t.interviewTypeName} ${t.name} 파일: ${t.upload ? [mdhm(t.upload.uploadedAt), t.upload.uploadedBy].filter(Boolean).join(' · ') : '올리지 않음'}`).join('\n'))
+const fileTip = computed(() => sortKinds(files.value?.items).map((t) => `${t.interviewTypeName} ${t.name} 파일: ${t.upload ? [mdhm(t.upload.uploadedAt), t.upload.uploadedBy].filter(Boolean).join(' · ') : '올리지 않음'}`).join('\n'))
 // 올리기 팝업의 칸 넷
-const slots = computed(() => (files.value?.items || []).map((t) => ({ key: `${t.interviewType}:${t.kind}`, interviewType: t.interviewType, kindName: t.interviewTypeName, fileName: t.name, file: t.kind, existing: t.upload })))
+const slots = computed(() => sortKinds(files.value?.items).map((t) => ({ key: `${t.interviewType}:${t.kind}`, interviewType: t.interviewType, kindName: t.interviewTypeName, fileName: t.name, file: t.kind, existing: t.upload })))
 
 // 2026-12-03 현업 요청: 한 면접위원이 여러 조에 들어가도 된다. 그래서 "같은 날 다른 조에도 든 면접위원"을 알리지 않는다(경고 · 주황 이름 · 확인 필요에서 모두 뺐다).
 
@@ -188,7 +189,8 @@ const days = computed(() => {
     if (!map.has(key)) map.set(key, [])
     map.get(key).push(g)
   })
-  return [...map.entries()].map(([d, groups]) => ({
+  // 전체 보기에서는 하루 안의 조를 직무 → 인성 순서로 늘어놓는다(한 면접 종류 안의 순서는 받은 그대로)
+  return [...map.entries()].map(([d, list]) => [d, sortKinds(list)]).map(([d, groups]) => ({
     date: d, groups,
     letters: [...new Set(groups.map((g) => g.groupCode.replace(/[0-9]+$/, '')))].join(' · '),
     problems: groups.filter((g) => !isOk(g)).length,
@@ -314,7 +316,7 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
       </template>
     </NewGradHead>
 
-    <!-- 면접 종류 고르기(2026-12-03): 전체 · 인성 면접 · 직무 면접. 아래 모두가 고른 면접 종류의 것이다(전체는 둘 다) -->
+    <!-- 면접 종류 고르기(2026-12-03): 전체 · 기술면접 · 임원면접(순서는 2026-12-18). 아래 모두가 고른 면접 종류의 것이다(전체는 둘 다) -->
     <!-- 2026-12-03 디자인 점검: 고르는 것은 채운 버튼 묶음이 아니라 밑줄 탭(규칙). 면접 종류마다 조 수를 흐리게 붙인다 -->
     <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line">
       <nav class="flex" role="tablist" aria-label="면접 종류">
@@ -322,7 +324,7 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
           {{ k.name }}<span class="text-[0.82rem] font-medium tabular-nums text-faint">{{ groupCountOf(k.code) ? `조 ${groupCountOf(k.code)}개` : '일정 없음' }}</span>
         </button>
       </nav>
-      <span class="ml-auto text-[0.82rem] text-faint">인성 면접과 직무 면접은 조를 따로 짭니다. 같은 조 이름이라도 다른 조입니다.<template v-if="all"> 전체에서는 조 이름 앞에 면접 종류를 붙입니다.</template></span>
+      <span class="ml-auto text-[0.82rem] text-faint">임원면접과 기술면접은 조를 따로 짭니다. 같은 조 이름이라도 다른 조입니다.<template v-if="all"> 전체에서는 조 이름 앞에 면접 종류를 붙입니다.</template></span>
     </div>
 
     <!-- 숫자 줄: 먼저 알아야 하는 것은 "확인할 곳이 있는가"다. 확인할 것이 있을 때만 그것을 크게 그리고, 0 이면 작은 한 줄에 적는다 -->
@@ -387,7 +389,7 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
             <div class="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
               <h2 class="flex items-center gap-2 text-[1.15rem] font-bold"><UserX :size="18" class="text-warn" />조가 없는 지원자</h2>
               <span class="badge tone-warn tabular-nums">{{ unassigned.length }}명</span>
-              <span class="text-[0.88rem] text-sub"><template v-if="all">면접 종류마다 봅니다. 지원자 목록에는 있는데 인성 면접이나 직무 면접의 조에 들어 있지 않습니다. 줄 끝에서 그 면접 종류의 조를 고르면 맨 아래 순번에 들어갑니다.</template><template v-else>지원자 목록에는 있는데 어느 조에도 들어 있지 않습니다. 줄 끝에서 조를 고르면 그 조의 맨 아래 순번에 들어갑니다.</template></span>
+              <span class="text-[0.88rem] text-sub"><template v-if="all">면접 종류마다 봅니다. 지원자 목록에는 있는데 임원면접이나 기술면접의 조에 들어 있지 않습니다. 줄 끝에서 그 면접 종류의 조를 고르면 맨 아래 순번에 들어갑니다.</template><template v-else>지원자 목록에는 있는데 어느 조에도 들어 있지 않습니다. 줄 끝에서 조를 고르면 그 조의 맨 아래 순번에 들어갑니다.</template></span>
             </div>
             <table class="w-full">
               <thead>
@@ -402,7 +404,7 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
               <tbody>
                 <tr v-for="a in unassignedShown" :key="a.applicantNo" class="row-line">
                   <td class="td"><span class="block whitespace-nowrap font-semibold">{{ a.name }}</span><span class="block whitespace-nowrap text-[0.84rem] tabular-nums text-faint">{{ a.applicantNo }}</span></td>
-                  <td v-if="all" class="td font-semibold text-warn">{{ (a.missingKinds || []).map((k) => k.name).join(' · ') }}</td>
+                  <td v-if="all" class="td font-semibold text-warn">{{ sortKinds(a.missingKinds).map((k) => k.name).join(' · ') }}</td>
                   <td class="td">{{ a.jobCategory }}</td>
                   <td class="td text-sub">{{ a.majorField }} · {{ a.applyDivision }}</td>
                   <td class="td">
@@ -512,12 +514,12 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
           </div>
         </template>
 
-        <p class="help-note border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint"><template v-if="all">면접 종류마다 두 파일에서 평가위원조가 같은 줄을 한 조로 묶었습니다. 인성 면접과 직무 면접은 조가 따로이고, 전체에서는 조 이름 앞에 면접 종류를 붙였습니다.</template><template v-else>{{ kindName }}의 두 파일에서 평가위원조가 같은 줄을 한 조로 묶었습니다. 인성 면접과 직무 면접은 조가 따로입니다.</template> 평가위원조의 글자는 면접일마다 다릅니다(첫날 A, 다음 날 B …). ‘목록’ 보기에서 조를 고르면 면접위원과 지원자를 바로 고칠 수 있고, 누를 때마다 저장됩니다. 면접 당일의 조도 고칠 수 있고, 면접일이 지난 조는 고칠 수 없습니다. ‘카드’ · ‘현황판’ · ‘달력’은 보기만 합니다. 일정 파일을 다시 올리면 화면에서 고친 내용이 새 파일의 내용으로 바뀌니, 먼저 엑셀로 내려받아 두세요.</p>
+        <p class="help-note border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint"><template v-if="all">면접 종류마다 두 파일에서 평가위원조가 같은 줄을 한 조로 묶었습니다. 임원면접과 기술면접은 조가 따로이고, 전체에서는 조 이름 앞에 면접 종류를 붙였습니다.</template><template v-else>{{ kindName }}의 두 파일에서 평가위원조가 같은 줄을 한 조로 묶었습니다. 임원면접과 기술면접은 조가 따로입니다.</template> 평가위원조의 글자는 면접일마다 다릅니다(첫날 A, 다음 날 B …). ‘목록’ 보기에서 조를 고르면 면접위원과 지원자를 바로 고칠 수 있고, 누를 때마다 저장됩니다. 면접 당일의 조도 고칠 수 있고, 면접일이 지난 조는 고칠 수 없습니다. ‘카드’ · ‘현황판’ · ‘달력’은 보기만 합니다. 일정 파일을 다시 올리면 화면에서 고친 내용이 새 파일의 내용으로 바뀌니, 먼저 엑셀로 내려받아 두세요.</p>
       </template>
 
       <!-- 읽지 못했으면 "없습니다"가 아니라 읽지 못했다고 적는다 -->
       <LoadFailed v-else-if="failed" title="면접 일정을 불러오지 못했습니다" @retry="reload" />
-      <EmptyState v-else-if="loaded" :title="`등록된 ${kindText} 일정이 없습니다`" :hint="`일정 파일 올리기에서 ${all ? '인성 면접 · 직무 면접' : kindName} 줄에 지원자 일정 파일과 면접위원 파일을 올려 주세요.`">
+      <EmptyState v-else-if="loaded" :title="`등록된 ${kindText} 일정이 없습니다`" :hint="`일정 파일 올리기에서 ${all ? '기술면접 · 임원면접' : kindName} 줄에 지원자 일정 파일과 면접위원 파일을 올려 주세요.`">
         <template #icon><CalendarDays :size="22" /></template>
         <button type="button" class="btn" :disabled="closed" @click="openUpload"><Upload :size="16" />일정 파일 올리기</button>
       </EmptyState>

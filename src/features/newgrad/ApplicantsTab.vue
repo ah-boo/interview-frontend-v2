@@ -25,7 +25,7 @@
 // 2026-12-03 사용자 결정(채용 시즌): 이 탭은 고른 시즌의 지원자를 본다(시즌은 NewGradPage.vue 가 provide). 마감한 시즌이면 "지원자 파일 올리기"와 "질문 n명 다시 만들기"가 꺼지고,
 //   지원자 질문 창에는 다시 만들기 단추가 없다(서버가 면접 종류마다 locked 로 준다).
 // 2026-12-14 사용자 "질문 탭에 목록부터 수정을 하자. V9 목업을 좀 참고해줘" → 고른 것: 면접 종류 탭 + 표 열, 상태 요약 카드 셋, 오른쪽 카드 빼기, 줄 단추 · 지원부문 빼기.
-//   질문 탭은 면접 종류(인성 면접 · 직무 면접) 탭으로 나눈다(고른 것은 주소의 ?kind=, 없으면 첫 면접 종류). 아래 카드 · "확인 필요만" · 표가 모두 그 면접 종류의 것이다.
+//   질문 탭은 면접 종류(임원면접 · 기술면접) 탭으로 나눈다(고른 것은 주소의 ?kind=, 없으면 첫 면접 종류). 아래 카드 · "확인 필요만" · 표가 모두 그 면접 종류의 것이다.
 //   표의 열: 지원자 · 지원 직군 · 질문 상태 · 질문 수(만든 수 / 정한 수) · 만든 때 · 확인할 내용. 줄을 누르면 그 면접 종류를 연 지원자 팝업.
 //   줄의 "다시 만들기" 단추와 지원부문 고르기, 오른쪽 "면접 질문" 카드(밤 자동 생성 안내)는 뺐다(다시 만들기는 지원자 팝업에서). 자리 · 기능만 v9 에서 옮기고 모양은 개발 화면의 것이다.
 //   "질문 n명 다시 만들기"는 아직 모든 면접 종류를 다시 만든다(면접 종류 하나만 · 예약 칸은 다음 단계. 수는 시즌 전체의 questionSummary).
@@ -49,7 +49,7 @@ import { newGradApi } from '@/api/index.js'
 import { allNeverMade, useQuestionCheck } from '@/lib/question-check.js'
 import { useUi } from '@/stores/ui.js'
 import { md, mdhm, withRo } from '@/lib/format.js'
-import { APPLICANT_QUESTION_STATE, APPLICANT_TYPE, BRIEF_STATE, QUESTION_RESULT, SCHEDULE_STATE, kindName, labelOf, toneOf } from '@/lib/labels.js'
+import { APPLICANT_QUESTION_STATE, APPLICANT_TYPE, BRIEF_STATE, QUESTION_RESULT, SCHEDULE_STATE, kindName, labelOf, sortKinds, toneOf } from '@/lib/labels.js'
 
 const props = defineProps({ view: { type: String, default: 'applicants' } }) // 'applicants' 지원자 탭 | 'questions' 질문 탭
 const isQ = computed(() => props.view === 'questions')
@@ -189,7 +189,8 @@ onMounted(() => {
   open({ applicantNo: no })
 })
 // 질문 탭의 면접 종류 탭(2026-12-14): 목록 응답의 interviewKinds(면접 종류마다의 요약). 고른 것은 ?kind=
-const qKinds = computed(() => list.value.interviewKinds || [])
+// 면접 종류는 직무 → 인성 순서로 보인다(2026-12-18 사용자 지시. lib/labels.js 의 sortKinds). 탭 · 요약 · 처음 고르는 면접 종류가 모두 이 순서를 따른다
+const qKinds = computed(() => sortKinds(list.value.interviewKinds))
 const kind = computed(() => (qKinds.value.find((k) => k.interviewType === String(route.query.kind || '')) || qKinds.value[0])?.interviewType || '')
 const kindSum = computed(() => qKinds.value.find((k) => k.interviewType === kind.value) || null)
 const setKind = (k) => router.replace({ query: { ...route.query, kind: k } })
@@ -256,7 +257,7 @@ const qStateOf = (a) => {
 
 // 지원자 탭의 질문 · 면접 일정 칸(2026-12-16 사용자 결정: 참고 목업 v9 처럼 "n / n 생성" · "n / n 일정 있음" + "상세 보기").
 // 만들지 않는 면접 종류(쓰다가 끈 것 · SKIPPED)는 세지 않는다. "생성"은 지금 쓰는 질문이 있는 면접 종류다(요약의 generated 와 같은 뜻).
-const countedQs = (a) => (a.questions || []).filter((x) => !x.kindOff && x.status !== 'SKIPPED')
+const countedQs = (a) => sortKinds(a.questions).filter((x) => !x.kindOff && x.status !== 'SKIPPED')
 const qCell = (a) => {
   const ks = countedQs(a)
   const running = ks.some((x) => x.status === 'RUNNING' || x.status === 'RETRY')
@@ -267,15 +268,15 @@ const sCell = (a) => {
   const have = sc.filter((x) => x.date).length
   return { has: have > 0, text: sc.length ? `${have} / ${sc.length} 일정 있음` : '일정 없음' }
 }
-const firstKind = (a) => (countedQs(a)[0] || (a.questions || [])[0])?.interviewType || ''
+const firstKind = (a) => (countedQs(a)[0] || sortKinds(a.questions)[0])?.interviewType || ''
 const rowToQuestions = (a) => router.push({ name: 'newgrad-season', params: route.params, query: { tab: 'questions', ...(firstKind(a) ? { kind: firstKind(a) } : {}), applicant: a.applicantNo } })
 // 이름은 주소에 싣지 않는다(AGENTS.md 13번: 지원자 개인정보를 URL 쿼리에 넣지 않는다. 2026-12-17 PR 검토). 접수번호만 넘기고 일정 탭이 읽은 뒤 지운다
 const rowToSchedule = (a) => router.push({ name: 'newgrad-season', params: route.params, query: { tab: 'schedule', applicant: a.applicantNo } })
-const kindShort = (name) => name.replace(/ 면접$/, '')
+const kindShort = (name) => name.replace(/\s*면접$/, '')
 const stateCells = (a) => [
   [BRIEF_STATE, a.briefState, { READY: '사전 리포트가 있습니다', RUNNING: '사전 리포트를 만드는 중입니다', FAILED: '사전 리포트를 만들지 못했습니다', NONE: '밤 자동 생성이 아직 만들지 않았습니다' }[a.briefState] || ''],
-  [APPLICANT_QUESTION_STATE, qStateOf(a), a.questions.map((q) => `${kindShort(kindName(q.interviewType, q.interviewTypeName))} ${labelOf(QUESTION_RESULT, q.status)}`).join(' · ')],
-  [SCHEDULE_STATE, a.scheduleState, (a.schedules || []).map((x) => `${kindShort(x.name)} ${x.date ? md(`${x.date}T00:00:00`) : '일정 없음'}`).join(' · ')],
+  [APPLICANT_QUESTION_STATE, qStateOf(a), sortKinds(a.questions).map((q) => `${kindShort(kindName(q.interviewType, q.interviewTypeName))} ${labelOf(QUESTION_RESULT, q.status)}`).join(' · ')],
+  [SCHEDULE_STATE, a.scheduleState, sortKinds(a.schedules).map((x) => `${kindShort(x.name)} ${x.date ? md(`${x.date}T00:00:00`) : '일정 없음'}`).join(' · ')],
 ]
 
 // 한 번도 만든 적이 없는 것뿐이면 "다시 만들기"가 아니라 "만들기"다(2026-12-07 사용자 지시: 막 올린 지원자에게 "다시"는 말이 맞지 않는다)
