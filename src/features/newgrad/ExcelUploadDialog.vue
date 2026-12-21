@@ -45,7 +45,7 @@ function pick(list) {
   const fresh = files.filter((f) => /\.xlsx?$/i.test(f.name) && !picked.value.some((x) => x.file.name === f.name && x.file.size === f.size))
   picked.value = [...picked.value, ...fresh.map((file) => ({ file, kind: guess(file.name) }))]
 }
-// 목업 전용: 정보마다 견본 파일을 하나씩 넣는다(가짜 서버가 견본 지원자를 시즌의 유형으로 넣는다)
+// 목업 전용: 정보마다 견본 파일을 하나씩 넣는다(가짜 서버가 견본 지원자의 유형을 채용차수로 정한다)
 const sampleFile = (k) => new File(['mock'], `2026_신입_${k.name}.xlsx`)
 function putSamples() {
   error.value = ''

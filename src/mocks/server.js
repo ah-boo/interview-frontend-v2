@@ -71,7 +71,7 @@ const db = {
   // 면접 방의 참석 · 접속 중(API 명세 12.1. 2026-12-18): 방 열쇠("EXP:면접 키" · "NG:시즌:면접 종류:조") → Map(사번 → { attended, lastAt(마지막으로 알린 때), sim(견본: 늘 접속 중) })
   presence: new Map(),
   // 신입 채용 시즌(API 명세 10.4). 신입의 지원자 · 면접 일정 · 면접위원 매칭 · 질문은 모두 시즌 아래에 있다.
-  // { id(글자. NGR…), name, applicantType, status(READY 면접 준비 · OPEN 면접 진행 · CLOSED 마감. 면접 날짜로 바뀐다), autoClosed, isDeleted, … }
+  // { id(글자. NGR…), name, status(READY 면접 준비 · OPEN 면접 진행 · CLOSED 마감. 면접 날짜로 바뀐다), autoClosed, isDeleted, … }
   ngSeasons: [],
   // 시즌 번호 → 그 시즌의 신입 데이터(NG_SEASON_KEYS 와 NEW_GRAD 로 시작하는 작업 기록). 지금 쓰는 시즌(ngActive)의 것은 db 의 newGradTables 등에 펼쳐 둔다
   ngSeasonData: new Map(),
@@ -285,11 +285,11 @@ const NG_TYPES = ['OPEN', 'INTERN', 'SCHOLARSHIP']
 /**
  * 지원자의 유형은 기본사항의 채용차수로 지원자마다 정한다(2026-12-21 사용자 결정. API 명세 10.3). 파일의 유형 값은 보지 않는다.
  * 짝은 백엔드 newgrad-columns.yml 의 round-types 예시 값과 같다(채용차수는 숫자. 1 ~ 3 공채, 4 ~ 6 인턴, 7 ~ 9 장학생).
- * 공백은 떼고 대소문자는 가리지 않고, 숫자는 앞의 0 을 뗀다. 짝이 없거나 빈 차수는 공채로 본다.
+ * 공백은 떼고 대소문자는 가리지 않는다(채용차수는 65 · 64 처럼 오고 앞에 0 을 붙여 오지 않는다). 짝이 없거나 빈 차수는 공채로 본다.
  * (2026-12-14 ~ 12-20 에는 채용 시즌의 유형이 지원자 모두의 유형이었다)
  */
 const NG_ROUND_TYPES = { OPEN: ['1', '2', '3'], INTERN: ['4', '5', '6'], SCHOLARSHIP: ['7', '8', '9'] }
-const roundKey = (v) => ((k) => (/^\d+$/.test(k) ? k.replace(/^0+(?=\d)/, '') : k))(String(v ?? '').replace(/\s+/g, '').toUpperCase())
+const roundKey = (v) => String(v ?? '').replace(/\s+/g, '').toUpperCase()
 /** 그 채용차수의 유형. 짝이 없거나 비면 null */
 const typeOfRound = (round) => (roundKey(round) ? NG_TYPES.find((t) => NG_ROUND_TYPES[t].some((v) => roundKey(v) === roundKey(round))) || null : null)
 const roundTypedRows = (rows) => rows.map((r) => ({ ...r, applicant_type: typeOfRound(r.recruitment_round) || 'OPEN' }))
