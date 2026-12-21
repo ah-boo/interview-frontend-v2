@@ -6,8 +6,9 @@
 //  - 이미 올린 정보의 파일을 다시 올리면 그 정보 전체가 바뀐다. 무엇이 바뀌는지 보여 주고 확인을 받은 뒤에만 올린다(kinds 의 existing).
 //  - 실제 서비스에서는 서버가 엑셀의 첫 행(열 이름)을 읽어 어느 정보인지 확인한다. 목업은 파일 내용을 읽지 않는다.
 //  - 올릴 범위를 고르지 않는다(2026-12-03 사용자 지시). 범위 "전체"로 다시 올리기 전에 묻던 창(2026-11-29)과 범위를 고르는 줄도 함께 없앴다.
-//  - 2026-12-14 사용자 결정(12/14 목업): 채용 시즌마다 유형이 하나다. 파일에 든 유형의 줄만 바꾸던 것(byFileType, 2026-12-03)을 없애고, 다시 올리면 그 정보 전체가 바뀐다.
-//    맨 위에 시즌의 유형을 알리는 한 줄(lead)을 둔다. 올리는 파일이 어느 유형인지 확인할 수 없어 거르지 않고 알리기만 한다.
+//  - 2026-12-14 사용자 결정(12/14 목업): 파일에 든 유형의 줄만 바꾸던 것(byFileType, 2026-12-03)을 없애고, 다시 올리면 그 정보 전체가 바뀐다.
+//    맨 위에 알리는 한 줄(lead)을 둔다(지원자 파일: 2026-12-14 ~ 12-20 에는 시즌의 유형, 2026-12-21 부터 유형을 채용차수로 정한다는 안내).
+//  - 2026-12-21: 기본사항의 채용차수로 유형을 찾지 못해 공채로 본 수(응답의 unmatchedRounds)를 파일 줄에 적고, 합을 uploaded 로 넘긴다.
 // [디자인 시안 2026-11-29] 다시 올릴 때의 경고와 실패 까닭을 색 면 대신 왼쪽 세로선으로 바꿨다. 동작과 데이터는 그대로다.
 import { computed, ref, watch } from 'vue'
 import { CircleCheckBig, FileSpreadsheet, FlaskConical, Info, LoaderCircle, TriangleAlert, UploadCloud, X } from 'lucide-vue-next'
@@ -20,7 +21,7 @@ const props = defineProps({
   kinds: { type: Array, required: true }, // [{ key, name, keywords[], existing?: { uploadedAt, uploadedBy } }]. existing 은 이미 올린 파일(없으면 처음 올리는 것)
   hint: { type: String, default: '' }, // 끌어다 놓는 자리 아래의 한 줄
   notes: { type: Array, default: () => [] }, // 안내 글
-  lead: { type: String, default: '' }, // 맨 위에 알릴 한 줄(지원자 파일: 시즌의 유형)
+  lead: { type: String, default: '' }, // 맨 위에 알릴 한 줄(지원자 파일: 유형을 채용차수로 정한다는 안내)
   upload: { type: Function, required: true }, // (kindKey, file) => Promise<{ rows, kept? }>
 })
 const emit = defineEmits(['close', 'uploaded'])
@@ -77,7 +78,8 @@ async function start() {
     try {
       const res = await props.upload(order[i].kind, order[i].file)
       // kept: 면접일이 지나 앞의 내용을 그대로 둔 지원자 수(지원자 정보 파일을 다시 올릴 때. 2026-11-27 사용자 결정)
-      Object.assign(jobs.value[i], { state: 'DONE', rows: res.rows, kept: res.kept || 0 })
+      // unmatchedRounds: 기본사항의 채용차수로 유형을 찾지 못해 공채로 본 줄 수(2026-12-21. API 명세 10.2)
+      Object.assign(jobs.value[i], { state: 'DONE', rows: res.rows, kept: res.kept || 0, unmatched: res.unmatchedRounds || 0 })
     } catch (e) {
       Object.assign(jobs.value[i], { state: 'FAILED', error: e.message })
     }
@@ -85,7 +87,7 @@ async function start() {
   busy.value = false
   // 하나라도 올라가면 목록을 다시 읽는다. 올리지 못한 파일 수를 함께 알린다(알림 글이 팝업의 결과와 어긋나지 않게)
   const ok = jobs.value.filter((j) => j.state === 'DONE').length
-  if (ok) emit('uploaded', { ok, failed: jobs.value.filter((j) => j.state === 'FAILED').length })
+  if (ok) emit('uploaded', { ok, failed: jobs.value.filter((j) => j.state === 'FAILED').length, unmatched: jobs.value.reduce((n, j) => n + (j.state === 'DONE' ? j.unmatched || 0 : 0), 0) })
 }
 const failed = computed(() => (jobs.value || []).filter((j) => j.state === 'FAILED').length)
 const again = () => {
@@ -164,7 +166,7 @@ const close = () => !busy.value && emit('close')
             <span class="min-w-0 flex-1 truncate text-[0.88rem] text-sub" :title="j.fileName">{{ j.fileName }}</span>
             <span v-if="j.state === 'WAITING'" class="shrink-0 text-[0.82rem] text-faint">기다리는 중</span>
             <span v-else-if="j.state === 'UPLOADING'" class="shrink-0 text-[0.82rem] font-semibold text-brand">올리는 중…</span>
-            <span v-else-if="j.state === 'DONE'" class="shrink-0 text-[0.84rem] tabular-nums text-sub" :title="j.kept ? '면접일이 지난 지원자의 정보는 바꾸지 않습니다' : ''"><b class="text-ok">{{ j.rows }}</b>행 올림<template v-if="j.kept"> · 면접일이 지난 {{ j.kept }}명은 그대로 둠</template></span>
+            <span v-else-if="j.state === 'DONE'" class="shrink-0 text-[0.84rem] tabular-nums text-sub" :title="j.kept ? '면접일이 지난 지원자의 정보는 바꾸지 않습니다' : ''"><b class="text-ok">{{ j.rows }}</b>행 올림<template v-if="j.kept"> · 면접일이 지난 {{ j.kept }}명은 그대로 둠</template><template v-if="j.unmatched"> · <span class="text-warn" title="채용차수로 유형을 찾지 못해(짝이 없거나 빈 칸) 공채로 보았습니다">{{ j.unmatched }}명은 공채로 봄</span></template></span>
             <span v-else class="shrink-0 text-[0.84rem] font-semibold text-bad">올리지 못함</span>
           </div>
           <p v-if="j.state === 'FAILED'" class="border-l-2 border-t border-l-bad border-t-line px-3 py-2 text-[0.88rem] text-bad">{{ j.error }}</p>
