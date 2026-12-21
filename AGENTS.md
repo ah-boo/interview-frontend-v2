@@ -32,7 +32,7 @@ src/
   mocks/             가짜 백엔드(server.js), 가짜 Agent 소켓(socket.js), 견본 데이터(data.js, newgrad.js, experienced.js, question-types.js, applicant-sources.js: 대상 조건에서 고르는 지원자 정보와 항목)
   stores/            pinia: auth(로그인한 사람, 처음 화면), ui(테마, 알림, 설명 보기, 빠른 이동 창).
   lib/               labels.js(열거형→한국어·색), format.js(날짜·시각), poll.js(기다리며 다시 읽기), question-check.js(지원자 · 질문 탭의 질문 확인. 신입 · 경력이 같이 쓴다),
-                     unsaved.js(저장하지 않은 변경 지키기), floatWindow.js(질문 창), presence.js(면접 방의 접속 중 · 참석을 20초마다 알리고 받는다), xlsx-lite.js(엑셀 파일 만들기), badge-colors.js(질문 스타일 배지 색의 고정 목록), links.js(다른 시스템으로 가는 주소), ui-scale.js(창이 1366px보다 좁으면 화면 전체를 비례로 줄인다), expRoute.js(경력 면접 화면 주소를 면접 종류 코드 + 지원자 번호로 만든다. expTo)
+                     unsaved.js(저장하지 않은 변경 지키기), floatWindow.js(질문 창), presence.js(면접 방의 접속 중 · 참석을 20초마다 알리고 받는다), xlsx-lite.js(엑셀 파일 만들기), badge-colors.js(질문 스타일 배지 색의 고정 목록), links.js(다른 시스템으로 가는 주소), expRoute.js(경력 면접 화면 주소를 면접 종류 코드 + 지원자 번호로 만든다. expTo)
   components/        여러 화면이 같이 쓰는 것. 틀: AppShell, Modal, SegmentedButtons(머리줄의 관리자 | 면접위원 화면 전환). 상태 표시: StatusBadge, TrackBadge, YnBadge, EmptyState, LoadFailed(읽기 실패), Toasts.
                      묻는 창: ConfirmDialog(되돌릴 수 없는 일), UnsavedDialog(저장하지 않은 변경). 목록 도구: SearchBox, FilterTabs, Pager, StatStrip.
                      지원자: BriefCard(사전 리포트 카드) · PreReport(사전 리포트 내용. 관리자 지원자 상세와 면접위원 화면이 같이 쓴다), ApplicantDetailDialog(지원자 탭의 지원자 상세), ApplicantQuestionDialog(질문 탭의 질문 상세), QuestionKindStats(면접 종류 요약 카드), ApplicantSummary(지원자 탭 맨 위의 요약 한 줄), PreparedQuestionList, QuestionResultBadges, AttachmentBadge, AttachmentList, AiReportView(AI 리포트 본문. 핵심 검증사항 확인 결과 포함), PersonaBadge(질문에 적용된 질문 스타일).
@@ -70,7 +70,7 @@ docs/                문서. docs/contract/api-contract.md가 API 명세 복사�
 2. **API를 더하면 세 곳을 같이 고친다**: `api/index.js` → `mocks/server.js`(같은 경로·같은 모양) → 화면. 가짜 서버에 빠지면 `npm run dev`와 목업에서 `MOCK_ROUTE_MISSING`이 난다.
 3. **열거형을 화면에 그대로 쓰지 않는다.** `lib/labels.js`의 표로 한국어와 색을 얻는다(`StatusBadge`). 한 화면에 면접 종류가 둘 이상 나오면 직무 → 인성 순서로 보인다(2026-12-18. `lib/labels.js`의 `sortKinds`. 경력은 기술면접 → HR면접).
 4. **색은 토큰으로만.** `bg-surface text-ink border-line text-brand …`처럼 `tailwind.config.js`에 이어진 이름을 쓴다. `#hex`·`bg-blue-500` 같은 직접 색을 쓰지 않는다(다크 모드가 깨진다).
-5. **노트북 화면이 기준이다(1366×768).** 면접 방(`features/room`)은 페이지 스크롤이 없어야 하고, 칸 안에서만 스크롤한다. 경고와 핵심 단추는 첫 화면에 보여야 한다. 화면을 고치면 그 크기로 확인한다. 창이 그보다 좁으면 화면 전체가 같은 비율로 줄어든다(2026-12-19. `lib/ui-scale.js`). 좁은 화면용 배치를 따로 만들지 않고, 높이는 `100vh` 대신 `--vh` 로 맞춘다. 자세한 것은 `docs/ui-guide.md`.
+5. **노트북 화면이 기준이다(1366×768).** 면접 방(`features/room`)은 페이지 스크롤이 없어야 하고, 칸 안에서만 스크롤한다. 경고와 핵심 단추는 첫 화면에 보여야 한다. 화면을 고치면 그 크기로 확인한다. 자세한 것은 `docs/ui-guide.md`.
 6. Tailwind 기본 유틸리티와 같은 이름의 공용 클래스를 만들지 않는다(예: `table-row`는 `display: table-row`와 겹친다).
 7. 사용자에게 보이는 글은 한국어, 짧고 구체적으로. 오류는 "무엇이 안 됐고 무엇을 하면 되는지". 용어는 지원자, 면접위원, 리포트, 꼬리 질문.
 8-1. **경력 면접 화면(면접 전 · 방 · 후)으로 가는 링크는 `lib/expRoute.js` 의 `expTo(이름, 면접)` 로 만든다.** 주소는 면접 키가 아니라 면접 종류 코드와 지원자 번호다(`/interviews/exp/{면접 종류 코드}/{지원자 번호}`. 글로벌인재채용이 같은 규칙으로 바로가기를 만든다). `{ name: 'room', params: { id } }` 처럼 면접 키로 가지 않는다. 화면이 받는 `id` prop 은 들머리가 찾아 준 면접 키이고 API 는 그대로 그 키를 쓴다.

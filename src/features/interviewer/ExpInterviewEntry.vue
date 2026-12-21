@@ -58,7 +58,7 @@ watch(() => [props.kind, props.applicant, props.id], find)
 
 <template>
   <component :is="view" v-if="interviewId && view" :id="interviewId" />
-  <EmptyState v-else-if="notice" :class="{ 'min-h-[calc(100*var(--vh))]': page === 'room' }" :title="notice.title" :hint="notice.hint">
+  <EmptyState v-else-if="notice" :class="{ 'min-h-screen': page === 'room' }" :title="notice.title" :hint="notice.hint">
     <template #icon><CalendarClock :size="22" /></template>
     <button type="button" class="btn" @click="router.push({ name: 'iv-experienced' })">경력 면접 목록으로</button>
   </EmptyState>

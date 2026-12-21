@@ -121,7 +121,7 @@ const emptyText = computed(() => {
 
       <!-- 넓은 화면에서는 두 칸의 높이를 팝업에 맞추고 칸마다 따로 내린다 -->
       <!-- 2026-12-19 검토: 창(상자) 안에 테두리 상자 둘이 또 있던 것을 없애고 가운데 세로선 하나로 나눈다 -->
-      <div class="-mx-4 grid items-start gap-y-4 [&>section>header]:min-h-[54px] lg:h-[calc(88*var(--vh)-224px)] lg:grid-cols-2 lg:items-stretch lg:divide-x lg:divide-line">
+      <div class="-mx-4 grid items-start gap-y-4 [&>section>header]:min-h-[54px] lg:h-[calc(88vh-224px)] lg:grid-cols-2 lg:items-stretch lg:divide-x lg:divide-line">
         <!-- 왼쪽: 사전 리포트(① 공통 · ② ③ 면접 종류별) -->
         <section class="flex min-w-0 flex-col lg:min-h-0">
           <CardHead :icon="FileText" title="사전 리포트">
