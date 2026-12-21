@@ -714,6 +714,39 @@ function expReportBody(r, s) {
   }
 }
 
+// ---- 경력: HR면접은 기술면접 뒤에 만든다(API 명세 11.3. 2026-12-21) ----
+/**
+ * 그 면접 종류의 자료(면접 종류별 리포트 · 질문)가 기다리는 면접 종류의 코드. 지금은 인성 면접(HR면접)이 기술면접을 기다릴 때 'JOB', 아니면 null.
+ * 기다리는 때: 기술면접 일정이 있고, 끝나지 않았고(예정한 끝 시각도 지나지 않았고), HR면접 일정이 없거나 기술면접보다 뒤다.
+ * 모의 서버는 기술면접이 끝난 뒤에도 그 AI 리포트 작업이 끝날 때까지는 기다리는 것으로 둔다(리포트가 끝나야 HR면접 것을 만든다).
+ */
+function expWaitingFor(id, interviewType) {
+  if (interviewType !== 'PERSONALITY') return null
+  const rows = exRows('exp_interview').filter((x) => x.applicant_id === id)
+  const job = rows.find((x) => x.interview_type === 'JOB')
+  if (!job) return null
+  const hr = rows.find((x) => x.interview_type === 'PERSONALITY')
+  if (hr && expIvAt(hr, hr.start_time) <= expIvAt(job, job.start_time)) return null
+  const now = Date.now()
+  if (expRoomState(job, now).status !== 'ENDED') return now < expIvAt(job, job.end_time) ? 'JOB' : null
+  return ['PENDING', 'RUNNING', 'RETRY'].includes(expJobState(job, now).report.status) ? 'JOB' : null
+}
+/**
+ * 인성 면접(HR면접)에 붙이는 앞 면접의 결과(API 명세 11.3 previousInterview): 그 지원자의 끝난 기술면접 AI 리포트의 요약. 리포트가 없으면 null.
+ * 견본: 리포트의 항목마다 잘한 점 → strengths, 부족한 점 → concerns, 확인하지 못한 것 → nextRoundChecks(다섯 줄까지). 면접위원 이름과 평가는 없다
+ */
+function expPreviousInterview(id) {
+  const job = exRows('exp_interview').find((x) => x.applicant_id === id && x.interview_type === 'JOB')
+  if (!job) return null
+  const now = Date.now()
+  if (expIvStatus(job, now) !== 'DONE') return null
+  const content = expReportBody(job, expJobState(job, now)).report.content
+  if (!content) return null
+  const row = expInterviewRow(job, now)
+  const lines = (key) => [...new Set(content.items.map((x) => x[key]).filter(Boolean))].slice(0, 5)
+  return { interviewType: 'JOB', interviewTypeName: row.interviewTypeName, endedAt: row.endedAt, headline: content.headline, strengths: lines('good'), concerns: lines('weak'), nextRoundChecks: lines('unknown') }
+}
+
 // ---- 면접위원 > 경력 면접 상세: 사전 리포트, 준비된 질문(내가 다시 만든 질문 포함) ----
 /** 내가 면접위원인 경력 면접. 아니면 404 */
 function myExpInterview(id) {
@@ -803,16 +836,11 @@ function kindCareer(type, brief) {
   const lines = [...rows(['학력', '경력', '근무경력'], 2), ...rows(['대내외활동', '활동', '수상'], 2)]
   return lines.length ? { headline: brief.headline, text: lines.join('\n') } : null
 }
-// 면접위원 평가 요약(제안 값. API 명세 · 백엔드에 아직 없다. 2026-12-18 사용자 지시: 인성 · 임원 면접의 사전 리포트에 앞선 면접의 면접위원 평가를 보여 줄 칸)
-const MOCK_EVALUATIONS = [
-  { name: '박준호', role: '기술면접 면접위원', summary: '맡았던 과제의 범위와 본인 기여를 수치로 설명했습니다. 원인 분석은 탄탄하나 다른 공정으로 넓혀 본 경험은 더 확인이 필요합니다.' },
-  { name: '이하린', role: '기술면접 면접위원', summary: '문제를 정의하는 순서가 분명하고 근거 자료를 스스로 챙깁니다. 협업 중 의견이 갈렸을 때의 대처는 답이 짧았습니다.' },
-]
 function withKindSummary(x, running, brief) {
   const made = x.questions.filter((q) => !q.fallback)
   const point = kindPoint
   const items = [...new Map(made.map((q, i) => [q.typeName, { questionTypeName: q.typeName, summary: KIND_FACTS[i % KIND_FACTS.length], sources: q.basis.length ? q.basis : ['자기소개서.내용'], checkPoint: point(q.typeName) }])).values()]
-  const kindSummary = { status: running ? 'RUNNING' : made.length ? 'SUCCEEDED' : 'NONE', generatedAt: made.length ? x.generatedAt : null, reason: '', items, career: made.length ? kindCareer(x.interviewType, brief) : null, ...(x.interviewType === 'PERSONALITY' && made.length ? { evaluations: MOCK_EVALUATIONS } : {}) }
+  const kindSummary = { status: running ? 'RUNNING' : made.length ? 'SUCCEEDED' : 'NONE', generatedAt: made.length ? x.generatedAt : null, reason: '', items, career: made.length ? kindCareer(x.interviewType, brief) : null }
   const questions = x.questions.map((q) => ({ ...q, checkPoint: q.fallback ? null : point(q.typeName), ...kindExtra(q) }))
   return { ...x, kindSummary, questions }
 }
@@ -937,6 +965,9 @@ function myExpInterviewView(r, personaId = null) {
     brief: expBrief(r.applicant_id),
     // 그 면접 종류의 면접 종류별 요약(API 명세 12.2. 2026-12-15): 관리자 지원자 상세와 같은 사전 리포트를 그린다
     kindSummary: withKindSummary(qset, false, expBrief(r.applicant_id)).kindSummary,
+    // HR면접은 기술면접 뒤에 만든다(API 명세 11.3 · 12.2. 2026-12-21): 기다리는 면접 종류의 코드와, 인성 면접에만 끝난 기술면접 AI 리포트의 요약
+    waitingFor: qset.waitingFor ?? null,
+    ...(r.interview_type === 'PERSONALITY' ? { previousInterview: expPreviousInterview(r.applicant_id) } : {}),
     // 기본 질문은 질문 스타일 없이 만든다(2026-12-15). 면접위원의 다시 만들기를 없애 regen 은 늘 null
     myPersona: null,
     defaultPersona: null,
@@ -1669,6 +1700,7 @@ function questionSetBase(track, id, applicantType, interviewType) {
   const base = {
     interviewType, interviewTypeName: a ? a.name : kindName(track, applicantType, interviewType), agent: agentBrief(a),
     target: setting.maxQuestions, maxFollowUps: setting.maxFollowUps, locked: lock.locked, interviewDate: lock.date, round: job ? job.round : 0, regeneratedBy: job ? job.by : '', generatedAt: null, reason: '', questions: [],
+    ...(track === 'EXPERIENCED' ? { waitingFor: null } : {}), // 경력만(API 명세 11.3. 2026-12-21)
   }
   if (!a) return { ...base, status: 'FAILED', reason: `맞는 면접 종류가 없습니다(면접 종류 코드 ${interviewType}).` }
   // 사용 여부가 N이면 만들지 않는다. 다만 이미 만든 질문이 있으면 그대로 보여 준다(kindOff. 다시 만들 수 없다. 2026-11-27 사용자 결정, 2026-12-15 기준을 "만든 질문이 있는가"로)
@@ -1678,6 +1710,8 @@ function questionSetBase(track, id, applicantType, interviewType) {
   if (job && now < job.startedAt + job.runMs) return { ...base, status: 'RUNNING' }
   const seed = Number(String(id).slice(-4))
   // 다시 만든 것과 잠긴 것(이미 면접에 쓴 질문)에는 견본의 문제를 넣지 않는다
+  // 경력 HR면접: 기술면접이 끝나기를 기다린다(API 명세 11.3. 2026-12-21). 사람이 다시 만든 것(job)과 잠긴 것은 기다리지 않는다
+  if (track === 'EXPERIENCED' && !job && !lock.locked && expWaitingFor(id, interviewType)) return { ...base, status: 'NONE', waitingFor: 'JOB', reason: '기술면접이 끝나면 그 결과를 반영해 만듭니다.' }
   const issue = job || lock.locked ? '' : QUESTION_ISSUES[track](seed - 1, interviewType)
   if (issue === 'NONE') return { ...base, status: 'NONE', reason: '지난 자동 생성 뒤에 들어온 지원자입니다. 다음 자동 생성 때 만들어집니다.' }
   if (issue === 'FAILED') return { ...base, status: 'FAILED', reason: 'AI 응답 형식이 맞지 않아 질문을 만들지 못했습니다.' }
@@ -1717,10 +1751,10 @@ function expKindOf(r) {
   const a = expAgentOf(r)
   return { interviewTypeName: a ? a.name : firstKindName('EXPERIENCED', r.interview_type), kindMissing: !a || !shownKind(a) }
 }
-/** 확인이 필요한가: 정상이 아니고(개수 부족 · 대체 질문 · 실패 · 만들기 전) 잠기지 않았다 */
-const needsCheck = (s) => !s.locked && !s.kindOff && ['SHORT', 'FALLBACK', 'FAILED', 'NONE'].includes(s.status)
+/** 확인이 필요한가: 정상이 아니고(개수 부족 · 대체 질문 · 실패 · 만들기 전) 잠기지 않았다. 기술면접을 기다리는 HR면접은 "만들기 전"으로 세지 않는다(API 명세 11.3. 2026-12-21) */
+const needsCheck = (s) => !s.locked && !s.kindOff && !s.waitingFor && ['SHORT', 'FALLBACK', 'FAILED', 'NONE'].includes(s.status)
 /** 목록 한 줄에 붙이는 요약(질문 문장은 뺀다) */
-const questionBrief = (s) => ({ interviewType: s.interviewType, interviewTypeName: s.interviewTypeName, kindOff: !!s.kindOff, status: s.status, count: s.questions.length, target: s.target, reason: s.reason, locked: s.locked, interviewDate: s.interviewDate, generatedAt: s.generatedAt, round: s.round, check: needsCheck(s), missingAttachments: s.missingAttachments, changedAttachments: s.changedAttachments })
+const questionBrief = (s) => ({ interviewType: s.interviewType, interviewTypeName: s.interviewTypeName, kindOff: !!s.kindOff, status: s.status, count: s.questions.length, target: s.target, reason: s.reason, locked: s.locked, interviewDate: s.interviewDate, generatedAt: s.generatedAt, round: s.round, check: needsCheck(s), missingAttachments: s.missingAttachments, changedAttachments: s.changedAttachments, ...(s.waitingFor !== undefined ? { waitingFor: s.waitingFor } : {}) })
 /** 지원자 한 명의 상태: RUNNING(만드는 중인 것이 있다) · CHECK(확인이 필요한 것이 있다) · OK */
 const questionStateOf = (sets) => (sets.some((s) => s.status === 'RUNNING' || s.partialRunning) ? 'RUNNING' : sets.some(needsCheck) ? 'CHECK' : 'OK')
 /** 지원자 전체의 요약. people: [{ id, applicantType }] */
@@ -2013,10 +2047,10 @@ function applicantDetail(track, id) {
   if (!r) throw new ApiError(404, 'APPLICANT_NOT_FOUND', '지원자를 찾을 수 없습니다.')
   const sets = kindsFor(track, r.applicant_type).map((type) => questionSet(track, id, r.applicant_type, type))
   const files = attachmentsOf(id)
-  return withBriefLock(track, id, { applicant: expApplicantRow(r), brief: expBrief(id), briefInfo: briefInfo(track, id), interviews: sets.map((s) => ({ ...s, check: needsCheck(s) })), questionState: questionStateOf(sets), attachments: files, attachmentState: attachmentBrief(files).state })
+  return withBriefLock(track, id, { applicant: expApplicantRow(r), brief: expBrief(id), briefInfo: briefInfo(track, id), interviews: sets.map((s) => ({ ...s, check: needsCheck(s), ...(s.interviewType === 'PERSONALITY' ? { previousInterview: expPreviousInterview(id) } : {}) })), questionState: questionStateOf(sets), attachments: files, attachmentState: attachmentBrief(files).state })
 }
 /** 면접위원 화면에서 질문이 비어 있을 때 보여 줄 까닭 */
-const questionNote = (s) => (s.questions.length ? '' : s.status === 'RUNNING' ? '관리자가 질문을 다시 만드는 중입니다. 잠시 뒤에 다시 열어 주세요.' : s.status === 'NONE' ? '아직 이 지원자의 질문을 만들지 않았습니다. 다음 자동 생성 때 만들어집니다.' : s.reason ? `${s.reason} 관리자가 질문을 다시 만들면 여기에 나옵니다.` : '')
+const questionNote = (s) => (s.questions.length ? '' : s.status === 'RUNNING' ? '관리자가 질문을 다시 만드는 중입니다. 잠시 뒤에 다시 열어 주세요.' : s.waitingFor ? '기술면접이 끝나면 그 결과를 반영해 만듭니다.' : s.status === 'NONE' ? '아직 이 지원자의 질문을 만들지 않았습니다. 다음 자동 생성 때 만들어집니다.' : s.reason ? `${s.reason} 관리자가 질문을 다시 만들면 여기에 나옵니다.` : '')
 
 // ---- 에이전트 ----
 const txt = (v) => String(v ?? '').trim()

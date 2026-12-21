@@ -12,6 +12,7 @@
 //   (최종학력 · 총경력, ① 학력 · 경력 요약, ② 면접 종류별 요약, ③ 면접 중 핵심 검증사항). 그전의 한 줄 요약 · 핵심 · 확인할 점 · 이력 모양은 없앴다.
 //   kind: 그 면접의 면접 종류별 요약(API 명세 12.1 interviews[].kindSummary · 12.2 kindSummary), interviewType · kindLabel: ② 의 제목.
 //   compact: 면접 중 화면(조 면접 · 면접 방). ③ 을 맨 위에 두고 ① · ② 는 접는다.
+//   previous · waitingFor(2026-12-21. 경력 HR면접. API 명세 11.3): 끝난 기술면접의 요약과 기다리는 면접 종류의 코드. PreReport 에 그대로 넘긴다.
 import { FileText } from 'lucide-vue-next'
 import CardHead from '@/components/CardHead.vue'
 import PreReport from '@/components/PreReport.vue'
@@ -30,6 +31,8 @@ defineProps({
   kind: { type: Object, default: null },
   interviewType: { type: String, default: '' },
   kindLabel: { type: String, default: '' },
+  previous: { type: Object, default: null },
+  waitingFor: { type: String, default: '' },
   compact: Boolean,
 })
 </script>
@@ -46,7 +49,7 @@ defineProps({
         </div>
       </div>
       <div v-if="loading" class="space-y-2"><div v-for="n in 3" :key="n" class="h-10 animate-pulse rounded-md bg-sunken" /></div>
-      <PreReport v-else-if="brief" :brief="brief" :kind="kind" :interview-type="interviewType" :kind-label="kindLabel" :compact="compact" />
+      <PreReport v-else-if="brief" :brief="brief" :kind="kind" :interview-type="interviewType" :kind-label="kindLabel" :previous="previous" :waiting-for="waitingFor" :compact="compact" />
       <p v-else-if="ready" class="rounded-md bg-sunken p-3 text-[0.88rem] leading-snug text-sub">이 지원자의 지원자 정보가 없어 사전 리포트를 만들지 못했습니다. 관리자가 지원자 정보를 올리거나 가져오면 여기에 보입니다.</p>
     </div>
   </section>

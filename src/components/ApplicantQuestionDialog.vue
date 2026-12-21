@@ -28,6 +28,8 @@
 //   2026-12-15(2-A): 질문 카드를 펼치면 질문 선정 근거(바탕 확인할 점) · 우선순위 · 참고한 지원자 정보(PreparedQuestionList 의 expandable).
 //   2026-12-15(2-B): 질문이 둘 이상이고 첫 질문 지수가 있으면 "정렬: 우선순위 순 / 첫 질문 지수 순"(화면에서만. 번호는 그대로). 지수가 없는 질문은 뒤로.
 //   이전 · 다음 지원자는 v9 에 없지만 남겼다(면접 종류 탭 오른쪽에 작게). 자리 · 기능만 v9 에서 옮겼고 모양은 개발 화면의 것이다. 경력과 신입 지원자 탭은 그대로다.
+// 2026-12-21 경력 HR면접(API 명세 11.3): 기술면접이 끝나기를 기다리는 동안(interviews[].waitingFor 'JOB' · status NONE)은 배지가 "기술면접 뒤"이고 빈 자리에 "기술면접이 끝나면 만들어집니다"를 적는다.
+//   기다리지 않고 만들려면 지금 있는 "질문 만들기"를 누른다(새 단추는 없다). 기술면접 질문을 만들 때 기다리는 HR면접을 함께 만들지 않는다.
 // 이 부품은 서버를 부르지 않는다. 읽기와 다시 만들기 · 다시 추출은 부모(탭)가 하고 결과를 detail 로 내려 준다.
 import { computed, ref, watch } from 'vue'
 import { ArrowLeft, ArrowRight, ListChecks, Lock, RefreshCw } from 'lucide-vue-next'
@@ -39,7 +41,7 @@ import PreparedQuestionList from '@/components/PreparedQuestionList.vue'
 import { badgeStyle } from '@/lib/badge-colors.js'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { hm, md, mdhm } from '@/lib/format.js'
-import { APPLICANT_TYPE, QUESTION_RESULT, agentLabel, kindName, labelOf, sortKinds } from '@/lib/labels.js'
+import { APPLICANT_TYPE, QUESTION_RESULT, agentLabel, kindName, labelOf, questionResultKey, sortKinds } from '@/lib/labels.js'
 
 const props = defineProps({
   // { applicant, brief, interviews[{ interviewType, agent, status, reason, target, locked, interviewDate, generatedAt, round, regeneratedBy, check, questions[], missingAttachments[], changedAttachments[] }],
@@ -123,7 +125,7 @@ const meta = computed(() => {
 })
 // 처음 만들 때 같이 만드는 다른 면접 종류: 질문이 하나도 없고 만들 수 있는 것(2026-11-30 사용자 결정 "한 지원자당 직무, 인성을 같이").
 // 이미 질문이 있는 면접 종류는 건드리지 않는다(지워지는 질문이 없어 묻지 않고 만든다)
-const emptyOthers = computed(() => kindTabs.value.filter((x) => x.interviewType !== type.value && x.agent?.enabled && !x.locked && x.status !== 'RUNNING' && x.status !== 'SKIPPED' && !x.questions.length))
+const emptyOthers = computed(() => kindTabs.value.filter((x) => x.interviewType !== type.value && x.agent?.enabled && !x.locked && x.status !== 'RUNNING' && x.status !== 'SKIPPED' && !x.waitingFor && !x.questions.length))
 const withOthers = computed(() => (set.value && !set.value.questions.length ? emptyOthers.value : []))
 const othersLabel = computed(() => withOthers.value.map((x) => kindName(x.interviewType, x.interviewTypeName, props.track)).join(' · '))
 // 고르기: 다시 만들 수 있고, 만드는 중이 아니고, 정상으로 만든 질문이 있을 때
@@ -255,7 +257,7 @@ function regenerate() {
 
         <!-- 생성 결과 한 줄 -->
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line py-2.5 text-[0.88rem]" :class="questionsOnly ? 'px-1' : 'px-4'">
-          <StatusBadge :map="QUESTION_RESULT" :value="set.status" />
+          <StatusBadge :map="QUESTION_RESULT" :value="questionResultKey(set)" />
           <span v-if="set.status === 'RETRY'" class="flex items-center gap-1.5 text-warn"><RefreshCw :size="14" />오류가 나서 다시 시도합니다<template v-if="set.nextRetryAt">({{ mdhm(set.nextRetryAt) }}<template v-if="set.maxAttempts"> · {{ set.attempts }} / {{ set.maxAttempts }}번 시도</template>)</template>. 끝나면 저절로 바뀝니다.</span>
           <span v-else-if="running" class="flex items-center gap-1.5 text-sub"><RefreshCw :size="14" class="animate-spin text-brand" />질문을 만드는 중입니다. 끝나면 저절로 바뀝니다.</span>
           <span v-else-if="partialRunning" class="flex items-center gap-1.5 text-sub"><RefreshCw :size="14" class="animate-spin text-brand" />고른 질문을 다시 만드는 중입니다. 끝나면 저절로 바뀝니다.</span>
@@ -283,6 +285,9 @@ function regenerate() {
           <template #icon><ListChecks :size="22" /></template>
         </EmptyState>
         <div v-else-if="running" class="space-y-2 p-4"><div v-for="n in 4" :key="n" class="h-16 animate-pulse rounded-md bg-sunken" /></div>
+        <EmptyState v-else-if="set.status === 'NONE' && set.waitingFor === 'JOB'" title="기술면접이 끝나면 만들어집니다" :hint="set.locked ? '면접일이 지나 만들 수 없습니다.' : canRegen ? '기술면접의 AI 리포트를 반영해 요약과 질문을 만듭니다. 기다리지 않고 지금 만들려면 ‘질문 만들기’를 눌러 주세요.' : '기술면접의 AI 리포트를 반영해 요약과 질문을 만듭니다.'">
+          <template #icon><ListChecks :size="22" /></template>
+        </EmptyState>
         <EmptyState v-else-if="set.status === 'NONE'" title="아직 이 지원자의 질문을 만들지 않았습니다" :hint="set.locked ? '면접일이 지나 만들 수 없습니다.' : canRegen ? `지금 만들려면 ‘질문 만들기’를 눌러 주세요.${othersLabel ? ` 질문이 없는 ${othersLabel} 질문도 함께 만듭니다.` : ''} 누르지 않으면 다음 자동 생성 때 만들어집니다.` : '다음 자동 생성 때 만들어집니다.'">
           <template #icon><ListChecks :size="22" /></template>
         </EmptyState>

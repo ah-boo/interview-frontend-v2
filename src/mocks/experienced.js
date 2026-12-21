@@ -226,6 +226,7 @@ const DEMO_SEATS = [
 // 견본 관리자(E1001)도 기술면접에 면접위원으로 든다(셋째 자리, 1 · 4번째 칸. 목업 2026-12-09: 관리자가 면접위원 화면으로 바꾸면 자기가 들어가는 면접만 보인다).
 // 시연 면접에는 넣지 않는다(시연 면접의 면접위원은 위의 셋 그대로다)
 const ADMIN_SEAT = { seat: 2, slots: [0, 3], who: ['E1001', '김서연', 'People팀', 'seoyeon.kim'] }
+const HR_ADMIN_SLOTS = [0, 2] // 관리자가 드는 HR면접: 그 지원자의 기술면접이 이 칸(SLOTS 의 번호)인 것
 // 목업 전용 "시연 면접": 견본 면접위원 셋이 함께 들어가는 기술면접 한 건을 오늘, 지원자 정보를 가져온 때의 조금 뒤(30 ~ 40분 뒤, 10분 단위)에 둔다.
 // 면접은 면접일에만 시작할 수 있으므로, 언제 열어도 면접 방을 시작해 볼 면접이 하나는 있게 하려는 것이다. 지원자는 일정이 없던 지원자 넷 가운데 첫 사람이다.
 const DEMO_APPLICANT = 14
@@ -274,6 +275,9 @@ function interviewRows() {
         return interviewer(JOB_INTERVIEWERS[n], `K${2001 + n}`, p.dept[1])
       })),
       row('PERSONALITY', (si + 2) % SLOTS.length, `B동 50${(di % 2) + 1}호`, [0, 1, 2].map((k) => {
+        // 견본 관리자(E1001)는 HR면접에도 든다(셋째 자리, 그날의 1 · 3번째 지원자. 2026-12-21: 로그인해서 HR면접의 "기술면접 뒤" 안내와 기술면접 결과 요약을 볼 수 있게).
+        // 그 HR면접은 3 · 5번째 칸이라 관리자가 드는 기술면접(1 · 4번째 칸)과 겹치지 않는다
+        if (k === 2 && HR_ADMIN_SLOTS.includes(si)) return { employee_no: ADMIN_SEAT.who[0], name: ADMIN_SEAT.who[1], dept_name: ADMIN_SEAT.who[2], knox_id: ADMIN_SEAT.who[3] }
         const n = (di + k * 2) % EXEC_INTERVIEWERS.length
         return interviewer(EXEC_INTERVIEWERS[n][0], `K${1001 + n}`, EXEC_INTERVIEWERS[n][1])
       })),
