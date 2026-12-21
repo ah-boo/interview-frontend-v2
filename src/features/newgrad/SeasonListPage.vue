@@ -100,8 +100,9 @@ function created(s) {
           <tr v-for="s in shown" :key="s.id" class="row-line cursor-pointer" tabindex="0" title="눌러서 이 채용 시즌의 지원자와 면접 일정 보기" @click="open(s)" @keydown.enter="open(s)" @keydown.space.prevent="open(s)">
             <td class="td">
               <span class="block max-w-[420px] truncate font-semibold" :title="s.name">{{ s.name }}</span>
-              <!-- 시즌의 유형(만들 때 고른 것. 2026-12-14 사용자 지시: 지원자에게서 찾지 않고 시즌에 등록한 유형을 보인다). 연도 · 반기는 2026-12-15 에 없앴다 -->
-              <span v-if="s.applicantType" class="block text-[0.84rem] text-faint">{{ typeName(s.applicantType) }}</span>
+              <!-- 지원자에 든 유형들(2026-12-21: 시즌의 유형을 없앴다. 유형은 지원자마다 채용차수로 정한다. 2026-12-14 ~ 12-20 에는 시즌에 등록한 유형 하나를 보였다).
+                   지원자가 없으면 비운다. 연도 · 반기는 2026-12-15 에 없앴다 -->
+              <span v-if="s.applicantTypes?.length" class="block text-[0.84rem] text-faint">{{ s.applicantTypes.map(typeName).join(' · ') }}</span>
             </td>
             <td class="td whitespace-nowrap tabular-nums">
               <template v-if="s.interviewEndDate">{{ s.interviewStartDate ? day(s.interviewStartDate) : '' }} ~ {{ day(s.interviewEndDate) }}</template>

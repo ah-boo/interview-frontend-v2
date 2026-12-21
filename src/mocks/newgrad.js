@@ -62,7 +62,9 @@ const JOBS = [
 ]
 const DIVISIONS = ['가상사업부', '견본사업부', '예시사업부', '예시연구소', '견본총괄']
 const SCHOOLS = ['한국대학교', '서울과학대학교', '한빛대학교', '대한공과대학교', '새솔대학교', '가람대학교']
-// 유형: 열 명 가운데 공채 7 · 인턴 2 · 장학생 1
+// 유형: 열 명 가운데 공채 7 · 인턴 2 · 장학생 1. 2026-12-21 부터 줄에는 유형이 아니라 채용차수(recruitment_round)를 적고, 유형은 모의 서버가 차수로 정한다
+// (백엔드 newgrad-columns.yml 의 round-types 예시 값과 같다: 1 ~ 3 공채, 4 ~ 6 인턴, 7 ~ 9 장학생). 공채 가운데 스무 명에 한 명은 채용차수가 비어 있다(공채로 본다)
+const ROUND_OF = { OPEN: '1', INTERN: '4', SCHOLARSHIP: '7' }
 const TYPES = ['OPEN', 'OPEN', 'INTERN', 'OPEN', 'OPEN', 'SCHOLARSHIP', 'OPEN', 'INTERN', 'OPEN', 'OPEN']
 const applicantNo = (i) => `NG-2026-${String(i + 1).padStart(4, '0')}`
 const PEOPLE = Array.from({ length: SAMPLE_COUNT }, (_, i) => {
@@ -82,7 +84,7 @@ const gpa = (i) => Number((3.2 + ((i * 37) % 130) / 100).toFixed(2))
 
 function applicantRows() {
   return PEOPLE.map((p, i) => ({
-    applicant_no: p[0], name: p[1], applicant_type: p[2],
+    applicant_no: p[0], name: p[1], recruitment_round: p[2] === 'OPEN' && i % 20 === 19 ? '' : ROUND_OF[p[2]] || '',
     apply_division: p[3], job_group: p[4], job_category: p[5], major_field: p[6],
     hobby_skill: pick(['등산, 사진', '러닝, 독서', '코딩 대회 참가', '기타 연주', '요리, 수영'], i),
     respected_person: pick(['지도교수', '아버지', '고등학교 은사', '동아리 선배'], i),

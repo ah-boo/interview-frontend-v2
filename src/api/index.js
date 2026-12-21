@@ -107,15 +107,15 @@ export const setNewGradSeason = (id) => (ngSeason = id)
 const ng = (path) => `/new-grad/seasons/${ngSeason}${path}`
 // 채용 시즌(API 명세 10.4). 시즌 ID 는 글자다(NGR…). 다시 열기는 없다
 export const seasonApi = {
-  list: () => http.get('/new-grad/seasons'), // { items[{ id, name, applicantType, status(READY 면접 준비 · OPEN 면접 진행 · CLOSED 마감. 면접 날짜로 바뀐다), statusName, interviewStartDate · interviewEndDate(면접 시작일 · 종료일. 2026-12-15. 앞에는 closedAt), autoClosed, listUntil, applicants, applicantTypes[], groups, interviewers, firstDate, lastDate, upcomingApplicants, createdAt, createdBy, updatedAt, updatedBy }] }(최근에 만든 것부터)
-  create: (body) => http.post('/new-grad/seasons', body), // { name(60자까지), applicantType } → 시즌 하나(연도 · 반기는 2026-12-15 에 없앴다). 이름이 겹치면 409 SEASON_NAME_TAKEN
+  list: () => http.get('/new-grad/seasons'), // { items[{ id, name, status(READY 면접 준비 · OPEN 면접 진행 · CLOSED 마감. 면접 날짜로 바뀐다), statusName, interviewStartDate · interviewEndDate(면접 시작일 · 종료일. 2026-12-15. 앞에는 closedAt), autoClosed, listUntil, applicants, applicantTypes[], groups, interviewers, firstDate, lastDate, upcomingApplicants, createdAt, createdBy, updatedAt, updatedBy }] }(최근에 만든 것부터)
+  create: (body) => http.post('/new-grad/seasons', body), // { name(60자까지) } → 시즌 하나(연도 · 반기는 2026-12-15, 유형은 2026-12-21 에 없앴다). 이름이 겹치면 409 SEASON_NAME_TAKEN
   get: (id) => http.get(`/new-grad/seasons/${id}`), // 시즌 하나(목록의 한 줄과 같은 모양). 지웠으면 404 SEASON_NOT_FOUND
   close: (id) => http.post(`/new-grad/seasons/${id}/close`), // 마감: 그 시즌은 보기만 된다(올리기 · 고치기 · 다시 만들기는 409 SEASON_CLOSED). 면접위원 화면에서 빠진다
   remove: (id) => http.del(`/new-grad/seasons/${id}`), // 지우기(지움 표시) → { id }
 }
 export const newGradApi = {
   applicantFiles: () => http.get(ng('/applicant-files')),
-  // 다시 올리면 그 정보 전체가 새 파일의 내용으로 바뀐다(면접일이 지난 지원자는 그대로. 답의 kept). 지원자의 유형은 시즌의 유형이다(2026-12-14. 파일의 유형 값은 보지 않는다)
+  // 다시 올리면 그 정보 전체가 새 파일의 내용으로 바뀐다(면접일이 지난 지원자는 그대로. 답의 kept). 지원자의 유형은 기본사항의 채용차수로 서버가 지원자마다 정한다(2026-12-21. 파일의 유형 값은 보지 않는다. 짝이 없어 공채로 본 줄 수는 답의 unmatchedRounds)
   uploadApplicantFile: (table, file) => http.upload(ng('/applicant-files'), fileForm({ table }, file)),
   applicants: (params) => http.get(ng('/applicants'), params), // { q, applicantType, applyDivision(지원부문. 같은 값만), jobCategory(지원 직군) · majorField(전공계열) · briefState(사전 리포트 생성 상태. READY · NOT_READY(READY 가 아닌 모두). 2026-12-16), questionState(CHECK 면 확인이 필요한 지원자만), interviewType(2026-12-14: 주면 CHECK 를 그 면접 종류로 거른다), page, size } → 줄마다 questions[] · questionState, 응답에 questionSummary · interviewKinds[면접 종류마다 { interviewType, name, total, ok, check, running, generated, byStatus, locked }] · applyDivisions[지원부문 셀렉트 박스에 넣을 값. 지원자 전체에서 모은 것]
   applicant: (applicantNo, personaId) => http.get(ng(`/applicants/${applicantNo}`), personaId ? { personaId } : undefined), // 지원자 팝업: { applicant, brief, briefInfo, interviews[면접 종류마다 생성 결과와 질문, personas[질문 스타일 칩]], questionState }. personaId: 그 질문 스타일의 질문(2026-12-15)

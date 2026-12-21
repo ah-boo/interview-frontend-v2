@@ -105,8 +105,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
 <template>
   <Teleport to="body">
-    <div v-if="ui.quickNav" class="fixed inset-0 z-[70] flex items-start justify-center bg-scrim/40 px-4 pt-[calc(14*var(--vh))] backdrop-blur-[2px]" @mousedown.self="close">
-      <div class="card flex max-h-[calc(60*var(--vh))] w-full max-w-lg flex-col shadow-pop" role="dialog" aria-modal="true" aria-label="빠른 이동">
+    <div v-if="ui.quickNav" class="fixed inset-0 z-[70] flex items-start justify-center bg-scrim/40 px-4 pt-[14vh] backdrop-blur-[2px]" @mousedown.self="close">
+      <div class="card flex max-h-[60vh] w-full max-w-lg flex-col shadow-pop" role="dialog" aria-modal="true" aria-label="빠른 이동">
         <label class="flex items-center gap-2 border-b border-line px-4">
           <Search :size="16" class="shrink-0 text-faint" />
           <input

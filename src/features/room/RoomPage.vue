@@ -368,7 +368,7 @@ async function closeFloat() {
 </script>
 
 <template>
-  <div class="flex h-[calc(100*var(--vh))] flex-col overflow-hidden bg-bg">
+  <div class="flex h-screen flex-col overflow-hidden bg-bg">
     <!-- 위쪽 줄 -->
     <header class="flex h-[52px] shrink-0 items-center gap-3 border-b border-line bg-surface px-3">
       <button type="button" class="btn btn-ghost btn-icon btn-sm" aria-label="나가기" title="나가기 (면접은 계속됩니다)" @click="askLeave"><ArrowLeft :size="18" /></button>

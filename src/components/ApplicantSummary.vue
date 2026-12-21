@@ -8,7 +8,7 @@ import { computed } from 'vue'
 
 const props = defineProps({
   total: { type: Number, default: 0 },
-  sub: { type: String, default: '' }, // 지원자 수 아래 한 줄(신입: 시즌의 유형, 경력: 유형 없음 n명)
+  sub: { type: String, default: '' }, // 지원자 수 아래 한 줄(경력: 유형 없음 n명. 신입은 쓰지 않는다)
   subWarn: { type: Boolean, default: false },
   brief: { type: Object, default: null },
   kinds: { type: Array, default: () => [] },

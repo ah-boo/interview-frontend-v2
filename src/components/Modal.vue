@@ -77,7 +77,7 @@ onBeforeUnmount(() => {
 <template>
   <Teleport to="body">
     <div ref="overlay" class="fixed inset-0 z-50 flex animate-fade items-center justify-center bg-scrim/40 p-4 backdrop-blur-[2px]" @mousedown.self="emit('close')">
-      <div ref="dialog" tabindex="-1" class="card flex max-h-[calc(88*var(--vh))] w-full animate-pop flex-col shadow-pop focus:outline-none focus-visible:ring-0" :class="maxWidth ? '' : wide ? 'max-w-3xl' : 'max-w-lg'" :style="maxWidth ? { maxWidth } : null" role="dialog" aria-modal="true" :aria-label="title">
+      <div ref="dialog" tabindex="-1" class="card flex max-h-[88vh] w-full animate-pop flex-col shadow-pop focus:outline-none focus-visible:ring-0" :class="maxWidth ? '' : wide ? 'max-w-3xl' : 'max-w-lg'" :style="maxWidth ? { maxWidth } : null" role="dialog" aria-modal="true" :aria-label="title">
         <header class="flex items-center justify-between border-b border-line px-5 py-3.5">
           <h2 class="h-sec">{{ title }}</h2>
           <button class="btn btn-ghost btn-icon btn-sm" aria-label="닫기" @click="emit('close')"><X :size="18" /></button>

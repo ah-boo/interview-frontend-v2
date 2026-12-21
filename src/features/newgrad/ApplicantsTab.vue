@@ -7,6 +7,8 @@
 //     거르기 지원부문 · 검색 · 확인 필요만, 오른쪽 "면접 질문" 카드. 확인이 필요한 줄의 왼쪽 빨간 세로선은 질문 탭에만 둔다.
 //   - 열이 줄어 오른쪽 카드를 1024px 이상에서 목록 옆에 둔다(그전에는 1400px 미만이면 목록 아래로 내려갔다).
 //   - 2026-12-14 사용자 지시 "유형 selet 박스는 빼자" · "목록에서도 빼자": 유형 셀렉트와 "유형" 열을 지웠다(시즌을 만들 때 유형을 하나 고른다).
+//   - 2026-12-21 사용자 결정: 시즌의 유형을 없앴다. 유형은 지원자마다 기본사항의 채용차수로 서버가 정한다(한 시즌에 섞인다. API 명세 10.3).
+//     그래서 유형 고르기(셀렉트)와 "유형" 열을 되살리고, 올리기 팝업 맨 위의 안내와 요약 줄의 "유형 ○○"를 바꿨다. 공채로 본 수(차수의 짝이 없음)는 올린 뒤 알림에 적는다.
 // (아래는 나누기 전의 기록이다)
 // 신입 > 지원자 · 질문: 지원자 엑셀 파일 8개(테이블마다 하나)를 올리고, 올라온 지원자를 목록으로 본다.
 // 기존 목업의 "지원자 등록" 탭(왼쪽 목록 + 오른쪽 엑셀 업로드 카드)을 본보기로 썼다.
@@ -20,7 +22,7 @@
 //   지원부문의 고를 값은 서버가 목록 응답에 함께 준다(applyDivisions. 지원자 전체에서 모은 값).
 // 2026-12-03 사용자 지시: 파일 올리기 창에서 "올릴 범위"를 뺐다(위 (3)의 유형별 지원자 수도 더는 넘기지 않는다).
 // 2026-12-14 사용자 결정(12/14 목업): 지원자의 유형은 시즌이 정한다. 파일의 유형 값은 보지 않고(올리는 파일이 어느 유형인지 확인할 수 없다), 다시 올리면 그 정보 전체가 바뀐다.
-//   올리기 팝업 맨 위에 시즌의 유형을 한 줄로 알린다.
+//   올리기 팝업 맨 위에 시즌의 유형을 한 줄로 알린다. (2026-12-21 에 바꿨다: 유형은 채용차수로 지원자마다 정한다. 맨 위 머리 주석)
 // 질문 확인 부분은 기존 목업의 "질문 생성" 탭(생성 결과, 확인 필요, 줄의 다시 만들기, 확인 필요 n명 다시 만들기)과 "면접자 팝업"의 질문 탭을 본보기로 썼다. 경력 탭과 같은 부품을 쓴다.
 // 2026-12-03 사용자 결정(채용 시즌): 이 탭은 고른 시즌의 지원자를 본다(시즌은 NewGradPage.vue 가 provide). 마감한 시즌이면 "지원자 파일 올리기"와 "질문 n명 다시 만들기"가 꺼지고,
 //   지원자 질문 창에는 다시 만들기 단추가 없다(서버가 면접 종류마다 locked 로 준다).
@@ -54,8 +56,9 @@ import RegenerateAllDialog from './RegenerateAllDialog.vue'
 import { newGradApi } from '@/api/index.js'
 import { allNeverMade, useQuestionCheck } from '@/lib/question-check.js'
 import { useUi } from '@/stores/ui.js'
-import { md, mdhm, withRo } from '@/lib/format.js'
+import { md, mdhm } from '@/lib/format.js'
 import { APPLICANT_QUESTION_STATE, APPLICANT_TYPE, BRIEF_STATE, QUESTION_RESULT, SCHEDULE_STATE, kindName, labelOf, sortKinds, toneOf } from '@/lib/labels.js'
+import { useNewGradTypes } from './useNewGradTypes.js'
 
 const props = defineProps({ view: { type: String, default: 'applicants' } }) // 'applicants' 지원자 탭 | 'questions' 질문 탭
 const isQ = computed(() => props.view === 'questions')
@@ -75,6 +78,9 @@ const loaded = ref(false)
 const failed = ref(false) // 파일 목록이나 지원자 목록을 읽지 못했다
 const q = ref('')
 const division = ref('') // 지원부문(기본사항의 apply_division). '' 이면 전체
+// 유형(2026-12-21 되살림: 지원자마다 채용차수로 정한다). '' 이면 전체
+const { types: NG_TYPES } = useNewGradTypes()
+const type = ref('')
 // 지원자 탭의 고르기(2026-12-16 사용자 요청): 지원 직군 · 전공계열 · 사전 리포트 생성 상태. '' 이면 전체
 const job = ref('')
 const major = ref('')
@@ -113,8 +119,9 @@ const qState = computed({
   },
 })
 // 검색어만 넣었을 때도 "조건 지우기"를 보인다(검색도 함께 지운다. 2026-12-16 점검)
-const filtered = computed(() => !!(q.value || division.value || job.value || major.value || (isQ.value ? qState.value : brief.value)))
+const filtered = computed(() => !!(q.value || type.value || division.value || job.value || major.value || (isQ.value ? qState.value : brief.value)))
 function clearFilters() {
+  type.value = ''
   division.value = ''
   job.value = ''
   major.value = ''
@@ -171,7 +178,7 @@ const { summary, onlyCheck, busy, openId, detail, openIndex, open, close, prev, 
 let listSeq = 0
 async function loadList() {
   const my = ++listSeq
-  const r = await newGradApi.applicants({ q: q.value.trim(), applyDivision: division.value, jobCategory: job.value, majorField: major.value, briefState: isQ.value ? '' : brief.value, questionState: isQ.value ? qState.value : '', interviewType: isQ.value ? kind.value : '', page: page.value, size: SIZE })
+  const r = await newGradApi.applicants({ q: q.value.trim(), applicantType: type.value, applyDivision: division.value, jobCategory: job.value, majorField: major.value, briefState: isQ.value ? '' : brief.value, questionState: isQ.value ? qState.value : '', interviewType: isQ.value ? kind.value : '', page: page.value, size: SIZE })
   if (my === listSeq) list.value = r
 }
 async function reload() {
@@ -194,7 +201,7 @@ const readList = () =>
       ui.fail(e)
     })
 // 마감한 채용 시즌이면 보기만 한다. 올린 뒤 머리를 새로 읽는다(지원자 수 등. 상태는 2026-12-15 부터 면접 날짜로만 바뀐다)(목업 2026-12-05. 2026-12-09 옮김)
-const { closed, season, reload: reloadSeason } = inject('ngSeason')
+const { closed, reload: reloadSeason } = inject('ngSeason')
 onMounted(reload)
 onMounted(loadPlan)
 // 질문 탭으로 왔을 때 ?applicant= 가 있으면 그 지원자의 팝업을 연다. 다시 읽어도 또 열리지 않게 주소에서 뺀다
@@ -234,7 +241,7 @@ watch(majors, (d) => {
   if (major.value && !d.includes(major.value)) major.value = ''
 })
 // 지원부문 · 검색 · "확인 필요만"을 바꾸면 첫 쪽부터 다시 읽는다
-watch([q, division, job, major, brief, qState], () => {
+watch([q, type, division, job, major, brief, qState], () => {
   page.value = 0
   readList()
 })
@@ -256,14 +263,16 @@ const fileWarnings = computed(() => [
   ...(!baseMissing.value && files.value?.orphanRows ? [`기본사항에 없는 접수번호의 줄이 ${files.value.orphanRows}개 있습니다. 그 줄은 어느 지원자에게도 붙지 않습니다.`] : []),
 ])
 
-// 올린 지원자는 모두 시즌의 유형이다(2026-12-14). 팝업 맨 위에 알린다
-const typeName = computed(() => (season.value?.applicantType ? labelOf(APPLICANT_TYPE, season.value.applicantType) : ''))
+// 유형은 지원자마다 기본사항의 채용차수로 정한다(2026-12-21). 올리기 팝업 맨 위에 알린다(2026-12-14 ~ 12-20 에는 시즌의 유형을 알렸다)
+const UPLOAD_LEAD = '지원자의 유형(공채 · 인턴 · 장학생)은 기본사항 파일의 채용차수로 지원자마다 정해지고, 그 유형의 에이전트로 질문을 만듭니다. 채용차수가 비었거나 정해 둔 값이 아니면 공채로 봅니다.'
 const upload = (table, file) => newGradApi.uploadApplicantFile(table, file)
-function uploaded({ ok = 1, failed = 0 } = {}) {
+function uploaded({ ok = 1, failed = 0, unmatched = 0 } = {}) {
   reload()
-  if (season.value?.status === 'READY' && ok) reloadSeason()
-  if (failed) ui.toast(`지원자 파일 ${ok}개를 올렸고 ${failed}개는 올리지 못했습니다. 팝업에서 다시 올릴 수 있습니다. 목록을 새로 읽었습니다.`)
-  else ui.toast('지원자 파일을 올렸습니다. 목록을 새로 읽었습니다.', 'ok')
+  // 시즌 머리(지원자 수 · 유형들)도 새로 읽는다
+  if (ok) reloadSeason()
+  const open = unmatched ? ` 채용차수로 유형을 찾지 못한 ${unmatched}명은 공채로 보았습니다.` : ''
+  if (failed) ui.toast(`지원자 파일 ${ok}개를 올렸고 ${failed}개는 올리지 못했습니다. 팝업에서 다시 올릴 수 있습니다.${open} 목록을 새로 읽었습니다.`)
+  else ui.toast(`지원자 파일을 올렸습니다.${open} 목록을 새로 읽었습니다.`, unmatched ? 'neutral' : 'ok')
 }
 // 지원자 상태 세 칸(지원자 탭. 2026-12-14): [표, 값, 도움말]. 질문은 모든 면접 종류가 만들기 전이면 "만들기 전".
 // 서버가 OK 라고 해도(잠겨서 확인 필요에서 빠진 것) 정상이 아닌 면접 종류가 있으면 "실패"(2026-12-14 사용자 결정. 쓰다가 끈 면접 종류는 보지 않는다)
@@ -341,7 +350,7 @@ const otherKinds = computed(() => qKinds.value.filter((k) => k.interviewType !==
     <QuestionKindStats v-if="isQ && total && kindSum" :kind="kindSum" />
 
     <!-- 지원자 탭의 요약 한 줄(2026-12-16. v9): 지원자 수 · 사전 리포트 생성 · 질문 생성 · 면접 일정 -->
-    <ApplicantSummary v-if="!isQ && !failed && total" :total="list.questionSummary?.total ?? total" :sub="typeName ? `유형 ${typeName}` : ''" :brief="list.briefSummary" :kinds="qKinds" :can-fill="!closed" :fill-busy="fillBusy" @fill="askFill" />
+    <ApplicantSummary v-if="!isQ && !failed && total" :total="list.questionSummary?.total ?? total" :brief="list.briefSummary" :kinds="qKinds" :can-fill="!closed" :fill-busy="fillBusy" @fill="askFill" />
 
     <!-- 파일 경고: 빠진 파일 · 기본사항 없음 · 기본사항에 없는 접수번호(지원자 탭에서만) -->
     <ul v-if="!isQ && !failed && fileWarnings.length" class="space-y-0.5 border-l-2 border-warn pl-3.5 text-[0.9rem] leading-snug text-warn" role="status">
@@ -352,6 +361,10 @@ const otherKinds = computed(() => qKinds.value.filter((k) => k.interviewType !==
     <div>
       <section class="card min-w-0">
         <div class="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
+          <select v-model="type" class="input h-9 w-[120px] shrink-0" aria-label="유형">
+            <option value="">유형 전체</option>
+            <option v-for="t in NG_TYPES" :key="t.code" :value="t.code">{{ t.name }}</option>
+          </select>
           <select v-model="division" class="input h-9 w-[176px] shrink-0" aria-label="지원부문">
             <option value="">지원부문 전체</option>
             <option v-for="d in divisions" :key="d" :value="d">{{ d }}</option>
@@ -385,7 +398,8 @@ const otherKinds = computed(() => qKinds.value.filter((k) => k.interviewType !==
             <thead>
               <tr class="border-b border-line">
                 <th class="th whitespace-nowrap" :class="isQ ? 'w-[140px]' : 'w-[15%]'">지원자</th>
-                <th class="th whitespace-nowrap" :class="isQ ? 'w-[160px]' : 'w-[19%]'">지원 직군</th>
+                <th class="th whitespace-nowrap" :class="isQ ? 'w-[72px]' : 'w-[7%]'">유형</th>
+                <th class="th whitespace-nowrap" :class="isQ ? 'w-[160px]' : 'w-[16%]'">지원 직군</th>
                 <template v-if="!isQ">
                   <th class="th w-[13%] whitespace-nowrap">전공계열</th>
                   <th class="th w-[16%] whitespace-nowrap">사전 리포트 생성 상태</th>
@@ -408,6 +422,7 @@ const otherKinds = computed(() => qKinds.value.filter((k) => k.interviewType !==
                   <span class="flex items-center gap-1 whitespace-nowrap font-semibold">{{ a.name }}<Lock v-if="a.closed" :size="12" class="shrink-0 text-faint" :aria-label="closedTip(a)" /></span>
                   <span class="block whitespace-nowrap text-[0.84rem] tabular-nums text-faint">{{ a.applicantNo }}</span>
                 </td>
+                <td class="td whitespace-nowrap">{{ labelOf(APPLICANT_TYPE, a.applicantType, '-') }}</td>
                 <td class="td">
                   <span class="block max-w-[150px] truncate" :title="a.jobCategory">{{ a.jobCategory }}</span>
                   <span class="block max-w-[150px] truncate text-[0.84rem] text-faint" :title="`${a.applyDivision} · ${a.jobGroup}`">{{ a.applyDivision }} · {{ a.jobGroup }}</span>
@@ -442,7 +457,7 @@ const otherKinds = computed(() => qKinds.value.filter((k) => k.interviewType !==
           <Pager v-model:page="page" :size="SIZE" :total="list.total" unit="명" />
         </template>
         <template v-else-if="loaded">
-          <EmptyState v-if="total && onlyCheck && !q && !division && !job && !major" title="확인이 필요한 지원자가 없습니다" :hint="`모든 지원자의 ${kindSum?.name ? `${kindSum.name} ` : ''}질문이 정상적으로 만들어졌습니다.`">
+          <EmptyState v-if="total && onlyCheck && !q && !type && !division && !job && !major" title="확인이 필요한 지원자가 없습니다" :hint="`모든 지원자의 ${kindSum?.name ? `${kindSum.name} ` : ''}질문이 정상적으로 만들어졌습니다.`">
             <template #icon><CircleCheckBig :size="22" /></template>
           </EmptyState>
           <EmptyState v-else-if="total" title="찾는 지원자가 없습니다" :hint="filtered ? '고른 조건에 맞는 지원자가 없습니다. 조건을 바꾸거나 지워 주세요.' : '지원자명이나 접수번호를 다시 확인해 주세요.'">
@@ -472,7 +487,7 @@ const otherKinds = computed(() => qKinds.value.filter((k) => k.interviewType !==
       :kinds="kinds"
       hint="파일 8개를 한 번에 고를 수 있습니다 · 파일 하나가 정보 하나 · 첫 행은 열 이름"
       :notes="['모든 파일은 접수번호로 이어집니다. 기본사항에 있는 지원자가 목록에 나옵니다.', '여덟 개를 한 번에 올리지 않아도 됩니다. 빠진 정보는 나중에 그 파일만 올리면 됩니다.']"
-      :lead="typeName ? `이 채용 시즌은 ${typeName} 시즌입니다. 올린 지원자는 모두 ${withRo(typeName)} 보고, ${typeName} 에이전트로 질문을 만듭니다.` : ''"
+      :lead="UPLOAD_LEAD"
       :upload="upload"
       @uploaded="uploaded"
       @close="dialog = false"

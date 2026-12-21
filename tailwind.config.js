@@ -12,9 +12,7 @@ export default {
   // 상태 색 클래스는 `tone-${값}`처럼 조립해서 쓰므로 항상 만들어 둔다.
   safelist: [{ pattern: /^tone-(neutral|brand|ok|warn|bad|live)$/ }],
   theme: {
-    // 기준 폭(1366px)보다 좁은 창은 화면 전체를 비례로 줄인다(src/lib/ui-scale.js). 그래서 1366px 아래의 분기(sm ~ xl)는 늘 켜 둔다.
-    // 넓은 화면용 분기(2xl, min-[1400px])만 실제 폭을 본다.
-    screens: { sm: '1px', md: '2px', lg: '3px', xl: '4px', '2xl': '1536px' },
+    // 화면 폭 분기(sm ~ 2xl)는 Tailwind 기본값을 쓴다. 2026-12-19 ~ 12-21 에는 1366px 보다 좁은 창을 통째로 줄이며 분기를 늘 켜 두었다(사용자 지시로 되돌림)
     extend: {
       fontFamily: {
         sans: ['Pretendard Variable', 'Pretendard', 'system-ui', '-apple-system', 'Segoe UI', 'Malgun Gothic', 'sans-serif'],

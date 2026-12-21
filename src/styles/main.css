@@ -68,10 +68,6 @@
 
 @layer base {
   html { font-size: 15px; }
-  /* 기준 폭(1366px)보다 좁은 창: 화면 전체를 같은 비율로 줄인다. 배율은 lib/ui-scale.js 가 <html> 에 적는다.
-     zoom 이 vh 도 같이 줄이므로 화면 높이에 맞출 때는 100vh 대신 --vh 를 쓴다 */
-  :root { --ui-scale: 1; --vh: calc(1vh / var(--ui-scale)); }
-  body { zoom: var(--ui-scale); }
   body {
     @apply bg-bg text-ink antialiased;
     font-feature-settings: 'tnum' 1, 'ss06' 1;
