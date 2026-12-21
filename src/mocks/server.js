@@ -2653,7 +2653,8 @@ const routes = [
     // 앞 줄이 없는 조(이 파일을 처음 올린다)는 남길 것이 없으므로 새 파일의 줄을 그대로 쓴다
     const pastCodes = new Set(scheduleGroups(type).filter((g) => g.locked).map((g) => g.groupCode))
     const keptPast = (db.newGradSchedule[slot]?.rows || []).filter((r) => pastCodes.has(r.group_code))
-    const keepCodes = new Set(keptPast.map((r) => r.group_code))
+    // 면접일이 지난 조는 그 파일의 앞 줄이 없어도 늘 그대로 둔다(2026-12-22 PR 검토 뒤 사용자 결정. 백엔드와 같다)
+    const keepCodes = pastCodes
     const pastGroupOf = new Map(schedRows(type, 'APPLICANT').filter((r) => keepCodes.has(r.group_code)).map((r) => [r.applicant_no, r.group_code]))
     const pastNos = new Set(pastGroupOf.keys())
     const fileRows = fresh.length
