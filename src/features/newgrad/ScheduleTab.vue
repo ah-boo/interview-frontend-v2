@@ -104,7 +104,7 @@ const kindFiles = computed(() => sortKinds(files.value?.items).filter((t) => all
 const halfKinds = computed(() => KINDS.value.filter((k) => kindFiles.value.filter((t) => t.interviewType === k.code && t.upload).length === 1))
 // 단추에 마우스를 올리면 보이는 글: 파일 넷을 올린 때 · 올린 사람(마감한 시즌은 창을 열 수 없어 여기서 본다)
 const fileTip = computed(() => sortKinds(files.value?.items).map((t) => `${t.interviewTypeName} ${t.name} 파일: ${t.upload ? [mdhm(t.upload.uploadedAt), t.upload.uploadedBy].filter(Boolean).join(' · ') : '올리지 않음'}`).join('\n'))
-// 올리기 팝업의 칸 넷
+// 올리기 팝업이 쓰는 칸 넷(면접 종류 × 파일). 2026-12-21 부터 팝업은 지원자 일정 · 면접위원 두 부분으로 그리고, 칸은 올린 기록과 올릴 곳을 찾는 데 쓴다
 const slots = computed(() => sortKinds(files.value?.items).map((t) => ({ key: `${t.interviewType}:${t.kind}`, interviewType: t.interviewType, kindName: t.interviewTypeName, fileName: t.name, file: t.kind, existing: t.upload })))
 
 // 2026-12-03 현업 요청: 한 면접위원이 여러 조에 들어가도 된다. 그래서 "같은 날 다른 조에도 든 면접위원"을 알리지 않는다(경고 · 주황 이름 · 확인 필요에서 모두 뺐다).
@@ -297,12 +297,14 @@ async function assign(a, key, el) {
   }
 }
 
-// 범위를 고르지 않는다(2026-12-03). 2026-12-14부터 채용 시즌마다 유형이 하나라 다시 올리면 그 칸의 일정 전체가 바뀐다(유형마다 바꾸기는 없앴다)
-// 면접 종류는 파일을 넣은 칸이 정한다(같은 날 사용자 결정)
-const upload = (slot, file) => newGradApi.uploadScheduleFile(slot.interviewType, slot.file, file)
+// 범위를 고르지 않는다(2026-12-03). 2026-12-21 사용자 결정: 파일마다 면접 종류를 고르고, 같은 면접 종류 · 같은 파일 종류의 파일들을 함께 보낸다.
+// 다시 올리면 파일에 든 조만 바뀌고 파일에 없는 조는 그대로다
+const upload = (slot, files) => newGradApi.uploadScheduleFile(slot.interviewType, slot.file, files)
 function uploaded({ ok = 1, failed = 0 } = {}) {
   reload()
-  if (failed) ui.toast(`일정 파일 ${ok}개를 올렸고 ${failed}개는 올리지 못했습니다. 팝업에서 다시 올릴 수 있습니다. 목록을 새로 읽었습니다.`)
+  // 2026-12-21 부터 (부분, 면접 종류)마다 한 번에 올리므로 수는 파일이 아니라 "곳"이다
+  if (failed && !ok) ui.toast('일정 파일을 올리지 못했습니다. 팝업의 오류를 보고 다시 올려 주세요.')
+  else if (failed) ui.toast(`일정 파일 ${ok}곳은 올렸고 ${failed}곳은 올리지 못했습니다. 팝업에서 다시 올릴 수 있습니다. 목록을 새로 읽었습니다.`)
   else ui.toast('일정 파일을 올렸습니다. 목록을 새로 읽었습니다.', 'ok')
 }
 </script>
@@ -521,7 +523,7 @@ function uploaded({ ok = 1, failed = 0 } = {}) {
 
       <!-- 읽지 못했으면 "없습니다"가 아니라 읽지 못했다고 적는다 -->
       <LoadFailed v-else-if="failed" title="면접 일정을 불러오지 못했습니다" @retry="reload" />
-      <EmptyState v-else-if="loaded" :title="`등록된 ${kindText} 일정이 없습니다`" :hint="`일정 파일 올리기에서 ${all ? '기술면접 · 임원면접' : kindName} 줄에 지원자 일정 파일과 면접위원 파일을 올려 주세요.`">
+      <EmptyState v-else-if="loaded" :title="`등록된 ${kindText} 일정이 없습니다`" :hint="`일정 파일 올리기에서 지원자 일정 파일과 면접위원 파일을 넣고 파일마다 면접 종류(${all ? '기술면접 · 임원면접' : kindName})를 골라 올려 주세요.`">
         <template #icon><CalendarDays :size="22" /></template>
         <button type="button" class="btn" :disabled="closed" @click="openUpload"><Upload :size="16" />일정 파일 올리기</button>
       </EmptyState>
