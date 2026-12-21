@@ -55,7 +55,10 @@ export const QUESTION_RESULT = {
   RUNNING: { label: '만드는 중', tone: 'brand' },
   RETRY: { label: '다시 시도 기다림', tone: 'warn' }, // 신입: 오류가 나서 다시 시도를 기다린다(API 명세 10.2)
   SKIPPED: { label: '만들지 않음', tone: 'idle' },
+  WAITING_JOB: { label: '기술면접 뒤', tone: 'idle' }, // 화면이 정한다(아래 questionResultKey). 경력 HR면접이 기술면접이 끝나기를 기다린다(API 명세 11.3 waitingFor. 2026-12-21)
 }
+/** 질문 생성 결과의 표(QUESTION_RESULT)에서 찾을 값: 기술면접을 기다리는 것(waitingFor 'JOB' · status NONE)은 "만들기 전"과 나눠 WAITING_JOB */
+export const questionResultKey = (x) => (x?.waitingFor === 'JOB' && x.status === 'NONE' ? 'WAITING_JOB' : x?.status)
 
 // 신입 지원자 탭의 지원자 상태 세 칸(2026-12-14 사용자 결정 "Y/N보다는 생성/미생성 같은 텍스트로", 글은 목업 f658ab4 의 권장안).
 // API 명세 10.2 의 briefState · questionState · scheduleState. 'idle' 은 main.css 에 없는 이름이라 회색 점이 나온다(세 칸 모두 점 있는 배지로 맞춘다)

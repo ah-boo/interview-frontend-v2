@@ -38,7 +38,7 @@ import { allNeverMade, useQuestionCheck } from '@/lib/question-check.js'
 import { usePolling } from '@/lib/poll.js'
 import { useUi } from '@/stores/ui.js'
 import { md, mdhm } from '@/lib/format.js'
-import { APPLICANT_QUESTION_STATE, APPLICANT_TYPE, BRIEF_STATE, QUESTION_RESULT, SCHEDULE_STATE, codeOptions, kindName, labelOf, sortKinds, toneOf } from '@/lib/labels.js'
+import { APPLICANT_QUESTION_STATE, APPLICANT_TYPE, BRIEF_STATE, QUESTION_RESULT, SCHEDULE_STATE, codeOptions, kindName, labelOf, questionResultKey, sortKinds, toneOf } from '@/lib/labels.js'
 
 const props = defineProps({ view: { type: String, default: 'applicants' } }) // 'applicants' 지원자 탭 | 'questions' 질문 탭
 const isQ = computed(() => props.view === 'questions')
@@ -266,7 +266,7 @@ const rowToSchedule = (a) => router.push({ name: 'experienced', query: { tab: 's
 const kindShort = (name) => name.replace(/ ?면접$/, '') // 기술면접 → 기술, HR면접 → HR. 관리자가 더한 "임원 면접" → 임원
 const stateCells = (a) => [
   [BRIEF_STATE, a.briefState, { READY: '사전 리포트가 있습니다', RUNNING: '사전 리포트를 만드는 중입니다', FAILED: '사전 리포트를 만들지 못했습니다', NONE: '첨부파일 추출이 끝나면 만듭니다' }[a.briefState] || ''],
-  [APPLICANT_QUESTION_STATE, qStateOf(a), sortKinds(a.questions).map((x) => `${kindShort(kindName(x.interviewType, x.interviewTypeName, 'EXPERIENCED'))} ${labelOf(QUESTION_RESULT, x.status)}`).join(' · ')],
+  [APPLICANT_QUESTION_STATE, qStateOf(a), sortKinds(a.questions).map((x) => `${kindShort(kindName(x.interviewType, x.interviewTypeName, 'EXPERIENCED'))} ${labelOf(QUESTION_RESULT, questionResultKey(x))}`).join(' · ')],
   [SCHEDULE_STATE, a.scheduleState, sortKinds(a.schedules).map((x) => `${kindShort(x.name)} ${x.date ? md(`${x.date}T00:00:00`) : '일정 없음'}`).join(' · ')],
 ]
 // 한 번도 만든 적이 없는 것뿐이면 "다시 만들기"가 아니라 "만들기"다(보고 있는 면접 종류의 것으로 본다. 2026-12-18)
@@ -409,7 +409,7 @@ function confirmBulk() {
               </template>
               <template v-else>
                 <!-- 고른 면접 종류의 것. 그 유형에 그 면접 종류가 없으면 "해당 없음" -->
-                <td class="td"><span v-if="kindQ(a)" class="badge" :class="`tone-${toneOf(QUESTION_RESULT, kindQ(a).status)}`">{{ labelOf(QUESTION_RESULT, kindQ(a).status) }}</span><span v-else class="text-faint">해당 없음</span></td>
+                <td class="td"><span v-if="kindQ(a)" class="badge" :class="`tone-${toneOf(QUESTION_RESULT, questionResultKey(kindQ(a)))}`">{{ labelOf(QUESTION_RESULT, questionResultKey(kindQ(a))) }}</span><span v-else class="text-faint">해당 없음</span></td>
                 <td class="td whitespace-nowrap tabular-nums">{{ kindQ(a) && kindQ(a).target ? `${kindQ(a).count} / ${kindQ(a).target}` : '-' }}</td>
                 <td class="td whitespace-nowrap tabular-nums text-sub">{{ kindQ(a)?.generatedAt ? mdhm(kindQ(a).generatedAt) : '-' }}</td>
                 <td class="td text-[0.86rem] text-sub"><span v-if="kindQ(a)?.reason" class="block max-w-[420px] truncate" :title="kindQ(a).reason">{{ kindQ(a).reason }}</span><template v-else>-</template></td>

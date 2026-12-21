@@ -485,7 +485,7 @@ async function closeFloat() {
         <PresenceChips v-if="presence.length" class="shrink-0 border-b border-line px-3 py-2" :people="presence" :stale="presenceStale" :mic="holdsMic" />
         <!-- 사전 리포트(면접 전 화면과 같은 부품). 칸을 다 쓰고 넘치면 스크롤 -->
         <div class="min-h-0 flex-1 overflow-y-auto">
-          <BriefCard flat person="none" :name="it.applicant.name" :brief="it.brief" :kind="it.kindSummary || null" :interview-type="it.interviewType || ''" :kind-label="it.interviewTypeName || ''" compact ready />
+          <BriefCard flat person="none" :name="it.applicant.name" :brief="it.brief" :kind="it.kindSummary || null" :interview-type="it.interviewType || ''" :kind-label="it.interviewTypeName || ''" :previous="it.previousInterview || null" :waiting-for="it.waitingFor || ''" compact ready />
         </div>
       </div>
 
@@ -553,7 +553,7 @@ async function closeFloat() {
                 <button v-for="x in FLOAT_TABS" :key="x.key" type="button" role="tab" class="tab flex-1 justify-center" :class="{ 'tab-on': floatTab === x.key }" :aria-selected="floatTab === x.key" @click="floatTab = x.key"><component :is="x.icon" :size="15" />{{ x.label }}</button>
               </div>
               <div v-if="floatTab === 'brief'" class="min-h-0 flex-1 overflow-y-auto">
-                <BriefCard person="none" :name="it.applicant.name" :brief="it.brief" :kind="it.kindSummary || null" :interview-type="it.interviewType || ''" :kind-label="it.interviewTypeName || ''" compact ready />
+                <BriefCard person="none" :name="it.applicant.name" :brief="it.brief" :kind="it.kindSummary || null" :interview-type="it.interviewType || ''" :kind-label="it.interviewTypeName || ''" :previous="it.previousInterview || null" :waiting-for="it.waitingFor || ''" compact ready />
               </div>
             </template>
             <PersonaChips v-if="chips.length" v-show="!qFloat || floatTab === 'questions'" class="shrink-0 border-b border-line px-4 py-2" :class="qFloat ? 'rounded-md border' : ''" :chips="chips" :model-value="personaId" :disabled="restyling" @update:model-value="pickPersona" />

@@ -6,13 +6,16 @@
 //   ① 학력 · 경력 요약: "학력: … / 경력: …"처럼 이름표 + 글의 줄. 면접 종류별 리포트의 kind.career(글이 "이름표: 글" 줄이면 줄로 나눈다). 없으면 공통 이력의 학력 · 경력 줄
 //   ② 면접 종류별 요약: 직무 "전문지식 · 실무역량 요약", 인성 "경험기반 행동 · 역량 요약". 이름표(kind.items 의 questionTypeName) + 글(summary)
 //   ③ 면접 중 핵심 검증 사항: 번호 + 제목 + 설명(kind.items 의 checkPoint). 면접 중에 가장 많이 보는 칸이라 이것만 브랜드 색 세로선을 준다
-//   ④ 면접위원 평가 요약: kind.evaluations[{ name, role, summary }] 가 있을 때만. 임원 · 인성 면접에서, 앞서 본 직무(기술) 면접의 면접위원이 한 평가를 요약해 보여 준다(2026-12-18 사용자 설명).
-//      **제안 값이다**: API 명세와 백엔드에 아직 없다(평가를 어디서 받는지 미정. docs/open-questions.md). 지금은 가짜 서버만 준다
+//   ④ 기술면접 결과 요약: previous(API 명세 11.3 previousInterview. 2026-12-21)가 있을 때만. 경력 HR면접에서, 그 지원자의 끝난 기술면접 AI 리포트를 요약해 보여 준다:
+//      한 줄 총평(headline) · 잘 드러난 점(strengths) · 더 확인할 점(concerns · nextRoundChecks). 면접위원 이름과 개인 평은 없다(이 서비스는 면접위원의 평가를 저장하지 않는다).
+//      2026-12-18 의 "면접위원 평가 요약"(kind.evaluations. 가짜 서버만 주던 제안 값)을 이것으로 바꿨다
 //   ② · ③ 의 이름표(공정 전문성, 성과 기여도 …)는 직무마다 다르다: 사내에서 JD 에 맞춰 만든다(2026-12-18 사용자 설명). 지금은 질문 유형 이름이 그 자리에 들어간다
 // 순서(2026-12-18 사용자 지시 "학력 경력 요약이 먼저, 그다음 전문지식, 그다음이 면접"): ① → ② → ④ → ③. 검증 사항을 맨 위로 올렸던 것은 되돌렸다.
 // compact(면접 중 화면. 칸이 좁다): ① · ② · ④ 는 접어 한 줄로 두고(누르면 펼친다) 그 아래에 ③ 을 펼쳐 둔다. 글자는 한 단계 작다.
-// props: brief(API 명세 10.2 · 11.2 의 brief. null 이면 만들지 못함), kind(interviews[].kindSummary · 12.2 의 kindSummary. 없으면 null), interviewType · kindLabel(② · ③ 의 제목)
+// props: brief(API 명세 10.2 · 11.2 의 brief. null 이면 만들지 못함), kind(interviews[].kindSummary · 12.2 의 kindSummary. 없으면 null), interviewType · kindLabel(② · ③ 의 제목),
+//   previous(경력 인성 면접의 previousInterview. 없으면 null), waitingFor(경력: 기다리는 면접 종류의 코드. 'JOB' 이면 ② · ③ 의 빈 글이 "기술면접이 끝나면 만들어집니다")
 import { computed } from 'vue'
+import { md } from '@/lib/format.js'
 import { GraduationCap, Layers, ListChecks, MessagesSquare } from 'lucide-vue-next'
 
 const props = defineProps({
@@ -20,6 +23,8 @@ const props = defineProps({
   kind: { type: Object, default: null },
   interviewType: { type: String, default: '' },
   kindLabel: { type: String, default: '' },
+  previous: { type: Object, default: null },
+  waitingFor: { type: String, default: '' },
   compact: Boolean,
 })
 
@@ -43,6 +48,8 @@ const summaryTitle = computed(() => SUMMARY_TITLE[props.interviewType] || (props
 const summaryItems = computed(() => props.kind?.items || [])
 const summaryEmpty = computed(() => {
   const k = props.kind
+  // 경력 HR면접: 기술면접이 끝나기를 기다리는 중이다("만들기 전"과 나눠 적는다. API 명세 11.3)
+  if (props.waitingFor === 'JOB' && (!k || k.status === 'NONE')) return '기술면접이 끝나면 그 결과를 반영해 만들어집니다.'
   if (!k || k.status === 'NONE') return '아직 만들지 않았습니다. 질문을 만들 때 함께 만들어집니다.'
   if (k.status === 'RUNNING' || k.status === 'RETRY') return '만드는 중입니다. 끝나면 저절로 바뀝니다.'
   if (k.status === 'FAILED') return `만들지 못했습니다.${k.reason ? ` (${k.reason})` : ''}`
@@ -50,7 +57,16 @@ const summaryEmpty = computed(() => {
 })
 const checkItems = computed(() => summaryItems.value.filter((x) => x.checkPoint).map((x) => ({ typeName: x.questionTypeName, title: x.checkPoint.title, detail: x.checkPoint.detail })))
 const checkEmpty = computed(() => (summaryItems.value.length ? '핵심 검증 사항을 만들지 못했습니다.' : summaryEmpty.value))
-const evaluations = computed(() => (props.kind?.evaluations || []).filter((e) => e?.summary))
+// ④ 의 줄: 잘 드러난 점(strengths) → 더 확인할 점(concerns · nextRoundChecks. 같은 글은 한 번만)
+const previousRows = computed(() => {
+  const p = props.previous
+  if (!p) return []
+  const texts = (list) => (list || []).map((t) => String(t || '').trim()).filter(Boolean)
+  return [...texts(p.strengths).map((text) => ({ label: '잘 드러난 점', text })), ...[...new Set([...texts(p.concerns), ...texts(p.nextRoundChecks)])].map((text) => ({ label: '더 확인할 점', text }))]
+})
+const previousTitle = computed(() => `${props.previous?.interviewTypeName || '기술면접'} 결과 요약`)
+// 제목 옆 괄호 글: "AI 리포트 요약 · 12.18 면접"(괄호 안이라 요일은 뺀다)
+const previousNote = computed(() => `AI 리포트 요약${props.previous?.endedAt ? ` · ${md(props.previous.endedAt).replace(/ \(.\)$/, '')} 면접` : ''}`)
 // 만들지 못한 것은 "없음"과 다르게 보인다(AGENTS.md 규칙 10)
 const failed = computed(() => props.kind?.status === 'FAILED')
 const EMPTY_CLASS = 'text-[0.86rem] text-sub'
@@ -94,11 +110,12 @@ const FAILED_CLASS = 'border-l-2 border-bad pl-3 text-[0.86rem] text-bad'
             <p v-else :class="failed ? FAILED_CLASS : EMPTY_CLASS">{{ summaryEmpty }}</p>
           </section>
 
-          <!-- ④ 면접위원 평가 요약(제안 값. 있을 때만. 임원 · 인성 면접) -->
-          <section v-if="evaluations.length" class="pr-sec" aria-label="면접위원 평가 요약">
-            <h3 class="pr-sec-head"><MessagesSquare :size="17" class="shrink-0 text-sub" aria-hidden="true" />면접위원 평가 요약<span class="text-[0.82rem] font-medium text-sub">(기술면접 평가를 요약)</span></h3>
-            <ul class="pr-list">
-              <li v-for="(e, i) in evaluations" :key="i"><span class="font-semibold">{{ e.name }}</span><span v-if="e.role" class="ml-1.5 text-[0.82rem] text-sub">{{ e.role }}</span><span class="text-sub">: </span>{{ e.summary }}</li>
+          <!-- ④ 기술면접 결과 요약(경력 HR면접. 끝난 기술면접의 AI 리포트가 있을 때만) -->
+          <section v-if="previous && (previous.headline || previousRows.length)" class="pr-sec" :aria-label="previousTitle">
+            <h3 class="pr-sec-head"><MessagesSquare :size="17" class="shrink-0 text-sub" aria-hidden="true" />{{ previousTitle }}<span class="text-[0.82rem] font-medium text-sub">({{ previousNote }})</span></h3>
+            <p v-if="previous.headline" class="mb-1.5 font-semibold leading-snug text-ink">{{ previous.headline }}</p>
+            <ul v-if="previousRows.length" class="pr-list">
+              <li v-for="(r, i) in previousRows" :key="i"><span class="font-semibold">{{ r.label }}</span><span class="text-sub">: </span>{{ r.text }}</li>
             </ul>
           </section>
         </div>
