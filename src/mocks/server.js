@@ -2636,34 +2636,45 @@ const routes = [
   }],
   ['POST', '/new-grad/schedule-files', (_, { form }) => {
     adminOnly()
-    const fileName = excelName(form)
+    // 2026-12-21: 같은 면접 종류 · 같은 파일 종류의 파일 여러 개("file" 여러 번)를 함께 받아 합쳐 넣는다(면접 차수마다 따로 온 파일). 모의 서버는 파일을 읽지 않고 견본 줄을 쓴다
+    const fileNames = form.getAll('file').map((f) => excelName({ get: () => f }))
+    if (!fileNames.length) excelName(form)
+    const fileName = fileNames.join(' · ')
     const kind = String(form.get('kind') || '')
     const meta = NG.SCHEDULE_FILES.find((t) => t.key === kind)
     if (!meta) throw new ApiError(400, 'VALIDATION', '지원자 일정 파일인지 면접위원 파일인지 골라 주세요.')
     // 면접 종류는 파일을 넣은 칸이 정한다(2026-12-03 사용자 결정). 파일 안에 면접 종류 열은 없다
     const type = ngKindOf(String(form.get('interviewType') || ''))
     const slot = slotKey(type, kind)
-    // 다시 올리면 그 칸의 일정 전체가 새 파일의 내용으로 바뀐다(2026-12-14: 시즌에 유형이 하나뿐이라 "파일에 든 유형의 줄만 바꾸기"(2026-12-03)를 없앴다)
+    // 다시 올리면 파일에 든 조만 새 내용으로 바뀌고 파일에 없는 조는 그대로다(2026-12-21 사용자 결정. 그 전 2026-12-14 ~ 12-21 에는 그 칸의 일정 전체를 바꿨다)
     let fresh = kind === 'APPLICANT' ? NG.scheduleApplicantRows(type) : NG.scheduleInterviewerRows(type)
     // 면접일이 지난 조는 그대로 둔다(2026-12-04 DB 대조 점검 C-3. 지원자 파일이 면접일이 지난 지원자를 남기는 것과 같다).
     // 앞 줄에서 그 조의 줄을 남기고, 새 파일의 그 조 줄과 그 조에 든 지원자의 줄은 버린다. 남긴 조 수는 올린 기록에 적는다(keptGroups)
     // 앞 줄이 없는 조(이 파일을 처음 올린다)는 남길 것이 없으므로 새 파일의 줄을 그대로 쓴다
     const pastCodes = new Set(scheduleGroups(type).filter((g) => g.locked).map((g) => g.groupCode))
     const keptPast = (db.newGradSchedule[slot]?.rows || []).filter((r) => pastCodes.has(r.group_code))
-    const keepCodes = new Set(keptPast.map((r) => r.group_code))
-    const pastNos = new Set(schedRows(type, 'APPLICANT').filter((r) => keepCodes.has(r.group_code)).map((r) => r.applicant_no))
+    // 면접일이 지난 조는 그 파일의 앞 줄이 없어도 늘 그대로 둔다(2026-12-22 PR 검토 뒤 사용자 결정. 백엔드와 같다)
+    const keepCodes = pastCodes
+    const pastGroupOf = new Map(schedRows(type, 'APPLICANT').filter((r) => keepCodes.has(r.group_code)).map((r) => [r.applicant_no, r.group_code]))
+    const pastNos = new Set(pastGroupOf.keys())
+    const fileRows = fresh.length
+    // 파일에 들었지만 면접일이 지나 바꾸지 않은 조 수(그 조의 줄, 또는 그 조에 든 지원자의 줄이 파일에 있었다)
+    const keptGroups = new Set(fresh.flatMap((r) => (keepCodes.has(r.group_code) ? [r.group_code] : kind === 'APPLICANT' && pastNos.has(r.applicant_no) ? [pastGroupOf.get(r.applicant_no)] : []))).size
     fresh = fresh.filter((r) => !keepCodes.has(r.group_code) && !(kind === 'APPLICANT' && pastNos.has(r.applicant_no)))
-    const keptGroups = keepCodes.size
-    const rows = [...keptPast, ...fresh]
+    const freshCodes = new Set(fresh.map((r) => r.group_code))
+    const freshNos = new Set(kind === 'APPLICANT' ? fresh.map((r) => r.applicant_no) : [])
+    // 파일에 없는 조의 앞 줄은 그대로 둔다. 지원자 일정에 든 지원자가 다른 조에 있었으면 그 줄은 지운다(지원자는 면접 종류마다 한 조)
+    const keptOther = (db.newGradSchedule[slot]?.rows || []).filter((r) => !keepCodes.has(r.group_code) && !freshCodes.has(r.group_code) && !freshNos.has(r.applicant_no))
+    const rows = [...keptPast, ...keptOther, ...fresh]
     db.newGradSchedule[slot] = { fileName, rows, uploadedAt: new Date().toISOString(), uploadedBy: me().name, keptGroups }
-    // 파일을 다시 올리면 화면에서 고친 내용은 새 파일의 내용으로 바뀐다. 면접일이 지난 조는 그대로 둔다
+    // 파일을 다시 올리면 파일에 든 조의 화면에서 고친 내용은 새 파일의 내용으로 바뀐다. 면접일이 지난 조 · 파일에 없는 조는 그대로 둔다
     if (kind === 'APPLICANT') {
-      [...db.ngGroupMeta.keys()].filter((k) => k.startsWith(`${type}:`) && !keepCodes.has(k.slice(type.length + 1))).forEach((k) => db.ngGroupMeta.delete(k))
+      [...db.ngGroupMeta.keys()].filter((k) => k.startsWith(`${type}:`) && freshCodes.has(k.slice(type.length + 1))).forEach((k) => db.ngGroupMeta.delete(k))
     }
     // 새 파일에 든 조(그대로 둔 지난 조는 빼고)의 수정일 · 고친 사람을 바꾼다
     const upStamp = { at: db.newGradSchedule[slot].uploadedAt, by: db.newGradSchedule[slot].uploadedBy }
     new Set(fresh.map((r) => r.group_code)).forEach((c) => db.ngGroupStamp.set(slotKey(type, c), upStamp))
-    return { interviewType: type, interviewTypeName: ngKindName(type), kind, name: meta.name, ...uploadResult(db.newGradSchedule[slot]), keptGroups: db.newGradSchedule[slot].keptGroups || 0 }
+    return { interviewType: type, interviewTypeName: ngKindName(type), kind, name: meta.name, ...uploadResult(db.newGradSchedule[slot]), fileNames, rows: fileRows, keptGroups }
   }],
   // 경력: 지원자 정보는 채용 시스템에서 API로 가져온다(엑셀을 올리지 않는다)
   ['GET', '/experienced/applicant-sync', () => {

@@ -139,7 +139,14 @@ export const newGradApi = {
   // 일정 파일은 칸 넷이다: 면접 종류(인성 PERSONALITY · 직무 JOB) × 파일(지원자 일정 APPLICANT · 면접위원 INTERVIEWER)
   scheduleFiles: () => http.get(ng('/schedule-files')), // { items[{ interviewType, interviewTypeName, kind, name, upload }] }(4개)
   // 면접 종류는 파일을 넣은 칸이 정한다(파일 안의 열이 아니다). 올릴 범위는 보내지 않는다: 서버가 파일에 든 지원자의 유형으로 바꿀 줄을 정한다
-  uploadScheduleFile: (interviewType, kind, file) => http.upload(ng('/schedule-files'), fileForm({ interviewType, kind }, file)),
+  // 2026-12-21: 같은 면접 종류 · 같은 파일 종류의 파일 여러 개를 함께 올린다(file 을 여러 번 붙인다). 하나만 줘도 된다 → { ..., fileName, fileNames[], rows(올린 파일들의 줄 수), keptGroups }
+  uploadScheduleFile: (interviewType, kind, files) => {
+    const form = new FormData()
+    form.append('interviewType', interviewType)
+    form.append('kind', kind)
+    ;[].concat(files).forEach((f) => form.append('file', f))
+    return http.upload(ng('/schedule-files'), form)
+  },
   // 면접 종류 하나의 조. { interviewType, kinds[{ interviewType, name, groups }], grantedInterviewers, items[조: interviewType, groupCode, date, locked, updatedAt, updatedBy, applicants, interviewers], unassigned[그 면접 종류에서 조가 없는 지원자], summary }
   schedule: (interviewType) => http.get(ng('/schedule'), { interviewType }), // interviewType: PERSONALITY · JOB · ALL(두 면접 종류를 함께). unassigned[].missingKinds = 그 지원자가 조가 없는 면접 종류
   // 면접 일정을 화면에서 고치기(면접일이 지난 조는 409 SCHEDULE_LOCKED). 조는 면접 종류 + 평가위원조로 가린다
