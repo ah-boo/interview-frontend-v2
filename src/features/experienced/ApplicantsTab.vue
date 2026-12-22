@@ -296,7 +296,7 @@ function confirmBulk() {
             <button v-if="regenCount" type="button" class="btn" :disabled="busy" :title="`${kindSum.name} 질문이 ${fresh ? '아직 만들어지지 않은' : '정상적으로 만들어지지 않은'} 지원자 모두: ${kindSum.name} 리포트를 먼저 ${fresh ? '' : '다시 '}만들고 그 리포트로 질문을 만듭니다. 다른 면접 종류는 건드리지 않습니다`" @click="bulk = 'regen'"><RefreshCw :size="16" />{{ kindSum.name }} 질문 {{ regenCount }}명 {{ fresh ? '만들기' : '다시 만들기' }}</button>
           </template>
           <template v-else>
-            <button class="btn" :class="{ 'btn-primary': loaded && !failed && !total }" :disabled="!sync || importing || failed" :title="failed ? '지금 내용을 읽지 못했습니다. 먼저 다시 읽어 주세요' : '채용 시스템에서 새 지원자와 면접 일정을 가져옵니다. 이미 있는 지원자의 정보는 다시 받지 않습니다'" @click="runSync">
+            <button class="btn" :class="{ 'btn-primary': loaded && !failed && !total }" :disabled="!sync || importing || failed" :title="failed ? '지금 내용을 읽지 못했습니다. 먼저 다시 읽어 주세요' : '채용 시스템에서 지원자 정보와 면접 일정을 가져옵니다. 정보가 바뀐 지원자는 첨부파일 · 사전 리포트 · 질문을 지우고 새로 만듭니다. 면접일이 지났거나 시작한 면접이 있는 지원자는 그대로 둡니다'" @click="runSync">
               <RefreshCw :size="16" :class="{ 'animate-spin': importing }" />{{ importing ? '가져오는 중…' : '지원자 정보 가져오기' }}
             </button>
           </template>
@@ -468,13 +468,13 @@ function confirmBulk() {
       </template>
     </ApplicantDetailDialog>
     <Modal v-if="filesOpen && openId && !isQ && detail" :title="`${detail.applicant.name} 첨부파일`" max-width="760px" @close="filesOpen = false">
-      <p v-if="!detail.applicant.closed" class="mb-2 text-[0.84rem] leading-snug text-faint">{{ detail.briefInfo?.locked ? '면접일이 된 면접이 있어, 다시 추출해도 사전 리포트와 질문은 그대로 둡니다.' : '다시 추출한 글이 앞과 달라졌을 때만 사전 리포트와 질문을 다시 만듭니다.' }}</p>
+      <p v-if="!detail.applicant.closed" class="mb-2 text-[0.84rem] leading-snug text-faint">{{ detail.briefInfo?.locked ? '면접일이 지났거나 시작한 면접이 있어, 다시 추출해도 사전 리포트와 질문은 그대로 둡니다.' : '다시 추출한 글이 앞과 달라졌을 때만 사전 리포트와 질문을 다시 만듭니다.' }}</p>
       <AttachmentList :files="files" :owner="detail.applicant.applicantId" :busy="busy" @reextract="askReextract" />
       <template #footer><button type="button" class="btn" @click="filesOpen = false">닫기</button></template>
     </Modal>
     <ConfirmDialog v-if="asking" title="첨부파일을 다시 추출할까요?" confirm-label="다시 추출" :busy="busy" @confirm="confirmReextract" @cancel="asking = null">
       <p><b class="text-ink">{{ asking.docType || asking.fileName }}</b>의 글자를 지금 다시 추출합니다.</p>
-      <p v-if="detail?.briefInfo?.locked">면접일이 된 면접이 있어 사전 리포트와 질문은 그대로 둡니다.</p>
+      <p v-if="detail?.briefInfo?.locked">면접일이 지났거나 시작한 면접이 있어 사전 리포트와 질문은 그대로 둡니다.</p>
       <p v-else>추출한 글이 앞과 달라지면 사전 리포트와 질문을 새로 만들며, <b class="text-ink">되돌릴 수 없습니다.</b> 글이 같으면 그대로 둡니다.</p>
       <p v-if="asking.text">추출하지 못하면 지금 글을 그대로 둡니다.</p>
     </ConfirmDialog>
@@ -507,7 +507,7 @@ function confirmBulk() {
     </ConfirmDialog>
     <ConfirmDialog v-if="bulk === 'reextract'" :title="`첨부파일 ${attachmentSummary?.check || 0}명 다시 추출`" confirm-label="다시 추출" @confirm="confirmBulk" @cancel="bulk = ''">
       <p>첨부파일의 글자가 제대로 추출되지 않은 지원자 <b class="tabular-nums text-ink">{{ attachmentSummary?.check || 0 }}명</b>의 첨부파일을 지금 다시 추출합니다.</p>
-      <p>추출한 글이 앞과 달라진 지원자는 사전 리포트와 질문도 새로 만들며, <b class="text-ink">되돌릴 수 없습니다.</b> 면접일이 된 면접이 있는 지원자의 사전 리포트와 질문은 그대로 둡니다.</p>
+      <p>추출한 글이 앞과 달라진 지원자는 사전 리포트와 질문도 새로 만들며, <b class="text-ink">되돌릴 수 없습니다.</b> 면접일이 지났거나 시작한 면접이 있는 지원자의 사전 리포트와 질문은 그대로 둡니다.</p>
     </ConfirmDialog>
   </div>
 </template>
