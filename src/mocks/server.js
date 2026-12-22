@@ -2010,7 +2010,7 @@ function kindSummaries(track, people) {
 }
 /**
  * 신입 지원자 탭의 지원자 상태(API 명세 10.2. 2026-12-14 사용자 결정, 목업 f658ab4)
- * - briefState: RUNNING(다시 만드는 중) · NONE(모든 면접 종류의 질문이 만들기 전 = 밤 자동 생성이 아직 이 지원자를 만들지 않았다) · READY.
+ * - briefState: RUNNING(다시 만드는 중) · NONE(모든 면접 종류의 질문이 만들기 전 = 저녁 자동 생성이 아직 이 지원자를 만들지 않았다) · READY.
  *   가짜 서버는 사전 리포트를 질문과 함께 만든다고 보고 이렇게 센다(서버는 사전 리포트 표로 정하고 FAILED 도 있다)
  * - schedules: 면접 종류마다 그 일정 파일의 면접일(다른 면접 종류의 날로 대신하지 않는다). scheduleState: ALL · PARTIAL · NONE
  */

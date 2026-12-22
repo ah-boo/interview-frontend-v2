@@ -29,7 +29,7 @@
 // 2026-12-14 사용자 "질문 탭에 목록부터 수정을 하자. V9 목업을 좀 참고해줘" → 고른 것: 면접 종류 탭 + 표 열, 상태 요약 카드 셋, 오른쪽 카드 빼기, 줄 단추 · 지원부문 빼기.
 //   질문 탭은 면접 종류(임원면접 · 기술면접) 탭으로 나눈다(고른 것은 주소의 ?kind=, 없으면 첫 면접 종류). 아래 카드 · "확인 필요만" · 표가 모두 그 면접 종류의 것이다.
 //   표의 열: 지원자 · 지원 직군 · 질문 상태 · 질문 수(만든 수 / 정한 수) · 만든 때 · 확인할 내용. 줄을 누르면 그 면접 종류를 연 지원자 팝업.
-//   줄의 "다시 만들기" 단추와 지원부문 고르기, 오른쪽 "면접 질문" 카드(밤 자동 생성 안내)는 뺐다(다시 만들기는 지원자 팝업에서). 자리 · 기능만 v9 에서 옮기고 모양은 개발 화면의 것이다.
+//   줄의 "다시 만들기" 단추와 지원부문 고르기, 오른쪽 "면접 질문" 카드(저녁 자동 생성 안내)는 뺐다(다시 만들기는 지원자 팝업에서). 자리 · 기능만 v9 에서 옮기고 모양은 개발 화면의 것이다.
 //   "질문 n명 다시 만들기"는 2026-12-18 까지 모든 면접 종류를 다시 만들었다(아래).
 // 2026-12-18 사용자 지시 "n명 다시 만들기인데 직무/인성 따로따로 다시 만들기 기능이 필요한 거야. 왜냐하면 사전 리포트도 따로 만들고 사전 리포트를 참고해서 질문을 만들어야 해":
 //   - 질문 탭의 단추는 보고 있는 면접 종류 탭의 것이다("기술면접 질문 n명 다시 만들기". 탭 차례 = 직무 → 인성). 수는 목록 응답의 interviewKinds[].regenTargets, 0 이면 단추가 없다.
@@ -301,7 +301,7 @@ const rowToQuestions = (a) => router.push({ name: 'newgrad-season', params: rout
 const rowToSchedule = (a) => router.push({ name: 'newgrad-season', params: route.params, query: { tab: 'schedule', applicant: a.applicantNo } })
 const kindShort = (name) => name.replace(/\s*면접$/, '')
 const stateCells = (a) => [
-  [BRIEF_STATE, a.briefState, { READY: '사전 리포트가 있습니다', RUNNING: '사전 리포트를 만드는 중입니다', FAILED: '사전 리포트를 만들지 못했습니다', NONE: '밤 자동 생성이 아직 만들지 않았습니다' }[a.briefState] || ''],
+  [BRIEF_STATE, a.briefState, { READY: '사전 리포트가 있습니다', RUNNING: '사전 리포트를 만드는 중입니다', FAILED: '사전 리포트를 만들지 못했습니다', NONE: '저녁 자동 생성이 아직 만들지 않았습니다' }[a.briefState] || ''],
   [APPLICANT_QUESTION_STATE, qStateOf(a), sortKinds(a.questions).map((q) => `${kindShort(kindName(q.interviewType, q.interviewTypeName))} ${labelOf(QUESTION_RESULT, q.status)}`).join(' · ')],
   [SCHEDULE_STATE, a.scheduleState, sortKinds(a.schedules).map((x) => `${kindShort(x.name)} ${x.date ? md(`${x.date}T00:00:00`) : '일정 없음'}`).join(' · ')],
 ]
@@ -463,7 +463,7 @@ const otherKinds = computed(() => qKinds.value.filter((k) => k.interviewType !==
           <EmptyState v-else-if="total" title="찾는 지원자가 없습니다" :hint="filtered ? '고른 조건에 맞는 지원자가 없습니다. 조건을 바꾸거나 지워 주세요.' : '지원자명이나 접수번호를 다시 확인해 주세요.'">
             <template #icon><Users :size="22" /></template>
           </EmptyState>
-          <EmptyState v-else-if="isQ" title="아직 지원자가 없습니다" :hint="closed ? '마감한 채용 시즌이라 지원자 파일을 올릴 수 없습니다.' : '지원자 파일을 올리면 밤 자동 생성이 질문을 만듭니다.'">
+          <EmptyState v-else-if="isQ" title="아직 지원자가 없습니다" :hint="closed ? '마감한 채용 시즌이라 지원자 파일을 올릴 수 없습니다.' : '지원자 파일을 올리면 저녁 자동 생성이 질문을 만듭니다.'">
             <template #icon><ListChecks :size="22" /></template>
             <button type="button" class="btn" @click="goApplicants"><Users :size="16" />지원자 탭으로</button>
           </EmptyState>
@@ -474,7 +474,7 @@ const otherKinds = computed(() => qKinds.value.filter((k) => k.interviewType !==
         </template>
         <p v-if="!failed && list.items.length" class="help-note border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">
           <template v-if="isQ">‘질문 수’는 만든 질문 수 / 정한 질문 수입니다. {{ kindSum?.name }} 질문의 확인이 필요한 지원자는 왼쪽에 빨간 선이 있습니다. 지원자를 누르면 {{ kindSum?.name }} 질문이 보이고, 거기서 다시 만들 수 있습니다.</template>
-          <template v-else>기본사항 파일에 있는 지원자가 목록에 나옵니다. ‘사전 리포트’ · ‘질문’은 밤 자동 생성이 만든 것이고, ‘질문’과 ‘면접 일정’은 면접 종류를 모두 합쳐 보입니다(마우스를 올리면 면접 종류마다 보입니다). 지원자를 누르면 지원자 상세(사전 리포트 · 확인할 점과 질문)가 뜹니다.</template>
+          <template v-else>기본사항 파일에 있는 지원자가 목록에 나옵니다. ‘사전 리포트’ · ‘질문’은 저녁 자동 생성이 만든 것이고, ‘질문’과 ‘면접 일정’은 면접 종류를 모두 합쳐 보입니다(마우스를 올리면 면접 종류마다 보입니다). 지원자를 누르면 지원자 상세(사전 리포트 · 확인할 점과 질문)가 뜹니다.</template>
         </p>
       </section>
 
