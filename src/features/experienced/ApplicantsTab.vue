@@ -34,6 +34,7 @@ import ApplicantDetailDialog from '@/components/ApplicantDetailDialog.vue'
 import AttachmentBadge from '@/components/AttachmentBadge.vue'
 import AttachmentList from '@/components/AttachmentList.vue'
 import { experiencedApi } from '@/api/index.js'
+import { usePageLimit } from '@/lib/page.js'
 import { allNeverMade, useQuestionCheck } from '@/lib/question-check.js'
 import { usePolling } from '@/lib/poll.js'
 import { useUi } from '@/stores/ui.js'
@@ -173,6 +174,7 @@ watch([q, type, dept, brief, qState], () => {
   readList()
 })
 watch(page, readList)
+usePageLimit(page, SIZE, () => list.value.total)
 // "확인 필요만"은 면접 종류마다 거르므로, 면접 종류를 바꾸면 첫 쪽부터 다시 읽는다
 watch(kind, (k, old) => {
   if (!isQ.value || !old || k === old) return

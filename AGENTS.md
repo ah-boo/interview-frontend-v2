@@ -80,7 +80,7 @@ docs/                문서. docs/contract/api-contract.md가 API 명세 복사�
 11. **되돌릴 수 없거나 여러 건에 미치는 일은 먼저 묻는다**(`ConfirmDialog`). `window.confirm`은 쓰지 않는다. 저장하지 않은 변경이 있는 화면은 나가기 전에 묻는다(`lib/unsaved.js`, `UnsavedDialog`).
 12. 관리자 전용 화면은 라우트에 `meta: { admin: true }`, 면접위원 화면은 `meta: { interviewer: true }`를 주고, 메뉴(`allNav`)에도 같은 값을 준다(실제 권한 검사는 백엔드).
 13. 토큰·사용자 정보는 `sessionStorage`에만 둔다. 지원자 개인정보를 `localStorage`·URL 쿼리에 넣지 않는다.
-14. 목록은 수백 명을 가정한다. 서버가 쪽 단위로 주는 목록은 `Pager`로 넘긴다.
+14. 목록은 수백 명을 가정한다. 서버가 쪽 단위로 주는 목록은 `Pager`로 넘긴다. `Pager`를 쓰면 `lib/page.js`의 `usePageLimit`도 함께 부른다(줄이 줄었을 때 빈 쪽에 갇히지 않게).
 
 ## 화면을 더하는 순서
 

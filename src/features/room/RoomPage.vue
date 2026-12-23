@@ -128,18 +128,22 @@ const roles = [
 const sub = computed(() => (it.value ? [kindName(it.value.interviewType, it.value.interviewTypeName, 'EXPERIENCED'), pickedPersona.value ? `질문 스타일 ${pickedPersona.value.name}` : ''].filter(Boolean).join(' · ') : ''))
 
 let ticker = null
+let handed = null // "면접 방 입장"을 누른 자리에서 띄워 맡긴 창(없으면 주소로 바로 들어온 것)
+let gone = false // 방을 나갔다. 기다리던 답이 뒤늦게 와도 화면을 옮기거나 창을 띄우지 않는다
 onMounted(async () => {
-  // "면접 방 입장"을 누른 자리에서 띄워 맡긴 창(없으면 주소로 바로 들어온 것). 맡긴 화면이 닫기 전에 먼저 받아 둔다
-  let handed = takeFloat()
+  // 맡긴 화면이 닫기 전에 먼저 받아 둔다
+  handed = takeFloat()
   if (handed?.win.closed) handed = null
   try {
     it.value = await myApi.experiencedInterview(props.id)
+    if (gone) return // 나간 뒤에 방을 열면 참석으로 남는다
     // 고른 질문 스타일을 지웠거나 껐으면 기본으로(칩에 없는 질문 스타일)
     if (personaId.value && !chips.value.some((c) => c.id === personaId.value)) {
       personaId.value = null
       saveExperiencedPersona(null)
     }
     await load()
+    if (gone) return
     if (room.value.status === 'ENDED') {
       handed?.win.close()
       return router.replace(reviewTo())
@@ -160,21 +164,25 @@ onMounted(async () => {
       else if (!(await openFloat({ quiet: true }))) autoBlocked.value = true
     }
   } catch (e) {
+    if (gone) return
     handed?.win.close()
     // 내가 면접위원인 면접이 아니면 목록으로 돌아간다(로그인 시간이 지났으면 로그인 화면으로 가는 중이라 돌아올 주소를 지우지 않는다)
     if (e?.status === 401) return
     ui.fail(e)
     return router.replace({ name: 'iv-experienced' })
   }
+  if (gone) return
   ticker = setInterval(() => (now.value = Date.now()), 1000)
   window.addEventListener('keydown', onKey)
   window.addEventListener('beforeunload', onUnload)
 })
 onBeforeUnmount(() => {
+  gone = true
   clearInterval(ticker)
   window.removeEventListener('keydown', onKey)
   window.removeEventListener('beforeunload', onUnload)
   float.value?.win.close()
+  handed?.win.close() // 아직 쓰지 못한 창
 })
 
 async function goLive() {
@@ -194,6 +202,7 @@ async function takeOver() {
     await takeOverAudio()
     const ok = await mic.start()
     if (!ok && isMock) sendAudio(new ArrayBuffer(0))
+    if (gone || !(ok || isMock)) return // 마이크를 켜지 못한 까닭은 화면 위에 나온다(mic.error)
     ui.toast('마이크를 이어 받았습니다. 이제 이 노트북으로 대화를 받아 적고, 말로 물은 질문은 내 목록에 표시됩니다.', 'ok')
   } catch (e) {
     ui.fail(e)
@@ -211,6 +220,7 @@ async function start() {
   starting.value = true
   try {
     const r = await roomApi.start(room.value.id)
+    if (gone) return
     room.value = r
     startedAt.value = r.startedAt || new Date().toISOString()
     // 창은 단추를 누른 직후에만 띄울 수 있으므로 연결보다 먼저 띄운다. 면접 준비 창에서 시작했으면 그 창을 그대로 질문 창으로 쓴다
@@ -248,6 +258,7 @@ async function end() {
   await closeFloat()
   try {
     await roomApi.end(room.value.id)
+    if (gone) return
     disconnect()
     router.replace(reviewTo())
   } catch (e) {
@@ -258,7 +269,7 @@ async function end() {
 // 같은 방의 다른 면접위원이 종료했는지 5초마다 본다(실제로는 서버가 방에 연결된 모두에게 바로 알린다)
 usePolling(async () => {
   const r = await roomApi.get(room.value.id)
-  if (r.status !== 'ENDED' || phase.value !== 'live') return
+  if (gone || r.status !== 'ENDED' || phase.value !== 'live') return
   phase.value = 'ending'
   ui.toast(r.endedBy ? `${r.endedBy} 면접위원이 면접을 종료했습니다. 면접 후 화면으로 넘어갑니다.` : '면접이 종료됐습니다. 면접 후 화면으로 넘어갑니다.')
   mic.stop()
@@ -332,6 +343,10 @@ async function openFloat({ quiet = false } = {}) {
   const f = await openFloatWindow({ title: floatTitle.value })
   if (!f) {
     if (!quiet) ui.toast(phase.value === 'ready' ? '면접 준비 창을 띄우지 못했습니다. 주소창에서 팝업 차단을 풀고 다시 눌러 주세요.' : '질문 창을 띄우지 못했습니다. 주소창에서 팝업 차단을 풀고 ‘질문 창 띄우기’를 눌러 주세요.', 'bad')
+    return false
+  }
+  if (gone) {
+    f.win.close()
     return false
   }
   attachFloat(f)

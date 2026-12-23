@@ -20,6 +20,7 @@ import SearchBox from '@/components/SearchBox.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { experiencedApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
+import { usePageLimit } from '@/lib/page.js'
 import { usePolling } from '@/lib/poll.js'
 import { hm, mdhm } from '@/lib/format.js'
 import { APPLICANT_TYPE, kindName, MAIL_JOB, REPORT_JOB, REPORT_SKIP_REASON, REPORT_STATE, labelOf } from '@/lib/labels.js'
@@ -55,6 +56,7 @@ watch([q, state], () => {
   read()
 })
 watch(page, read)
+usePageLimit(page, SIZE, () => list.value?.total)
 // 처리 중인 작업이 있으면 5초마다 다시 읽는다(실패 → 다시 시도 → 완료가 저절로 바뀐다)
 usePolling(load, { interval: 5000, when: () => (list.value?.counts.running || 0) > 0 })
 

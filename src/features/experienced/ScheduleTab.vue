@@ -30,6 +30,7 @@ import SearchBox from '@/components/SearchBox.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { experiencedApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
+import { usePageLimit } from '@/lib/page.js'
 import { hm, md, mdhm, todayYmd } from '@/lib/format.js'
 import { APPLICANT_TYPE, INTERVIEW_STATUS, SCHEDULE_MATCH, kindName, labelOf, sortKinds, toneOf } from '@/lib/labels.js'
 
@@ -83,6 +84,7 @@ onMounted(read)
 // 검색어 · 날짜가 바뀌면 첫 쪽부터(쪽이 바뀌면 아래 watch 가 읽는다)
 watch([q, date], () => (page.value === 0 ? read() : (page.value = 0)))
 watch(page, read)
+usePageLimit(page, SIZE, () => data.value?.matched)
 
 // 면접 일정 받기는 지원자 정보 받기와 따로 돈다(2026-12-17): 일정 화면은 면접 일정 받기의 기록만 쓴다.
 // 일정을 받은 적이 없으면 지원자 정보를 받은 때를 대신 보이지 않고 "가져온 면접 일정이 없습니다"로 둔다
