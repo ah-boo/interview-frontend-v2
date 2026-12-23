@@ -11,15 +11,19 @@
 //   - "질문 직접 추가" 칸이 없다(기존 목업에서 숨겨 둔 기능).
 //   - 질문 아래 한 줄을 "질문 유형 · 참고한 지원자 정보"로 쓴다. 대체 질문이면 주황 배지.
 //   - float: 질문 창(항상 위 창) 안에 그릴 때. "남은 것만"을 두지 않는다(2026-11-27 사용자 지시: 팝업에는 남은 것만 단추를 두지 않는다).
+//   - 2026-12-23(사용자 결정): 메인 질문에 마우스를 올리면 질문 상세 팝업이 뜬다(QuestionDetailPopup.vue). 상세 값은 면접 방 API 에 없어 사전 리포트의 질문(details)을 id 로 잇는다.
+//     팝업의 예상 꼬리 질문은 실시간 기능을 쓰는 면접에서 목록에 숨겨 둔 것(hidden)도 보인다.
 import { computed, nextTick, ref, watch } from 'vue'
 import { Check, CornerDownRight, ListTree, Sparkles } from 'lucide-vue-next'
 import { flattenBranches, questionTree } from './room-state.js'
 import StatusBadge from '@/components/StatusBadge.vue'
+import QuestionDetailPopup from '@/components/QuestionDetailPopup.vue'
 import { FOLLOW_UP_ORIGIN } from '@/lib/labels.js'
 
 const props = defineProps({
   questions: { type: Array, required: true },
   followUps: { type: Array, default: () => [] },
+  details: { type: Array, default: () => [] }, // 사전 리포트의 질문(API 명세 12.2 questions[]). id 가 면접 방의 질문과 같다
   // 받아 적은 말: 언제 어느 질문을 물었는지 알아내는 데 쓴다(순서를 바꿔 묻거나 다시 물어도 가지의 자리가 맞게)
   utterances: { type: Array, default: () => [] },
   busy: Boolean,
@@ -50,6 +54,7 @@ const hotkeyOf = (f) => {
   const i = props.followUps[0]?.items.findIndex((x) => x.id === f.id) ?? -1
   return i >= 0 && i < 3 ? i + 1 : null
 }
+const detailOf = (n) => ({ ...props.details.find((d) => d.id === n.q.id), order: n.no, text: n.q.text, typeName: n.q.category, followUps: props.questions.filter((x) => x.parentQuestionId === n.q.id).map((x) => x.text) })
 const meta = (q) => [q.category, q.intent].filter(Boolean).join(' · ')
 
 // 지금 묻고 있는 질문이 바뀌면 그 질문이 보이게 스크롤한다
@@ -66,11 +71,13 @@ watch(
   <section class="flex min-h-0 flex-col">
     <header class="flex min-h-11 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line px-4 py-1.5">
       <h2 class="flex items-center gap-2 text-[0.93rem] font-bold"><ListTree :size="16" class="text-faint" />질문과 꼬리 질문 <span class="font-medium tabular-nums text-faint">물었음 {{ askedCount }} / {{ roots.length }}</span></h2>
-      <div class="flex items-center gap-3">
+      <div class="ml-auto flex items-center gap-3">
         <label v-if="!float" class="flex cursor-pointer items-center gap-1.5 text-[0.8rem] font-medium text-sub">
           <input v-model="hideAsked" type="checkbox" class="h-3.5 w-3.5 accent-[rgb(var(--brand))]" />남은 것만
         </label>
         <button v-if="!locked && !readonly" type="button" class="btn btn-sm" :disabled="busy" title="방금 답변으로 꼬리 질문을 바로 만듭니다(자동 추천 횟수와 상관없습니다)" @click="emit('request')"><Sparkles :size="14" />꼬리 질문 지금 만들기</button>
+        <!-- 질문 스타일 선택 상자(RoomPage 가 넣는다. 2026-12-23) -->
+        <slot name="persona" />
       </div>
     </header>
 
@@ -84,7 +91,8 @@ watch(
         class="border-b border-l-2 border-b-line transition-colors last:border-b-0"
         :class="n.q.id === tree.currentId ? 'border-l-brand bg-brand-soft/40' : 'border-l-transparent'"
       >
-        <button type="button" class="flex w-full gap-3 py-3 pl-3.5 pr-4 text-left" :disabled="readonly" :aria-pressed="n.q.asked" @click="emit('toggle', n.q)">
+        <QuestionDetailPopup :q="detailOf(n)">
+        <button type="button" class="flex w-full gap-3 py-3 pl-3.5 pr-4 text-left" :disabled="readonly" :aria-pressed="n.q.asked" aria-describedby="question-detail" @click="emit('toggle', n.q)">
           <span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border text-[0.8rem] font-bold tabular-nums" :class="n.q.asked ? 'border-ok bg-ok text-on-tone' : 'border-line text-faint'">
             <Check v-if="n.q.asked" :size="15" :stroke-width="3" /><template v-else>{{ n.no }}</template>
           </span>
@@ -97,6 +105,7 @@ watch(
           </span>
           <span v-if="n.q.id === tree.currentId" class="badge tone-brand shrink-0 self-start">지금 질문</span>
         </button>
+        </QuestionDetailPopup>
 
         <!-- 가지: 예상 꼬리 질문, 추천된 꼬리 질문, 채택한 꼬리 질문 -->
         <ul v-if="n.branches.length" class="mb-3 ml-[26px] mr-4 space-y-1 border-l pl-3" :class="n.q.id === tree.currentId ? 'border-brand/50' : 'border-line'">

@@ -11,7 +11,7 @@ import { FINAL_CLOSE_CODES, openRoomSocket } from './room-socket.js'
  * 면접 방 하나의 데이터와 연결을 맡는다.
  * - 백엔드: 방 · 질문 · 받아 적은 말 · 꼬리 질문(새로 고침 · 재접속 복구)
  * - Agent 소켓: 실시간 이벤트. 끊기면 입장권을 새로 받아 다시 붙는다.
- * - 질문 스타일 칩(2026-12-15. API 명세 17.1): personaId(ref)를 주면 질문의 글만 그 질문 스타일의 것으로 읽는다. id 는 기본 질문 그대로라
+ * - 질문 스타일(2026-12-15. API 명세 17.1): personaId(ref)를 주면 질문의 글만 그 질문 스타일의 것으로 읽는다. id 는 기본 질문 그대로라
  *   물었음 · 채택 · Agent 의 질문 맞추기는 바뀌지 않는다. 서버가 돌려주는 질문 한 줄(물었음 · 채택)은 기본 글이라 고른 글을 다시 입힌다.
  */
 export function useRoom(interviewId, personaId = ref(null)) {
@@ -208,7 +208,7 @@ export function useRoom(interviewId, personaId = ref(null)) {
     if (personaId.value) items.forEach((q) => styled.set(q.id, q.text))
   }
 
-  /** 칩을 바꿨다: 질문의 글만 새로 읽어 바꾼다(물었음 · 숨김 · 채택은 지금 화면의 것 그대로) */
+  /** 질문 스타일을 바꿨다: 질문의 글만 새로 읽어 바꾼다(물었음 · 숨김 · 채택은 지금 화면의 것 그대로) */
   async function restyle() {
     const qs = await interviewApi.questions(interviewId, personaId.value)
     remember(qs.items)

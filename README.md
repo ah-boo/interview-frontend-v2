@@ -49,8 +49,8 @@ npm run dev:api
 | `/interviewer/new-grad` | 내 조(신입) | 면접위원 |
 | `/interviewer/new-grad/groups/:season/:kind/:code/room` | 조 화면(2026-12-20 조 준비 · 조 면접을 합침): 지원자를 순번대로 넘기며 사전 리포트와 질문을 본다. 면접 당일은 목록의 "조 면접 입장"이 질문 창을 띄우고 들어오며 물은 질문을 체크한다. 면접일 전에는 읽기만 한다. 끝의 `/room` 을 뺀 옛 조 준비 주소는 이 화면으로 넘긴다 | 면접위원 |
 | `/interviewer/experienced` | 내 면접(경력) | 면접위원 |
-| `/interviews/exp/:kind/:applicant` | 면접 전(주소는 면접 종류 코드와 지원자 번호. 2026-12-18. 옛 주소 `/interviews/:id` 로 오면 이 주소로 바꿔 준다): 사전 리포트와 준비된 질문, 질문 스타일 칩(면접위원은 질문을 다시 만들지 않는다. 2026-12-15) | 면접위원 |
-| `/interviews/exp/:kind/:applicant/room` | 면접 중(옛 주소 `/interviews/:id/room` 도 바꿔 준다): 질문과 꼬리 질문 나무(질문 스타일 칩), 받아 적은 대화(내 메모는 2026-12-16 에 없앴다) | 면접위원 |
+| `/interviews/exp/:kind/:applicant` | 면접 전(주소는 면접 종류 코드와 지원자 번호. 2026-12-18. 옛 주소 `/interviews/:id` 로 오면 이 주소로 바꿔 준다): 사전 리포트와 준비된 질문, 질문 스타일 선택 상자(면접위원은 질문을 다시 만들지 않는다. 2026-12-15) | 면접위원 |
+| `/interviews/exp/:kind/:applicant/room` | 면접 중(옛 주소 `/interviews/:id/room` 도 바꿔 준다): 질문과 꼬리 질문 나무(질문 스타일 선택 상자), 받아 적은 대화(내 메모는 2026-12-16 에 없앴다) | 면접위원 |
 | `/interviews/exp/:kind/:applicant/review` | 면접 후(옛 주소 `/interviews/:id/review` 도 바꿔 준다): AI 리포트, 대화 기록, 글로벌인재포털 바로가기(내 평가 · 내 메모는 2026-12-16 에 없앴다) | 면접위원 |
 
 ## 확인

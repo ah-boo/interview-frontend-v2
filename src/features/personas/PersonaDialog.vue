@@ -229,7 +229,7 @@ async function remove() {
             <div class="flex items-start justify-between gap-3 border-t border-line pt-4">
               <div>
                 <p class="label">이 질문 스타일 사용</p>
-                <p class="mt-1 text-[0.82rem] leading-snug text-faint">끄면 면접위원 화면의 칩에 보이지 않고, 이 질문 스타일로 질문을 바꿔 두지 않습니다. 사용 중인 질문 스타일은 다섯 개까지이고, 넘으면 사용 안 함으로 저장합니다.</p>
+                <p class="mt-1 text-[0.82rem] leading-snug text-faint">끄면 면접위원 화면의 질문 스타일 목록에 보이지 않고, 이 질문 스타일로 질문을 바꿔 두지 않습니다. 사용 중인 질문 스타일은 다섯 개까지이고, 넘으면 사용 안 함으로 저장합니다.</p>
               </div>
               <ToggleSwitch v-model="form.enabled" label="이 질문 스타일 사용" />
             </div>
@@ -278,7 +278,7 @@ async function remove() {
   </Modal>
   <ConfirmDialog v-if="confirmDelete" title="질문 스타일을 지울까요?" confirm-label="지우기" danger :busy="busy" @confirm="remove" @cancel="confirmDelete = false">
     <p>‘{{ p.name }}’ 질문 스타일을 지웁니다. 지운 뒤에는 되돌릴 수 없습니다.</p>
-    <p>이 질문 스타일의 말투로 바꾼 질문은 면접위원 화면의 질문 스타일 칩에서 더 이상 보이지 않습니다. 잠시 쓰지 않으려면 지우는 대신 사용을 꺼 주세요.</p>
+    <p>이 질문 스타일의 말투로 바꾼 질문은 면접위원 화면의 질문 스타일 목록에서 더 이상 보이지 않습니다. 잠시 쓰지 않으려면 지우는 대신 사용을 꺼 주세요.</p>
   </ConfirmDialog>
   <UnsavedDialog :guard="guard" message="저장하지 않고 닫으면 고치던 내용이 사라집니다." />
 </template>

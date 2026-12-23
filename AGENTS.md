@@ -35,7 +35,7 @@ src/
                      unsaved.js(저장하지 않은 변경 지키기), floatWindow.js(질문 창), presence.js(면접 방의 접속 중 · 참석을 20초마다 알리고 받는다), xlsx-lite.js(엑셀 파일 만들기), badge-colors.js(질문 스타일 배지 색의 고정 목록), links.js(다른 시스템으로 가는 주소), expRoute.js(경력 면접 화면 주소를 면접 종류 코드 + 지원자 번호로 만든다. expTo)
   components/        여러 화면이 같이 쓰는 것. 틀: AppShell, Modal, SegmentedButtons(머리줄의 관리자 | 면접위원 화면 전환). 상태 표시: StatusBadge, TrackBadge, YnBadge, EmptyState, LoadFailed(읽기 실패), Toasts.
                      묻는 창: ConfirmDialog(되돌릴 수 없는 일), UnsavedDialog(저장하지 않은 변경). 목록 도구: SearchBox, FilterTabs, Pager, StatStrip.
-                     지원자: BriefCard(사전 리포트 카드) · PreReport(사전 리포트 내용. 관리자 지원자 상세와 면접위원 화면이 같이 쓴다), ApplicantDetailDialog(지원자 탭의 지원자 상세), ApplicantQuestionDialog(질문 탭의 질문 상세), QuestionKindStats(면접 종류 요약 카드), ApplicantSummary(지원자 탭 맨 위의 요약 한 줄), PreparedQuestionList, QuestionResultBadges, AttachmentBadge, AttachmentList, AiReportView(AI 리포트 본문. 핵심 검증사항 확인 결과 포함), PersonaBadge(질문에 적용된 질문 스타일).
+                     지원자: BriefCard(사전 리포트 카드) · PreReport(사전 리포트 내용. 관리자 지원자 상세와 면접위원 화면이 같이 쓴다), ApplicantDetailDialog(지원자 탭의 지원자 상세), ApplicantQuestionDialog(질문 탭의 질문 상세), QuestionKindStats(면접 종류 요약 카드), ApplicantSummary(지원자 탭 맨 위의 요약 한 줄), PreparedQuestionList, QuestionDetailPopup(면접위원 화면에서 메인 질문에 마우스를 올리면 뜨는 질문 상세), QuestionResultBadges, AttachmentBadge, AttachmentList, AiReportView(AI 리포트 본문. 핵심 검증사항 확인 결과 포함), PersonaBadge(질문에 적용된 질문 스타일).
                      그 밖: ToggleSwitch, NumberStepper, NameChips(참석 표시 포함), PresenceChips(면접 방의 면접위원 칩: 접속 중 · 참석 · 미접속), CardHead, FloatModePick, SystemStatusChip, SystemStatusPanel, QuickNav(빠른 이동 창과 단축키 Ctrl+K · ?), QuickNavButtons(위쪽 줄의 단추 둘)
   features/<기능>/   화면. 한 기능의 파일은 그 폴더 안에만 둔다
     auth/            LoginPage(개발용 로그인)
@@ -52,7 +52,7 @@ src/
     personas/        관리자 > 질문 스타일. PersonaPage(목록) · PersonaDialog(추가 · 수정) · PersonaCompare(테스트) · persona-examples.js
     admin/           관리자 > 시스템 관리. AdminPage(탭 둘) → UsersTab, SystemStatusTab(AI 모델 탭을 2026-12-18 에 합쳤다). 코드 관리 · 질문 은행 탭은 2026-12-15 에 없앴다(이름 · 색은 lib/labels.js 가 정본). 머리 AdminHead
     interviewer/     면접위원. HomePage(첫 화면 "면접 일정": 맨 위 "다음 면접" 한 줄 + 신입 · 경력 카드. 2026-12-16, 다음 면접은 2026-12-19. 다음 면접을 고르는 규칙은 next-interview.js 를 ExperiencedPage 와 같이 쓴다). NewGradPage(내 조) → GroupRoomPage(조 화면. 2026-12-20 에 조 준비 · 조 면접을 하나로 합쳤다: 면접 당일은 "조 면접 입장"이 질문 창을 띄우고 들어가고, 면접일 전에는 읽기만 한다). ExperiencedPage(내 면접) → PrepPage(면접 전) → ReviewPage(면접 후). 경력 면접 화면 셋은 ExpInterviewEntry(들머리)가 주소의 면접 종류 코드 + 지원자 번호로 면접 키를 찾아 연다(2026-12-18).
-                     PersonaChips · experiencedPersona.js(질문 스타일 칩), InterviewHead, useNewGradGroup.js(조 읽기), useGroupEnter.js(조 면접 화면에서 "지금 있다"를 서버에 알리고 그 조 면접위원의 참석 · 접속 중을 받는다)
+                     PersonaSelect · experiencedPersona.js(질문 스타일 선택 상자), InterviewHead, useNewGradGroup.js(조 읽기), useGroupEnter.js(조 면접 화면에서 "지금 있다"를 서버에 알리고 그 조 면접위원의 참석 · 접속 중을 받는다)
     room/            면접위원 > 경력 > 면접 방(면접 중). RoomPage, QuestionTreePane, TranscriptPane, use-room.js, room-state.js, room-socket.js, use-microphone.js, use-pc-sound.js(화상 면접의 지원자 소리)
   router/index.js    라우트 표
   styles/main.css    색 토큰(CSS 변수)과 공용 클래스(.btn .card .badge .input .tab …)
