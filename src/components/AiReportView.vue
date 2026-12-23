@@ -15,6 +15,8 @@ import { useAuth } from '@/stores/auth.js'
 const props = defineProps({ report: { type: Object, required: true }, agentName: { type: String, default: '' } })
 const r = computed(() => props.report)
 const c = computed(() => props.report.content)
+// 잘 드러남 · 미흡 · 확인 안 됨을 나눠 쓴 리포트인가. 지금 Agent 는 좋고 나쁨이 섞인 글 하나(good)만 보내므로 그때는 '평가'로 보인다
+const split = computed(() => c.value.items.some((it) => it.weak || it.unknown))
 const auth = useAuth()
 const failText = computed(() => `${r.value.attempts}번 시도했지만 리포트를 만들지 못했습니다: ${r.value.error}`)
 </script>
@@ -60,7 +62,7 @@ const failText = computed(() => `${r.value.attempts}번 시도했지만 리포�
         <ul class="divide-y divide-line rounded-md border border-line">
           <li v-for="it in c.items" :key="it.name" class="space-y-1 px-3 py-2.5">
             <p><b class="font-semibold">{{ it.name }}</b><span v-if="it.description" class="ml-2 text-[0.82rem] text-faint">{{ it.description }}</span></p>
-            <p v-if="it.good" class="flex gap-2 text-[0.9rem] leading-snug"><span class="w-[76px] shrink-0 font-semibold text-ok">잘 드러남</span><span>{{ it.good }}</span></p>
+            <p v-if="it.good" class="flex gap-2 text-[0.9rem] leading-snug"><span class="w-[76px] shrink-0 font-semibold" :class="split ? 'text-ok' : 'text-sub'">{{ split ? '잘 드러남' : '평가' }}</span><span>{{ it.good }}</span></p>
             <p v-if="it.weak" class="flex gap-2 text-[0.9rem] leading-snug"><span class="w-[76px] shrink-0 font-semibold text-warn">미흡</span><span>{{ it.weak }}</span></p>
             <p v-if="it.unknown" class="flex gap-2 text-[0.9rem] leading-snug"><span class="w-[76px] shrink-0 font-semibold text-faint">확인 안 됨</span><span>{{ it.unknown }}</span></p>
             <p v-if="it.quote" class="flex gap-2 text-[0.86rem] leading-snug text-sub"><span class="w-[76px] shrink-0 font-semibold text-faint">근거</span><span>“{{ it.quote }}”</span></p>
