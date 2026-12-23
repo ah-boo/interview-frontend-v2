@@ -15,7 +15,7 @@
 //          지원부서코드 · 채용담당자코드 · 데이터기준일(관리용 값), 파일명 · 파일크기(파일 관리 값)
 //  - 블라인드 칸(2026-12-04 DB 대조 점검 C-2. DB는 이 칸들을 저장하지도 AI에 주지도 않는다): 신입의 국적 · 학교지역, 경력의 국적.
 //  - 지역이 드러나는 값과 자격 취득번호(2026-12-16): 경력의 학교 소재지, 신입의 근무처 소재지 · 자격 응시장소 · 취득번호
-//  - 이 목록의 항목은 같은 이름으로 Agent 에 간다(API 명세 4.1 의 candidate.profile). 첨부파일만 아직 가지 않는다(toAgent false)
+//  - 이 목록의 항목은 같은 이름으로 Agent 에 간다(API 명세 4.1 의 candidate.profile). 학교명은 보내지 않아 목록에 없다(2026-12-23)
 //    병역(신입 8칸 · 경력 병역구분 · 병역기간)은 2026-12-15 부터 DB 에 저장만 하고 AI 에는 주지 않아 여기에도 없다
 // 에이전트의 구분에 따라 sourceGroups(track) 로 목록을 고른다.
 const f = (key, name) => ({ key, name })
@@ -34,7 +34,7 @@ const NEW_GRAD_SOURCES = [
     key: 'applicant_education', name: '학력사항', rows: 'many',
     fields: [
       f('edu_level', '학력'), f('admission_ym', '입학년월'), f('graduation_ym', '졸업년월'), f('graduation_status', '졸업여부'),
-      f('school_name', '학교명'), f('is_apply_education', '지원학력여부'), f('major_field', '전공계열'), f('major_name', '전공명'),
+      f('is_apply_education', '지원학력여부'), f('major_field', '전공계열'), f('major_name', '전공명'),
       f('college_name', '단과대학'), f('gpa_max', '만점학점'), f('gpa_earned', '취득학점'),
       f('gpa_converted', '환산학점'), f('academic_note', '학업과정중특이사항'), f('grad_detail_major', '석사이상세부전공'),
       f('grad_thesis_title', '석사이상논문명'), f('advisor', '지도교수'),
@@ -47,7 +47,7 @@ const NEW_GRAD_SOURCES = [
       f('course_name', '전공과목명'),
       // 원본 칸 이름은 둘 다 "취득학점"(취득학점, 취득학점_1)이다. 헷갈리지 않게 뜻으로 적었다
       f('credit', '이수학점'), f('grade', '성적'),
-      f('remark', '비고'), f('school_name', '학교'), f('major_field', '전공계열'), f('major_name', '전공'),
+      f('remark', '비고'), f('major_field', '전공계열'), f('major_name', '전공'),
     ],
   },
   {
@@ -94,7 +94,7 @@ const EXPERIENCED_SOURCES = [
   {
     key: 'exp_education', name: '학력', rows: 'many',
     fields: [
-      f('edu_level', '구분'), f('is_final_education', '최종학력'), f('is_integrated_phd', '석박사통합'), f('school_name', '학교명'),
+      f('edu_level', '구분'), f('is_final_education', '최종학력'), f('is_integrated_phd', '석박사통합'),
       f('major_field', '전공계열'), f('major_name', '전공'), f('admission_date', '입학일'),
       f('graduation_date', '졸업일'), f('graduation_status', '졸업여부'), f('advisor', '지도교수'), f('lab_name', '연구실'),
     ],
@@ -153,7 +153,7 @@ function fieldType(name) {
  * [{ key(저장 키. 시스템 계산은 'calc'), name(화면 이름), rows('one' 한 줄 | 'many' 여러 줄 | 'calc'), toAgent(AI 에 가는가), fields[{ key, name, type, hint }] }]
  */
 export function sourceGroups(track) {
-  const groups = (BY_TRACK[track] || []).map((s) => ({ key: s.key, name: s.name, rows: s.rows, toAgent: s.key !== 'exp_attachment', fields: s.fields.map((x) => ({ key: x.key, name: x.name, type: fieldType(x.name), hint: '' })) }))
+  const groups = (BY_TRACK[track] || []).map((s) => ({ key: s.key, name: s.name, rows: s.rows, toAgent: true, fields: s.fields.map((x) => ({ key: x.key, name: x.name, type: fieldType(x.name), hint: '' })) }))
   return [...groups, { key: 'calc', name: CALC_SOURCE, rows: 'calc', toAgent: true, fields: (CALC[track] || []).map((c) => ({ key: c.name, name: c.name, type: 'calc', hint: c.hint })) }]
 }
 

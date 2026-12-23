@@ -195,7 +195,7 @@ async function finish() {
         <PresenceChips v-if="presence.length" class="mt-1 basis-full" :people="presence" :stale="presenceStale" />
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <span v-if="closed" class="flex items-center gap-1.5 text-[0.9rem] font-semibold text-faint"><Lock :size="15" />{{ floatClosed ? '면접일이 지나 볼 수만 있습니다' : '면접일이 지난 조입니다' }}</span>
+        <span v-if="closed" class="flex items-center gap-1.5 text-[0.9rem] font-semibold text-faint"><Lock :size="15" />{{ floatClosed ? '면접일이 지나 질문 창은 띄울 수 없습니다' : '면접일이 지난 조입니다' }}</span>
         <FloatModePick v-if="!floatClosed" :disabled="!!float" />
         <template v-if="floatClosed" />
         <button v-else-if="float" type="button" class="btn" title="질문 창을 닫고 질문을 이 화면에서 봅니다" @click="closeFloat"><PictureInPicture2 :size="16" />질문 창 닫기</button>

@@ -32,7 +32,6 @@ const props = defineProps({
   float: Boolean,
   audioOwner: { type: Boolean, default: true }, // 이 단말이 마이크를 맡았는가(메인 면접위원). 아니면 말로 물어 저절로 표시되지 않는다
   pick: { type: Number, default: 0 }, // 한 번에 추천하는 꼬리 질문 수
-  max: { type: Number, default: 0 }, // 질문 하나에 자동으로 추천하는 횟수
   // 질문이 없을 때의 안내. 면접 종류 코드와 맞는 면접 종류가 없으면 면접 방이 그 까닭을 넘긴다(면접 전 화면과 같은 글. 2026-11-27 정밀 검토)
   emptyTitle: { type: String, default: '준비된 질문이 없습니다.' },
   emptyHint: { type: String, default: '' },
@@ -163,9 +162,8 @@ watch(
     <p v-if="!readonly" class="help-note shrink-0 border-t border-line px-4 py-2 text-[0.78rem] leading-snug text-faint">
       <template v-if="locked">질문을 누르면 ‘물었음’으로 표시합니다.<template v-if="roots.some((n) => n.branches.length)"> 가지는 면접 전에 만든 예상 꼬리 질문입니다.</template></template>
       <template v-else>
-        질문은 어느 순서로 물어도 됩니다. 답변이 끝나면 미리 만든 꼬리 질문과 답변에서 만든 꼬리 질문 가운데 맞는 것을 {{ pick }}개까지 그 질문 아래에 추천합니다.
-        <template v-if="max">질문 하나에 최대 {{ max }}번까지 자동으로 추천합니다.</template><template v-else>이 면접은 자동 추천을 하지 않습니다. 필요하면 ‘꼬리 질문 지금 만들기’를 누릅니다.</template>
-        {{ ' ' }}<template v-if="audioOwner">누르거나 숫자 키 <span class="kbd">1</span>~<span class="kbd">3</span>, 또는 말로 물으면 채택됩니다.</template>
+        질문은 어느 순서로 물어도 됩니다. 답변이 끝날 때마다 그 답변으로 만든 꼬리 질문을 {{ pick }}개까지 그 질문 아래에 추천합니다.
+        <template v-if="audioOwner">누르거나 숫자 키 <span class="kbd">1</span>~<span class="kbd">3</span>, 또는 말로 물으면 채택됩니다.</template>
         <template v-else>누르거나 숫자 키 <span class="kbd">1</span>~<span class="kbd">3</span>로 채택합니다. 이 단말은 마이크를 맡지 않아, 말로 물어 저절로 표시 · 채택되는 것은 마이크를 맡은 면접위원의 목록에만 붙습니다.</template>
       </template>
       <template v-if="!float"> 질문 목록과 물었음 표시는 나만 봅니다.</template>
