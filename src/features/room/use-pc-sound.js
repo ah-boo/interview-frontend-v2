@@ -25,6 +25,7 @@ export function usePcSound(mic, { simulate = false } = {}) {
   let stream = null
   let track = null
   let fake = null
+  let turn = 0 // 끌 때마다 오른다. 공유 창이 떠 있는 동안 껐으면(방을 나갔으면) 뒤늦게 받은 소리를 바로 놓는다
 
   async function start() {
     if (active.value) return true
@@ -34,6 +35,7 @@ export function usePcSound(mic, { simulate = false } = {}) {
       active.value = true
       return true
     }
+    const mine = turn
     let s = null
     try {
       s = await navigator.mediaDevices.getDisplayMedia({
@@ -46,6 +48,10 @@ export function usePcSound(mic, { simulate = false } = {}) {
       })
     } catch (e) {
       error.value = MESSAGES[e?.name] || '소리 공유를 시작하지 못했습니다.'
+      return false
+    }
+    if (mine !== turn) {
+      s.getTracks().forEach((t) => t.stop())
       return false
     }
     track = s.getAudioTracks()[0] || null
@@ -71,6 +77,7 @@ export function usePcSound(mic, { simulate = false } = {}) {
   }
 
   function stop() {
+    turn += 1
     clearInterval(fake)
     fake = null
     fakeLevel.value = 0

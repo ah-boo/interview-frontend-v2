@@ -23,7 +23,7 @@ export function useRoom(interviewId, personaId = ref(null)) {
   const audioOwner = ref(true) // 이 단말이 마이크를 보내는가
   // 마이크를 맡은 단말이 없다(맡은 면접위원의 연결이 끊겼다): 듣기 전용 단말이 이어 받을 수 있다(2026-11-27 사용자 결정)
   const audioFree = ref(false)
-  let switching = false // 마이크를 이어 받느라 연결을 다시 맺는 중(앞 연결의 닫힘을 무시한다)
+  let turn = 0 // 연결을 새로 맺거나 끊을 때마다 오른다. 앞 연결의 늦은 답 · 닫힘이 지금 연결을 건드리지 않게 버린다
   let socket = null
   let retry = 0
   let retryTimer = null
@@ -55,11 +55,12 @@ export function useRoom(interviewId, personaId = ref(null)) {
   async function connect() {
     if (disposed || connecting) return
     connecting = true
+    const mine = ++turn
     connection.value = retry ? 'reconnecting' : 'connecting'
     try {
       const t = await roomApi.ticket(room.value.id, audioOwner.value)
-      if (disposed) return // 입장권을 기다리는 동안 방을 나갔다
-      socket = await openRoomSocket({
+      if (mine !== turn) return // 입장권을 기다리는 동안 방을 나갔거나 마이크를 이어 받았다
+      const opened = await openRoomSocket({
         url: t.agentWsUrl,
         ticket: t.ticket,
         roomId: room.value.id,
@@ -68,6 +69,7 @@ export function useRoom(interviewId, personaId = ref(null)) {
           retry = 0
         },
         onEvent: (e) => {
+          if (mine !== turn) return
           if (e.type === 'ready') fillGap(e.lastSeq)
           if (e.type === 'error' && e.code === 'AUDIO_ALREADY_CONNECTED') audioOwner.value = false
           // Agent 가 알려 주는 마이크 단말의 연결 상태. 듣기 전용인데 마이크 단말이 없으면 이어 받기를 보여 준다
@@ -79,9 +81,8 @@ export function useRoom(interviewId, personaId = ref(null)) {
           if (e.type === 'followup.matched') onFollowUpSpoken(e)
         },
         onClose: (code) => {
-          if (switching) return
+          if (mine !== turn) return
           socket = null
-          if (disposed) return
           if (code === 4409) {
             // 다른 단말이 마이크를 보내고 있다 → 듣기 전용으로 다시 붙는다
             audioOwner.value = false
@@ -93,15 +94,17 @@ export function useRoom(interviewId, personaId = ref(null)) {
           }
         },
       })
-      if (disposed) disconnect()
+      if (mine !== turn) return opened.close()
+      socket = opened
     } catch (e) {
+      if (mine !== turn) return
       // 다시 해도 같은 답이 오는 오류(권한 없음 403, 실시간 기능을 쓰지 않는 면접 · 끝난 방 409)면 다시 붙지 않고 알린다
       if (e?.status === 403 || e?.status === 409) {
         connection.value = 'closed'
         applyEvent(state, { type: 'error', code: e.code || 'TICKET_REFUSED', message: e.message || '면접 방에 연결할 수 없습니다.' })
       } else scheduleReconnect()
     } finally {
-      connecting = false
+      if (mine === turn) connecting = false
     }
   }
 
@@ -124,19 +127,22 @@ export function useRoom(interviewId, personaId = ref(null)) {
     }
   }
 
-  function disconnect() {
+  /** 지금 연결과 맺는 중인 연결, 다시 붙으려고 기다리는 것을 모두 버린다 */
+  function drop() {
+    turn += 1
+    connecting = false
     clearTimeout(retryTimer)
     socket?.close()
     socket = null
+  }
+  function disconnect() {
+    drop()
     connection.value = 'closed'
   }
 
   /** 마이크를 이어 받는다: 마이크를 보내는 단말로 다시 연결한다(마이크 단말이 끊겼을 때만 보인다) */
   async function takeOverAudio() {
-    switching = true
-    socket?.close()
-    socket = null
-    switching = false
+    drop()
     audioOwner.value = true
     audioFree.value = false
     await connect()
