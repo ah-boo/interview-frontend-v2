@@ -48,7 +48,7 @@ function onKey(e) {
 
 <template>
   <span class="flex shrink-0 items-center gap-2">
-    <!-- 질문 창(폭 440)에서는 이름을 숨긴다 -->
+    <!-- 질문 창(폭 440)에서는 이름을 숨긴다. 상태(만드는 중 등)가 붙으면 넓어져 그 창에서는 둘째 줄로 내려간다 -->
     <span class="hidden text-[0.84rem] text-faint sm:inline" aria-hidden="true">질문 스타일</span>
     <span class="relative">
       <!-- 읽는 동안에도 초점을 잃지 않게 disabled 대신 aria-disabled 로 막는다 -->
@@ -59,10 +59,10 @@ function onKey(e) {
         aria-controls="persona-list"
         :aria-expanded="open"
         :aria-activedescendant="open ? `persona-option-${active}` : undefined"
-        :aria-label="`질문 스타일: ${picked.name}`"
+        :aria-label="`질문 스타일: ${picked.name}${picked.state === 'READY' ? '' : `, ${CHIP_STATE[picked.state]}`}`"
         :aria-disabled="disabled"
-        class="btn btn-sm w-[132px] justify-start px-2.5 font-medium sm:w-[164px]"
-        :class="{ 'border-brand': open, 'opacity-45': disabled }"
+        class="btn btn-sm justify-start px-2.5 font-medium"
+        :class="[picked.state === 'READY' ? 'w-[132px] sm:w-[164px]' : 'w-[220px]', { 'border-brand': open, 'opacity-45': disabled }]"
         :title="picked.name"
         @click="open ? (open = false) : show()"
         @keydown="onKey"
@@ -70,6 +70,7 @@ function onKey(e) {
       >
         <span class="tone-code h-2 w-2 shrink-0 rounded-full" :class="picked.id ? 'bg-[rgb(var(--tone))]' : 'border border-faint'" :style="badgeStyle(picked.tone)" aria-hidden="true" />
         <span class="min-w-0 flex-1 truncate text-left">{{ picked.name }}</span>
+        <span v-if="picked.state !== 'READY'" class="shrink-0 text-[0.8rem] font-normal text-faint">{{ CHIP_STATE[picked.state] }}</span>
         <ChevronDown :size="15" class="shrink-0 text-faint" />
       </button>
       <!-- mousedown.prevent: 줄을 눌러도 초점이 단추에 남아 blur 로 먼저 닫히지 않는다 -->

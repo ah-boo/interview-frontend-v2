@@ -300,7 +300,7 @@ async function finish() {
                        질문 앞에 체크박스를 두고, 체크하면 물었음이다(체크 색은 초록. 경력 면접 방과 같다). 줄(라벨) 어디를 눌러도 체크된다. 배지 · 색 면 · 글 흐림은 없다.
                        모양은 조 준비의 질문 줄과 같다(체크박스 → 번호 → 질문, 꼬리 질문도 체크박스) -->
                   <li v-for="q in questions" :key="q.id" class="row-line px-4 py-3 has-[#question-detail]:bg-brand-soft/50">
-                    <QuestionDetailPopup :q="q" :tabindex="pre ? 0 : undefined">
+                    <QuestionDetailPopup :q="q" :tabindex="pre ? 0 : undefined" :aria-describedby="pre ? 'question-detail' : undefined">
                     <label class="flex items-start gap-3" :class="pre ? '' : 'cursor-pointer'">
                       <input v-if="!pre" type="checkbox" class="mt-1.5 h-4 w-4 shrink-0 cursor-pointer accent-[rgb(var(--ok))]" :checked="!!asked[key(q)]" :aria-label="`${q.order}번 질문 물었음`" aria-describedby="question-detail" @change="toggle(q)" />
                       <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-sunken text-[0.86rem] font-bold tabular-nums text-sub">{{ q.order }}</span>
