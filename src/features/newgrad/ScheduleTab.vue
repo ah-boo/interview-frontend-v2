@@ -45,6 +45,7 @@ import LoadFailed from '@/components/LoadFailed.vue'
 import SearchBox from '@/components/SearchBox.vue'
 import { newGradApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
+import { usePageLimit } from '@/lib/page.js'
 import { md, mdhm, todayYmd } from '@/lib/format.js'
 import { groupKey, groupLabel, kindShort } from './schedule-kind.js'
 
@@ -274,11 +275,7 @@ const openGroupsFor = (a) => openOptions.value((a.missingKinds || []).map((k) =>
 const NO_GROUP_SIZE = 50
 const noGroupPage = ref(0)
 const unassignedShown = computed(() => unassigned.value.slice(noGroupPage.value * NO_GROUP_SIZE, (noGroupPage.value + 1) * NO_GROUP_SIZE))
-// 넣어서 줄이 줄면 마지막 쪽을 넘지 않게 한다
-watch(() => unassigned.value.length, (n) => {
-  const last = Math.max(0, Math.ceil(n / NO_GROUP_SIZE) - 1)
-  if (noGroupPage.value > last) noGroupPage.value = last
-})
+usePageLimit(noGroupPage, NO_GROUP_SIZE, () => unassigned.value.length)
 async function assign(a, key, el) {
   const g = data.value.items.find((x) => groupKey(x) === key)
   if (!g || assigning.value) return

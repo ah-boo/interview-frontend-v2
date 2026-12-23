@@ -58,6 +58,7 @@ export function useRoom(interviewId, personaId = ref(null)) {
     connection.value = retry ? 'reconnecting' : 'connecting'
     try {
       const t = await roomApi.ticket(room.value.id, audioOwner.value)
+      if (disposed) return // 입장권을 기다리는 동안 방을 나갔다
       socket = await openRoomSocket({
         url: t.agentWsUrl,
         ticket: t.ticket,
@@ -92,6 +93,7 @@ export function useRoom(interviewId, personaId = ref(null)) {
           }
         },
       })
+      if (disposed) disconnect()
     } catch (e) {
       // 다시 해도 같은 답이 오는 오류(권한 없음 403, 실시간 기능을 쓰지 않는 면접 · 끝난 방 409)면 다시 붙지 않고 알린다
       if (e?.status === 403 || e?.status === 409) {

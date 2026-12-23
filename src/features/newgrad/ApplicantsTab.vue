@@ -54,6 +54,7 @@ import ApplicantQuestionDialog from '@/components/ApplicantQuestionDialog.vue'
 import ApplicantDetailDialog from '@/components/ApplicantDetailDialog.vue'
 import RegenerateAllDialog from './RegenerateAllDialog.vue'
 import { newGradApi } from '@/api/index.js'
+import { usePageLimit } from '@/lib/page.js'
 import { allNeverMade, useQuestionCheck } from '@/lib/question-check.js'
 import { useUi } from '@/stores/ui.js'
 import { md, mdhm } from '@/lib/format.js'
@@ -246,6 +247,7 @@ watch([q, type, division, job, major, brief, qState], () => {
   readList()
 })
 watch(page, readList)
+usePageLimit(page, SIZE, () => list.value.total)
 
 // 질문 엑셀 내려받기(2026-11-27 사용자 요청): 정상으로 만들어진 지원자 × 면접 종류가 하나라도 있어야 켜진다
 const exportOpen = ref(false)

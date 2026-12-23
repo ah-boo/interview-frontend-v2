@@ -27,6 +27,7 @@ import StatusBadge from '@/components/StatusBadge.vue'
 import UnsavedDialog from '@/components/UnsavedDialog.vue'
 import { adminApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
+import { usePageLimit } from '@/lib/page.js'
 import { useUnsavedGuard } from '@/lib/unsaved.js'
 import { GRANT_SOURCE, GRANT_STATE, ROLE, labelOf } from '@/lib/labels.js'
 import { mdOf, todayYmd, withRo, ymd } from '@/lib/format.js'
@@ -86,6 +87,7 @@ const items = computed(() => {
   return users.value.filter((u) => inTab(u) && (!k || [u.name, u.employeeNo, u.department, u.code].some((x) => (x || '').toLowerCase().includes(k))))
 })
 const paged = computed(() => items.value.slice(page.value * SIZE, (page.value + 1) * SIZE))
+usePageLimit(page, SIZE, () => items.value.length)
 const date = ymd
 const roleWord = (r) => withRo(labelOf(ROLE, r))
 const day = mdOf
