@@ -85,7 +85,7 @@ provide('ngSeason', { season, closed, ask: (what) => (asking.value = what), relo
     <component :is="TAB[tab]" :key="`${season.id}:${tab}`" v-bind="tab === 'questions' ? { view: 'questions' } : {}" />
 
     <ConfirmDialog v-if="asking === 'close'" title="채용 시즌을 마감할까요?" confirm-label="마감" :busy="busy" @confirm="run" @cancel="asking = null">
-      <p><b class="text-ink">{{ season.name }}</b>을 마감하면 보기만 할 수 있습니다. 지원자 파일 · 일정 파일 올리기, 조 고치기, 질문 다시 만들기가 막히고, 면접위원 화면에서도 이 시즌의 조가 빠집니다.</p>
+      <p><b class="text-ink">{{ season.name }}</b>을 마감하면 보기만 할 수 있습니다. 지원자 파일 · 일정 파일 올리기, 조 고치기, 질문 다시 만들기가 막힙니다. 면접위원은 권한이 끝나는 날까지 자기 조를 볼 수 있습니다.</p>
       <p v-if="season.upcomingApplicants" class="border-l-2 border-warn pl-3 font-medium text-warn">아직 면접이 남은 지원자가 {{ season.upcomingApplicants }}명 있습니다(마지막 면접일 {{ md(`${season.lastDate}T00:00:00`) }}).</p>
       <p class="font-medium text-ink">마감한 시즌은 다시 열 수 없습니다.</p>
       <p><template v-if="season.interviewEndDate">마감하지 않아도 면접 종료일({{ md(`${season.interviewEndDate}T00:00:00`) }}) 다음 날 자동으로 마감됩니다. 면접 종료일 + 30일이 지나면 시즌이 저절로 지워집니다.</template><template v-else>면접 일정이 없어 마감한 날 + 30일이 지나면 시즌이 저절로 지워집니다.</template></p>

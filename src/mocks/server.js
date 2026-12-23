@@ -137,9 +137,10 @@ function syncGrants() {
     if (!g[track] || g[track] < date) g[track] = date
     found.set(no, g)
   }
-  // 신입은 마감하지 않은 채용 시즌의 일정만 본다(마감 · 삭제한 시즌의 일정은 권한을 늘리지 않는다)
+  // 신입은 지우지 않은 채용 시즌의 일정을 본다. 마감한 시즌도 권한이 남아 있는 날짜면 본다(2026-12-23)
   ensureSeasons()
-  openSeasons().forEach((s) => withSeason(s.id, () => scheduleGroups().forEach((g) => g.interviewers.forEach((m) => put(m.employeeNo, m.name, m.department, 'NEW_GRAD', g.date)))))
+  const counts = (s, date) => s.status !== 'CLOSED' || (!!date && ymdAdd(date, GRANT_DAYS) >= todayYmd())
+  liveSeasons().forEach((s) => withSeason(s.id, () => scheduleGroups().filter((g) => counts(s, g.date)).forEach((g) => g.interviewers.forEach((m) => put(m.employeeNo, m.name, m.department, 'NEW_GRAD', g.date)))))
   exRows('exp_interview').forEach((r) => r.interviewers.forEach((v) => put(v.employee_no, v.name, v.dept_name, 'EXPERIENCED', r.interview_date)))
   found.forEach((g, no) => {
     let u = db.users.find((x) => x.employeeNo === no)
@@ -1346,7 +1347,7 @@ function withSeason(id, fn) {
   }
 }
 const liveSeasons = () => db.ngSeasons.filter((s) => !s.isDeleted)
-/** 마감하지 않은(면접 준비 · 면접 진행) 시즌. 면접위원 화면 · 권한은 이 시즌들의 일정을 본다(2026-12-15. 그전에는 진행 중만) */
+/** 마감하지 않은(면접 준비 · 면접 진행) 시즌(2026-12-15. 그전에는 진행 중만) */
 const openSeasons = () => liveSeasons().filter((s) => s.status !== 'CLOSED')
 /** 최근에 만든 것부터(시즌 ID 는 글자라 만든 때로 놓는다) */
 const newestFirst = (a, b) => String(b.createdAt).localeCompare(String(a.createdAt))
@@ -2903,8 +2904,8 @@ const routes = [
     seedForInterviewer()
     const no = me().employeeNo
     return {
-      // 마감하지 않은 채용 시즌의 조만(2026-12-03. 2026-12-15 부터 면접 준비도). 인성 조와 직무 조가 따로 온다. 날짜 → 시즌 → 면접 종류(인성 먼저) → 조 순서
-      items: openSeasons().sort((a, b) => newestFirst(b, a)).flatMap((s) => withSeason(s.id, () => scheduleGroups().filter((g) => g.interviewers.some((m) => m.employeeNo === no)).map((g) => ({ ...g, seasonId: s.id, seasonName: s.name })))).sort((x, y) => String(x.date || '9').localeCompare(String(y.date || '9'))).map((g) => ({
+      // 마감하지 않은 채용 시즌의 조와, 내 신입 권한이 남아 있으면 마감한 시즌의 조도(2026-12-23). 인성 조와 직무 조가 따로 온다. 날짜 → 시즌 → 면접 종류(인성 먼저) → 조 순서
+      items: (liveGrant(me())?.newGradLast ? liveSeasons() : openSeasons()).sort((a, b) => newestFirst(b, a)).flatMap((s) => withSeason(s.id, () => scheduleGroups().filter((g) => g.interviewers.some((m) => m.employeeNo === no)).map((g) => ({ ...g, seasonId: s.id, seasonName: s.name })))).sort((x, y) => String(x.date || '9').localeCompare(String(y.date || '9'))).map((g) => ({
         seasonId: g.seasonId, seasonName: g.seasonName, interviewType: g.interviewType, interviewTypeName: g.interviewTypeName, groupCode: g.groupCode, date: g.date,
         interviewers: g.interviewers.map((m) => ({ employeeNo: m.employeeNo, name: m.name, department: m.department })),
         applicants: g.applicants.map((a) => ({ order: a.order, applicantNo: a.applicantNo, name: a.name, applyDivision: a.applyDivision, jobCategory: a.jobCategory, majorField: a.majorField })),

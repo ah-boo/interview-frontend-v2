@@ -260,7 +260,7 @@ usePolling(async () => {
   const r = await roomApi.get(room.value.id)
   if (r.status !== 'ENDED' || phase.value !== 'live') return
   phase.value = 'ending'
-  ui.toast(r.endedBy ? `${r.endedBy} 면접위원이 면접을 종료했습니다. 면접 후 화면으로 넘어갑니다.` : '면접 시간이 끝나 면접이 종료됐습니다. 면접 후 화면으로 넘어갑니다.')
+  ui.toast(r.endedBy ? `${r.endedBy} 면접위원이 면접을 종료했습니다. 면접 후 화면으로 넘어갑니다.` : '면접이 종료됐습니다. 면접 후 화면으로 넘어갑니다.')
   mic.stop()
   pc.stop()
   await closeFloat()
@@ -569,7 +569,6 @@ async function closeFloat() {
               :readonly="phase === 'ending'"
               :float="!!qFloat"
               :pick="it.followUp.pick"
-              :max="it.followUp.max"
               :audio-owner="audioOwner"
               :empty-title="it.kindMissing ? '맞는 면접 종류가 없습니다' : undefined"
               :empty-hint="it.kindMissing ? '이 면접에 맞는 면접 종류가 없습니다. 관리자에게 알려 주세요.' : ''"

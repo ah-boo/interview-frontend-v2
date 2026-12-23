@@ -164,7 +164,7 @@ onBeforeUnmount(() => dropHandedFloat()) // 조 화면으로 가지 못했으면
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <button v-if="isToday(g.date)" class="btn btn-primary" :disabled="!g.applicants.length" :title="`질문 창을 띄우고 ${groupName(g)} 면접 화면으로 들어갑니다`" @click="enter(g)"><DoorOpen :size="16" />조 면접 입장</button>
-                <button v-else class="btn" :disabled="!g.applicants.length" :title="isPast(g.date) ? '면접일이 지나 볼 수만 있습니다' : `${groupName(g)}의 사전 리포트와 질문을 면접 전에 읽어 둡니다`" @click="openGroup(g)"><FileText :size="16" />{{ isPast(g.date) ? '조 면접 보기' : '조 준비' }}</button>
+                <button v-else class="btn" :disabled="!g.applicants.length" :title="isPast(g.date) ? '면접일이 지난 조의 사전 리포트와 질문을 봅니다' : `${groupName(g)}의 사전 리포트와 질문을 면접 전에 읽어 둡니다`" @click="openGroup(g)"><FileText :size="16" />{{ isPast(g.date) ? '조 면접 보기' : '조 준비' }}</button>
               </div>
             </div>
 

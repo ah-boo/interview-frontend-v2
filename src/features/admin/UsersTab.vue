@@ -300,7 +300,7 @@ async function create() {
         <p class="flex items-center gap-2 text-[1.1rem] font-bold">{{ editing.user.name }}<StatusBadge :map="ROLE" :value="editing.user.role" /></p>
         <p class="text-[0.86rem] tabular-nums text-faint">{{ editing.user.department }} · {{ editing.user.employeeNo }}</p>
       </div>
-      <p v-if="hasUpcoming(editing.user) && editing.role === 'ADMIN'" class="mt-3 flex items-start gap-2 border-l-2 border-warn pl-3.5 text-[0.88rem] leading-snug text-warn"><TriangleAlert :size="16" class="mt-0.5 shrink-0" />이 면접위원은 {{ day(editing.user.grant.lastDate) }}까지 맡은 면접이 있습니다. 관리자로 바꾸면 면접위원 화면을 쓸 수 없어 그 면접을 진행할 수 없습니다. 면접 일정에서 먼저 다른 면접위원으로 바꿔 주세요.</p>
+      <p v-if="hasUpcoming(editing.user) && editing.role === 'ADMIN'" class="mt-3 flex items-start gap-2 border-l-2 border-warn pl-3.5 text-[0.88rem] leading-snug text-warn"><TriangleAlert :size="16" class="mt-0.5 shrink-0" />이 면접위원은 {{ day(editing.user.grant.lastDate) }}까지 맡은 면접이 있습니다. 관리자로 바꾼 뒤에도 면접위원 화면으로 바꾸면 그 면접을 진행할 수 있습니다.</p>
       <p v-if="editing.user.me" class="mt-3 flex items-start gap-2 border-l-2 border-warn pl-3.5 text-[0.88rem] leading-snug text-warn"><TriangleAlert :size="16" class="mt-0.5 shrink-0" />내 역할은 스스로 바꿀 수 없습니다. 다른 관리자에게 요청해 주세요.</p>
       <p v-else-if="byDept(editing.user)" class="mt-3 flex items-start gap-2 border-l-2 border-warn pl-3.5 text-[0.88rem] leading-snug text-warn"><TriangleAlert :size="16" class="mt-0.5 shrink-0" />{{ editing.user.department }} 부서로 받은 관리자 권한입니다. 여기서 바꿀 수 없습니다. 빼려면 목록에서 {{ editing.user.department }} 부서 줄을 빼 주세요.</p>
       <p v-else-if="editing.user.role === 'ADMIN' && editing.role === 'INTERVIEWER' && !editing.user.hasGrant" class="mt-3 flex items-start gap-2 border-l-2 border-warn pl-3.5 text-[0.88rem] leading-snug text-warn"><TriangleAlert :size="16" class="mt-0.5 shrink-0" />이 사람은 맡은 면접이 없습니다. 관리자 권한을 빼면 사용자 목록에서 빠지고, 다음에 면접 일정에 들어가면 다시 나옵니다.</p>
@@ -312,7 +312,7 @@ async function create() {
         </button>
       </div>
       <p v-if="editing.user.grant && editing.user.grant.state !== 'NONE'" class="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3 text-[0.88rem]"><span class="label">권한 기간</span><StatusBadge :map="GRANT_STATE" :value="editing.user.grant.state" /><span class="tabular-nums text-sub">{{ grantLine(editing.user.grant) }}</span><span v-if="editing.user.grant.sources.length > 1" class="w-full tabular-nums text-faint">{{ sourceLines(editing.user.grant) }}</span></p>
-      <p class="mt-3 text-[0.82rem] leading-snug text-faint">바꾼 역할은 그 사용자가 다음에 로그인할 때부터 적용됩니다. 여기서는 관리자 권한을 주고 뺍니다. 면접위원 권한은 면접 일정으로만 생기고, 권한 기간도 여기서 고칠 수 없습니다. 관리자이면서 면접 일정에 든 사람은 관리자로 보이고 기한이 없습니다.</p>
+      <p class="mt-3 text-[0.82rem] leading-snug text-faint">바꾼 역할은 늦어도 30분 안에 적용됩니다. 메뉴는 그 사용자가 다시 로그인하면 바뀝니다. 여기서는 관리자 권한을 주고 뺍니다. 면접위원 권한은 면접 일정으로만 생기고, 권한 기간도 여기서 고칠 수 없습니다. 관리자이면서 면접 일정에 든 사람은 관리자로 보이고 기한이 없습니다.</p>
       <template #footer>
         <button class="btn" :disabled="saving" @click="closeRole">취소</button>
         <button class="btn btn-primary" :disabled="editing.user.me || byDept(editing.user) || editing.role === editing.user.role || saving" @click="saveRole">{{ saving ? '저장하는 중…' : '저장' }}</button>
@@ -328,7 +328,7 @@ async function create() {
         <p class="break-all text-[0.86rem] tabular-nums text-faint">{{ editingDept.code }} · 이 부서에 든 {{ editingDept.memberCount }}명 · {{ date(editingDept.roleAt) }} {{ editingDept.roleBy }} 추가</p>
       </div>
       <p v-if="editingDept.me" class="mt-3 flex items-start gap-2 border-l-2 border-warn pl-3.5 text-[0.88rem] leading-snug text-warn"><TriangleAlert :size="16" class="mt-0.5 shrink-0" />내가 든 부서입니다. 내가 이 부서로만 관리자이면 스스로 뺄 수 없습니다. 다른 관리자에게 요청해 주세요.</p>
-      <p class="mt-4 text-[0.88rem] leading-relaxed text-sub">이 부서에 든 사람은 모두 관리자입니다. 하위 부서는 들지 않습니다. 빼면 이 부서로 받은 관리자 권한이 없어집니다. 사람으로 받은 관리자 권한과 면접 일정으로 받은 면접위원 권한은 그대로입니다. 바뀐 권한은 그 사람이 다음에 로그인할 때부터 적용됩니다.</p>
+      <p class="mt-4 text-[0.88rem] leading-relaxed text-sub">이 부서에 든 사람은 모두 관리자입니다. 하위 부서는 들지 않습니다. 빼면 이 부서로 받은 관리자 권한이 없어집니다. 사람으로 받은 관리자 권한과 면접 일정으로 받은 면접위원 권한은 그대로입니다. 바뀐 권한은 늦어도 30분 안에 적용되고, 메뉴는 그 사람이 다시 로그인하면 바뀝니다.</p>
       <template #footer>
         <button class="btn" :disabled="saving" @click="editingDept = null">취소</button>
         <button class="btn btn-danger" :disabled="saving || editingDept.me" @click="removeDept">{{ saving ? '빼는 중…' : '빼기' }}</button>
