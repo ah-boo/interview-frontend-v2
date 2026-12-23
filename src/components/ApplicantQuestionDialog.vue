@@ -97,7 +97,7 @@ function regenerateBrief() {
 // 지원자가 바뀌면 확인이 필요한 면접 종류부터 보여 준다
 watch(() => props.detail?.applicant, (a, old) => {
   if (!a || (old && (old.applicantNo || old.applicantId) === (a.applicantNo || a.applicantId))) return
-  type.value = (props.detail.interviews.find((x) => x.interviewType === props.initialType) || kindTabs.value.find((x) => x.check) || kindTabs.value[0]).interviewType
+  type.value = (props.detail.interviews.find((x) => x.interviewType === props.initialType) || kindTabs.value.find((x) => x.check) || kindTabs.value[0])?.interviewType || ''
   confirming.value = false
   confirmingBrief.value = false
   runningPicks.value = {}
@@ -255,69 +255,75 @@ function regenerate() {
           </div>
         </div>
 
-        <!-- 생성 결과 한 줄 -->
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line py-2.5 text-[0.88rem]" :class="questionsOnly ? 'px-1' : 'px-4'">
-          <StatusBadge :map="QUESTION_RESULT" :value="questionResultKey(set)" />
-          <span v-if="set.status === 'RETRY'" class="flex items-center gap-1.5 text-warn"><RefreshCw :size="14" />오류가 나서 다시 시도합니다<template v-if="set.nextRetryAt">({{ mdhm(set.nextRetryAt) }}<template v-if="set.maxAttempts"> · {{ set.attempts }} / {{ set.maxAttempts }}번 시도</template>)</template>. 끝나면 저절로 바뀝니다.</span>
-          <span v-else-if="running" class="flex items-center gap-1.5 text-sub"><RefreshCw :size="14" class="animate-spin text-brand" />질문을 만드는 중입니다. 끝나면 저절로 바뀝니다.</span>
-          <span v-else-if="partialRunning" class="flex items-center gap-1.5 text-sub"><RefreshCw :size="14" class="animate-spin text-brand" />고른 질문을 다시 만드는 중입니다. 끝나면 저절로 바뀝니다.</span>
-          <template v-else>
-            <!-- "만들기 전"의 까닭은 아래 빈 자리 안내가 말한다(같은 말을 두 번 적지 않는다) -->
-            <span v-if="set.reason && set.status !== 'NONE'" class="min-w-0" :class="set.status === 'FAILED' ? 'text-bad' : 'text-sub'">{{ set.reason }}</span>
-            <span v-if="set.showingPrevious" class="text-sub">앞서 만든 질문을 보여 줍니다.</span>
-            <span v-if="questionsOnly ? shortMeta : meta" class="tabular-nums text-faint">{{ questionsOnly ? shortMeta : meta }}</span>
-          </template>
-          <span v-if="set.locked" class="ml-auto flex items-center gap-1 text-[0.84rem] font-semibold text-faint"><Lock :size="13" />잠김</span>
-          <button v-else-if="!questionsOnly && canRegen && wholeRegen && !confirming && !running && !partialRunning" type="button" class="btn btn-sm ml-auto" :class="{ 'btn-primary': set.check }" :disabled="busy || running" :title="othersLabel ? `${kindName(type, set.interviewTypeName, track)} 질문을 만들고, 질문이 없는 ${othersLabel} 질문도 이어서 만듭니다` : undefined" @click="regenerate"><RefreshCw :size="14" />{{ set.questions.length ? '질문 다시 만들기' : othersLabel ? `질문 만들기 (${kindName(type, set.interviewTypeName, track)} · ${othersLabel})` : '질문 만들기' }}</button>
-        </div>
-        <p v-if="set.needsRegeneration && !running" class="border-b border-line px-4 py-2 text-[0.82rem] leading-snug text-warn">이 질문을 만든 뒤에 지원자 정보가 바뀌었습니다. 저녁 자동 생성이 다시 만듭니다.<template v-if="!set.locked && canRegen"> 지금 바꾸려면 질문을 다시 만들어 주세요.</template></p>
-        <p v-if="set.briefChanged && !running && !partialRunning" class="border-b border-line px-4 py-2 text-[0.82rem] leading-snug text-warn">사전 리포트를 다시 만들기 전에 만든 질문입니다.<template v-if="!set.locked && canRegen"> 새 사전 리포트로 만들려면 {{ questionsOnly ? '아래의 질문 다시 만들기를' : '전체 선택 뒤 고른 질문 다시 만들기를' }} 눌러 주세요.</template></p>
-        <p v-if="set.locked" class="border-b border-line px-4 py-2 text-[0.82rem] leading-snug text-faint">{{ set.interviewDate ? `면접일(${md(`${set.interviewDate}T00:00:00`)})이 지났거나 면접을 시작해` : '면접이 끝나' }} 질문을 다시 만들 수 없습니다. 면접에 쓴 질문을 기록으로 그대로 둡니다.</p>
-        <p v-else-if="!questionsOnly && set.agent && set.questions.length" class="border-b border-line px-4 py-2 text-[0.82rem] text-faint">{{ agentLabel(set.agent) }} 에이전트의 질문 유형으로 만든 질문입니다. 마음에 들지 않는 질문을 골라 다시 만들 수 있습니다. 모두 바꾸려면 전체 선택을 누르세요. 사전 리포트는 그대로 둡니다.<template v-if="set.defaultPersona"> 면접위원 화면에서는 기본 질문 스타일 ‘{{ set.defaultPersona.name }}’의 말투로 보입니다.</template></p>
-
-        <EmptyState v-if="!set.agent" title="맞는 면접 종류가 없습니다" hint="이 지원자의 유형에 맞는 면접 종류를 찾지 못했습니다.">
-          <template #icon><ListChecks :size="22" /></template>
-        </EmptyState>
-        <EmptyState v-else-if="set.status === 'SKIPPED' && set.agent.enabled" title="질문을 만들지 않았습니다" :hint="set.reason || '이 면접 종류의 질문을 만들지 않았습니다.'">
-          <template #icon><ListChecks :size="22" /></template>
-        </EmptyState>
-        <EmptyState v-else-if="set.status === 'SKIPPED'" title="이 면접 종류는 사용하지 않습니다" hint="면접 종류를 사용하지 않아 질문을 만들지 않습니다.">
-          <template #icon><ListChecks :size="22" /></template>
-        </EmptyState>
-        <div v-else-if="running" class="space-y-2 p-4"><div v-for="n in 4" :key="n" class="h-16 animate-pulse rounded-md bg-sunken" /></div>
-        <EmptyState v-else-if="set.status === 'NONE' && set.waitingFor === 'JOB'" title="기술면접이 끝나면 만들어집니다" :hint="set.locked ? '면접일이 지나 만들 수 없습니다.' : canRegen ? '기술면접의 AI 리포트를 반영해 요약과 질문을 만듭니다. 기다리지 않고 지금 만들려면 ‘질문 만들기’를 눌러 주세요.' : '기술면접의 AI 리포트를 반영해 요약과 질문을 만듭니다.'">
-          <template #icon><ListChecks :size="22" /></template>
-        </EmptyState>
-        <EmptyState v-else-if="set.status === 'NONE'" title="아직 이 지원자의 질문을 만들지 않았습니다" :hint="set.locked ? '면접일이 지나 만들 수 없습니다.' : canRegen ? `지금 만들려면 ‘질문 만들기’를 눌러 주세요.${othersLabel ? ` 질문이 없는 ${othersLabel} 질문도 함께 만듭니다.` : ''} 누르지 않으면 다음 자동 생성 때 만들어집니다.` : '다음 자동 생성 때 만들어집니다.'">
-          <template #icon><ListChecks :size="22" /></template>
-        </EmptyState>
-        <EmptyState v-else-if="!set.questions.length" title="질문을 만들지 못했습니다" :hint="`${set.reason} ${set.locked ? '' : `‘질문 만들기’를 눌러 다시 만들어 주세요.${othersLabel ? ` 질문이 없는 ${othersLabel} 질문도 함께 만듭니다.` : ''}`}`">
+        <!-- 유형을 정하지 못한 지원자는 면접 종류가 하나도 없다(2026-12-23) -->
+        <EmptyState v-if="!set" title="맞는 면접 종류가 없습니다" hint="이 지원자의 유형을 정하지 못했거나 유형에 맞는 면접 종류가 없어 질문을 만들지 않았습니다.">
           <template #icon><ListChecks :size="22" /></template>
         </EmptyState>
         <template v-else>
-          <!-- 고른 질문만 다시 만들기: 고르는 줄과 한 번 더 묻는 줄 -->
-          <div v-if="!questionsOnly && pickable && !confirmingPick" class="sticky top-0 z-10 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line bg-sunken px-4 py-2 text-[0.86rem]">
-            <label class="flex items-center gap-2 font-semibold text-ink"><input type="checkbox" class="h-4 w-4 accent-[rgb(var(--brand))]" :checked="allPicked" :indeterminate.prop="!!picked.length && !allPicked" :disabled="busy" @change="toggleAll" />전체 선택</label>
-            <span :class="picked.length ? 'font-semibold text-brand' : 'text-faint'">{{ picked.length ? `${pickedLabel} 골랐습니다` : '다시 만들 질문이나 꼬리 질문을 고르세요' }}</span>
-            <button v-if="picked.length" type="button" class="btn btn-ghost btn-sm h-7 px-2" @click="picked = []">고르기 해제</button>
-            <button type="button" class="btn btn-sm ml-auto" :class="{ 'btn-primary': picked.length }" :disabled="!picked.length || busy" @click="regeneratePicked"><RefreshCw :size="14" :class="{ 'animate-spin': busy }" />{{ busy ? '다시 만드는 중…' : '고른 질문 다시 만들기' }}</button>
+          <!-- 생성 결과 한 줄 -->
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line py-2.5 text-[0.88rem]" :class="questionsOnly ? 'px-1' : 'px-4'">
+            <StatusBadge :map="QUESTION_RESULT" :value="questionResultKey(set)" />
+            <span v-if="set.status === 'RETRY'" class="flex items-center gap-1.5 text-warn"><RefreshCw :size="14" />오류가 나서 다시 시도합니다<template v-if="set.nextRetryAt">({{ mdhm(set.nextRetryAt) }}<template v-if="set.maxAttempts"> · {{ set.attempts }} / {{ set.maxAttempts }}번 시도</template>)</template>. 끝나면 저절로 바뀝니다.</span>
+            <span v-else-if="running" class="flex items-center gap-1.5 text-sub"><RefreshCw :size="14" class="animate-spin text-brand" />질문을 만드는 중입니다. 끝나면 저절로 바뀝니다.</span>
+            <span v-else-if="partialRunning" class="flex items-center gap-1.5 text-sub"><RefreshCw :size="14" class="animate-spin text-brand" />고른 질문을 다시 만드는 중입니다. 끝나면 저절로 바뀝니다.</span>
+            <template v-else>
+              <!-- "만들기 전"의 까닭은 아래 빈 자리 안내가 말한다(같은 말을 두 번 적지 않는다) -->
+              <span v-if="set.reason && set.status !== 'NONE'" class="min-w-0" :class="set.status === 'FAILED' ? 'text-bad' : 'text-sub'">{{ set.reason }}</span>
+              <span v-if="set.showingPrevious" class="text-sub">앞서 만든 질문을 보여 줍니다.</span>
+              <span v-if="questionsOnly ? shortMeta : meta" class="tabular-nums text-faint">{{ questionsOnly ? shortMeta : meta }}</span>
+            </template>
+            <span v-if="set.locked" class="ml-auto flex items-center gap-1 text-[0.84rem] font-semibold text-faint"><Lock :size="13" />잠김</span>
+            <button v-else-if="!questionsOnly && canRegen && wholeRegen && !confirming && !running && !partialRunning" type="button" class="btn btn-sm ml-auto" :class="{ 'btn-primary': set.check }" :disabled="busy || running" :title="othersLabel ? `${kindName(type, set.interviewTypeName, track)} 질문을 만들고, 질문이 없는 ${othersLabel} 질문도 이어서 만듭니다` : undefined" @click="regenerate"><RefreshCw :size="14" />{{ set.questions.length ? '질문 다시 만들기' : othersLabel ? `질문 만들기 (${kindName(type, set.interviewTypeName, track)} · ${othersLabel})` : '질문 만들기' }}</button>
           </div>
-          <div v-if="chips.length" class="flex flex-wrap items-center gap-1.5 border-b border-line px-1 py-2 text-[0.84rem]" role="radiogroup" aria-label="질문 스타일">
-            <span class="mr-0.5 text-faint">질문 스타일</span>
-            <button type="button" role="radio" :aria-checked="!persona" class="btn btn-sm h-7 px-2.5" :class="!persona ? 'border-ink bg-sunken font-semibold' : 'text-sub'" @click="pickPersona(null)">기본</button>
-            <button v-for="c in chips" :key="c.id" type="button" role="radio" :aria-checked="persona === c.id" class="btn btn-sm h-7 gap-1.5 px-2.5" :class="persona === c.id ? 'border-ink bg-sunken font-semibold' : 'text-sub'" :title="c.state === 'READY' ? `${c.name} 말투로 바꾼 질문` : `${c.name}: ${CHIP_STATE[c.state]}`" @click="pickPersona(c.id)">
-              <span class="tone-code h-2 w-2 shrink-0 rounded-full bg-[rgb(var(--tone))]" :style="badgeStyle(c.tone)" aria-hidden="true" />{{ c.name }}<span v-if="c.state !== 'READY'" class="text-[0.78rem] font-normal text-faint">· {{ CHIP_STATE[c.state] }}</span>
-            </button>
-          </div>
-          <p v-if="persona && personaSet?.personaStale" class="px-1 pt-2 text-[0.82rem] text-faint">앞의 기본 질문으로 만든 말투입니다. 지금 기본 질문의 말투는 아직 만들지 않았습니다.</p>
-          <p v-if="persona && !personaLoading && !personaError && personaSet && !personaSet.questions.length" class="px-1 py-6 text-center text-[0.88rem] text-sub">{{ personaSet.note || '이 질문 스타일의 질문이 없습니다.' }}</p>
-          <p v-if="persona && personaError" class="px-1 py-6 text-center text-[0.88rem] text-bad">{{ personaError }}</p>
-          <div v-if="persona && personaLoading" class="space-y-2 py-2"><div v-for="n in 3" :key="n" class="h-14 animate-pulse rounded-md bg-sunken" /></div>
-          <div v-if="questionsOnly && canSort && !(persona && personaLoading)" class="flex items-center gap-2 border-b border-line px-1 py-2 text-[0.84rem]" role="radiogroup" aria-label="질문 정렬">
-            <span class="text-faint">정렬</span>
-            <button v-for="[k, label] in [['priority', '우선순위 순'], ['score', '첫 질문 지수 순']]" :key="k" type="button" role="radio" :aria-checked="sortBy === k" class="btn btn-sm h-7 px-2.5" :class="sortBy === k ? 'border-ink bg-sunken font-semibold' : 'text-sub'" @click="sortBy = k">{{ label }}</button>
-          </div>
-          <PreparedQuestionList v-if="!(persona && personaLoading)" v-model="picked" :questions="shownQuestions" :selectable="pickable" :disabled="busy || confirmingPick" :running-ids="partialIds" :expandable="questionsOnly" />
+          <p v-if="set.needsRegeneration && !running" class="border-b border-line px-4 py-2 text-[0.82rem] leading-snug text-warn">이 질문을 만든 뒤에 지원자 정보가 바뀌었습니다. 저녁 자동 생성이 다시 만듭니다.<template v-if="!set.locked && canRegen"> 지금 바꾸려면 질문을 다시 만들어 주세요.</template></p>
+          <p v-if="set.briefChanged && !running && !partialRunning" class="border-b border-line px-4 py-2 text-[0.82rem] leading-snug text-warn">사전 리포트를 다시 만들기 전에 만든 질문입니다.<template v-if="!set.locked && canRegen"> 새 사전 리포트로 만들려면 {{ questionsOnly ? '아래의 질문 다시 만들기를' : '전체 선택 뒤 고른 질문 다시 만들기를' }} 눌러 주세요.</template></p>
+          <p v-if="set.locked" class="border-b border-line px-4 py-2 text-[0.82rem] leading-snug text-faint">{{ set.interviewDate ? `면접일(${md(`${set.interviewDate}T00:00:00`)})이 지났거나 면접을 시작해` : '면접이 끝나' }} 질문을 다시 만들 수 없습니다. 면접에 쓴 질문을 기록으로 그대로 둡니다.</p>
+          <p v-else-if="!questionsOnly && set.agent && set.questions.length" class="border-b border-line px-4 py-2 text-[0.82rem] text-faint">{{ agentLabel(set.agent) }} 에이전트의 질문 유형으로 만든 질문입니다. 마음에 들지 않는 질문을 골라 다시 만들 수 있습니다. 모두 바꾸려면 전체 선택을 누르세요. 사전 리포트는 그대로 둡니다.<template v-if="set.defaultPersona"> 면접위원 화면에서는 기본 질문 스타일 ‘{{ set.defaultPersona.name }}’의 말투로 보입니다.</template></p>
+
+          <EmptyState v-if="!set.agent" title="맞는 면접 종류가 없습니다" hint="이 지원자의 유형에 맞는 면접 종류를 찾지 못했습니다.">
+            <template #icon><ListChecks :size="22" /></template>
+          </EmptyState>
+          <EmptyState v-else-if="set.status === 'SKIPPED' && set.agent.enabled" title="질문을 만들지 않았습니다" :hint="set.reason || '이 면접 종류의 질문을 만들지 않았습니다.'">
+            <template #icon><ListChecks :size="22" /></template>
+          </EmptyState>
+          <EmptyState v-else-if="set.status === 'SKIPPED'" title="이 면접 종류는 사용하지 않습니다" hint="면접 종류를 사용하지 않아 질문을 만들지 않습니다.">
+            <template #icon><ListChecks :size="22" /></template>
+          </EmptyState>
+          <div v-else-if="running" class="space-y-2 p-4"><div v-for="n in 4" :key="n" class="h-16 animate-pulse rounded-md bg-sunken" /></div>
+          <EmptyState v-else-if="set.status === 'NONE' && set.waitingFor === 'JOB'" title="기술면접이 끝나면 만들어집니다" :hint="set.locked ? '면접일이 지나 만들 수 없습니다.' : canRegen ? '기술면접의 AI 리포트를 반영해 요약과 질문을 만듭니다. 기다리지 않고 지금 만들려면 ‘질문 만들기’를 눌러 주세요.' : '기술면접의 AI 리포트를 반영해 요약과 질문을 만듭니다.'">
+            <template #icon><ListChecks :size="22" /></template>
+          </EmptyState>
+          <EmptyState v-else-if="set.status === 'NONE'" title="아직 이 지원자의 질문을 만들지 않았습니다" :hint="set.locked ? '면접일이 지나 만들 수 없습니다.' : canRegen ? `지금 만들려면 ‘질문 만들기’를 눌러 주세요.${othersLabel ? ` 질문이 없는 ${othersLabel} 질문도 함께 만듭니다.` : ''} 누르지 않으면 다음 자동 생성 때 만들어집니다.` : '다음 자동 생성 때 만들어집니다.'">
+            <template #icon><ListChecks :size="22" /></template>
+          </EmptyState>
+          <EmptyState v-else-if="!set.questions.length" title="질문을 만들지 못했습니다" :hint="`${set.reason} ${set.locked ? '' : `‘질문 만들기’를 눌러 다시 만들어 주세요.${othersLabel ? ` 질문이 없는 ${othersLabel} 질문도 함께 만듭니다.` : ''}`}`">
+            <template #icon><ListChecks :size="22" /></template>
+          </EmptyState>
+          <template v-else>
+            <!-- 고른 질문만 다시 만들기: 고르는 줄과 한 번 더 묻는 줄 -->
+            <div v-if="!questionsOnly && pickable && !confirmingPick" class="sticky top-0 z-10 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line bg-sunken px-4 py-2 text-[0.86rem]">
+              <label class="flex items-center gap-2 font-semibold text-ink"><input type="checkbox" class="h-4 w-4 accent-[rgb(var(--brand))]" :checked="allPicked" :indeterminate.prop="!!picked.length && !allPicked" :disabled="busy" @change="toggleAll" />전체 선택</label>
+              <span :class="picked.length ? 'font-semibold text-brand' : 'text-faint'">{{ picked.length ? `${pickedLabel} 골랐습니다` : '다시 만들 질문이나 꼬리 질문을 고르세요' }}</span>
+              <button v-if="picked.length" type="button" class="btn btn-ghost btn-sm h-7 px-2" @click="picked = []">고르기 해제</button>
+              <button type="button" class="btn btn-sm ml-auto" :class="{ 'btn-primary': picked.length }" :disabled="!picked.length || busy" @click="regeneratePicked"><RefreshCw :size="14" :class="{ 'animate-spin': busy }" />{{ busy ? '다시 만드는 중…' : '고른 질문 다시 만들기' }}</button>
+            </div>
+            <div v-if="chips.length" class="flex flex-wrap items-center gap-1.5 border-b border-line px-1 py-2 text-[0.84rem]" role="radiogroup" aria-label="질문 스타일">
+              <span class="mr-0.5 text-faint">질문 스타일</span>
+              <button type="button" role="radio" :aria-checked="!persona" class="btn btn-sm h-7 px-2.5" :class="!persona ? 'border-ink bg-sunken font-semibold' : 'text-sub'" @click="pickPersona(null)">기본</button>
+              <button v-for="c in chips" :key="c.id" type="button" role="radio" :aria-checked="persona === c.id" class="btn btn-sm h-7 gap-1.5 px-2.5" :class="persona === c.id ? 'border-ink bg-sunken font-semibold' : 'text-sub'" :title="c.state === 'READY' ? `${c.name} 말투로 바꾼 질문` : `${c.name}: ${CHIP_STATE[c.state]}`" @click="pickPersona(c.id)">
+                <span class="tone-code h-2 w-2 shrink-0 rounded-full bg-[rgb(var(--tone))]" :style="badgeStyle(c.tone)" aria-hidden="true" />{{ c.name }}<span v-if="c.state !== 'READY'" class="text-[0.78rem] font-normal text-faint">· {{ CHIP_STATE[c.state] }}</span>
+              </button>
+            </div>
+            <p v-if="persona && personaSet?.personaStale" class="px-1 pt-2 text-[0.82rem] text-faint">앞의 기본 질문으로 만든 말투입니다. 지금 기본 질문의 말투는 아직 만들지 않았습니다.</p>
+            <p v-if="persona && !personaLoading && !personaError && personaSet && !personaSet.questions.length" class="px-1 py-6 text-center text-[0.88rem] text-sub">{{ personaSet.note || '이 질문 스타일의 질문이 없습니다.' }}</p>
+            <p v-if="persona && personaError" class="px-1 py-6 text-center text-[0.88rem] text-bad">{{ personaError }}</p>
+            <div v-if="persona && personaLoading" class="space-y-2 py-2"><div v-for="n in 3" :key="n" class="h-14 animate-pulse rounded-md bg-sunken" /></div>
+            <div v-if="questionsOnly && canSort && !(persona && personaLoading)" class="flex items-center gap-2 border-b border-line px-1 py-2 text-[0.84rem]" role="radiogroup" aria-label="질문 정렬">
+              <span class="text-faint">정렬</span>
+              <button v-for="[k, label] in [['priority', '우선순위 순'], ['score', '첫 질문 지수 순']]" :key="k" type="button" role="radio" :aria-checked="sortBy === k" class="btn btn-sm h-7 px-2.5" :class="sortBy === k ? 'border-ink bg-sunken font-semibold' : 'text-sub'" @click="sortBy = k">{{ label }}</button>
+            </div>
+            <PreparedQuestionList v-if="!(persona && personaLoading)" v-model="picked" :questions="shownQuestions" :selectable="pickable" :disabled="busy || confirmingPick" :running-ids="partialIds" :expandable="questionsOnly" />
+          </template>
         </template>
       </section>
     </div>
