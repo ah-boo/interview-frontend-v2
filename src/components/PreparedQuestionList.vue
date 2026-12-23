@@ -13,9 +13,11 @@
 //   질문 선정 근거(바탕 확인할 점 checkPoint 의 제목 · 내용) · 질문 우선순위(n순위 · 유형) · 참고한 지원자 정보를 펼친다. 예상 꼬리 질문은 고를 수 있게 늘 보인다.
 //   2026-12-15(2-B): 펼친 칸에 첫 질문 지수(막대) · 예상 답변 유형(배지) · 평가 가이드(체크 줄)도 보인다(API 명세 10.2 의 firstScore · answerTypes · guide).
 //     값이 없는 질문(대체 질문 · 칸을 더하기 전에 만든 질문)은 그 줄을 그리지 않는다. 메타 줄에도 "첫 질문 지수 n".
+// 2026-12-23(사용자 결정): 펼치지 않는 목록(면접위원의 경력 사전 리포트)은 질문에 마우스를 올리면 같은 내용이 팝업으로 뜬다(QuestionDetailPopup.vue).
 import { ref } from 'vue'
 import { Check, ChevronDown, CornerDownRight, RefreshCw } from 'lucide-vue-next'
 import PersonaBadge from '@/components/PersonaBadge.vue'
+import QuestionDetailPopup from '@/components/QuestionDetailPopup.vue'
 
 const props = defineProps({
   questions: { type: Array, required: true },
@@ -45,10 +47,11 @@ const followRunning = (q, i) => props.runningIds.includes(q.id) || props.running
 
 <template>
   <ol>
-    <li v-for="q in questions" :key="q.id" class="row-line flex items-start gap-3 px-4 py-3" :class="{ 'bg-brand-soft/40': selectable && has(q.id) }">
+    <li v-for="q in questions" :key="q.id" class="row-line flex items-start gap-3 px-4 py-3 has-[#question-detail]:bg-brand-soft/50" :class="{ 'bg-brand-soft/40': selectable && has(q.id) }">
       <input v-if="selectable" type="checkbox" class="mt-1.5 h-4 w-4 shrink-0 accent-[rgb(var(--brand))]" :checked="has(q.id)" :disabled="disabled" :aria-label="`${q.order}번 질문 고르기`" @change="toggle(q)" />
       <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-sunken text-[0.86rem] font-bold tabular-nums text-sub">{{ q.order }}</span>
       <span class="min-w-0 flex-1">
+        <QuestionDetailPopup :q="q" :disabled="expandable" :tabindex="expandable ? undefined : 0" :aria-describedby="expandable ? undefined : 'question-detail'">
         <button v-if="expandable" type="button" class="block w-full text-left text-[1rem] font-semibold leading-snug hover:text-brand" :aria-expanded="isOpen(q)" :title="isOpen(q) ? '선정 근거 접기' : '눌러서 질문 선정 근거 보기'" @click="toggleOpen(q)">{{ q.text }}</button>
         <span v-else class="block text-[1rem] font-semibold leading-snug">{{ q.text }}</span>
         <span class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.82rem] text-faint">
@@ -61,6 +64,7 @@ const followRunning = (q, i) => props.runningIds.includes(q.id) || props.running
           <span v-if="runningIds.includes(q.id)" class="badge tone-brand">다시 만드는 중</span>
           <span v-else-if="q.regenerated && !q.persona" class="badge tone-brand">다시 만듦</span>
         </span>
+        </QuestionDetailPopup>
         <!-- 펼친 내용(expandable): 질문 선정 근거 · 질문 우선순위 · 참고한 지원자 정보 -->
         <span v-if="expandable && isOpen(q)" class="mt-2 block space-y-2 rounded-md bg-sunken px-3 py-2.5 text-[0.88rem]">
           <span class="block">

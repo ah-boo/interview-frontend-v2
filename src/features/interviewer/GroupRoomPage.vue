@@ -26,6 +26,9 @@
 // 가져오지 않은 것: 내 메모, 진행 시간, 면접일 전에 시작하지 못하게 막는 것.
 // 2026-12-15(C-5. 12/14 설계 6-4): 다시 만든 질문의 띠 · 배지를 빼고 질문 스타일 칩을 두었다(조 준비와 같이 쓴다. 고른 칩은 이 브라우저에 기억한다).
 //   물었음 표시는 늘 기본 질문에 붙는다: 질문 스타일 질문은 defaultQuestionId(짝인 기본 질문)로 표시를 찾고 보낸다. 그래서 칩을 바꿔도 표시가 그대로 보인다.
+// 2026-12-23: 질문 스타일 칩을 제목 줄 오른쪽 끝의 선택 상자(PersonaSelect.vue)로 바꾸고, "물었음" 수는 제목 옆으로 옮겼다.
+//   "… 에이전트의 질문 유형으로 미리 만든 질문입니다" 안내 줄은 지웠다(사용자 지시).
+// 2026-12-23(사용자 결정 2안): 메인 질문에 마우스를 올리면 질문 상세 팝업이 뜬다(QuestionDetailPopup.vue). 예상 꼬리 질문의 줄에서는 뜨지 않는다.
 // API 는 명세 12.1(api/index.js 의 myApi.newGradGroup · newGradGroupApplicant · newGradAsked · markNewGradAsked · newGradGroupPresence). 데이터 읽기는 조 준비와 같이 쓴다(useNewGradGroup.js).
 // 2026-12-18 사용자 지시 "면접방에서 어떤 면접위원이 참여했는지 … 접속중으로 하면 좋을 거 같아": 제목 줄 아래에 면접위원 칩(PresenceChips)을 둔다. 접속 중 = 초록 점, 참석(자리 비움) = 체크, 미접속 = 흐리게.
 //   조마다 본다(시즌 × 면접 종류 × 조). 들어올 때와 20초마다 …/presence 를 부르고(useGroupEnter.js), 그 호출이 면접일이면 내 참석도 남긴다(…/enter 를 따로 부르지 않는다). 질문 창에도 같은 칩을 작게 둔다.
@@ -34,7 +37,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowR
 import { useRouter } from 'vue-router'
 import { ArrowLeft, ArrowRight, Check, CornerDownRight, FileText, Flag, Info, ListChecks, Lock, PictureInPicture2, RefreshCw, Users } from 'lucide-vue-next'
 import BriefCard from '@/components/BriefCard.vue'
-import PersonaChips from './PersonaChips.vue'
+import PersonaSelect from './PersonaSelect.vue'
+import QuestionDetailPopup from '@/components/QuestionDetailPopup.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import LoadFailed from '@/components/LoadFailed.vue'
 import FloatModePick from '@/components/FloatModePick.vue'
@@ -45,7 +49,6 @@ import { myApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
 import { openFloatWindow, takeFloat } from '@/lib/floatWindow.js'
 import { todayYmd } from '@/lib/format.js'
-import { agentLabel } from '@/lib/labels.js'
 
 const props = defineProps({ season: { type: String, required: true }, kind: { type: String, required: true }, code: { type: String, required: true } })
 const router = useRouter()
@@ -271,18 +274,17 @@ async function finish() {
               <button type="button" class="btn btn-sm" @click="loadDetail"><RefreshCw :size="14" />다시 읽기</button>
             </p>
             <section v-show="!float || floatTab === 'questions'" class="min-w-0" :class="float ? 'card' : ''">
-              <div class="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
+              <div class="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
                 <h2 class="h-sec flex items-center gap-2 px-1"><ListChecks :size="17" class="text-faint" />질문과 예상 꼬리 질문</h2>
-                <span v-if="askedFailed" class="ml-auto flex items-center gap-2 text-[0.88rem] text-bad" role="alert">물었음 표시를 불러오지 못했습니다<button type="button" class="btn btn-sm" @click="restoreAsked"><RefreshCw :size="14" />다시 읽기</button></span>
-                <span v-else-if="pre" class="ml-auto text-[0.88rem] tabular-nums text-faint">질문 {{ questions.length }}개</span>
-                <span v-else class="ml-auto text-[0.88rem] tabular-nums text-faint">물었음 <b class="font-semibold" :class="askedCount ? 'text-ok' : 'text-faint'">{{ askedCount }}</b> / {{ questions.length }}<template v-if="followCount"> · 꼬리 질문 {{ followCount }}</template></span>
+                <span v-if="askedFailed" class="flex items-center gap-2 text-[0.88rem] text-bad" role="alert">물었음 표시를 불러오지 못했습니다<button type="button" class="btn btn-sm" @click="restoreAsked"><RefreshCw :size="14" />다시 읽기</button></span>
+                <span v-else-if="pre" class="text-[0.88rem] tabular-nums text-faint">질문 {{ questions.length }}개</span>
+                <span v-else class="text-[0.88rem] tabular-nums text-faint">물었음 <b class="font-semibold" :class="askedCount ? 'text-ok' : 'text-faint'">{{ askedCount }}</b> / {{ questions.length }}<template v-if="followCount"> · 꼬리 질문 {{ followCount }}</template></span>
+                <PersonaSelect v-if="chips.length" class="ml-auto" :chips="chips" :model-value="personaId" :disabled="loadingDetail" @update:model-value="pickPersona" />
               </div>
 
               <LoadFailed v-if="detailError" :title="`${current.name} 지원자의 질문을 불러오지 못했습니다`" hint="네트워크를 확인한 뒤 다시 읽어 주세요. 다른 지원자의 내용은 보이지 않게 비워 두었습니다." @retry="loadDetail" />
               <div v-else-if="loadingDetail || !detail" class="space-y-2 p-4"><div v-for="n in 4" :key="n" class="h-16 animate-pulse rounded-md bg-sunken" /></div>
               <template v-else>
-                <p v-if="interview?.agent" class="border-b border-line px-4 py-2 text-[0.82rem] text-faint">{{ agentLabel(interview.agent) }} 에이전트의 질문 유형으로 미리 만든 질문입니다{{ personaId ? '. 고른 질문 스타일의 말투로 바꿔 보여 줍니다' : '' }}</p>
-                <PersonaChips v-if="chips.length" class="border-b border-line px-4 py-2" :chips="chips" :model-value="personaId" :disabled="loadingDetail" @update:model-value="pickPersona" />
                 <p v-if="personaId && interview?.personaStale" class="border-b border-line px-4 py-2 text-[0.82rem] text-faint">앞의 기본 질문으로 만든 말투입니다. 지금 기본 질문의 말투는 아직 만들지 않았습니다.</p>
                 <EmptyState v-if="!interview?.agent" title="맞는 면접 종류가 없습니다" hint="이 지원자의 유형에 맞는 면접 종류를 찾지 못했습니다. 관리자에게 알려 주세요.">
                   <template #icon><ListChecks :size="22" /></template>
@@ -297,9 +299,10 @@ async function finish() {
                   <!-- 2026-12-03 사용자 지시("내가 질문했다를 체크하는 것과 체크가 되었다는 것을 직관적으로" → "우리 디자인 구성에 비해 과한데" → "질문앞에 체크박스 식으로"):
                        질문 앞에 체크박스를 두고, 체크하면 물었음이다(체크 색은 초록. 경력 면접 방과 같다). 줄(라벨) 어디를 눌러도 체크된다. 배지 · 색 면 · 글 흐림은 없다.
                        모양은 조 준비의 질문 줄과 같다(체크박스 → 번호 → 질문, 꼬리 질문도 체크박스) -->
-                  <li v-for="q in questions" :key="q.id" class="row-line px-4 py-3">
+                  <li v-for="q in questions" :key="q.id" class="row-line px-4 py-3 has-[#question-detail]:bg-brand-soft/50">
+                    <QuestionDetailPopup :q="q" :tabindex="pre ? 0 : undefined" :aria-describedby="pre ? 'question-detail' : undefined">
                     <label class="flex items-start gap-3" :class="pre ? '' : 'cursor-pointer'">
-                      <input v-if="!pre" type="checkbox" class="mt-1.5 h-4 w-4 shrink-0 cursor-pointer accent-[rgb(var(--ok))]" :checked="!!asked[key(q)]" :aria-label="`${q.order}번 질문 물었음`" @change="toggle(q)" />
+                      <input v-if="!pre" type="checkbox" class="mt-1.5 h-4 w-4 shrink-0 cursor-pointer accent-[rgb(var(--ok))]" :checked="!!asked[key(q)]" :aria-label="`${q.order}번 질문 물었음`" aria-describedby="question-detail" @change="toggle(q)" />
                       <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-sunken text-[0.86rem] font-bold tabular-nums text-sub">{{ q.order }}</span>
                       <span class="min-w-0 flex-1">
                         <span class="block text-[1.05rem] font-semibold leading-snug">{{ q.text }}</span>
@@ -311,6 +314,7 @@ async function finish() {
                         </span>
                       </span>
                     </label>
+                    </QuestionDetailPopup>
                     <!-- 예상 꼬리 질문: 체크하면 물었음(위 질문도 함께 체크된다) -->
                     <ul v-if="q.followUps.length" class="mt-2" :class="pre ? 'ml-10' : 'ml-[4.25rem]'" :aria-label="`${q.order}번 질문의 예상 꼬리 질문`">
                       <li v-for="(fu, i) in q.followUps" :key="i">
@@ -325,8 +329,8 @@ async function finish() {
                 </ol>
                 <p class="help-note flex gap-2 border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">
                   <Info :size="14" class="mt-0.5 shrink-0" />
-                  <span v-if="pre">면접일 전에는 사전 리포트와 질문을 읽어 두는 화면입니다. 질문 스타일 칩을 누르면 같은 질문을 그 질문 스타일의 말투로 바꿔 보여 줍니다(고른 칩은 이 브라우저에 기억해 면접 당일에도 그대로 씁니다). 면접 당일에 ‘조 면접 입장’으로 들어오면 질문 창이 바로 뜨고, 물은 질문을 체크할 수 있습니다.</span>
-                  <span v-else>물은 질문은 앞의 체크박스를 체크합니다(줄을 눌러도 됩니다. 다시 누르면 풀립니다). 예상 꼬리 질문을 체크하면 위 질문도 함께 체크됩니다. 질문 스타일 칩을 바꿔도 표시는 그대로입니다(같은 질문의 말투만 바뀝니다). 표시는 서버에 저장되고 나에게만 보입니다(같은 조의 다른 면접위원에게는 보이지 않습니다).</span>
+                  <span v-if="pre">면접일 전에는 사전 리포트와 질문을 읽어 두는 화면입니다. 질문 스타일을 고르면 같은 질문을 그 질문 스타일의 말투로 바꿔 보여 줍니다(고른 질문 스타일은 이 브라우저에 기억해 면접 당일에도 그대로 씁니다). 면접 당일에 ‘조 면접 입장’으로 들어오면 질문 창이 바로 뜨고, 물은 질문을 체크할 수 있습니다.</span>
+                  <span v-else>물은 질문은 앞의 체크박스를 체크합니다(줄을 눌러도 됩니다. 다시 누르면 풀립니다). 예상 꼬리 질문을 체크하면 위 질문도 함께 체크됩니다. 질문 스타일을 바꿔도 표시는 그대로입니다(같은 질문의 말투만 바뀝니다). 표시는 서버에 저장되고 나에게만 보입니다(같은 조의 다른 면접위원에게는 보이지 않습니다).</span>
                 </p>
               </template>
             </section>

@@ -40,7 +40,7 @@ import BriefCard from '@/components/BriefCard.vue'
 import FloatModePick from '@/components/FloatModePick.vue'
 import PresenceChips from '@/components/PresenceChips.vue'
 import { useRoom } from './use-room.js'
-import PersonaChips from '@/features/interviewer/PersonaChips.vue'
+import PersonaSelect from '@/features/interviewer/PersonaSelect.vue'
 import { readExperiencedPersona, saveExperiencedPersona } from '@/features/interviewer/experiencedPersona.js'
 import { statusNotice } from './room-state.js'
 import { useMicrophone } from './use-microphone.js'
@@ -82,7 +82,7 @@ const today = computed(() => it.value?.startableToday ?? isToday(it.value?.sched
 const keepsAudio = import.meta.env.VITE_AUDIO_KEEP === 'true'
 const canPip = typeof window !== 'undefined' && 'documentPictureInPicture' in window
 
-// 질문 스타일 칩(2026-12-15. API 명세 17.1): 사전 리포트 화면에서 고른 칩을 그대로 쓰고 여기서도 바꿀 수 있다. 질문의 글만 바뀐다(id · 물었음 · 채택은 그대로)
+// 질문 스타일(2026-12-15. API 명세 17.1. 2026-12-23 칩 → 선택 상자): 사전 리포트 화면에서 고른 것을 그대로 쓰고 여기서도 바꿀 수 있다. 질문의 글만 바뀐다(id · 물었음 · 채택은 그대로)
 const personaId = ref(readExperiencedPersona())
 const { state, room, connection, audioOwner, audioFree, takeOverAudio, load, restyle, connect, disconnect, sendAudio, send, setRole, fixSpeaker, toggleAsked, adoptFollowUp } = useRoom(props.id, personaId)
 const chips = computed(() => it.value?.personas || [])
@@ -556,13 +556,13 @@ async function closeFloat() {
                 <BriefCard person="none" :name="it.applicant.name" :brief="it.brief" :kind="it.kindSummary || null" :interview-type="it.interviewType || ''" :kind-label="it.interviewTypeName || ''" :previous="it.previousInterview || null" :waiting-for="it.waitingFor || ''" compact ready />
               </div>
             </template>
-            <PersonaChips v-if="chips.length" v-show="!qFloat || floatTab === 'questions'" class="shrink-0 border-b border-line px-4 py-2" :class="qFloat ? 'rounded-md border' : ''" :chips="chips" :model-value="personaId" :disabled="restyling" @update:model-value="pickPersona" />
             <QuestionTreePane
               v-show="!qFloat || floatTab === 'questions'"
               class="min-h-0 flex-1"
               :class="qFloat ? 'card' : ''"
               :questions="state.questions"
               :follow-ups="state.followUps"
+              :details="it.questions"
               :utterances="state.utterances"
               :busy="requesting"
               :locked="locked"
@@ -576,7 +576,9 @@ async function closeFloat() {
               @toggle="(q) => toggleAsked(q).catch((e) => ui.fail(e))"
               @adopt="adopt"
               @request="requestFollowUp"
-            />
+            >
+              <template v-if="chips.length" #persona><PersonaSelect :chips="chips" :model-value="personaId" :disabled="restyling" @update:model-value="pickPersona" /></template>
+            </QuestionTreePane>
             <!-- 창 안의 알림: 본문의 알림은 창에 가려 보이지 않을 수 있다 -->
             <div v-if="qFloat && ui.toasts.length" class="pointer-events-none fixed inset-x-3 bottom-3 z-10 flex flex-col items-center gap-1.5">
               <p v-for="t in ui.toasts" :key="t.id" class="pointer-events-auto flex animate-rise items-start gap-1.5 rounded-md py-2 pl-3 text-[0.86rem] font-semibold shadow-pop" :class="[TOAST_TONE[t.tone] || 'bg-ink text-surface', t.tone === 'bad' ? 'pr-1.5' : 'pr-3']" :role="t.tone === 'bad' ? 'alert' : 'status'"><span class="min-w-0">{{ t.message }}</span><button v-if="t.tone === 'bad'" type="button" class="toast-close -my-0.5 grid h-6 w-6 shrink-0 place-items-center rounded" aria-label="알림 닫기" @click="ui.dismiss(t.id)"><X :size="14" /></button></p>

@@ -1,5 +1,5 @@
 <script setup>
-// 면접위원 > 경력 > 사전 리포트(면접 전): 지원자의 사전 리포트를 읽고, 준비된 질문과 예상 꼬리 질문을 본다(질문 스타일 칩으로 말투를 바꿔 볼 수 있다).
+// 면접위원 > 경력 > 사전 리포트(면접 전): 지원자의 사전 리포트를 읽고, 준비된 질문과 예상 꼬리 질문을 본다(질문 스타일을 골라 말투를 바꿔 볼 수 있다).
 // 가져온 곳: 기존 목업(interview-mockup-2026-w53.html)의 면접 준비 = 사전 리포트 화면(면접 질문 스타일, 사전 리포트, 준비된 질문). 개발팀 원본 features/interview/PrepPage.vue 의 구성.
 // 바꾼 것:
 //   - "내 질문 스타일" 카드를 뺐다(2026-11-27 사용자 결정). 대신 신입 조 면접과 같이 **"질문 다시 만들기"**로 질문 스타일을 고르고 이유를 고르거나 적어 질문을 다시 만든다(RegenerateDialog.vue).
@@ -11,13 +11,14 @@
 // 2026-12-15(E4. 신입 조 준비와 같다. API 명세 12.2): 면접위원의 경력 질문 다시 만들기를 없앴다. "고른 질문 다시 만들기" · 질문 스타일 팝업(RegenerateDialog) ·
 //   "처음 질문으로" 띠(RegenBand) · 질문 체크 칸을 뺐다. 대신 준비된 질문 머리 아래에 질문 스타일 칩(기본 + 사용 중인 질문 스타일)을 두고, 칩을 누르면 그 말투로 바꾼 질문을 읽는다.
 //   고른 칩은 이 브라우저에 기억해 면접 방과 다른 면접에도 그대로 쓴다(experiencedPersona.js). 질문은 관리자 화면에서만 다시 만든다.
+// 2026-12-23: 칩을 준비된 질문 머리의 오른쪽 끝 선택 상자(PersonaSelect.vue)로 바꿨다. "… 에이전트의 질문 유형으로 미리 만든 질문입니다" 안내 줄은 지웠다(사용자 지시).
 // 2026-12-21 HR면접(API 명세 11.3 · 12.2): 기술면접이 끝나기를 기다리는 동안(waitingFor 'JOB')은 질문 · 요약 자리에 "기술면접이 끝나면 만들어집니다"를 적고,
 //   끝난 기술면접의 AI 리포트가 있으면(previousInterview) 사전 리포트에 "기술면접 결과 요약"을 보인다.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { FileText, Info, ListChecks, Mic } from 'lucide-vue-next'
 import InterviewHead from './InterviewHead.vue'
-import PersonaChips from './PersonaChips.vue'
+import PersonaSelect from './PersonaSelect.vue'
 import BriefCard from '@/components/BriefCard.vue'
 import CardHead from '@/components/CardHead.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -26,7 +27,6 @@ import { myApi } from '@/api/index.js'
 import { expTo } from '@/lib/expRoute.js'
 import { dropHandedFloat, openAndHandFloat } from '@/lib/floatWindow.js'
 import { useUi } from '@/stores/ui.js'
-import { agentLabel } from '@/lib/labels.js'
 import { readExperiencedPersona, saveExperiencedPersona } from './experiencedPersona.js'
 
 const props = defineProps({ id: { type: String, required: true } })
@@ -43,7 +43,6 @@ const it = ref(null)
 const personaId = ref(readExperiencedPersona()) // 고른 질문 스타일(기본이면 null)
 const loading = ref(false)
 const chips = computed(() => it.value?.personas || []) // 기본 질문이 없으면 빈 배열
-const picked = computed(() => chips.value.find((c) => c.id === personaId.value) || null)
 
 async function read() {
   loading.value = true
@@ -95,10 +94,9 @@ function pickPersona(id) {
         <!-- 준비된 질문 -->
         <section class="min-w-0">
           <CardHead :icon="ListChecks" title="준비된 질문">
-            <span class="text-[0.86rem] tabular-nums text-faint">{{ it.questions.length }}개</span>
+            <span class="mr-auto text-[0.86rem] tabular-nums text-faint">{{ it.questions.length }}개</span>
+            <PersonaSelect v-if="chips.length" class="-my-1" :chips="chips" :model-value="personaId" :disabled="loading" @update:model-value="pickPersona" />
           </CardHead>
-          <PersonaChips v-if="chips.length" class="border-b border-line px-4 py-2" :chips="chips" :model-value="personaId" :disabled="loading" @update:model-value="pickPersona" />
-          <p v-if="it.agent" class="border-b border-line px-4 py-2 text-[0.82rem] text-faint">{{ agentLabel(it.agent) }} 에이전트의 질문 유형으로 미리 만든 질문입니다<template v-if="picked"> · ‘{{ picked.name }}’ 질문 스타일의 말투로 바꿔 보여 줍니다(면접 방에도 같은 말투로 나옵니다)</template><template v-else-if="it.defaultPersona"> · 에이전트의 기본 질문 스타일 ‘{{ it.defaultPersona.name }}’의 말투입니다</template></p>
           <EmptyState v-if="it.kindMissing" title="맞는 면접 종류가 없습니다" hint="이 면접에 맞는 면접 종류가 없습니다. 관리자에게 알려 주세요.">
             <template #icon><ListChecks :size="22" /></template>
           </EmptyState>

@@ -36,7 +36,7 @@ features/room/use-pc-sound.js ── use-microphone.js 의 mixIn (화상 면접:
 | 관리자 | 질문 스타일 | `features/personas/` | `PersonaPage.vue`(목록), `PersonaDialog.vue`(추가 · 수정, 배지 색. 사용 중 다섯 개가 차 있으면 사용 안 함으로 저장하고 안내. 2026-12-15), `PersonaCompare.vue`(테스트), `persona-examples.js`(견본 틀 · 예시 질문) |
 | 관리자 | 시스템 관리 | `features/admin/` | 탭 둘: 사용자와 권한, 시스템 상태(코드 관리 · 질문 은행 탭은 2026-12-15 에 없앴다. 사용자와 권한(`UsersTab.vue`)에서 사람은 Knox ID 로, 부서는 부서 코드로 가리킨다. 부서 코드는 120자까지라 목록에서는 줄여 보이고(마우스를 올리면 전체) 창에서는 줄을 바꾼다. 부서 지우기는 코드를 주소에 넣을 때 인코딩한다. 모의 서버도 부서를 이름이 아니라 코드로 맞춘다(2026-12-19. 백엔드와 같다: 코드가 정확히 같은 부서의 사람만 그 부서 사람). AI 모델 탭은 2026-12-18 에 시스템 상태에 합쳤다) |
 | 면접위원 | 첫 화면 | `features/interviewer/` | 면접 일정(`HomePage.vue`. 2026-12-16): 신입 · 경력 카드에 오늘 · 다가오는 면접을 세어 보이고, 눌러 그쪽 화면으로 간다. 카드 위의 "다음 면접" 한 줄(2026-12-19)에서 사전 리포트 · 면접 방(경력)이나 조 화면(신입. 오늘이면 "조 면접 입장"으로 질문 창을 띄우고 들어간다)으로 바로 간다(`next-interview.js`). `GET /me/new-grad/groups` · `GET /me/experienced/interviews` 를 함께 읽는다 |
-| 면접위원 | 신입 | `features/interviewer/` | 내 조(`NewGradPage.vue`) → 조 화면(`GroupRoomPage.vue`. 2026-12-20 에 조 준비 · 조 면접을 하나로 합쳤다. 물었음 표시 · 질문 창 · 질문 스타일 칩. 질문 다시 만들기는 2026-12-15 에 없앴다). 면접 당일은 목록의 "조 면접 입장"이 누른 자리에서 질문 창을 띄워 넘기고(`useNewGradGroup.js` 의 `enterGroup`), 면접일 전에는 제목이 "조 준비"이고 질문을 읽기만 한다(팝업 없음). 지원자 줄은 언제나 팝업 없이 연다(경력과 같은 규칙). 조 읽기는 `useNewGradGroup.js`. 물었음 표시는 서버에 둔다(면접위원마다 따로). 면접 당일(과 지난 조)에 조 화면이 열리면 `useGroupEnter.js` 가 "지금 있다"를 20초마다 알리고(`…/presence`. 2026-12-18. 면접일이면 참석도 남겨 `…/enter` 를 따로 부르지 않는다) 받은 목록을 면접위원 칩(`components/PresenceChips.vue`)으로 보인다. 면접일 전에는 부르지 않는다. 실패해도 알리지 않고 다음 차례에 다시 부르며, 전날 열어 둔 화면은 사람이 누르거나 돌아올 때부터 다시 알린다(밤새 켜 둔 화면이 참석이 되지 않게) |
+| 면접위원 | 신입 | `features/interviewer/` | 내 조(`NewGradPage.vue`) → 조 화면(`GroupRoomPage.vue`. 2026-12-20 에 조 준비 · 조 면접을 하나로 합쳤다. 물었음 표시 · 질문 창 · 질문 스타일 선택 상자 · 질문에 마우스를 올리면 뜨는 상세 팝업(`components/QuestionDetailPopup.vue`. 경력도 같다). 질문 다시 만들기는 2026-12-15 에 없앴다). 면접 당일은 목록의 "조 면접 입장"이 누른 자리에서 질문 창을 띄워 넘기고(`useNewGradGroup.js` 의 `enterGroup`), 면접일 전에는 제목이 "조 준비"이고 질문을 읽기만 한다(팝업 없음). 지원자 줄은 언제나 팝업 없이 연다(경력과 같은 규칙). 조 읽기는 `useNewGradGroup.js`. 물었음 표시는 서버에 둔다(면접위원마다 따로). 면접 당일(과 지난 조)에 조 화면이 열리면 `useGroupEnter.js` 가 "지금 있다"를 20초마다 알리고(`…/presence`. 2026-12-18. 면접일이면 참석도 남겨 `…/enter` 를 따로 부르지 않는다) 받은 목록을 면접위원 칩(`components/PresenceChips.vue`)으로 보인다. 면접일 전에는 부르지 않는다. 실패해도 알리지 않고 다음 차례에 다시 부르며, 전날 열어 둔 화면은 사람이 누르거나 돌아올 때부터 다시 알린다(밤새 켜 둔 화면이 참석이 되지 않게) |
 | 면접위원 | 경력 | `features/interviewer/`, `features/room/` | 내 면접(`ExperiencedPage.vue`) → 면접 전(`PrepPage.vue`) → 면접 방(`room/RoomPage.vue`) → 면접 후(`ReviewPage.vue`). 뒤의 세 화면은 들머리(`ExpInterviewEntry.vue`)를 거쳐 열린다(아래 표) |
 
 - 탭이 있는 화면은 탭을 주소의 `?tab=`에 남긴다.
@@ -48,8 +48,8 @@ features/room/use-pc-sound.js ── use-microphone.js 의 mixIn (화상 면접:
 | 단계 | 화면 | 읽는 것 | 쓰는 것 |
 | --- | --- | --- | --- |
 | 면접 전 · 면접 중 · 면접 후의 들머리 | `features/interviewer/ExpInterviewEntry.vue` | 주소의 면접 종류 코드 + 지원자 번호로 면접 키를 찾아(API 명세 12.2 면접 키 찾기) 아래 세 화면을 연다(열 화면은 라우터가 `view` 로 준다). 주소는 `lib/expRoute.js` 의 `expTo` 로 만든다(2026-12-18. 글로벌인재채용이 같은 두 값으로 바로가기를 만든다). 아직 가져오지 않은 면접이면 안내를 보인다 | 없음 |
-| 면접 전 | `features/interviewer/PrepPage.vue` | 내 면접 하나(사전 리포트, 준비된 질문, 예상 꼬리 질문) | 질문 스타일 칩(`PersonaChips.vue`, 고른 칩은 `experiencedPersona.js` 가 브라우저에 기억. 2026-12-15 에 내 질문 다시 만들기를 없앴다) |
-| 면접 중 | `features/room/RoomPage.vue` | 방, 질문, 받아 적은 말, 꼬리 질문 + 소켓 이벤트 | 방 시작·종료, 질문 "물음" 표시, 꼬리 질문 채택 |
+| 면접 전 | `features/interviewer/PrepPage.vue` | 내 면접 하나(사전 리포트, 준비된 질문, 예상 꼬리 질문) | 질문 스타일 선택 상자(`PersonaSelect.vue`. 2026-12-23 칩에서 바꿈. 고른 질문 스타일은 `experiencedPersona.js` 가 브라우저에 기억. 2026-12-15 에 내 질문 다시 만들기를 없앴다) |
+| 면접 중 | `features/room/RoomPage.vue` | 방, 질문, 받아 적은 말, 꼬리 질문 + 소켓 이벤트. 질문 상세 팝업의 값은 면접 전과 같은 API 의 `questions[]` 를 질문 id 로 잇는다 | 방 시작·종료, 질문 "물음" 표시, 꼬리 질문 채택 |
 | 면접 후 | `features/interviewer/ReviewPage.vue` | 탭 둘: AI 리포트(핵심 검증사항이 확인됐는지 포함), 대화 기록(API 명세 12.2 의 `transcript`). 글로벌인재포털 바로가기(`lib/links.js`) | 없음(보기만) |
 
 - 면접위원이 면접 후에 평가를 적는 곳은 없다(2026-12-16 사용자 요청으로 "내 평가"를 없앴다. API 명세 12.2).

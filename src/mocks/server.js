@@ -985,7 +985,8 @@ function myExpInterviewView(r, personaId = null) {
     // 면접이 시작됐다(진행 중 · 완료). 화면은 쓰지 않는다(2026-12-15)
     regenLocked: row.status !== 'SCHEDULED',
     // 준비된 질문: 관리자 화면(경력 > 지원자 · 질문)의 생성 결과와 같은 것이다(질문 스타일을 고르면 그 말투). 없으면 questionNote 에 까닭이 온다
-    questions: chip.questions.map((q) => ({ ...q, baseText: q.text })),
+    // 기본 질문의 id 는 면접 방의 질문 id 와 같다(API 명세 12.2)
+    questions: chip.questions.map((q) => ({ ...q, id: q.defaultQuestionId ? q.id : expQid(r, `q${typeIdOfQuestion(q.id)}`), baseText: q.text })),
     questionNote: chip.note || questionNote(qset),
     // 끝난 면접에만: AI 리포트와 내게 보내는 메일
     report: row.status === 'DONE' ? body.report : null,
@@ -1534,13 +1535,14 @@ function ngApplicantView(type, code, no, personaId = null) {
       if (!a || !shownKind(a)) return { interviewType, interviewTypeName, agent, questions: [], regen: null, note: '', defaultPersona: null }
       // 관리자 화면(신입 > 지원자 · 질문)의 생성 결과와 같은 것이다. 다시 만든 표시 칸은 주지 않는다
       const qset = questionSet('NEW_GRAD', no, applicantType, interviewType)
-      const questions = qset.questions.map((q) => {
+      const { kindSummary, questions: made } = withKindSummary(qset, false, ngBrief(no))
+      const questions = made.map((q) => {
         const o = { ...q }
         ;['regenerated', 'persona', 'followRegenerated', 'followPersonas'].forEach((k) => delete o[k])
         return o
       })
       // 면접 종류별 요약(API 명세 12.1 kindSummary. 2026-12-15 면접위원 화면도 관리자와 같은 사전 리포트를 그린다)
-      return { interviewType, interviewTypeName, agent, questions, regen: null, note: questionNote(qset), defaultPersona: null, kindSummary: withKindSummary(qset, false, ngBrief(no)).kindSummary }
+      return { interviewType, interviewTypeName, agent, questions, regen: null, note: questionNote(qset), defaultPersona: null, kindSummary }
     }),
   }, personaId)
 }

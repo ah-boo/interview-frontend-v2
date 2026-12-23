@@ -1,6 +1,6 @@
 // 신입 조 화면(GroupRoomPage.vue)의 데이터: 조와 고른 지원자의 사전 리포트 · 질문을 읽고, 지원자를 넘긴다. 조 화면으로 들어가는 길(groupTo · enterGroup)도 여기에 둔다.
 // 2026-12-03 에 조 준비 · 조 면접 두 화면으로 나누며 뺐고, 2026-12-20 에 두 화면을 다시 하나로 합쳤다(GroupRoomPage.vue 맨 위). 보고 있는 지원자는 주소의 ?applicant= 에 남긴다.
-// 질문 스타일 칩(2026-12-15 C-5. 12/14 설계 6-4): 고른 질문 스타일은 DB 에 두지 않고 이 브라우저(localStorage)에 기억한다. 모든 조 · 지원자에 같이 쓴다.
+// 질문 스타일(2026-12-15 C-5. 12/14 설계 6-4): 고른 질문 스타일은 DB 에 두지 않고 이 브라우저(localStorage)에 기억한다. 모든 조 · 지원자에 같이 쓴다.
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { myApi } from '@/api/index.js'
@@ -54,7 +54,9 @@ export function useNewGradGroup(props, routeName, hooks = {}) {
   // 그 조의 면접 종류의 질문(2026-12-03부터 조는 면접 종류마다 따로라 하나뿐이다)
   const interview = computed(() => detail.value?.interviews.find((x) => x.interviewType === props.kind) || detail.value?.interviews[0] || null)
   const questions = computed(() => interview.value?.questions || [])
-  const chips = computed(() => interview.value?.personas || []) // 기본 질문이 없으면 빈 배열
+  // 고를 수 있는 질문 스타일(기본 질문이 없으면 빈 배열). 다시 읽는 동안은 앞의 것을 두어 선택 상자가 사라졌다 나타나지 않게 한다
+  const chips = ref([])
+  watch(detail, (d) => d && (chips.value = interview.value?.personas || []))
   const closed = computed(() => !!group.value?.locked) // 면접일이 지난 조: 볼 수만 있다
 
   const pick = (no) => no !== currentNo.value && router.replace({ name: routeName, params: params(), query: { applicant: no } })
@@ -87,7 +89,7 @@ export function useNewGradGroup(props, routeName, hooks = {}) {
       if (my === seq) loadingDetail.value = false
     }
   }
-  /** 칩을 고른다: 기억해 두고 지금 지원자를 그 질문 스타일의 질문으로 다시 읽는다 */
+  /** 질문 스타일을 고른다: 기억해 두고 지금 지원자를 그 질문 스타일의 질문으로 다시 읽는다 */
   function pickPersona(id) {
     personaId.value = id || null
     savePersona(personaId.value)
