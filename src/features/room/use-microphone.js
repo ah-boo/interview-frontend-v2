@@ -27,9 +27,23 @@ export function useMicrophone(onFrame, { simulate = false } = {}) {
   let ctx = null
   let node = null
   let fake = null
+  let starting = null // 켜는 중인 요청. 허용 창이 떠 있는 동안 또 눌러도 마이크를 하나만 켠다(2026-12-23)
+  let turn = 0 // 끌 때마다 오른다. 켜는 중에 껐으면(방을 나갔으면) 뒤늦게 받은 마이크를 바로 놓는다
+  let disposed = false
 
   async function start() {
+    if (disposed) return false
     if (active.value) return true
+    if (!starting) {
+      const mine = open(turn).finally(() => {
+        if (starting === mine) starting = null
+      })
+      starting = mine
+    }
+    return starting
+  }
+
+  async function open(mine) {
     error.value = ''
     if (simulate) {
       fake = setInterval(() => {
@@ -40,11 +54,23 @@ export function useMicrophone(onFrame, { simulate = false } = {}) {
       return true
     }
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
+      const got = await navigator.mediaDevices.getUserMedia({
         audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      })
+      if (mine !== turn) {
+        got.getTracks().forEach((t) => t.stop())
+        return false
+      }
+      stream = got
+      // 면접 중에 마이크가 빠졌다(stop() 으로 끌 때는 오지 않는다)
+      got.getAudioTracks()[0]?.addEventListener('ended', () => {
+        if (stream !== got) return
+        stop()
+        error.value = '마이크 연결이 끊겼습니다. 마이크를 다시 연결한 뒤 마이크 단추를 눌러 주세요.'
       })
       ctx = new AudioContext()
       await ctx.audioWorklet.addModule('/audio/pcm16-worklet.js')
+      if (mine !== turn) return false // 그 사이에 껐다: stop() 이 이미 정리했다
       // 입력 둘: 0번 마이크, 1번 섞어 보낼 다른 소리
       node = new AudioWorkletNode(ctx, 'pcm16-processor', { numberOfInputs: 2 })
       node.port.onmessage = (e) => {
@@ -57,6 +83,7 @@ export function useMicrophone(onFrame, { simulate = false } = {}) {
       active.value = true
       return true
     } catch (e) {
+      if (mine !== turn) return false
       error.value = MESSAGES[e?.name] || '마이크를 시작하지 못했습니다.'
       stop()
       return false
@@ -79,6 +106,8 @@ export function useMicrophone(onFrame, { simulate = false } = {}) {
   }
 
   function stop() {
+    turn += 1
+    starting = null
     clearInterval(fake)
     fake = null
     extraSource?.disconnect()
@@ -96,6 +125,9 @@ export function useMicrophone(onFrame, { simulate = false } = {}) {
     muted.value = !muted.value
   }
 
-  onBeforeUnmount(stop)
+  onBeforeUnmount(() => {
+    disposed = true
+    stop()
+  })
   return { active, muted, level, extraLevel, error, start, stop, toggleMute, mixIn }
 }
