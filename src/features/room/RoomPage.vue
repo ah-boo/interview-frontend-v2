@@ -227,10 +227,29 @@ async function start() {
     if (!float.value) await openFloat()
     await goLive()
   } catch (e) {
-    ui.fail(e)
+    if (gone) return
+    if (e?.code !== 'ROOM_ALREADY_LIVE' && e?.code !== 'ROOM_ALREADY_ENDED') return ui.fail(e)
+    await joinStarted().catch((x) => ui.fail(x))
   } finally {
     starting.value = false
   }
+}
+
+/** 시작 전 화면에 있는 사이 다른 면접위원이 먼저 시작했거나 끝냈다: 늦게 들어온 사람처럼 듣기 전용으로 들어가거나 면접 후 화면으로 간다 */
+async function joinStarted() {
+  const r = await roomApi.get(room.value.id)
+  if (gone) return
+  room.value = r
+  if (r.status === 'ENDED') {
+    ui.toast('이미 끝난 면접입니다. 면접 후 화면으로 넘어갑니다.')
+    await closeFloat()
+    return router.replace(reviewTo())
+  }
+  startedAt.value = r.startedAt || new Date().toISOString()
+  if (!float.value) lateHint.value = true
+  audioOwner.value = false
+  ui.toast('다른 면접위원이 먼저 시작했습니다. 진행 중인 면접으로 들어갑니다.')
+  await goLive()
 }
 
 // 나가기: 진행 중에 마이크를 맡은 사람이 나가면 받아 적기가 멈추므로 먼저 묻는다
