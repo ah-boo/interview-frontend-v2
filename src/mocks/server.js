@@ -3053,9 +3053,9 @@ const routes = [
   // 추천은 모두가 같이 본다. used(채택했는가)는 면접위원마다 다르다
   // used · questionId 는 나의 채택이다(API 명세 17.1): 채택했으면 질문 목록에 나오는 id(PREPARED 는 그 예상 꼬리 질문의 EQI, ANSWER 는 추천 자체의 EFR), 아니면 null
   // preparedQuestionId 는 미리 만든 추천이 가리키는 예상 꼬리 질문이다(누가 채택했든 같다. 2026-12-24)
-  ['GET', '/rooms/:id/follow-ups', ([id]) => ({ items: expRoomById(id).room.followUps.map(({ usedBy, ...f }) => {
+  ['GET', '/rooms/:id/follow-ups', ([id]) => ({ items: expRoomById(id).room.followUps.map(({ usedBy, usedHow, ...f }) => {
     const used = (usedBy || []).includes(me().employeeNo)
-    return { ...f, used, questionId: used ? f.preparedQuestionId || f.id : null }
+    return { ...f, used, usedMethod: usedHow?.[me().employeeNo] ?? null, questionId: used ? f.preparedQuestionId || f.id : null }
   }) })],
   // 추천된 꼬리 질문을 채택한다(누른 면접위원의 목록에만): 미리 만든 예상 꼬리 질문이면 그 질문을 보이게 하고, 답변에서 만든 것이면 질문 목록에 새로 올린다
   // 보내는 값(선택) { method: CLICK | SPOKEN }(API 명세 9.7). 없으면 CLICK, 다른 값이면 400
@@ -3067,6 +3067,7 @@ const routes = [
       const r = roomExpInterview(room.interviewId)
       const no = me().employeeNo
       fu.usedBy = [...new Set([...(fu.usedBy || []), no])]
+      fu.usedHow = { [no]: body?.method ?? 'CLICK', ...fu.usedHow } // 다시 채택해도 처음 방법 그대로
       if (fu.preparedQuestionId) {
         perPerson(room.revealed, no, () => new Set()).add(fu.preparedQuestionId)
         return expRoomQuestions(r).find((q) => q.id === fu.preparedQuestionId)
