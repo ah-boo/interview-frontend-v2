@@ -812,7 +812,7 @@ function withBriefLock(track, id, d) {
     // 새 사전 리포트가 다 만들어진 뒤부터(서버도 끝난 리포트만 '지금 쓰는 것'으로 본다)
     const out = { ...x, briefChanged: !!bj && bj.startedAt + bj.runMs <= Date.now() && !!x.questions.length && (!job || job.startedAt < bj.startedAt) }
     // 경력도 2026-12-15 부터 같은 순서로 만든다(API 명세 11.2. 첫 질문 지수 · 예상 답변 유형 · 평가 가이드 포함)
-    return withKindSummary(out, bj && Date.now() < bj.startedAt + bj.runMs, d.brief)
+    return withKindSummary(out, bj && Date.now() < bj.startedAt + bj.runMs, d.brief, track !== 'EXPERIENCED')
   })
   return d
 }
@@ -841,12 +841,27 @@ function kindCareer(type, brief) {
   const lines = [...rows(['학력', '경력', '근무경력'], 2), ...rows(['대내외활동', '활동', '수상'], 2)]
   return lines.length ? { headline: brief.headline, text: lines.join('\n') } : null
 }
-function withKindSummary(x, running, brief) {
+// 신입은 새 Agent 가 만든 모양이다(API 명세 10.2 · 18.2. 2026-12-24): 핵심 이력 keyCareers 와 검증해야 할 내용 verificationItems. career 는 없고 items 는 검증해야 할 내용을 옮긴 것(summary 는 빈 글)
+const KEY_CAREERS = [
+  { title: '캡스톤 디자인 프로젝트 팀장', summary: '4인 팀의 팀장으로 설계와 일정 관리를 맡았고, 측정 데이터를 정리하는 자동화 도구를 만들어 시험 시간을 줄였습니다.', evidence: [{ source: '대내외활동 > 캡스톤 디자인 프로젝트', quote: '4인 팀의 팀장으로 설계와 일정 관리를 맡았습니다.' }] },
+  { title: '학부 연구생 측정 실험', summary: '학부 연구생으로 6개월 동안 측정 데이터 정리를 맡았습니다. 기간과 맡은 범위는 면접에서 확인이 필요합니다.', evidence: [{ source: '에세이 > 에세이1', quote: '학부 연구생으로 측정 실험을 맡았습니다.' }] },
+  { title: '인턴 기간의 자동화 도구 개선', summary: '8주 인턴 동안 측정 데이터 정리와 자동화 도구 개선을 맡았습니다.', evidence: [{ source: '경력사항', quote: '8주 동안 측정 데이터 정리와 자동화 도구 개선을 맡았습니다.' }] },
+]
+function withKindSummary(x, running, brief, newGrad = false) {
   const made = x.questions.filter((q) => !q.fallback)
   const point = kindPoint
   const items = [...new Map(made.map((q, i) => [q.typeName, { questionTypeName: q.typeName, summary: KIND_FACTS[i % KIND_FACTS.length], sources: q.basis.length ? q.basis : ['자기소개서.내용'], checkPoint: point(q.typeName) }])).values()]
   const kindSummary = { status: running ? 'RUNNING' : made.length ? 'SUCCEEDED' : 'NONE', generatedAt: made.length ? x.generatedAt : null, reason: '', items, career: made.length ? kindCareer(x.interviewType, brief) : null }
-  const questions = x.questions.map((q) => ({ ...q, checkPoint: q.fallback ? null : point(q.typeName), ...kindExtra(q) }))
+  if (newGrad) {
+    kindSummary.career = null
+    kindSummary.keyCareers = made.length ? KEY_CAREERS.slice(0, x.interviewType === 'JOB' ? 2 : 3) : []
+    kindSummary.verificationItems = items.map((it, i) => ({ questionTypeId: null, questionTypeName: it.questionTypeName, issue: it.checkPoint.title, reason: it.checkPoint.detail, priority: i + 1, evidence: KEY_CAREERS[i % KEY_CAREERS.length].evidence }))
+    kindSummary.items = items.map((it) => ({ ...it, summary: '' }))
+  }
+  // 신입 질문은 새 Agent 가 만든 모양이다(API 명세 10.2 rationale. 2026-12-24): 선정 근거가 있고 첫 질문 지수 · 예상 답변 유형은 없으며 평가 가이드는 한 문단
+  const newShape = (q) => ({ rationale: `지원서에 ${q.typeName}와 관계있는 경험을 적었지만 본인이 맡은 범위가 드러나지 않아, 직접 한 일과 그 결과를 확인하려고 골랐습니다.`,
+    firstScore: null, answerTypes: [], guide: ['좋은 답변은 본인이 직접 한 일과 판단 근거를 설명하고 결과를 숫자나 사실로 말합니다. 미흡한 답변은 팀 성과만 말하고 본인이 한 범위가 드러나지 않습니다.'] })
+  const questions = x.questions.map((q) => ({ ...q, checkPoint: q.fallback ? null : point(q.typeName), ...kindExtra(q), ...(newGrad && !q.fallback ? newShape(q) : {}) }))
   return { ...x, kindSummary, questions }
 }
 /** 경력 지원자 정보(테이블 7개)로 만든 사전 리포트 */
@@ -1536,7 +1551,7 @@ function ngApplicantView(type, code, no, personaId = null) {
       if (!a || !shownKind(a)) return { interviewType, interviewTypeName, agent, questions: [], regen: null, note: '', defaultPersona: null }
       // 관리자 화면(신입 > 지원자 · 질문)의 생성 결과와 같은 것이다. 다시 만든 표시 칸은 주지 않는다
       const qset = questionSet('NEW_GRAD', no, applicantType, interviewType)
-      const { kindSummary, questions: made } = withKindSummary(qset, false, ngBrief(no))
+      const { kindSummary, questions: made } = withKindSummary(qset, false, ngBrief(no), true)
       const questions = made.map((q) => {
         const o = { ...q }
         ;['regenerated', 'persona', 'followRegenerated', 'followPersonas'].forEach((k) => delete o[k])

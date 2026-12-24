@@ -10,6 +10,9 @@
 //      한 줄 총평(headline) · 잘 드러난 점(strengths) · 더 확인할 점(concerns · nextRoundChecks). 면접위원 이름과 개인 평은 없다(이 서비스는 면접위원의 평가를 저장하지 않는다).
 //      2026-12-18 의 "면접위원 평가 요약"(kind.evaluations. 가짜 서버만 주던 제안 값)을 이것으로 바꿨다
 //   ② · ③ 의 이름표(공정 전문성, 성과 기여도 …)는 직무마다 다르다: 사내에서 JD 에 맞춰 만든다(2026-12-18 사용자 설명). 지금은 질문 유형 이름이 그 자리에 들어간다
+// 2026-12-24 신입을 새 Agent 로 옮기면서(사용자 결정 "기존 화면은 최대한 안 바뀌고 들어가는 내용만"): 구역 · 제목 · 모양은 그대로 두고, kind 에 새 모양(keyCareers · verificationItems. API 명세 10.2)이 있으면
+//   ② 의 줄은 핵심 이력(제목: 설명), ③ 의 줄은 검증해야 할 내용(확인할 것: 까닭. 순위 순)으로 채운다. 근거(출처 · 따온 글)는 지금처럼 줄에 마우스를 올리면 뜨는 글에 넣는다. ① 은 kind.career 가 없으므로 공통 이력의 학력 · 경력 줄이 나온다.
+//   새 모양이 없는 리포트(경력, 다시 만들기 전의 신입)는 전처럼 kind.items 로 그린다. 새 Agent 는 ③ 의 확인할 것을 문장으로 쓰므로, 마침표로 끝나면 쌍점 없이 까닭을 잇는다
 // 순서(2026-12-18 사용자 지시 "학력 경력 요약이 먼저, 그다음 전문지식, 그다음이 면접"): ① → ② → ④ → ③. 검증 사항을 맨 위로 올렸던 것은 되돌렸다.
 // compact(면접 중 화면. 칸이 좁다): ① · ② · ④ 는 접어 한 줄로 두고(누르면 펼친다) 그 아래에 ③ 을 펼쳐 둔다. 글자는 한 단계 작다.
 // props: brief(API 명세 10.2 · 11.2 의 brief. null 이면 만들지 못함), kind(interviews[].kindSummary · 12.2 의 kindSummary. 없으면 null), interviewType · kindLabel(② · ③ 의 제목),
@@ -45,7 +48,13 @@ const careerHeadline = computed(() => props.kind?.career?.headline || props.brie
 
 const SUMMARY_TITLE = { JOB: '전문지식 · 실무역량 요약', PERSONALITY: '경험기반 행동 · 역량 요약' }
 const summaryTitle = computed(() => SUMMARY_TITLE[props.interviewType] || (props.kindLabel ? `${props.kindLabel} 요약` : '면접 종류별 요약'))
-const summaryItems = computed(() => props.kind?.items || [])
+// 새 Agent 가 만든 리포트인가(신입. 2026-12-24)
+const isNew = computed(() => !!(props.kind?.keyCareers?.length || props.kind?.verificationItems?.length))
+// 근거를 마우스를 올리면 뜨는 글로: 출처 "따온 글"
+const evidenceTip = (list) => (list || []).map((e) => [e.source, e.quote ? `"${e.quote}"` : ''].filter(Boolean).join(' ')).filter(Boolean)
+const summaryItems = computed(() => (isNew.value
+  ? (props.kind.keyCareers || []).map((c) => ({ questionTypeName: c.title, summary: c.summary, sources: evidenceTip(c.evidence) }))
+  : props.kind?.items || []))
 const summaryEmpty = computed(() => {
   const k = props.kind
   // 경력 HR면접: 기술면접이 끝나기를 기다리는 중이다("만들기 전"과 나눠 적는다. API 명세 11.3)
@@ -55,8 +64,11 @@ const summaryEmpty = computed(() => {
   if (k.status === 'FAILED') return `만들지 못했습니다.${k.reason ? ` (${k.reason})` : ''}`
   return '이 지원자에게 해당하는 질문 유형이 없습니다.'
 })
-const checkItems = computed(() => summaryItems.value.filter((x) => x.checkPoint).map((x) => ({ typeName: x.questionTypeName, title: x.checkPoint.title, detail: x.checkPoint.detail })))
+const checkItems = computed(() => (isNew.value
+  ? (props.kind.verificationItems || []).map((v) => ({ typeName: v.questionTypeName, title: v.issue, detail: v.reason, sources: evidenceTip(v.evidence) }))
+  : summaryItems.value.filter((x) => x.checkPoint).map((x) => ({ typeName: x.questionTypeName, title: x.checkPoint.title, detail: x.checkPoint.detail, sources: [] }))))
 const checkEmpty = computed(() => (summaryItems.value.length ? '핵심 검증 사항을 만들지 못했습니다.' : summaryEmpty.value))
+const checkTip = (x) => [x.typeName ? `질문 유형: ${x.typeName}` : '', x.sources.length ? `근거: ${x.sources.join(', ')}` : ''].filter(Boolean).join('\n')
 // ④ 의 줄: 잘 드러난 점(strengths) → 더 확인할 점(concerns · nextRoundChecks. 같은 글은 한 번만)
 const previousRows = computed(() => {
   const p = props.previous
@@ -125,9 +137,9 @@ const FAILED_CLASS = 'border-l-2 border-bad pl-3 text-[0.86rem] text-bad'
       <section class="pr-sec" aria-label="면접 중 핵심 검증 사항">
         <h3 class="pr-sec-head pr-key"><ListChecks :size="17" class="shrink-0" aria-hidden="true" />면접 중 핵심 검증 사항<span v-if="kindLabel" class="text-[0.82rem] font-medium">({{ kindLabel }})</span></h3>
         <ol v-if="checkItems.length" class="pr-list">
-          <li v-for="(x, i) in checkItems" :key="i" class="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2" :title="x.typeName ? `질문 유형: ${x.typeName}` : ''">
+          <li v-for="(x, i) in checkItems" :key="i" class="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2" :title="checkTip(x)">
             <span class="mt-0.5 flex h-5 w-5 items-center justify-center rounded bg-brand-soft text-[0.78rem] font-bold tabular-nums text-brand-ink">{{ i + 1 }}</span>
-            <p class="min-w-0"><span class="font-semibold">{{ x.title }}</span><template v-if="x.detail"><span class="text-sub">: {{ x.detail }}</span></template></p>
+            <p class="min-w-0"><span class="font-semibold">{{ x.title }}</span><template v-if="x.detail"><span class="text-sub">{{ /[.?!]$/.test(x.title) ? ' ' : ': ' }}{{ x.detail }}</span></template></p>
           </li>
         </ol>
         <p v-else :class="failed ? FAILED_CLASS : EMPTY_CLASS">{{ checkEmpty }}</p>
