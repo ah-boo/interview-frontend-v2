@@ -811,7 +811,7 @@ function withBriefLock(track, id, d) {
     const job = db.questionJobs.get(questionKey(track, id, x.interviewType))
     // 새 사전 리포트가 다 만들어진 뒤부터(서버도 끝난 리포트만 '지금 쓰는 것'으로 본다)
     const out = { ...x, briefChanged: !!bj && bj.startedAt + bj.runMs <= Date.now() && !!x.questions.length && (!job || job.startedAt < bj.startedAt) }
-    // 경력도 2026-12-15 부터 같은 순서로 만든다(API 명세 11.2. 첫 질문 지수 · 예상 답변 유형 · 평가 가이드 포함)
+    // 경력도 2026-12-15 부터 같은 순서로 만든다(API 명세 11.2. 첫 질문 지수 · 예상 답변 유형 · 평가 가이드 포함). 사전 리포트는 둘 다 새 모양이고, 질문의 새 모양은 아직 신입만이다(2026-12-24)
     return withKindSummary(out, bj && Date.now() < bj.startedAt + bj.runMs, d.brief, track !== 'EXPERIENCED')
   })
   return d
@@ -822,26 +822,16 @@ function withBriefLock(track, id, d) {
  */
 const MOCK_ANSWER_TYPES = ['자기소개서에 쓴 내용을 다시 말함', '판단 근거를 새로 덧붙여 설명', '팀 성과 위주로 설명']
 const MOCK_GUIDE = ['자기소개서에 없던 판단 근거를 설명하는가', '행동이 구체적이고 일관된가', '결과를 숫자나 사실로 말하는가']
-const KIND_FACTS = ['4인 팀 캡스톤에서 팀장을 맡아 일정 조율을 했다고 적었다.', '학부 연구생으로 6개월 동안 측정 데이터 정리를 맡았다고 적었다.',
-  '전공 과목 재수강 뒤 학점을 올렸다고 적었다.', '동아리에서 교내 행사 준비를 이끌었다고 적었다.', '인턴 기간에 자동화 도구 개선을 맡았다고 적었다.']
 const kindPoint = (name) => ({ title: `${name}에서 본인이 한 범위`, detail: `${name}와 관계있는 경험에서 본인이 직접 맡은 일과 그 결과를 확인합니다.` })
 // 첫 질문 지수 · 예상 답변 유형 · 평가 가이드(API 명세 10.2 · 11.2. 2026-12-15): 확인할 점에서 만든 질문만. 지수는 질문 글로 정한다(다시 읽어도 같게)
 const kindScore = (q) => 40 + ([...q.text].reduce((n, c) => n + c.charCodeAt(0), 0) % 56)
 const kindExtra = (q) => (q.fallback ? { firstScore: null, answerTypes: [], guide: [] } : { firstScore: kindScore(q), answerTypes: MOCK_ANSWER_TYPES, guide: MOCK_GUIDE })
-// 면접 종류마다의 학력 · 경력 요약(API 명세 10.2 kindSummary.career. 2026-12-15). 직무는 학력 · 경력, 인성은 활동 · 수상을 앞에 둔다
-function kindCareer(type, brief) {
-  if (!brief?.history?.length) return null
-  if (isJobKind(type)) {
-    // 글은 "이름표: 글" 줄로 준다(2026-12-18 사전 리포트 모양: 학력 · 경력을 줄로 보인다)
-    const lines = brief.history.filter((h) => ['학력', '경력', '근무경력', '연구경력'].includes(h.label)).map((h) => `${h.label}: ${h.text}`)
-    return { headline: brief.headline, text: lines.slice(0, 3).join('\n') }
-  }
-  // 인성(임원)도 같은 틀이다(2026-12-18 사용자 지시 "인성쪽도 비슷한 템플릿으로"): 학력 · 경력 줄 뒤에 활동 · 수상 줄을 잇는다
-  const rows = (labels, n) => brief.history.filter((h) => labels.includes(h.label)).slice(0, n).map((h) => `${h.label === '대내외활동' ? '활동' : h.label}: ${h.text}`)
-  const lines = [...rows(['학력', '경력', '근무경력'], 2), ...rows(['대내외활동', '활동', '수상'], 2)]
-  return lines.length ? { headline: brief.headline, text: lines.join('\n') } : null
-}
-// 신입은 새 Agent 가 만든 모양이다(API 명세 10.2 · 18.2. 2026-12-24): 핵심 이력 keyCareers 와 검증해야 할 내용 verificationItems. career 는 없고 items 는 검증해야 할 내용을 옮긴 것(summary 는 빈 글)
+// 경력의 핵심 이력(API 명세 11.2 · 18.5. 2026-12-24): 그 지원자의 근무경력 · 연구경력 줄에서 만든다
+const expKeyCareers = (brief) => (brief?.history || []).filter((h) => ['근무경력', '연구경력'].includes(h.label)).slice(0, 3).map((h) => {
+  const p = h.text.split(' · ')
+  return { title: p.slice(0, 2).join(' '), summary: `${(p.slice(2).join(' · ') || h.text).replace(/\.$/, '')}. 본인이 맡은 범위와 결과는 면접에서 확인이 필요합니다.`, evidence: [{ source: `${h.label} > ${p[0]}`, quote: p[p.length - 1] }] }
+})
+// 신입 · 경력 모두 새 Agent 가 만든 모양이다(API 명세 10.2 · 11.2 · 18장. 2026-12-24): 핵심 이력 keyCareers 와 검증해야 할 내용 verificationItems. career 는 없고 items 는 검증해야 할 내용을 옮긴 것(summary 는 빈 글)
 const KEY_CAREERS = [
   { title: '캡스톤 디자인 프로젝트 팀장', summary: '4인 팀의 팀장으로 설계와 일정 관리를 맡았고, 측정 데이터를 정리하는 자동화 도구를 만들어 시험 시간을 줄였습니다.', evidence: [{ source: '대내외활동 > 캡스톤 디자인 프로젝트', quote: '4인 팀의 팀장으로 설계와 일정 관리를 맡았습니다.' }] },
   { title: '학부 연구생 측정 실험', summary: '학부 연구생으로 6개월 동안 측정 데이터 정리를 맡았습니다. 기간과 맡은 범위는 면접에서 확인이 필요합니다.', evidence: [{ source: '에세이 > 에세이1', quote: '학부 연구생으로 측정 실험을 맡았습니다.' }] },
@@ -850,14 +840,12 @@ const KEY_CAREERS = [
 function withKindSummary(x, running, brief, newGrad = false) {
   const made = x.questions.filter((q) => !q.fallback)
   const point = kindPoint
-  const items = [...new Map(made.map((q, i) => [q.typeName, { questionTypeName: q.typeName, summary: KIND_FACTS[i % KIND_FACTS.length], sources: q.basis.length ? q.basis : ['자기소개서.내용'], checkPoint: point(q.typeName) }])).values()]
-  const kindSummary = { status: running ? 'RUNNING' : made.length ? 'SUCCEEDED' : 'NONE', generatedAt: made.length ? x.generatedAt : null, reason: '', items, career: made.length ? kindCareer(x.interviewType, brief) : null }
-  if (newGrad) {
-    kindSummary.career = null
-    kindSummary.keyCareers = made.length ? KEY_CAREERS.slice(0, isJobKind(x.interviewType) ? 2 : 3) : []
-    kindSummary.verificationItems = items.map((it, i) => ({ questionTypeId: null, questionTypeName: it.questionTypeName, issue: it.checkPoint.title, reason: it.checkPoint.detail, priority: i + 1, evidence: KEY_CAREERS[i % KEY_CAREERS.length].evidence }))
-    kindSummary.items = items.map((it) => ({ ...it, summary: '' }))
-  }
+  const items = [...new Map(made.map((q) => [q.typeName, { questionTypeName: q.typeName, summary: '', sources: q.basis.length ? q.basis : ['자기소개서.내용'], checkPoint: point(q.typeName) }])).values()]
+  const careers = newGrad ? KEY_CAREERS.slice(0, isJobKind(x.interviewType) ? 2 : 3) : expKeyCareers(brief)
+  const kindSummary = { status: running ? 'RUNNING' : made.length ? 'SUCCEEDED' : 'NONE', generatedAt: made.length ? x.generatedAt : null, reason: '', career: null,
+    keyCareers: made.length ? careers : [],
+    verificationItems: items.map((it, i) => ({ questionTypeId: null, questionTypeName: it.questionTypeName, issue: it.checkPoint.title, reason: it.checkPoint.detail, priority: i + 1, evidence: careers.length ? careers[i % careers.length].evidence : [] })),
+    items }
   // 신입 질문은 새 Agent 가 만든 모양이다(API 명세 10.2 rationale. 2026-12-24): 선정 근거가 있고 첫 질문 지수 · 예상 답변 유형은 없으며 평가 가이드는 한 문단
   const newShape = (q) => ({ rationale: `지원서에 ${q.typeName}와 관계있는 경험을 적었지만 본인이 맡은 범위가 드러나지 않아, 직접 한 일과 그 결과를 확인하려고 골랐습니다.`,
     firstScore: null, answerTypes: [], guide: ['좋은 답변은 본인이 직접 한 일과 판단 근거를 설명하고 결과를 숫자나 사실로 말합니다. 미흡한 답변은 팀 성과만 말하고 본인이 한 범위가 드러나지 않습니다.'] })
