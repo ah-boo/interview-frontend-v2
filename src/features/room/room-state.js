@@ -34,7 +34,7 @@ export function savedFollowUpGroups(saved, questions) {
     const batch = id.startsWith('p-') ? `p:${parent ?? f.basedOnSeq}` : `${f.basedOnSeq}:${id.replace(/-\d+$/, '')}`
     let g = groups.find((x) => x.batch === batch)
     if (!g) groups.push((g = { batch, basedOnSeq: f.basedOnSeq, items: [] }))
-    g.items.push({ id: f.clientId ?? f.id, text: f.text, rationale: f.rationale, origin: f.origin, preparedQuestionId: f.preparedQuestionId ?? null, used: !!f.used })
+    g.items.push({ id: f.clientId ?? f.id, text: f.text, rationale: f.rationale, origin: f.origin, preparedQuestionId: f.preparedQuestionId ?? null, used: !!f.used, spoken: f.usedMethod === 'SPOKEN' })
   })
   return groups.reverse().map(({ basedOnSeq, items }) => ({ basedOnSeq, items }))
 }
