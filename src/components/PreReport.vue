@@ -12,7 +12,7 @@
 //   ② · ③ 의 이름표(공정 전문성, 성과 기여도 …)는 직무마다 다르다: 사내에서 JD 에 맞춰 만든다(2026-12-18 사용자 설명). 지금은 질문 유형 이름이 그 자리에 들어간다
 // 2026-12-24 신입을 새 Agent 로 옮기면서(사용자 결정 "기존 화면은 최대한 안 바뀌고 들어가는 내용만"): 구역 · 제목 · 모양은 그대로 두고, kind 에 새 모양(keyCareers · verificationItems. API 명세 10.2)이 있으면
 //   ② 의 줄은 핵심 이력(제목: 설명), ③ 의 줄은 검증해야 할 내용(확인할 것: 까닭. 순위 순)으로 채운다. 근거(출처 · 따온 글)는 지금처럼 줄에 마우스를 올리면 뜨는 글에 넣는다. ① 은 kind.career 가 없으므로 공통 이력의 학력 · 경력 줄이 나온다.
-//   새 모양이 없는 리포트(경력, 다시 만들기 전의 신입)는 전처럼 kind.items 로 그린다. 새 Agent 는 ③ 의 확인할 것을 문장으로 쓰므로, 마침표로 끝나면 쌍점 없이 까닭을 잇는다
+//   새 모양이 없는 리포트(경력, 다시 만들기 전의 신입)는 전처럼 kind.items 로 그린다. 새 Agent 는 ③ 의 확인할 것을 문장으로 쓰므로, 마침표로 끝나면 쌍점 없이 까닭을 잇는다(새 모양에서만. 옛 모양은 늘 "제목: 설명"이다)
 // 순서(2026-12-18 사용자 지시 "학력 경력 요약이 먼저, 그다음 전문지식, 그다음이 면접"): ① → ② → ④ → ③. 검증 사항을 맨 위로 올렸던 것은 되돌렸다.
 // compact(면접 중 화면. 칸이 좁다): ① · ② · ④ 는 접어 한 줄로 두고(누르면 펼친다) 그 아래에 ③ 을 펼쳐 둔다. 글자는 한 단계 작다.
 // props: brief(API 명세 10.2 · 11.2 의 brief. null 이면 만들지 못함), kind(interviews[].kindSummary · 12.2 의 kindSummary. 없으면 null), interviewType · kindLabel(② · ③ 의 제목),
@@ -139,7 +139,7 @@ const FAILED_CLASS = 'border-l-2 border-bad pl-3 text-[0.86rem] text-bad'
         <ol v-if="checkItems.length" class="pr-list">
           <li v-for="(x, i) in checkItems" :key="i" class="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2" :title="checkTip(x)">
             <span class="mt-0.5 flex h-5 w-5 items-center justify-center rounded bg-brand-soft text-[0.78rem] font-bold tabular-nums text-brand-ink">{{ i + 1 }}</span>
-            <p class="min-w-0"><span class="font-semibold">{{ x.title }}</span><template v-if="x.detail"><span class="text-sub">{{ /[.?!]$/.test(x.title) ? ' ' : ': ' }}{{ x.detail }}</span></template></p>
+            <p class="min-w-0"><span class="font-semibold">{{ x.title }}</span><template v-if="x.detail"><span class="text-sub">{{ isNew && /[.?!]$/.test(x.title) ? ' ' : ': ' }}{{ x.detail }}</span></template></p>
           </li>
         </ol>
         <p v-else :class="failed ? FAILED_CLASS : EMPTY_CLASS">{{ checkEmpty }}</p>
