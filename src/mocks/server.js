@@ -820,12 +820,14 @@ function withBriefLock(track, id, d) {
  * 면접 종류별 리포트(요약 + 확인할 점)와 질문마다의 확인할 점(API 명세 10.2. 2026-12-14, 경력 11.2. 2026-12-15).
  * 견본: 대체 질문이 아닌 질문의 질문 유형마다 요약 한 칸 + 확인할 점 하나. 사전 리포트를 다시 만드는 동안은 이것도 만드는 중이다.
  */
-const MOCK_ANSWER_TYPES = ['자기소개서에 쓴 내용을 다시 말함', '판단 근거를 새로 덧붙여 설명', '팀 성과 위주로 설명']
-const MOCK_GUIDE = ['자기소개서에 없던 판단 근거를 설명하는가', '행동이 구체적이고 일관된가', '결과를 숫자나 사실로 말하는가']
 const kindPoint = (name) => ({ title: `${name}에서 본인이 한 범위`, detail: `${name}와 관계있는 경험에서 본인이 직접 맡은 일과 그 결과를 확인합니다.` })
-// 첫 질문 지수 · 예상 답변 유형 · 평가 가이드(API 명세 10.2 · 11.2. 2026-12-15): 확인할 점에서 만든 질문만. 지수는 질문 글로 정한다(다시 읽어도 같게)
+// 질문의 부가 값(API 명세 10.2 · 11.2 rationale. 2026-12-24): 신입 · 경력 모두 새 Agent 가 만든 모양이다. 선정 근거가 있고 예상 답변 유형은 없으며 평가 가이드는 한 문단.
+// 첫 질문 지수는 경력에만 있다(질문 글로 정한다: 다시 읽어도 같게). 대체 질문에는 아무것도 없다
 const kindScore = (q) => 40 + ([...q.text].reduce((n, c) => n + c.charCodeAt(0), 0) % 56)
-const kindExtra = (q) => (q.fallback ? { firstScore: null, answerTypes: [], guide: [] } : { firstScore: kindScore(q), answerTypes: MOCK_ANSWER_TYPES, guide: MOCK_GUIDE })
+const kindExtra = (q, newGrad = false) => (q.fallback ? { rationale: null, firstScore: null, answerTypes: [], guide: [] } : {
+  rationale: `지원서에 ${q.typeName}와 관계있는 경험을 적었지만 본인이 맡은 범위가 드러나지 않아, 직접 한 일과 그 결과를 확인하려고 골랐습니다.`,
+  firstScore: newGrad ? null : kindScore(q), answerTypes: [],
+  guide: ['좋은 답변은 본인이 직접 한 일과 판단 근거를 설명하고 결과를 숫자나 사실로 말합니다. 미흡한 답변은 팀 성과만 말하고 본인이 한 범위가 드러나지 않습니다.'] })
 // 경력의 핵심 이력(API 명세 11.2 · 18.5. 2026-12-24): 그 지원자의 근무경력 · 연구경력 줄에서 만든다
 const expKeyCareers = (brief) => (brief?.history || []).filter((h) => ['근무경력', '연구경력'].includes(h.label)).slice(0, 3).map((h) => {
   const p = h.text.split(' · ')
@@ -846,10 +848,7 @@ function withKindSummary(x, running, brief, newGrad = false) {
     keyCareers: made.length ? careers : [],
     verificationItems: items.map((it, i) => ({ questionTypeId: null, questionTypeName: it.questionTypeName, issue: it.checkPoint.title, reason: it.checkPoint.detail, priority: i + 1, evidence: careers.length ? careers[i % careers.length].evidence : [] })),
     items }
-  // 신입 질문은 새 Agent 가 만든 모양이다(API 명세 10.2 rationale. 2026-12-24): 선정 근거가 있고 첫 질문 지수 · 예상 답변 유형은 없으며 평가 가이드는 한 문단
-  const newShape = (q) => ({ rationale: `지원서에 ${q.typeName}와 관계있는 경험을 적었지만 본인이 맡은 범위가 드러나지 않아, 직접 한 일과 그 결과를 확인하려고 골랐습니다.`,
-    firstScore: null, answerTypes: [], guide: ['좋은 답변은 본인이 직접 한 일과 판단 근거를 설명하고 결과를 숫자나 사실로 말합니다. 미흡한 답변은 팀 성과만 말하고 본인이 한 범위가 드러나지 않습니다.'] })
-  const questions = x.questions.map((q) => ({ ...q, checkPoint: q.fallback ? null : point(q.typeName), ...kindExtra(q), ...(newGrad && !q.fallback ? newShape(q) : {}) }))
+  const questions = x.questions.map((q) => ({ ...q, checkPoint: q.fallback ? null : point(q.typeName), ...kindExtra(q, newGrad) }))
   return { ...x, kindSummary, questions }
 }
 /** 경력 지원자 정보(테이블 7개)로 만든 사전 리포트 */
