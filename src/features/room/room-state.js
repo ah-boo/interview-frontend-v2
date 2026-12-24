@@ -23,6 +23,22 @@ export function createRoomState() {
 
 const MAX_FOLLOW_UP_GROUPS = 12
 
+// 저장된 꼬리 질문을 추천한 묶음별로 되살린다(방에 다시 들어올 때. 한 번에 추천한 것이 한 묶음, 저장된 순서가 추천한 순서다). 최신 묶음이 앞이다
+export function savedFollowUpGroups(saved, questions) {
+  const groups = []
+  saved.forEach((f) => {
+    const id = String(f.clientId ?? f.id)
+    // 미리 만든 추천(id 가 p-<예상 꼬리 질문 id>)은 같은 부모 질문의 것이 한 묶음이다(질문 하나가 물어질 때 함께 왔다).
+    // 기준 발화로 묶으면 받아 적은 말 없이 연달아 누른 질문들의 추천이 한 묶음으로 합쳐진다
+    const parent = questions.find((q) => String(q.id) === String(f.preparedQuestionId))?.parentQuestionId
+    const batch = id.startsWith('p-') ? `p:${parent ?? f.basedOnSeq}` : `${f.basedOnSeq}:${id.replace(/-\d+$/, '')}`
+    let g = groups.find((x) => x.batch === batch)
+    if (!g) groups.push((g = { batch, basedOnSeq: f.basedOnSeq, items: [] }))
+    g.items.push({ id: f.clientId ?? f.id, text: f.text, rationale: f.rationale, origin: f.origin, preparedQuestionId: f.preparedQuestionId ?? null, used: !!f.used })
+  })
+  return groups.reverse().map(({ basedOnSeq, items }) => ({ basedOnSeq, items }))
+}
+
 export function upsertUtterance(state, u) {
   const i = state.utterances.findIndex((x) => x.seq === u.seq)
   if (i >= 0) state.utterances[i] = { ...state.utterances[i], ...u }
@@ -68,10 +84,12 @@ export function applyEvent(state, e) {
     case 'followup.suggested': {
       // 같은 묶음이 다시 오면(재접속) 바꿔 끼우고, 같은 발화의 다른 묶음은 그대로 둔다
       const ids = new Set(e.items.map((x) => String(x.id)))
+      // 오래된 묶음은 버리되 미리 만든 추천(PREPARED)은 세지 않고 남긴다: 숨겨 둔 예상 꼬리 질문은 그 추천으로만 채택할 수 있다
+      let answers = 0
       state.followUps = [
         { basedOnSeq: e.basedOnSeq, items: e.items.map((x) => ({ ...x, used: false })) },
         ...state.followUps.filter((g) => !g.items.some((x) => ids.has(String(x.id)))),
-      ].slice(0, MAX_FOLLOW_UP_GROUPS)
+      ].filter((g) => g.items[0]?.origin === 'PREPARED' || ++answers <= MAX_FOLLOW_UP_GROUPS)
       break
     }
     case 'followup.matched': {
