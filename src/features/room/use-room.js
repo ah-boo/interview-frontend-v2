@@ -1,6 +1,6 @@
 import { onBeforeUnmount, reactive, ref } from 'vue'
 import { interviewApi, roomApi } from '@/api/index.js'
-import { applyEvent, createRoomState, lastSeq, upsertUtterance } from './room-state.js'
+import { applyEvent, createRoomState, lastSeq, savedFollowUpGroups, upsertUtterance } from './room-state.js'
 import { FINAL_CLOSE_CODES, openRoomSocket } from './room-socket.js'
 
 // 가져온 곳: 개발팀 interview-frontend 의 features/room/use-room.js.
@@ -40,16 +40,7 @@ export function useRoom(interviewId, personaId = ref(null)) {
     remember(qs.items)
     state.questions = qs.items
     us.items.forEach((u) => upsertUtterance(state, u))
-    // 저장된 꼬리 질문을 추천한 묶음별로 되살린다(한 번에 추천한 것이 한 묶음. 저장된 순서가 추천한 순서다)
-    const groups = []
-    fs.items.forEach((f) => {
-      const id = String(f.clientId ?? f.id)
-      const batch = `${f.basedOnSeq}:${id.replace(/-\d+$/, '')}`
-      let g = groups.find((x) => x.batch === batch)
-      if (!g) groups.push((g = { batch, basedOnSeq: f.basedOnSeq, items: [] }))
-      g.items.push({ id: f.clientId ?? f.id, text: f.text, rationale: f.rationale, origin: f.origin, used: !!f.used })
-    })
-    state.followUps = groups.reverse().map(({ basedOnSeq, items }) => ({ basedOnSeq, items }))
+    state.followUps = savedFollowUpGroups(fs.items, qs.items)
   }
 
   async function connect() {
@@ -199,7 +190,7 @@ export function useRoom(interviewId, personaId = ref(null)) {
     const item = state.followUps.flatMap((g) => g.items).find((f) => String(f.id) === String(e.id))
     if (!item || !audioOwner.value) return
     try {
-      const q = (await adoptFollowUp(item, 'SPOKEN')) || state.questions.find((x) => x.text === item.text)
+      const q = (await adoptFollowUp(item, 'SPOKEN')) || state.questions.find((x) => (item.preparedQuestionId != null ? x.id === item.preparedQuestionId : x.text === item.text))
       if (q && !q.asked) await toggleAsked(q)
     } catch {
       /* 자동 채택이 실패해도 면접은 계속된다. 면접위원이 눌러서 올릴 수 있다 */

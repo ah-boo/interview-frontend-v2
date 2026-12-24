@@ -3052,9 +3052,10 @@ const routes = [
   ['GET', '/rooms/:id/utterances', ([id], { params }) => ({ items: expRoomById(id).room.utterances.filter((u) => u.seq > Number(params?.afterSeq || 0)) })],
   // 추천은 모두가 같이 본다. used(채택했는가)는 면접위원마다 다르다
   // used · questionId 는 나의 채택이다(API 명세 17.1): 채택했으면 질문 목록에 나오는 id(PREPARED 는 그 예상 꼬리 질문의 EQI, ANSWER 는 추천 자체의 EFR), 아니면 null
-  ['GET', '/rooms/:id/follow-ups', ([id]) => ({ items: expRoomById(id).room.followUps.map(({ usedBy, questionId, ...f }) => {
+  // preparedQuestionId 는 미리 만든 추천이 가리키는 예상 꼬리 질문이다(누가 채택했든 같다. 2026-12-24)
+  ['GET', '/rooms/:id/follow-ups', ([id]) => ({ items: expRoomById(id).room.followUps.map(({ usedBy, ...f }) => {
     const used = (usedBy || []).includes(me().employeeNo)
-    return { ...f, used, questionId: used ? questionId || f.id : null }
+    return { ...f, used, questionId: used ? f.preparedQuestionId || f.id : null }
   }) })],
   // 추천된 꼬리 질문을 채택한다(누른 면접위원의 목록에만): 미리 만든 예상 꼬리 질문이면 그 질문을 보이게 하고, 답변에서 만든 것이면 질문 목록에 새로 올린다
   // 보내는 값(선택) { method: CLICK | SPOKEN }(API 명세 9.7). 없으면 CLICK, 다른 값이면 400
@@ -3066,9 +3067,9 @@ const routes = [
       const r = roomExpInterview(room.interviewId)
       const no = me().employeeNo
       fu.usedBy = [...new Set([...(fu.usedBy || []), no])]
-      if (fu.questionId) {
-        perPerson(room.revealed, no, () => new Set()).add(fu.questionId)
-        return expRoomQuestions(r).find((q) => q.id === fu.questionId)
+      if (fu.preparedQuestionId) {
+        perPerson(room.revealed, no, () => new Set()).add(fu.preparedQuestionId)
+        return expRoomQuestions(r).find((q) => q.id === fu.preparedQuestionId)
       }
       const q = (room.adopted.get(no) || []).find((x) => x.id === fu.id) || addExpQuestion(r, fu)
       return expRoomQuestions(r).find((x) => x.id === q.id)
@@ -3282,10 +3283,10 @@ export const mockStore = {
     if (i >= 0) list[i] = { ...list[i], ...u }
     else list.push(u)
   },
-  /** items: [{ id(화면이 쓰는 id), text, rationale, origin('PREPARED' 미리 만든 질문 | 'ANSWER' 답변에서 만듦), questionId(미리 만든 예상 꼬리 질문의 id) }] */
+  /** items: [{ id(화면이 쓰는 id), text, rationale, origin('PREPARED' 미리 만든 질문 | 'ANSWER' 답변에서 만듦), preparedQuestionId(미리 만든 예상 꼬리 질문의 id) }] */
   saveFollowUps(roomId, basedOnSeq, items) {
     const list = expRoomById(roomId).room.followUps
-    items.forEach((x) => list.push({ id: datedId('EFR'), clientId: x.id, basedOnSeq, text: x.text, rationale: x.rationale, origin: x.origin, questionId: x.questionId || null, usedBy: [], createdAt: new Date().toISOString() }))
+    items.forEach((x) => list.push({ id: datedId('EFR'), clientId: x.id, basedOnSeq, text: x.text, rationale: x.rationale, origin: x.origin, preparedQuestionId: x.preparedQuestionId || null, usedBy: [], createdAt: new Date().toISOString() }))
   },
   /** 받아 적은 대화에서 찾은 질문: 메인 면접위원(마이크를 맡은 사람)의 목록에만 표시한다 */
   markAsked(roomId, questionId, atSeq) {
