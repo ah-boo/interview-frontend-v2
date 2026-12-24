@@ -44,10 +44,11 @@ export function useRoom(interviewId, personaId = ref(null)) {
     const groups = []
     fs.items.forEach((f) => {
       const id = String(f.clientId ?? f.id)
-      const batch = `${f.basedOnSeq}:${id.replace(/-\d+$/, '')}`
+      // 미리 만든 추천(id 가 p-<예상 꼬리 질문 id>)은 같은 발화의 것이 한 묶음이다
+      const batch = `${f.basedOnSeq}:${id.startsWith('p-') ? 'p' : id.replace(/-\d+$/, '')}`
       let g = groups.find((x) => x.batch === batch)
       if (!g) groups.push((g = { batch, basedOnSeq: f.basedOnSeq, items: [] }))
-      g.items.push({ id: f.clientId ?? f.id, text: f.text, rationale: f.rationale, origin: f.origin, used: !!f.used })
+      g.items.push({ id: f.clientId ?? f.id, text: f.text, rationale: f.rationale, origin: f.origin, preparedQuestionId: f.preparedQuestionId ?? null, used: !!f.used })
     })
     state.followUps = groups.reverse().map(({ basedOnSeq, items }) => ({ basedOnSeq, items }))
   }
@@ -199,7 +200,7 @@ export function useRoom(interviewId, personaId = ref(null)) {
     const item = state.followUps.flatMap((g) => g.items).find((f) => String(f.id) === String(e.id))
     if (!item || !audioOwner.value) return
     try {
-      const q = (await adoptFollowUp(item, 'SPOKEN')) || state.questions.find((x) => x.text === item.text)
+      const q = (await adoptFollowUp(item, 'SPOKEN')) || state.questions.find((x) => (item.preparedQuestionId != null ? x.id === item.preparedQuestionId : x.text === item.text))
       if (q && !q.asked) await toggleAsked(q)
     } catch {
       /* 자동 채택이 실패해도 면접은 계속된다. 면접위원이 눌러서 올릴 수 있다 */

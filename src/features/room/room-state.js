@@ -2,7 +2,8 @@
 // 가져온 곳: 개발팀 interview-frontend 의 features/room/room-state.js.
 // 바꾼 것:
 //   - 추천한 꼬리 질문에 출처(origin: PREPARED 미리 만든 질문 · ANSWER 답변에서 만듦)가 붙는다(기존 목업의 규칙. 제안 값).
-//   - questionTree: 미리 만든 예상 꼬리 질문을 추천해서 채택하면 그 질문이 가지로 나타나므로, 같은 글의 추천을 한 번 더 그리지 않는다.
+//   - questionTree: 미리 만든 예상 꼬리 질문을 추천해서 채택하면 그 질문이 가지로 나타나므로, 그 추천을 한 번 더 그리지 않는다.
+//     추천과 그 질문은 preparedQuestionId 로 잇는다(2026-12-24. API 명세 3.2). 질문 스타일을 고르면 글이 서로 달라 글로는 못 찾는다.
 //   - 같은 발화에 추천이 두 번 오면(자동 추천 뒤에 "꼬리 질문 지금 만들기") 앞의 추천을 지우지 않고 둘 다 둔다(기존 목업: 앞서 추천한 것은 숫자 없이 남는다).
 //   - 안내 글의 낱말(꼬리 질문). 단위 테스트 파일(room-state.test.js)은 가져오지 않았다(목업에 테스트 도구가 없다).
 
@@ -10,7 +11,8 @@ export function createRoomState() {
   return {
     utterances: [], // seq 오름차순
     partial: null, // { seq, text }
-    followUps: [], // [{ basedOnSeq, items: [{ id, text, rationale, origin, used, spoken }] }] 최신이 앞. spoken = 말로 물어 자동 채택됨
+    // [{ basedOnSeq, items: [{ id, text, rationale, origin, preparedQuestionId?, used, spoken }] }] 최신이 앞. spoken = 말로 물어 자동 채택됨
+    followUps: [],
     questions: [],
     lastMatchedQuestionId: null,
     status: { stt: 'OK', llm: 'OK', queueDepth: 0, audioConnected: false },
@@ -129,7 +131,8 @@ export function groupTurns(utterances) {
  * 질문의 askedAtSeq(손으로 표시한 것 포함), 말로 물어 채택된 제안의 spokenAtSeq.
  * 발화 기록을 같이 보기 때문에 같은 질문을 나중에 다시 물어도 앞서 붙은 가지의 자리는 바뀌지 않는다.
  *
- * 가지는 { key, kind: 'question'|'suggestion', q?, f?, spoken?, children } 이고 children 에 다시 가지가 들어간다.
+ * 가지는 { key, kind: 'question'|'suggestion', q?, f?, text?, spoken?, children } 이고 children 에 다시 가지가 들어간다.
+ * text 는 미리 만든 추천을 그릴 글이다(없으면 f.text).
  * @returns {{ nodes: Array<{ q, children: Array }>, loose: Array, currentId: string|null }} currentId 는 방금 물은 질문이 있는 줄기
  */
 export function questionTree(questions, followUps, utterances = []) {
@@ -168,8 +171,10 @@ export function questionTree(questions, followUps, utterances = []) {
   visible.forEach((q) => q.askedAtSeq != null && asks.push({ seq: q.askedAtSeq, id: q.id }))
   const adopted = visible.filter((q) => q.source === 'FOLLOW_UP' && !byId.has(q.id))
   followUps.forEach((g) => g.items.forEach((f) => {
-    const q = f.spokenAtSeq != null && adopted.find((x) => x.text === f.text)
-    if (q) asks.push({ seq: f.spokenAtSeq, id: q.id })
+    if (f.spokenAtSeq == null) return
+    // 미리 만든 추천은 그 예상 꼬리 질문, 답변에서 만든 추천은 글이 같은 채택 질문
+    const id = byId.has(f.preparedQuestionId) ? f.preparedQuestionId : adopted.find((x) => x.text === f.text)?.id
+    if (id != null) asks.push({ seq: f.spokenAtSeq, id })
   }))
   // 그 발화 전에 가장 늦게 물은 질문(이미 나무에 자리 잡은 것 가운데)
   const askedBefore = (seq) => {
@@ -182,10 +187,18 @@ export function questionTree(questions, followUps, utterances = []) {
   ;[...followUps].reverse().forEach((g) => {
     const parent = askedBefore(g.basedOnSeq)
     g.items.forEach((f) => {
-      // 미리 만든 예상 꼬리 질문을 추천해서 채택했으면 그 질문이 이미 가지로 자리 잡았다. 추천을 한 번 더 그리지 않는다
-      const placed = f.used && visible.find((x) => x.parentQuestionId && x.text === f.text && byId.has(x.id))
+      // 미리 만든 예상 꼬리 질문의 추천이면 그 질문을 id 로 찾는다(숨겨 둔 것도 목록에 있다). id 가 없는 옛 추천은 글로 찾는다
+      const own = f.preparedQuestionId != null ? questions.find((x) => x.id === f.preparedQuestionId) : null
+      // 채택해서 보이게 된 예상 꼬리 질문은 이미 가지로 자리 잡았다. 추천을 한 번 더 그리지 않는다
+      const placed = own ? !own.hidden && own : f.used && visible.find((x) => x.parentQuestionId && x.text === f.text && byId.has(x.id))
       if (placed) {
-        if (f.spoken) byId.get(placed.id).node.spoken = true
+        if (f.spoken && byId.has(placed.id)) byId.get(placed.id).node.spoken = true
+        return
+      }
+      if (own) {
+        // 아직 숨겨 둔 것: 언제 왔든 그 질문의 부모 아래에, 면접위원이 고른 질문 스타일의 글(text)로 그린다
+        const home = byId.get(own.parentQuestionId) || parent
+        ;(home ? home.node.children : loose).push({ key: `f${f.id}`, kind: 'suggestion', f, text: own.text, children: [] })
         return
       }
       const q = adopted.find((x) => x.text === f.text && !byId.has(x.id))

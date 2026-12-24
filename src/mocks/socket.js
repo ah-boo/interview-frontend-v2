@@ -90,7 +90,7 @@ export class MockRoomSocket {
     // 방을 나갔다 다시 들어와도 대본이 처음부터 다시 나오지 않게, 어디까지 틀었는지를 방에 적어 둔다(목업 전용 값)
     this.memo = ctx.room.mock || (ctx.room.mock = { index: 0, autoCount: new Map(), suggestCount: 0 })
     this.seq = mockStore.lastSeq(this.roomId)
-    this.offered = new Set(ctx.room.followUps.map((f) => f.questionId).filter(Boolean)) // 이미 추천한 예상 꼬리 질문
+    this.offered = new Set(ctx.room.followUps.map((f) => f.preparedQuestionId).filter(Boolean)) // 이미 추천한 예상 꼬리 질문
     this.currentRoot = null
     this.lastOffer = [] // 가장 최근에 추천한 것(말로 묻는 장면에서 쓴다)
     // 마이크는 한 사람만(2026-11-27 사용자 결정). 마이크를 보내지 않는 단말이거나 다른 면접위원이 맡고 있으면 듣기 전용이다: 오디오를 받지 않는다(대본을 틀지 않는다)
@@ -140,7 +140,10 @@ export class MockRoomSocket {
     if (msg.type === 'ping') this.emit({ type: 'pong' })
     if (msg.type === 'question.asked' && !this.listenOnly) {
       const root = this.roots.find((x) => x.id === msg.questionId)
-      if (root) this.currentRoot = root
+      if (root) {
+        this.currentRoot = root
+        this.suggestPrepared(this.seq, root)
+      }
     }
     if (msg.type === 'utterance.fix') {
       mockStore.saveUtterance(this.roomId, { seq: msg.seq, speaker: msg.speaker, speakerMethod: 'MANUAL' })
@@ -153,23 +156,29 @@ export class MockRoomSocket {
   }
 
   /**
-   * 꼬리 질문을 추천한다. 그 질문의 예상 꼬리 질문 가운데 아직 묻지도 추천하지도 않은 것 하나(미리 만든 질문)를 앞에 두고,
-   * 답변에서 만든 것을 이어 붙여 한 번에 pick 개까지. auto 면 같은 질문에 max 번까지만 한다.
+   * 준비된 질문이 물어졌다(말로 맞았거나 화면에서 눌렀다): 그 질문의 예상 꼬리 질문 가운데 아직 묻지도 추천하지도 않은 것을
+   * 미리 만든 추천으로 한꺼번에 보낸다(API 명세 3.2. id 는 p-<예상 꼬리 질문 id>, 한 방에서 한 번만, 추천 수는 걸지 않는다).
    */
+  suggestPrepared(basedOnSeq, root) {
+    const asked = new Set(mockStore.context(this.roomId).questions.filter((q) => q.asked).map((q) => q.id))
+    const items = root.expected.filter((x) => !this.offered.has(x.id) && !asked.has(x.id))
+      .map((x) => ({ id: `p-${x.id}`, text: x.text, rationale: '', origin: 'PREPARED', preparedQuestionId: x.id }))
+    if (!items.length) return
+    items.forEach((x) => this.offered.add(x.preparedQuestionId))
+    mockStore.saveFollowUps(this.roomId, basedOnSeq, items)
+    this.lastOffer = items
+    this.emit({ type: 'followup.suggested', basedOnSeq, items })
+  }
+
+  /** 답변에서 만든 꼬리 질문을 추천한다. 한 번에 pick 개까지. auto 면 같은 질문에 max 번까지만 한다. */
   suggest(basedOnSeq, root, made, auto = true) {
     if (auto && root) {
       const done = this.memo.autoCount.get(root.id) || 0
       if (done >= this.max) return
       this.memo.autoCount.set(root.id, done + 1)
     }
-    const asked = new Set(mockStore.context(this.roomId).questions.filter((q) => q.asked).map((q) => q.id))
-    const prepared = root?.expected.find((x) => !this.offered.has(x.id) && !asked.has(x.id))
-    const list = [
-      ...(prepared ? [{ text: prepared.text, rationale: '질문을 만들 때 미리 붙인 예상 꼬리 질문', origin: 'PREPARED', questionId: prepared.id }] : []),
-      ...made.map((x) => ({ ...x, origin: 'ANSWER', questionId: null })),
-    ].slice(0, this.pick)
+    const list = made.map((x) => ({ ...x, origin: 'ANSWER' })).slice(0, this.pick)
     if (!list.length) return
-    if (prepared && list[0].questionId) this.offered.add(prepared.id)
     // 같은 발화에서 두 번 추천하면(지금 만들기) id 가 겹치지 않게 한다
     const n = ++this.memo.suggestCount
     const items = list.map((x, i) => ({ id: `f-${basedOnSeq}-${n}-${i + 1}`, ...x }))
@@ -216,7 +225,10 @@ export class MockRoomSocket {
     }, t)
     if (root) {
       t += 700
-      this.later(() => this.emit({ type: 'question.matched', seq, questionId: root.id, similarity: 0.86 }), t)
+      this.later(() => {
+        this.emit({ type: 'question.matched', seq, questionId: root.id, similarity: 0.86 })
+        this.suggestPrepared(seq, root)
+      }, t)
     }
     if (spoken) {
       // 추천된 꼬리 질문을 말로 물었다 → 누르지 않아도 채택된다
