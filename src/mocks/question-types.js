@@ -372,17 +372,17 @@ const SETS = {
   'SCHOLARSHIP:JOB': newGradJob(),
 
   // 경력 · 신입박사: 기업 경력이 없으므로 연구의 깊이와 산업으로 옮길 준비를 본다
-  'PHD:PERSONALITY': experiencedPersonality(),
-  'PHD:JOB': [EJ.phdResearch(), EJ.researchMethod(), EJ.researchToBusiness(), EJ.publication(), EJ.researchCareer(), EJ.conference(), EJ.problemSolving()],
+  'PHD:HR': experiencedPersonality(),
+  'PHD:TECH': [EJ.phdResearch(), EJ.researchMethod(), EJ.researchToBusiness(), EJ.publication(), EJ.researchCareer(), EJ.conference(), EJ.problemSolving()],
   // 경력 · 기업경력: 이직의 일관성과 대표 경력에서 본인이 내린 판단을 본다
-  'CAREER:PERSONALITY': experiencedPersonality(),
-  'CAREER:JOB': [EJ.mainCareer(), EJ.achievement(), EJ.technicalDecision(), EJ.problemSolving(), EJ.projectLead(), EJ.domainTransfer(), EJ.globalWork(), EP.preInterview()],
+  'CAREER:HR': experiencedPersonality(),
+  'CAREER:TECH': [EJ.mainCareer(), EJ.achievement(), EJ.technicalDecision(), EJ.problemSolving(), EJ.projectLead(), EJ.domainTransfer(), EJ.globalWork(), EP.preInterview()],
   // 경력 · 기업경력+박사: 연구와 사업을 잇는 힘, 조직 안에서 전문가로 일하는 방식을 본다
-  'CAREER_PHD:PERSONALITY': experiencedPersonality(),
-  'CAREER_PHD:JOB': [EJ.mainCareer(), EJ.phdResearch(), EJ.researchToBusiness(), EJ.technicalDecision(), EJ.achievement(), EJ.publication(), EJ.projectLead(), EJ.problemSolving()],
+  'CAREER_PHD:HR': experiencedPersonality(),
+  'CAREER_PHD:TECH': [EJ.mainCareer(), EJ.phdResearch(), EJ.researchToBusiness(), EJ.technicalDecision(), EJ.achievement(), EJ.publication(), EJ.projectLead(), EJ.problemSolving()],
   // 경력 · 기업경력+석사: 학위에서 배운 것이 실무 성과로 이어졌는지를 본다
-  'CAREER_MASTER:PERSONALITY': experiencedPersonality(),
-  'CAREER_MASTER:JOB': [EJ.mainCareer(), EJ.masterToWork(), EJ.technicalDecision(), EJ.achievement(), EJ.problemSolving(), EJ.domainTransfer(), EJ.projectLead()],
+  'CAREER_MASTER:HR': experiencedPersonality(),
+  'CAREER_MASTER:TECH': [EJ.mainCareer(), EJ.masterToWork(), EJ.technicalDecision(), EJ.achievement(), EJ.problemSolving(), EJ.domainTransfer(), EJ.projectLead()],
 }
 
 /** 그 에이전트의 질문 유형 견본(우선순위 순). 유형의 키가 구분마다 달라 유형 · 면접 종류만으로 찾는다. rank 가 없는 묶음(경력 직무)은 한 줄에 한 순위 */

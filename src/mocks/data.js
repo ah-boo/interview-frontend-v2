@@ -1,6 +1,6 @@
 // 가상 데이터. 가져온 화면이 쓰는 것만 둔다. 모양은 개발팀 interview-frontend 의 mocks/data.js 와 맞춘다.
 
-import { firstKindName } from '@/lib/labels.js'
+import { firstKindName, isJobKind } from '@/lib/labels.js'
 
 // E1001~E1006 의 이름 · 부서는 백엔드 견본 사람 정보(resources/people/sample-people.tsv)와 같다(2026-12-06 점검 L5). E1007 · E1008 은 목업의 견본 일정에만 있다
 export const users = [
@@ -26,8 +26,9 @@ const AGENT_TYPES = [
 export const agentId = (n) => `AGT20261204${String(n).padStart(8, '0')}`
 export const agents = AGENT_TYPES.flatMap(([track, applicantType], i) =>
   // 순서는 직무 → 인성이다(2026-12-18 사용자 지시. order 1 = 직무). ID 는 예전 그대로 둔다(인성이 홀수, 직무가 짝수)
-  ['JOB', 'PERSONALITY'].map((interviewType, j) => ({
-    id: agentId(i * 2 + (interviewType === 'JOB' ? 2 : 1)), track, applicantType, interviewType, name: firstKindName(track, interviewType), order: j + 1,
+  // 면접 종류 코드는 구분마다 다르다: 신입 JOB · PERSONALITY, 경력 TECH · HR(2026-12-24)
+  (track === 'EXPERIENCED' ? ['TECH', 'HR'] : ['JOB', 'PERSONALITY']).map((interviewType, j) => ({
+    id: agentId(i * 2 + (j === 0 ? 2 : 1)), track, applicantType, interviewType, name: firstKindName(track, interviewType), order: j + 1,
     // 2026-11-26 사용자 결정: 면접 AI 사용 여부는 신입 N · 경력 Y, 사용 여부는 모두 Y
     liveEnabled: track === 'EXPERIENCED', enabled: true, madeSets: true,
   })),
@@ -44,20 +45,20 @@ export const followUpDefault = (agent) => ({
  * 리포트 작성의 기본값. 리포트 항목은 면접 종류와 구분에 따라 다르다.
  * 2026-12-03 사용자 결정: 리포트 항목에 글로벌인재포털의 평가 항목을 넣는다. (면접위원이 이 항목마다 평가를 적던 것은 2026-12-16 에 없앴다.)
  * 2026-12-09 경력의 견본을 사용자가 알려 준 항목으로 바꿨다(목업 76ff600). 이름은 받은 그대로이고, 설명은 목업이 붙인 그대로다. 백엔드 AgentConfigDefaults 와 같아야 한다.
- *   HR면접(PERSONALITY): 직무 및 경력에 대한 이해 · 성격/문화적 적합성/열정/소통 · 지식/경험/창의성 · 종합의견
- *   기술면접(JOB): 보유 역량 및 업무 경험 및 성과 · 보유기술/자격증/외국어 · 조직적응 · 종합의견
+ *   HR면접(HR): 직무 및 경력에 대한 이해 · 성격/문화적 적합성/열정/소통 · 지식/경험/창의성 · 종합의견
+ *   기술면접(TECH): 보유 역량 및 업무 경험 및 성과 · 보유기술/자격증/외국어 · 조직적응 · 종합의견
  *   신입의 견본은 그대로다.
  */
 export function reportDefault(agent) {
   const exp = agent.track === 'EXPERIENCED'
-  const items = agent.interviewType === 'JOB' && exp
+  const items = isJobKind(agent.interviewType) && exp
     ? [
         { name: '보유 역량 및 업무 경험 및 성과', description: '보유한 역량과 업무 경험, 성과를 구체적인 사례와 결과로 설명하는가' },
         { name: '보유기술/자격증/외국어', description: '직무에 필요한 기술 · 자격증 · 외국어를 실제로 쓴 수준이 확인되는가' },
         { name: '조직적응', description: '새 조직의 방식에 맞추고 구성원과 함께 일한 경험이 있는가' },
         { name: '종합의견', description: '기술면접 전체를 종합한 의견' },
       ]
-    : agent.interviewType === 'JOB'
+    : isJobKind(agent.interviewType)
     ? [
         { name: '직무 역량', description: '직무 지식과 경험을 구체적 사례로 설명하는가' },
         { name: '문제 해결', description: '문제의 원인을 파악하고 해결한 과정이 논리적인가' },

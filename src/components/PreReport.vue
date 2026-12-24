@@ -16,7 +16,7 @@
 // 순서(2026-12-18 사용자 지시 "학력 경력 요약이 먼저, 그다음 전문지식, 그다음이 면접"): ① → ② → ④ → ③. 검증 사항을 맨 위로 올렸던 것은 되돌렸다.
 // compact(면접 중 화면. 칸이 좁다): ① · ② · ④ 는 접어 한 줄로 두고(누르면 펼친다) 그 아래에 ③ 을 펼쳐 둔다. 글자는 한 단계 작다.
 // props: brief(API 명세 10.2 · 11.2 의 brief. null 이면 만들지 못함), kind(interviews[].kindSummary · 12.2 의 kindSummary. 없으면 null), interviewType · kindLabel(② · ③ 의 제목),
-//   previous(경력 인성 면접의 previousInterview. 없으면 null), waitingFor(경력: 기다리는 면접 종류의 코드. 'JOB' 이면 ② · ③ 의 빈 글이 "기술면접이 끝나면 만들어집니다")
+//   previous(경력 인성 면접의 previousInterview. 없으면 null), waitingFor(경력: 기다리는 면접 종류의 코드. 'TECH' 이면 ② · ③ 의 빈 글이 "기술면접이 끝나면 만들어집니다")
 import { computed } from 'vue'
 import { md } from '@/lib/format.js'
 import { GraduationCap, Layers, ListChecks, MessagesSquare } from 'lucide-vue-next'
@@ -46,7 +46,7 @@ const careerRows = computed(() => {
 })
 const careerHeadline = computed(() => props.kind?.career?.headline || props.brief?.headline || '')
 
-const SUMMARY_TITLE = { JOB: '전문지식 · 실무역량 요약', PERSONALITY: '경험기반 행동 · 역량 요약' }
+const SUMMARY_TITLE = { JOB: '전문지식 · 실무역량 요약', TECH: '전문지식 · 실무역량 요약', PERSONALITY: '경험기반 행동 · 역량 요약', HR: '경험기반 행동 · 역량 요약' }
 const summaryTitle = computed(() => SUMMARY_TITLE[props.interviewType] || (props.kindLabel ? `${props.kindLabel} 요약` : '면접 종류별 요약'))
 // 새 Agent 가 만든 리포트인가(신입. 2026-12-24)
 const isNew = computed(() => !!(props.kind?.keyCareers?.length || props.kind?.verificationItems?.length))
@@ -58,7 +58,7 @@ const summaryItems = computed(() => (isNew.value
 const summaryEmpty = computed(() => {
   const k = props.kind
   // 경력 HR면접: 기술면접이 끝나기를 기다리는 중이다("만들기 전"과 나눠 적는다. API 명세 11.3)
-  if (props.waitingFor === 'JOB' && (!k || k.status === 'NONE')) return '기술면접이 끝나면 그 결과를 반영해 만들어집니다.'
+  if (props.waitingFor === 'TECH' && (!k || k.status === 'NONE')) return '기술면접이 끝나면 그 결과를 반영해 만들어집니다.'
   if (!k || k.status === 'NONE') return '아직 만들지 않았습니다. 질문을 만들 때 함께 만들어집니다.'
   if (k.status === 'RUNNING' || k.status === 'RETRY') return '만드는 중입니다. 끝나면 저절로 바뀝니다.'
   if (k.status === 'FAILED') return `만들지 못했습니다.${k.reason ? ` (${k.reason})` : ''}`
