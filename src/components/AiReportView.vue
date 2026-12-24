@@ -15,7 +15,7 @@ import { useAuth } from '@/stores/auth.js'
 const props = defineProps({ report: { type: Object, required: true }, agentName: { type: String, default: '' } })
 const r = computed(() => props.report)
 const c = computed(() => props.report.content)
-// 잘 드러남 · 미흡 · 확인 안 됨을 나눠 쓴 리포트인가. 지금 Agent 는 좋고 나쁨이 섞인 글 하나(good)만 보내므로 그때는 '평가'로 보인다
+// 잘 드러남 · 미흡 · 확인 안 됨을 나눠 쓴 리포트인가. 2026-12-25 앞에 만든 리포트는 좋고 나쁨이 섞인 글 하나(good)뿐이라 그때는 '평가'로 보인다
 const split = computed(() => c.value.items.some((it) => it.weak || it.unknown))
 const auth = useAuth()
 const failText = computed(() => `${r.value.attempts}번 시도했지만 리포트를 만들지 못했습니다: ${r.value.error}`)
