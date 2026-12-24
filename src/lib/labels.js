@@ -29,10 +29,10 @@ export const INTERVIEW_TYPE = {
   JOB: { label: '기술면접' },
   PERSONALITY: { label: '임원면접' },
 }
-// 경력은 이름이 다르다(2026-12-17 고객 요청. 코드는 신입과 같다)
+// 경력은 이름도 코드도 다르다(이름 2026-12-17 고객 요청, 코드 2026-12-24 사용자 결정: 기술면접 TECH · HR면접 HR)
 export const EXP_INTERVIEW_TYPE = {
-  JOB: { label: '기술면접' },
-  PERSONALITY: { label: 'HR면접' },
+  TECH: { label: '기술면접' },
+  HR: { label: 'HR면접' },
 }
 /** 면접 종류의 처음 이름(구분마다 다르다). 정해 둔 이름이 없으면 코드 */
 export const firstKindName = (track, code) => labelOf(track === 'EXPERIENCED' ? EXP_INTERVIEW_TYPE : INTERVIEW_TYPE, code, code || '')
@@ -57,8 +57,8 @@ export const QUESTION_RESULT = {
   SKIPPED: { label: '만들지 않음', tone: 'idle' },
   WAITING_JOB: { label: '기술면접 뒤', tone: 'idle' }, // 화면이 정한다(아래 questionResultKey). 경력 HR면접이 기술면접이 끝나기를 기다린다(API 명세 11.3 waitingFor. 2026-12-21)
 }
-/** 질문 생성 결과의 표(QUESTION_RESULT)에서 찾을 값: 기술면접을 기다리는 것(waitingFor 'JOB' · status NONE)은 "만들기 전"과 나눠 WAITING_JOB */
-export const questionResultKey = (x) => (x?.waitingFor === 'JOB' && x.status === 'NONE' ? 'WAITING_JOB' : x?.status)
+/** 질문 생성 결과의 표(QUESTION_RESULT)에서 찾을 값: 기술면접을 기다리는 것(waitingFor 'TECH' · status NONE)은 "만들기 전"과 나눠 WAITING_JOB */
+export const questionResultKey = (x) => (x?.waitingFor === 'TECH' && x.status === 'NONE' ? 'WAITING_JOB' : x?.status)
 
 // 신입 지원자 탭의 지원자 상태 세 칸(2026-12-14 사용자 결정 "Y/N보다는 생성/미생성 같은 텍스트로", 글은 목업 f658ab4 의 권장안).
 // API 명세 10.2 의 briefState · questionState · scheduleState. 'idle' 은 main.css 에 없는 이름이라 회색 점이 나온다(세 칸 모두 점 있는 배지로 맞춘다)
@@ -259,11 +259,15 @@ export const ROLE = {
 /** 면접 종류의 이름: 서버가 준 이름, 없으면 그 구분(track)의 처음 이름, 그것도 없으면 코드 */
 export const kindName = (code, name, track) => name || firstKindName(track, code)
 /**
- * 면접 종류의 순서(2026-12-18 사용자 지시): 한 화면에 두 면접 종류가 함께 나오면 직무(JOB. 경력은 기술면접) → 인성(PERSONALITY. 경력은 HR면접) 순서로 보인다.
+ * 면접 종류의 순서(2026-12-18 사용자 지시): 한 화면에 두 면접 종류가 함께 나오면 직무(JOB. 경력은 TECH) → 인성(PERSONALITY. 경력은 HR면접) 순서로 보인다.
  * 관리자가 더한 그 밖의 면접 종류는 받은 순서 그대로 두 종류의 뒤에 온다. 서버가 준 순서에 기대지 않고, 목록을 그리는 곳에서 sortKinds 로 늘어놓는다.
  */
 export const KIND_ORDER = ['JOB', 'PERSONALITY']
-export const kindRank = (code) => (KIND_ORDER.includes(code) ? KIND_ORDER.indexOf(code) : KIND_ORDER.length)
+// 경력의 코드(TECH · HR)도 같은 자리다: 직무 0, 인성 1, 그 밖 2
+const KIND_RANK = { JOB: 0, TECH: 0, PERSONALITY: 1, HR: 1 }
+export const kindRank = (code) => KIND_RANK[code] ?? 2
+/** 직무 쪽 면접 종류인가(신입 JOB · 경력 TECH) */
+export const isJobKind = (code) => kindRank(code) === 0
 /** 면접 종류가 든 목록을 직무 → 인성 → 그 밖(받은 순서)으로 늘어놓은 새 배열. key: 면접 종류 코드가 든 칸 이름이나 꺼내는 함수 */
 export function sortKinds(list, key = 'interviewType') {
   const codeOf = typeof key === 'function' ? key : (x) => x?.[key]
