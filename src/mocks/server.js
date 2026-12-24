@@ -811,7 +811,7 @@ function withBriefLock(track, id, d) {
     const job = db.questionJobs.get(questionKey(track, id, x.interviewType))
     // 새 사전 리포트가 다 만들어진 뒤부터(서버도 끝난 리포트만 '지금 쓰는 것'으로 본다)
     const out = { ...x, briefChanged: !!bj && bj.startedAt + bj.runMs <= Date.now() && !!x.questions.length && (!job || job.startedAt < bj.startedAt) }
-    // 경력도 2026-12-15 부터 같은 순서로 만든다(API 명세 11.2. 첫 질문 지수 · 예상 답변 유형 · 평가 가이드 포함). 사전 리포트는 둘 다 새 모양이고, 질문의 새 모양은 아직 신입만이다(2026-12-24)
+    // 경력도 2026-12-15 부터 같은 순서로 만든다(API 명세 11.2. 첫 질문 지수 · 예상 답변 유형 · 평가 가이드 포함). 사전 리포트도 질문도 둘 다 새 Agent 모양이다(2026-12-24)
     return withKindSummary(out, bj && Date.now() < bj.startedAt + bj.runMs, d.brief, track !== 'EXPERIENCED')
   })
   return d
