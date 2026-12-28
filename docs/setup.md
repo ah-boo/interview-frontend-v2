@@ -47,11 +47,11 @@ npm ci
 - 면접 종류의 리포트(직무 · 인성 리포트)를 따로 두지 않는다: "리포트 · 질문 n명 만들기"의 수(`briefTargets`)는 사전 리포트가 없거나 그 면접 종류의 질문을 한 번도 만들지 않은 지원자로 센다.
 - 접속 중 · 참석은 메모리에만 둔다(새로 고치면 처음으로). 면접일인 방을 처음 볼 때 나 말고 한 명은 접속 중, 그다음 한 명은 참석(자리 비움)으로 넣어 둔다. 지난 면접 · 지난 조는 모두 참석으로 보인다.
 - 시스템 상태의 "저녁 자동 생성" 숫자는 밤에 만든 결과가 아니라 지금 견본의 정상 · 실패 수다.
-- AI 모델 탭과 시스템 상태의 값은 `src/mocks/data.js`의 고정된 견본이다.
+- 시스템 상태(AI 모델 구역 포함)의 값은 `src/mocks/data.js`의 고정된 견본이다.
 
 ### 세 레포를 함께 띄우기
 
-순서: 백엔드(`./gradlew bootRun`) → Agent(`.venv/Scripts/python -m uvicorn app.main:app --port 8000`, 리눅스는 `.venv/bin/python`) → 프론트(`npm run dev:api`). Agent는 환경변수 `BACKEND_MODE=http`로 띄워야 전사·꼬리 질문이 백엔드에 저장된다(Agent `docs/setup.md`). `fake` 이면 사전 리포트 · 질문도 Agent 의 견본 지원자만 알아, 백엔드의 지원자로 만들면 실패한다.
+순서: 백엔드(`./gradlew bootRun`) → Agent(`.venv/Scripts/python -m uvicorn app.main:app --port 8000`, 리눅스는 `.venv/bin/python`. 실제 모델을 `.env` 에 적었으면 `--env-file .env` 를 붙인다) → 프론트(`npm run dev:api`). Agent는 환경변수 `BACKEND_MODE=http`로 띄워야 전사·꼬리 질문이 백엔드에 저장된다(Agent `docs/setup.md`). `fake` 이면 사전 리포트 · 질문도 Agent 의 견본 지원자만 알아, 백엔드의 지원자로 만들면 실패한다.
 
 ## 마이크
 
