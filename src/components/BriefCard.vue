@@ -11,7 +11,7 @@
 // 2026-12-15 사용자 결정 "면접위원 화면도 맞추자"(초안대로): 내용은 관리자 지원자 상세와 같은 components/PreReport.vue 가 그린다
 //   (최종학력 · 총경력, ① 학력 · 경력 요약, ② 면접 종류별 요약, ③ 면접 중 핵심 검증사항). 그전의 한 줄 요약 · 핵심 · 확인할 점 · 이력 모양은 없앴다.
 //   kind: 그 면접의 면접 종류별 요약(API 명세 12.1 interviews[].kindSummary · 12.2 kindSummary), interviewType · kindLabel: ② 의 제목.
-//   compact: 면접 중 화면(조 면접 · 면접 방). ③ 을 맨 위에 두고 ① · ② 는 접는다.
+//   compact: 면접 중 화면(조 면접 · 면접 방). ① · ② 는 접어 한 줄로 두고 그 아래에 ③ 을 펼쳐 둔다.
 //   previous · waitingFor(2026-12-21. 경력 HR면접. API 명세 11.3): 끝난 기술면접의 요약과 기다리는 면접 종류의 코드. PreReport 에 그대로 넘긴다.
 import { FileText } from 'lucide-vue-next'
 import CardHead from '@/components/CardHead.vue'
