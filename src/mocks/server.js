@@ -1613,20 +1613,24 @@ const GENERIC_FOLLOWUPS = [
   '그 판단의 근거는 무엇이었나요?', '주변에서는 어떻게 반응했나요?', '가장 예상과 달랐던 점은 무엇이었나요?', '같은 상황이 지금 온다면 무엇부터 하겠습니까?',
 ]
 function sampleQuestions(a, seed, onlyFallback = false, setting = PREP_DEFAULT, owner = '') {
+  // 신입(2026-12-28. API 명세 18.2): 사용 중인 질문 유형마다 설정의 질문 수만큼 만든다. 경력은 유형마다 하나씩 설정의 수까지. 대체 질문은 유형마다 하나다
+  const perType = a.track === 'NEW_GRAD'
+  const each = perType && !onlyFallback ? setting.maxQuestions : 1
   const names = Object.fromEntries([...NG.APPLICANT_TABLES, ...EX.EXP_TABLES].map((t) => [t.key, t.name]))
   // 2026-12-14: 순위(rank) 순. 같은 순위 묶음 안에서는 지원자마다 고르는 차례가 다르다(실제로는 지원서와 관련이 큰 것부터). "모자랄 때만"은 맨 뒤
-  const ranked = prepOf(a).items.map((t, i) => ({ ...t, priority: t.rank || i + 1, idx: i })).filter((t) => t.enabled).filter((t) => (seed + t.idx) % 4 !== 3)
+  const ranked = prepOf(a).items.map((t, i) => ({ ...t, priority: t.rank || i + 1, idx: i })).filter((t) => t.enabled).filter((t) => perType || (seed + t.idx) % 4 !== 3)
   const rot = (list) => (list.length > 1 ? [...list.slice(seed % list.length), ...list.slice(0, seed % list.length)] : list)
   const byRank = [...new Set(ranked.map((t) => t.priority))].sort((x, y) => x - y).flatMap((r) => rot(ranked.filter((t) => t.priority === r)))
   const types = [...byRank.filter((t) => !t.onlyFill), ...byRank.filter((t) => t.onlyFill)]
-  return types.slice(0, setting.maxQuestions).map((t, i) => {
+  const picked = perType ? types.flatMap((t) => Array.from({ length: each }, (_, n) => ({ t, n }))) : types.slice(0, setting.maxQuestions).map((t) => ({ t, n: 0 }))
+  return picked.map(({ t, n }, i) => {
     const lines = t.examples.split('\n').map((s) => s.trim()).filter(Boolean)
     const fallback = onlyFallback || !lines.length
     // 예상 꼬리 질문: 질문 유형의 예시에 있는 것을 먼저 쓰고, 모자라면 일반 질문으로 설정의 개수까지 채운다
     const at = (i * 3) % GENERIC_FOLLOWUPS.length
     const follow = [...lines.slice(1), ...GENERIC_FOLLOWUPS.slice(at), ...GENERIC_FOLLOWUPS.slice(0, at)].slice(0, setting.maxFollowUps)
     return {
-      id: questionId(qPrefix(a.track), `${owner}|${a.id}|${seed}|${onlyFallback ? 'F' : ''}|${t.id}`, { typeId: t.id }), order: i + 1, text: fallback ? t.fallback : lines[0], followUps: fallback ? [] : follow,
+      id: questionId(qPrefix(a.track), `${owner}|${a.id}|${seed}|${onlyFallback ? 'F' : ''}|${t.id}${n ? `|${n}` : ''}`, { typeId: t.id }), order: i + 1, text: fallback ? t.fallback : n ? `${lines[0]} (견본 ${n + 1})` : lines[0], followUps: fallback ? [] : follow,
       typeName: t.name, priority: t.priority, basis: [...new Set((t.conditions || []).map((c) => names[c.source] || c.source))], fallback, // 질문 유형의 대상 조건이 글(rule)로 바뀐 뒤로는 conditions 가 없다
     }
   }).filter((q) => q.text)
@@ -1708,7 +1712,9 @@ function questionSetBase(track, id, applicantType, interviewType) {
   const setting = job?.setting || PREP_DEFAULT
   const base = {
     interviewType, interviewTypeName: a ? a.name : kindName(track, applicantType, interviewType), agent: agentBrief(a),
-    target: setting.maxQuestions, maxFollowUps: setting.maxFollowUps, locked: lock.locked, interviewDate: lock.date, round: job ? job.round : 0, regeneratedBy: job ? job.by : '', generatedAt: null, reason: '', questions: [],
+    // 신입의 목표 수 = 사용 중인 질문 유형 수 × 설정의 질문 수(2026-12-28. API 명세 10장)
+    target: a && track === 'NEW_GRAD' ? setting.maxQuestions * Math.max(1, prepOf(a).items.filter((x) => x.enabled).length) : setting.maxQuestions,
+    maxFollowUps: setting.maxFollowUps, locked: lock.locked, interviewDate: lock.date, round: job ? job.round : 0, regeneratedBy: job ? job.by : '', generatedAt: null, reason: '', questions: [],
     ...(track === 'EXPERIENCED' ? { waitingFor: null } : {}), // 경력만(API 명세 11.3. 2026-12-21)
   }
   if (!a) return { ...base, status: 'FAILED', reason: `맞는 면접 종류가 없습니다(면접 종류 코드 ${interviewType}).` }
@@ -1736,7 +1742,12 @@ function questionSetBase(track, id, applicantType, interviewType) {
   const generatedAt = iso(job ? job.startedAt + job.runMs : Math.min(lastBatchAt(), beforeInterview))
   if (!questions.length) return { ...base, status: 'FAILED', reason: prepOf(a).items.some((x) => x.enabled) ? '조건을 만족하는 질문 유형이 없습니다.' : '사용 중인 질문 유형이 없습니다.' }
   if (issue === 'FALLBACK') return { ...base, status: 'FALLBACK', reason: 'AI 응답 시간이 초과되어 대체 질문을 넣었습니다.', generatedAt, questions }
-  if (issue === 'SHORT' && questions.length < base.target) return { ...base, status: 'SHORT', reason: `AI가 질문 ${base.target}개 가운데 ${questions.length}개만 만들었습니다.`, generatedAt, questions }
+  if (issue === 'SHORT' && questions.length < base.target) {
+    // 신입: 모자란 유형마다 [유형 이름 만든 수/목표 수] AI 가 적은 이유(API 명세 10장)
+    const why = track !== 'NEW_GRAD' ? '' : prepOf(a).items.filter((x) => x.enabled).map((x) => [x.name, questions.filter((q) => q.typeName === x.name).length])
+      .filter(([, made]) => made < setting.maxQuestions).map(([name, made]) => ` [${name} ${made}/${setting.maxQuestions}] 지원자 자료에 이 유형으로 물을 경험이 더 없습니다.`).join('')
+    return { ...base, status: 'SHORT', reason: `AI가 질문 ${base.target}개 가운데 ${questions.length}개만 만들었습니다.${why}`, generatedAt, questions }
+  }
   // 질문 수는 "최대"다. 조건을 만족하는 질문 유형이 모자라 덜 만들어진 것은 정상으로 보고 까닭만 적는다
   if (questions.length < base.target) return { ...base, status: 'OK', reason: `조건을 만족하는 질문 유형이 ${questions.length}개라 최대 ${base.target}개 가운데 ${questions.length}개를 만들었습니다.`, generatedAt, questions }
   return { ...base, status: 'OK', generatedAt, questions }
@@ -1874,7 +1885,7 @@ function regeneratePickedQuestions(track, id, applicantType, interviewType, ids)
     return { ...q, followUps, regenerated: false, followRegenerated: flags }
   })
   // 2026-12-09: 기다리지 않는다. 3초 뒤에 끝난 것으로 둔다(questionSet 이 그때 지금 쓰는 질문으로 바꾼다)
-  db.partialJobs.set(key, { readyAt: Date.now() + 3000, job: { round, startedAt: Date.now(), runMs: 0, by: me().name, setting: prev?.setting || { maxQuestions: s.target, maxFollowUps: s.maxFollowUps }, fixed } })
+  db.partialJobs.set(key, { readyAt: Date.now() + 3000, job: { round, startedAt: Date.now(), runMs: 0, by: me().name, setting: prev?.setting || PREP_DEFAULT, fixed } })
 }
 /** 확인이 필요한 지원자 모두의 질문을 다시 만든다. 돌려주는 값 { applicants, sets }. only(2026-12-18): 그 면접 종류의 것만. dry: 세기만 한다(예약) */
 function regenerateCheckQuestions(track, people, only = '', dry = false) {
