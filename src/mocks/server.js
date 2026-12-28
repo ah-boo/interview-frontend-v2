@@ -889,6 +889,7 @@ function expBrief(applicantId) {
     // 최종학력 · 총경력(API 명세 11.2. 2026-12-15): 가장 높은 학위 + 졸업여부, 근무경력 기간의 합(재직 중이면 이번 달까지)
     finalEducation: expFinalEducation(edus),
     totalCareer: expTotalCareer(works),
+    careerSummary: null, // 가짜 서버는 AI 요약(18.7)을 만들지 않는다: 화면은 가져온 이력의 줄을 보인다
     excluded: ['성별', '국적'],
   }
 }
@@ -1601,6 +1602,7 @@ function ngBrief(applicantNo) {
     // 최종학력 · 총경력(API 명세 10.2. 2026-12-15). 견본 경력 줄에는 날짜가 없어 서버 규칙대로 "n건"이 된다
     finalEducation: last ? `${last.edu_level} ${last.graduation_status}` : a.final_education || '',
     totalCareer: careers.length ? `인턴 ${careers.length}건` : '없음',
+    careerSummary: null, // 가짜 서버는 AI 요약(18.7)을 만들지 않는다
   }
 }
 /** 그 에이전트의 질문 유형으로 만든 질문 견본. 우선순위 순으로 보되, 지원자에 따라 몇 개를 건너뛰어(조건에 맞지 않는 것처럼) 사람마다 조금씩 다르게 한다 */
