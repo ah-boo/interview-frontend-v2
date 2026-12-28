@@ -36,7 +36,7 @@ description: 면접 중 화면(질문과 꼬리질문 나무, 사전 리포트, 
 4. `mocks/socket.js`가 같은 이벤트를 내보내게 해서 `npm run dev`에서 볼 수 있게 한다.
 5. 칸 컴포넌트에서 `state`를 그린다. 질문·꼬리질문에 관한 것이면 `QuestionTreePane.vue`, 발화에 관한 것이면 `TranscriptPane.vue`와 `RoomPage.vue`의 "방금 들은 말" 줄이다. 실시간 기능이 잠긴 방에는 이벤트가 오지 않는다.
 6. 이벤트를 받고 **저장까지 해야 하면**(백엔드 호출) `room-state.js`가 아니라 `use-room.js`의 `onEvent`에서 한다. 예: `followup.matched`(면접관이 제안된 꼬리질문을 말로 물음) → `room-state.js`는 `spoken` 표시만 남기고, `use-room.js`의 `onFollowUpSpoken`이 누른 것과 같이 질문 목록에 올리고 "물음"으로 표시한다.
-   - 이벤트는 방의 모든 단말에 간다. 저장은 **마이크를 보내는 단말 하나만** 한다(`audioOwner`). 나머지 단말은 표시만 바꾸고 잠시 뒤 목록을 다시 읽는다. 모두가 저장하면 같은 질문이 여러 번 생긴다.
+   - 이벤트는 방의 모든 단말에 간다. 저장은 **마이크를 보내는 단말 하나만** 한다(`audioOwner`). 나머지(듣기 전용) 단말은 `question.matched` · `followup.matched` 를 쓰지 않는다. 물었음 · 채택은 면접위원마다 따로이고, 자기 목록은 손으로 표시한다. 모두가 저장하면 같은 질문이 여러 번 생긴다.
 
 ## 새 클라이언트 메시지를 보내기
 `use-room.js`에 동작 함수를 더하고(`send({ type: '…' })`), 화면은 그 함수를 부른다. 화면을 먼저 바꾸고(낙관적 갱신) 서버가 같은 내용을 이벤트로 돌려주면 덮어쓰이게 한다. `mocks/socket.js`의 `send`에도 처리 한 줄.
