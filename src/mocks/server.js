@@ -7,7 +7,7 @@ import { questionTypeSeeds } from './question-types.js'
 import * as NG from './newgrad.js'
 import * as EX from './experienced.js'
 // 엑셀 내려받기의 칸에 한국어 이름을 넣는다(실제로는 서버가 파일을 만들 때 같은 표를 쓴다)
-import { APPLICANT_TYPE, QUESTION_RESULT, firstKindName, isJobKind, kindRank, labelOf } from '@/lib/labels.js'
+import { AGENT_TYPE, APPLICANT_TYPE, QUESTION_RESULT, firstKindName, isJobKind, kindRank, labelOf } from '@/lib/labels.js'
 import { BADGE_COLORS } from '@/lib/badge-colors.js'
 import { sourceGroups } from './applicant-sources.js'
 
@@ -317,12 +317,12 @@ function applicantRow(r) {
 }
 // ---- 경력 ----
 const exAll = (table) => db.expTables[table] || []
-// 숨기는 지원자(명세 11.2. 2026-12-06): 유형이 있고 마지막 면접일 + 30일이 오늘보다 앞이다. 저장하지 않고 읽을 때 뺀다
+// 숨기는 지원자(명세 11.2. 2026-12-06): 마지막 면접일 + 30일이 오늘보다 앞이다(2026-12-29: 유형이 없는 지원자도 같다). 저장하지 않고 읽을 때 뺀다
 const EXP_HIDE_DAYS = 30
 function expHiddenIds() {
-  const typed = new Set(exAll('exp_applicant').filter((a) => a.applicant_type).map((a) => a.applicant_id))
+  const present = new Set(exAll('exp_applicant').map((a) => a.applicant_id))
   const last = new Map()
-  exAll('exp_interview').forEach((r) => typed.has(r.applicant_id) && String(r.interview_date) > String(last.get(r.applicant_id) || '') && last.set(r.applicant_id, r.interview_date))
+  exAll('exp_interview').forEach((r) => present.has(r.applicant_id) && String(r.interview_date) > String(last.get(r.applicant_id) || '') && last.set(r.applicant_id, r.interview_date))
   return new Set([...last].filter(([, d]) => ymdAdd(d, EXP_HIDE_DAYS) < todayYmd()).map(([id]) => id))
 }
 const exRows = (table) => {
@@ -1130,7 +1130,7 @@ function expReportBasis(r) {
   return { interviewers: r.interviewers.length, questions: all.size, asked: askedAny.size }
 }
 
-const expAgentOf = (r) => db.agents.find((a) => a.track === 'EXPERIENCED' && a.applicantType === expApplicantRef(r.applicant_id).applicantType && a.interviewType === r.interview_type)
+const expAgentOf = (r) => db.agents.find((a) => a.track === 'EXPERIENCED' && a.applicantType === agentTypeOf('EXPERIENCED', expApplicantRef(r.applicant_id).applicantType) && a.interviewType === r.interview_type)
 
 /** 면접 일정: 두 파일을 평가위원조로 이어 조마다 한 줄로 만든다 */
 // ---- 신입 면접 일정의 면접 종류(2026-12-03 사용자 결정): 임원면접 · 기술면접 둘로 고정. 면접 종류마다 조를 따로 짠다 ----
@@ -1705,7 +1705,7 @@ function questionSet(track, id, applicantType, interviewType) {
   return { ...s, questions, missingAttachments: use.missing, changedAttachments: use.changed }
 }
 function questionSetBase(track, id, applicantType, interviewType) {
-  const a = db.agents.find((x) => x.track === track && x.applicantType === applicantType && x.interviewType === interviewType) || null
+  const a = db.agents.find((x) => x.track === track && x.applicantType === agentTypeOf(track, applicantType) && x.interviewType === interviewType) || null
   const lock = questionLock(track, id, interviewType)
   const job = db.questionJobs.get(questionKey(track, id, interviewType)) || null
   // 질문을 만든 때의 설정: 다시 만든 것은 그때의 에이전트 설정, 자동 생성으로 만든 견본은 처음 값(질문 5개 · 꼬리 질문 2개)
@@ -1755,7 +1755,9 @@ function questionSetBase(track, id, applicantType, interviewType) {
 /** 짧은 모양: 다른 응답(질문 생성 결과 · 리포트 · 면접 방)에 붙인다 */
 const agentBrief = (a) => (a ? { id: a.id, track: a.track, applicantType: a.applicantType, interviewType: a.interviewType, name: a.name, enabled: a.enabled, liveEnabled: a.liveEnabled } : null)
 /** 면접 종류 코드의 이름(그 구분 · 유형의 면접 종류에서). 없으면 정해 둔 이름 또는 코드 */
-const kindName = (track, applicantType, code) => db.agents.find((x) => x.track === track && x.applicantType === applicantType && x.interviewType === code)?.name || firstKindName(track, code)
+// 지원자의 유형 → 에이전트 유형(서버 ExpTypes.agentType. 2026-12-29 고객 요청): 경력은 신입박사 · 유형 없음 → PHD(신입박사(석사)), 기업 경력이 든 셋 → CAREER(기업체). 신입은 그대로
+const agentTypeOf = (track, applicantType) => (track !== 'EXPERIENCED' ? applicantType : /^CAREER/.test(applicantType || '') ? 'CAREER' : 'PHD')
+const kindName = (track, applicantType, code) => db.agents.find((x) => x.track === track && x.applicantType === agentTypeOf(track, applicantType) && x.interviewType === code)?.name || firstKindName(track, code)
 /**
  * 질문을 만들고 보여 주는 면접 종류인가: 사용 중이거나, 이 면접 종류로 만든 질문이 있다(2026-12-15. 백엔드 AgentDto.isShown 과 같다).
  * 모의 서버는 사용 중인 면접 종류의 질문을 읽을 때 만들므로, "켠 적이 있다"(madeSets. 응답에는 싣지 않는다)를 "만든 질문이 있다"로 본다
@@ -1765,7 +1767,7 @@ const shownKind = (a) => !!(a.enabled || a.madeSets)
  * 질문을 만드는 면접 종류의 코드(순서대로): 그 구분 · 유형에 등록된 면접 종류 가운데 사용 여부가 Y인 것(2026-11-27 사용자 결정. 1개면 1개, 3개면 3개).
  * 사용 여부가 N이라도 이미 만든 질문이 있으면 넣는다(그 질문을 보여 준다. kindOff)
  */
-const kindsFor = (track, applicantType) => db.agents.filter((a) => a.track === track && a.applicantType === applicantType && shownKind(a)).sort((x, y) => x.order - y.order).map((a) => a.interviewType)
+const kindsFor = (track, applicantType) => db.agents.filter((a) => a.track === track && a.applicantType === agentTypeOf(track, applicantType) && shownKind(a)).sort((x, y) => x.order - y.order).map((a) => a.interviewType)
 /** 경력 면접 일정의 면접 종류: 이름과, 맞는 면접 종류가 없는가(코드가 없거나, 사용 여부가 N이고 만든 질문도 없는 면접 종류) */
 function expKindOf(r) {
   const a = expAgentOf(r)
@@ -1987,13 +1989,13 @@ function applicantsWithQuestions(track, rows, idOf, typeOf, toRow, params, peopl
     : withSets.filter((x) => questionStateOf(x.sets) === 'CHECK')
   const res = paged(kept, params)
   // 지원자 상태 · 면접 종류 요약: 신입(2026-12-14)과 경력(2026-12-15. 신입과 같은 구성) 모두
-  const stateOf = track === 'NEW_GRAD' ? (x) => ngApplicantState(idOf(x.r), x.sets) : (x) => expApplicantState(idOf(x.r), typeOf(x.r), x.sets)
+  const stateOf = track === 'NEW_GRAD' ? (x) => ngApplicantState(idOf(x.r), x.sets) : (x) => expApplicantState(idOf(x.r), x.sets)
   return { ...res, items: res.items.map((x) => ({ ...toRow(x.r), questions: x.sets.map(questionBrief), questionState: questionStateOf(x.sets), ...stateOf(x) })), questionSummary: questionSummary(track, people), briefSummary: briefSummaryOf(track, people), interviewKinds: kindSummaries(track, people) }
 }
 /** 지원자 한 명의 상태(목록 줄과 같은 규칙): 그 유형의 면접 종류마다 질문 묶음을 읽어 사전 리포트 · 일정 상태를 준다 */
 const personState = (track, p) => {
   const sets = kindsFor(track, p.applicantType).map((type) => questionSet(track, p.id, p.applicantType, type))
-  return track === 'NEW_GRAD' ? ngApplicantState(p.id, sets) : expApplicantState(p.id, p.applicantType, sets)
+  return track === 'NEW_GRAD' ? ngApplicantState(p.id, sets) : expApplicantState(p.id, sets)
 }
 /** 사전 리포트 생성 상태의 요약(API 명세 10.2 · 11.2 briefSummary. 2026-12-16): 거르기 전 전체 지원자 */
 function briefSummaryOf(track, people) {
@@ -2048,11 +2050,11 @@ function ngApplicantState(no, sets) {
  * 경력 지원자 탭의 지원자 상태(API 명세 11.2. 2026-12-15): 신입과 같은 모양.
  * 가짜 서버는 유형이 있으면 사전 리포트가 있다고 본다(다시 만드는 중이면 RUNNING). 일정은 맞춰진(만들지 않음이 아닌) 면접 종류의 면접일
  */
-function expApplicantState(id, applicantType, sets) {
+function expApplicantState(id, sets) {
   const schedules = sets.map((s) => ({ interviewType: s.interviewType, name: s.interviewTypeName, date: s.status === 'SKIPPED' ? null : s.interviewDate || null }))
   const have = schedules.filter((x) => x.date).length
   return {
-    briefState: !applicantType ? 'NONE' : briefJobRunning('EXPERIENCED', id) ? 'RUNNING' : 'READY',
+    briefState: briefJobRunning('EXPERIENCED', id) ? 'RUNNING' : 'READY', // 유형이 없어도 만든다(2026-12-29)
     scheduleState: !have ? 'NONE' : have === schedules.length ? 'ALL' : 'PARTIAL',
     schedules,
   }
@@ -2088,7 +2090,7 @@ const PREP_DEFAULT = { maxQuestions: 5, maxFollowUps: 2 }
 const PREP_LIMIT = { maxQuestions: { min: 1, max: 10 }, maxFollowUps: { min: 0, max: 4 } }
 /** 에이전트의 질문 유형 · 설정을 바꾸기 전에, 그 에이전트로 만든 잠긴 질문을 굳힌다(실제로는 만든 질문을 저장하므로 필요 없다) */
 function freezeLocked(a) {
-  const ids = a.track === 'NEW_GRAD' ? ngRows('applicant').filter((r) => (r.applicant_type || 'OPEN') === a.applicantType).map((r) => r.applicant_no) : exRows('exp_applicant').filter((r) => r.applicant_type === a.applicantType).map((r) => r.applicant_id)
+  const ids = a.track === 'NEW_GRAD' ? ngRows('applicant').filter((r) => (r.applicant_type || 'OPEN') === a.applicantType).map((r) => r.applicant_no) : exRows('exp_applicant').filter((r) => agentTypeOf('EXPERIENCED', r.applicant_type) === a.applicantType).map((r) => r.applicant_id)
   ids.forEach((id) => questionSetBase(a.track, id, a.applicantType, a.interviewType))
 }
 function prepOf(a) {
@@ -2152,9 +2154,9 @@ function agentView(a) {
 // 쓰는 중: 이 면접 종류로 만든 질문(질문 묶음)이 있는 지원자 · 면접 일정(2026-12-04 DB 대조 점검 B-4, DB 3.16 규칙 1-3.
 // 전에는 "사용을 켠 적이 있으면" 그 유형의 지원자 모두를 셌다). 신입 면접 일정은 인성 · 직무 두 면접 종류만 있어 새 면접 종류에는 생기지 않는다
 function agentUse(a) {
-  const ids = shownKind(a) ? (a.track === 'NEW_GRAD' ? ngRows('applicant').filter((r) => (r.applicant_type || 'OPEN') === a.applicantType).map((r) => r.applicant_no) : exRows('exp_applicant').filter((r) => r.applicant_type === a.applicantType).map((r) => r.applicant_id)) : []
+  const ids = shownKind(a) ? (a.track === 'NEW_GRAD' ? ngRows('applicant').filter((r) => (r.applicant_type || 'OPEN') === a.applicantType).map((r) => r.applicant_no) : exRows('exp_applicant').filter((r) => agentTypeOf('EXPERIENCED', r.applicant_type) === a.applicantType).map((r) => r.applicant_id)) : []
   const people = ids.filter((id) => questionSetBase(a.track, id, a.applicantType, a.interviewType).questions.length > 0).length
-  const ivs = a.track === 'EXPERIENCED' ? exRows('exp_interview').filter((r) => r.interview_type === a.interviewType && expApplicantRef(r.applicant_id).applicantType === a.applicantType) : []
+  const ivs = a.track === 'EXPERIENCED' ? exRows('exp_interview').filter((r) => r.interview_type === a.interviewType && agentTypeOf('EXPERIENCED', expApplicantRef(r.applicant_id).applicantType) === a.applicantType) : []
   return { applicants: people, interviews: ivs.length, any: people + ivs.length > 0 }
 }
 /** 쓰인 곳을 한 줄로(0인 것은 뺀다) */
@@ -2224,7 +2226,7 @@ function cleanQuestionType(b) {
 /** 가져올 수 있는 질문 유형: 같은 구분의 다른 면접 종류(다른 유형 포함)에 있는 것. 같은 구분이면 지원자 정보가 같다 */
 function importable(a) {
   return db.agents.filter((x) => x.track === a.track && x.id !== a.id).map((x) => ({
-    agentId: x.id, label: [labelOf(APPLICANT_TYPE, x.applicantType), x.name || firstKindName(x.track, x.interviewType)].join(' · '),
+    agentId: x.id, label: [labelOf(AGENT_TYPE, x.applicantType), x.name || firstKindName(x.track, x.interviewType)].join(' · '),
     // 2026-12-15: 가져오기도 저장 줄로 저장한다(화면이 "새로 추가"로 붙였다가 저장할 때 POST question-types 로 만든다. POST import 는 없앴다). 그래서 고칠 칸을 모두 내려 준다
     items: prepOf(x).items.map((q) => clone(q)),
   })).filter((g) => g.items.length)

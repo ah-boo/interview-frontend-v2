@@ -350,15 +350,6 @@ const EJ = {
       '어려운 내용을 잘 모르는 사람에게 설명해야 했던 경험을 말씀해 주세요.',
       { mode: 'OR' }),
 
-  masterToWork: () =>
-    q('석사 연구와 실무의 연결', '석사 학위가 있고 근무경력이 있는 사람',
-      '석사 때 다룬 주제가 지금의 업무에 어떻게 쓰였는지 확인한다. 학위에서 배운 방법을 실무에 적용했을 때 그대로 통하지 않았던 부분을 묻는다.',
-      [
-        cond('exp_education', ['edu_level', 'major_name', 'lab_name'], '구분이 석사'),
-        cond('exp_work_career', ['job_duty', 'responsibilities'], '근무경력이 1건 이상'),
-      ],
-      ['석사 때 연구한 내용을 업무에 써 본 사례를 하나 말씀해 주세요.', '학교에서 배운 방법이 실무에서는 그대로 통하지 않았던 경우가 있었나요?'],
-      '학교에서 배운 것을 실제 업무에 적용한 경험을 말씀해 주세요.'),
 }
 
 // ---------- 에이전트별 묶음 (우선순위 순. 참고 목업 v9) ----------
@@ -371,18 +362,12 @@ const SETS = {
   'SCHOLARSHIP:PERSONALITY': newGradPersonality(),
   'SCHOLARSHIP:JOB': newGradJob(),
 
-  // 경력 · 신입박사: 기업 경력이 없으므로 연구의 깊이와 산업으로 옮길 준비를 본다
+  // 경력 · 신입박사(석사): 기업 경력이 없으므로 연구의 깊이와 산업으로 옮길 준비를 본다
   'PHD:HR': experiencedPersonality(),
   'PHD:TECH': [EJ.phdResearch(), EJ.researchMethod(), EJ.researchToBusiness(), EJ.publication(), EJ.researchCareer(), EJ.conference(), EJ.problemSolving()],
-  // 경력 · 기업경력: 이직의 일관성과 대표 경력에서 본인이 내린 판단을 본다
+  // 경력 · 기업체(기업경력 · +박사 · +석사가 함께 쓴다. 2026-12-29): 이직의 일관성과 대표 경력에서 본인이 내린 판단을 본다
   'CAREER:HR': experiencedPersonality(),
   'CAREER:TECH': [EJ.mainCareer(), EJ.achievement(), EJ.technicalDecision(), EJ.problemSolving(), EJ.projectLead(), EJ.domainTransfer(), EJ.globalWork(), EP.preInterview()],
-  // 경력 · 기업경력+박사: 연구와 사업을 잇는 힘, 조직 안에서 전문가로 일하는 방식을 본다
-  'CAREER_PHD:HR': experiencedPersonality(),
-  'CAREER_PHD:TECH': [EJ.mainCareer(), EJ.phdResearch(), EJ.researchToBusiness(), EJ.technicalDecision(), EJ.achievement(), EJ.publication(), EJ.projectLead(), EJ.problemSolving()],
-  // 경력 · 기업경력+석사: 학위에서 배운 것이 실무 성과로 이어졌는지를 본다
-  'CAREER_MASTER:HR': experiencedPersonality(),
-  'CAREER_MASTER:TECH': [EJ.mainCareer(), EJ.masterToWork(), EJ.technicalDecision(), EJ.achievement(), EJ.problemSolving(), EJ.domainTransfer(), EJ.projectLead()],
 }
 
 /** 그 에이전트의 질문 유형 견본(우선순위 순). 유형의 키가 구분마다 달라 유형 · 면접 종류만으로 찾는다. rank 가 없는 묶음(경력 직무)은 한 줄에 한 순위 */

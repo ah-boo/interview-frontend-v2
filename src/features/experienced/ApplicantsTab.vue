@@ -11,7 +11,7 @@
 //     목록 열 지원자 · 유형 · 지원부서 · 질문 상태 · 질문 수 · 만든 때 · 확인할 내용, 거르기 검색 · 확인 필요만(그 면접 종류의 것). 줄을 누르면 "질문 상세"(ApplicantQuestionDialog questionsOnly).
 //   - 지원자 상세의 "질문 탭에서 보기"는 그 면접 종류 탭에서 그 지원자의 질문 상세를 연다(?kind= · ?applicant=. 신입과 같다).
 // 경력만의 것은 그대로다: 엑셀을 올리지 않고 채용 시스템에서 가져온다(2026-12-17: 없는 지원자는 새로 받고, 내용이 달라진 지원자는 지우고 새로 만든다. 면접 일정은 따로 받아 갱신한다). 가져오기는 한 번에 하나만 돌고, 다른 사람이 가져오는 중이면 3초마다 다시 읽는다.
-//   유형은 서버가 학력 · 근무경력으로 정하고, 정하지 못한 지원자는 "유형 없음"이라 질문과 사전 리포트를 만들지 않는다. 첨부파일은 원본에서 글자를 뽑고, 잘못 뽑힌 지원자를 한꺼번에 다시 추출한다.
+//   유형은 서버가 학력 · 근무경력으로 정하고, 정하지 못한 지원자는 "유형 없음"으로 보인다(2026-12-29: 유형 없음도 신입박사(석사) 에이전트로 질문과 사전 리포트를 만든다. 알림 줄은 뺐다). 첨부파일은 원본에서 글자를 뽑고, 잘못 뽑힌 지원자를 한꺼번에 다시 추출한다.
 //   읽지 못했으면 "없습니다" 대신 읽지 못했다는 것과 "다시 읽기"를 보이고 가져오기 단추를 잠근다. 여러 명에게 하는 일은 먼저 묻는다.
 // 2026-12-18 사용자 지시 "직무/인성 따로따로 다시 만들기 … (경력도) 둘 다 적용하자": 질문 탭의 "질문 n명 다시 만들기"를 면접 종류마다 따로 누르게 바꿨다.
 //   단추는 보고 있는 면접 종류 탭의 것이다("기술면접 질문 n명 다시 만들기". 탭 차례 = 기술면접 → HR면접). 수는 목록 응답의 interviewKinds[].regenTargets, 0 이면 단추가 없다.
@@ -225,7 +225,6 @@ const notices = computed(() => {
   const out = []
   if (importing.value) out.push(['brand', '채용 시스템에서 가져오는 중입니다…'])
   if (s.lastFailure && !importing.value) out.push(['bad', `${mdhm(s.lastFailure.at)}의 ${s.lastFailure.kind === 'SCHEDULE' ? '면접 일정 가져오기' : '지원자 정보 가져오기'}(${s.lastFailure.by})가 실패했습니다: ${s.lastFailure.reason} 다시 가져와 주세요.`])
-  if (s.untypedCount) out.push(['warn', `유형을 정할 수 없는 지원자 ${s.untypedCount}명이 있습니다. 질문과 사전 리포트를 만들지 않습니다. 유형에서 ‘유형 없음’으로 볼 수 있습니다.`])
   if (s.lastSync?.scheduleAlerts) out.push(['warn', `면접 종류에 맞추지 못한 면접 일정이 ${s.lastSync.scheduleAlerts}건 있습니다. 면접 일정 탭에서 확인해 주세요.`])
   // 첨부파일 확인 필요는 알림 줄이 아니라 위 요약의 "첨부파일 추출 상태" 칸에 보인다(2026-12-16 사용자 결정)
   return out
@@ -387,7 +386,7 @@ function confirmBulk() {
               </td>
               <td class="td">
                 <span v-if="a.applicantType" class="block whitespace-nowrap">{{ labelOf(APPLICANT_TYPE, a.applicantType) }}</span>
-                <span v-else class="block whitespace-nowrap font-semibold text-warn" title="학력(졸업한 학위)과 근무경력으로 유형을 정하지 못했습니다. 맞는 면접 종류가 없어 질문과 사전 리포트를 만들지 않습니다.">유형 없음</span>
+                <span v-else class="block whitespace-nowrap" title="학력(졸업한 학위)과 근무경력으로 유형을 정하지 못했습니다. 신입박사(석사) 에이전트로 질문과 사전 리포트를 만듭니다.">유형 없음</span>
                 <span class="block max-w-[128px] truncate text-[0.84rem] text-faint" :title="a.applyDeptName">{{ a.applyDeptName }}</span>
               </td>
               <template v-if="!isQ">

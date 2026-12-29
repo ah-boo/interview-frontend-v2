@@ -11,7 +11,7 @@ import UnsavedDialog from '@/components/UnsavedDialog.vue'
 import { agentApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
 import { useUnsavedGuard } from '@/lib/unsaved.js'
-import { APPLICANT_TYPE, kindName, labelOf } from '@/lib/labels.js'
+import { AGENT_TYPE, kindName, labelOf } from '@/lib/labels.js'
 
 const props = defineProps({
   agent: { type: Object, required: true },
@@ -21,7 +21,7 @@ const emit = defineEmits(['changed', 'removed'])
 
 const ui = useUi()
 const busy = ref('')
-const typeName = computed(() => labelOf(APPLICANT_TYPE, props.agent.applicantType))
+const typeName = computed(() => labelOf(AGENT_TYPE, props.agent.applicantType))
 
 async function set(field, value) {
   if (busy.value) return
