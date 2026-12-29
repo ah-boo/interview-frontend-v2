@@ -407,7 +407,7 @@ async function closeFloat() {
     <header class="flex h-[52px] shrink-0 items-center gap-3 border-b border-line bg-surface px-3">
       <button type="button" class="btn btn-ghost btn-icon btn-sm" aria-label="나가기" title="나가기 (면접은 계속됩니다)" @click="askLeave"><ArrowLeft :size="18" /></button>
       <div v-if="it" class="min-w-0 shrink leading-tight">
-        <p class="truncate font-bold">{{ it.applicant.name }} <span class="font-medium text-sub">· {{ labelOf(APPLICANT_TYPE, it.applicant.applicantType) }} · {{ it.applicant.applyDeptName }}</span></p>
+        <p class="truncate font-bold">{{ it.applicant.name }} <span class="font-medium text-sub">· {{ labelOf(APPLICANT_TYPE, it.applicant.applicantType, '유형 없음') }} · {{ it.applicant.applyDeptName }}</span></p>
         <p class="truncate text-[0.78rem] text-faint">{{ sub }}</p>
       </div>
 

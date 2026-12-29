@@ -20,7 +20,7 @@ export const users = [
 // liveEnabled: 면접 AI 사용 여부. enabled: 사용 여부. madeSets: 모의 서버만 쓰는 값으로 질문을 만든 적이 있는가(사용 여부를 꺼도 만든 질문은 보인다. 응답에는 싣지 않는다. 2026-12-15 everUsed 를 없앴다). 붙은 질문 유형은 mocks/server.js 가 응답에 붙인다.
 const AGENT_TYPES = [
   ['NEW_GRAD', 'OPEN'], ['NEW_GRAD', 'INTERN'], ['NEW_GRAD', 'SCHOLARSHIP'],
-  ['EXPERIENCED', 'PHD'], ['EXPERIENCED', 'CAREER'], ['EXPERIENCED', 'CAREER_PHD'], ['EXPERIENCED', 'CAREER_MASTER'],
+  ['EXPERIENCED', 'PHD'], ['EXPERIENCED', 'CAREER'], // 경력 에이전트 유형은 둘이다(2026-12-29. PHD = 신입박사(석사), CAREER = 기업체)
 ]
 // 에이전트 ID: AGT + 날짜 8자리 + 번호 8자리(API 명세 7절. 2026-12-05 새 DB 구상)
 export const agentId = (n) => `AGT20261204${String(n).padStart(8, '0')}`

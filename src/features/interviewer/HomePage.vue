@@ -124,7 +124,7 @@ const go = (c) => router.push({ name: c.to })
           </div>
           <div class="min-w-0 flex-1">
             <p class="text-[1.35rem] font-bold leading-tight">{{ next.it.applicant.name }}</p>
-            <p class="mt-1 text-[0.95rem] text-sub">경력 면접 · {{ labelOf(APPLICANT_TYPE, next.it.applicant.applicantType) }} · {{ next.it.applicant.applyDeptName }}</p>
+            <p class="mt-1 text-[0.95rem] text-sub">경력 면접 · {{ labelOf(APPLICANT_TYPE, next.it.applicant.applicantType, '유형 없음') }} · {{ next.it.applicant.applyDeptName }}</p>
             <p class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.9rem] text-sub">
               <span class="badge tone-neutral">{{ exKind(next.it) }}</span>
               <span class="inline-flex items-center gap-1 tabular-nums"><Clock :size="15" class="text-faint" />{{ minutes(next.it) }}분</span>

@@ -22,6 +22,13 @@ export const APPLICANT_TYPE = {
   CAREER_PHD: { label: '기업경력+박사' },
   CAREER_MASTER: { label: '기업경력+석사' },
 }
+// 에이전트 유형의 이름(2026-12-29 고객 요청). 경력은 지원자의 유형 넷(위)을 화면에 그대로 보여 주고 에이전트는 둘로 관리한다:
+// PHD = 신입박사(석사)(지원자 유형 신입박사 · 유형 없음이 쓴다), CAREER = 기업체(기업경력 · +박사 · +석사가 쓴다). 서버 ApplicantType 의 agentLabel 과 같다
+export const AGENT_TYPE = {
+  ...APPLICANT_TYPE,
+  PHD: { label: '신입박사(석사)', tip: '신입박사와 유형 없음 지원자가 이 에이전트를 씁니다' },
+  CAREER: { label: '기업체', tip: '기업경력 · 기업경력+박사 · 기업경력+석사 지원자가 이 에이전트를 씁니다' },
+}
 
 // 견본 면접 종류의 처음 이름. 면접 종류는 유형마다 관리자가 더하고 이름을 고친다(2026-11-27 사용자 결정) — 화면은 서버가 준 이름(interviewTypeName · name)을 먼저 쓰고(kindName), 없을 때만 이 표를 쓴다
 // 순서는 직무 → 인성이다(2026-12-18 사용자 지시. 대부분 기술면접을 먼저 보고 임원면접을 본다). 아래 sortKinds 를 본다
@@ -99,6 +106,7 @@ export const SCHEDULE_MATCH = {
   MATCHED: { label: '맞춤', tone: 'ok', tip: '' },
   DUPLICATE: { label: '겹친 일정', tone: 'warn', tip: '같은 지원자의 같은 면접 종류에 맞춘 일정이 이미 있습니다. 빠른 일정 하나만 면접으로 만들었습니다. 채용 시스템에서 겹친 일정을 정리한 뒤 다시 가져와 주세요.' },
   UNKNOWN_KIND: { label: '없는 면접 종류', tone: 'bad', tip: '이 지원자의 유형에 그 코드의 면접 종류가 없습니다. 에이전트 관리에서 면접 종류를 더한 뒤 다시 가져와 주세요.' },
+  // 2026-12-29 부터 새로 생기지 않는다(유형 없는 지원자도 신입박사(석사) 에이전트로 맞춘다). 앞에 저장된 일정에만 남아 있다
   NO_TYPE: { label: '유형 없음', tone: 'warn', tip: '지원자의 유형을 정하지 못해 면접 종류를 맞추지 못했습니다(학력 · 근무경력으로 정합니다).' },
   NO_APPLICANT: { label: '없는 지원자', tone: 'bad', tip: '우리 쪽에 없는 지원자의 일정입니다.' },
 }
@@ -273,8 +281,8 @@ export function sortKinds(list, key = 'interviewType') {
   const codeOf = typeof key === 'function' ? key : (x) => x?.[key]
   return [...(list || [])].sort((a, b) => kindRank(codeOf(a)) - kindRank(codeOf(b)))
 }
-/** 에이전트(= 면접 종류 하나)의 이름: "신입 · 공채 · 임원면접", "경력 · 기업경력 · HR면접" */
-export const agentLabel = (a) => (a ? [labelOf(TRACK, a.track), labelOf(APPLICANT_TYPE, a.applicantType), kindName(a.interviewType, a.name, a.track)].join(' · ') : '')
+/** 에이전트(= 면접 종류 하나)의 이름: "신입 · 공채 · 임원면접", "경력 · 기업체 · HR면접" */
+export const agentLabel = (a) => (a ? [labelOf(TRACK, a.track), labelOf(AGENT_TYPE, a.applicantType), kindName(a.interviewType, a.name, a.track)].join(' · ') : '')
 
 /** 값의 이름: 이 파일의 이름 → fallback(주지 않았으면 코드 값 글자, 값이 비면 '-') */
 export function labelOf(map, key, fallback) {

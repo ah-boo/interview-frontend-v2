@@ -218,7 +218,7 @@ function regenerate() {
 
     <div v-if="!detail" class="space-y-2"><div v-for="n in 5" :key="n" class="h-14 animate-pulse rounded-md bg-sunken" /></div>
     <div v-else :class="questionsOnly ? '' : 'grid items-start gap-4 lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)]'">
-      <BriefCard v-if="!questionsOnly" :name="detail.applicant.name" :badge="labelOf(APPLICANT_TYPE, detail.applicant.applicantType)" :sub="sub" :brief="detail.brief" :loading="briefRunning && !detail.briefInfo?.generatedAt" ready>
+      <BriefCard v-if="!questionsOnly" :name="detail.applicant.name" :badge="labelOf(APPLICANT_TYPE, detail.applicant.applicantType, '유형 없음')" :sub="sub" :brief="detail.brief" :loading="briefRunning && !detail.briefInfo?.generatedAt" ready>
         <template #side>
           <span class="flex min-w-0 items-center gap-2">
             <span v-if="briefRunning" class="flex items-center gap-1.5 text-[0.86rem] text-sub"><RefreshCw :size="14" class="text-brand" :class="{ 'animate-spin': detail.briefInfo.status !== 'RETRY' }" />{{ briefSide }}</span>
@@ -255,8 +255,8 @@ function regenerate() {
           </div>
         </div>
 
-        <!-- 유형을 정하지 못한 지원자는 면접 종류가 하나도 없다(2026-12-23) -->
-        <EmptyState v-if="!set" title="맞는 면접 종류가 없습니다" hint="이 지원자의 유형을 정하지 못했거나 유형에 맞는 면접 종류가 없어 질문을 만들지 않았습니다.">
+        <!-- 그 에이전트 유형에 쓰는 면접 종류가 하나도 없을 때(2026-12-29: 유형을 정하지 못한 지원자도 신입박사(석사)의 면접 종류를 쓴다) -->
+        <EmptyState v-if="!set" title="맞는 면접 종류가 없습니다" hint="이 지원자의 유형에 맞는 면접 종류가 없어 질문을 만들지 않았습니다.">
           <template #icon><ListChecks :size="22" /></template>
         </EmptyState>
         <template v-else>

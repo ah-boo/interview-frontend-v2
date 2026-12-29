@@ -11,7 +11,7 @@ import UnsavedDialog from '@/components/UnsavedDialog.vue'
 import { agentApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
 import { useUnsavedGuard } from '@/lib/unsaved.js'
-import { APPLICANT_TYPE, TRACK, kindName, kindRank, labelOf } from '@/lib/labels.js'
+import { AGENT_TYPE, TRACK, kindName, kindRank, labelOf } from '@/lib/labels.js'
 
 const props = defineProps({
   track: { type: String, required: true },
@@ -85,13 +85,13 @@ async function submit() {
     busy.value = false
   }
 }
-const sourceLabel = (a) => `${labelOf(APPLICANT_TYPE, a.applicantType)} · ${kindName(a.interviewType, a.name)}`
+const sourceLabel = (a) => `${labelOf(AGENT_TYPE, a.applicantType)} · ${kindName(a.interviewType, a.name)}`
 </script>
 
 <template>
-  <Modal :title="`${labelOf(APPLICANT_TYPE, applicantType)}에 면접 종류 추가`" wide @close="close">
+  <Modal :title="`${labelOf(AGENT_TYPE, applicantType)}에 면접 종류 추가`" wide @close="close">
     <div class="space-y-4">
-      <p class="text-[0.9rem] leading-relaxed text-sub">{{ labelOf(TRACK, track) }} · {{ labelOf(APPLICANT_TYPE, applicantType) }} 유형에 면접 종류를 추가합니다. 이 유형의 지원자는 사용 중인 면접 종류마다 질문을 받습니다.</p>
+      <p class="text-[0.9rem] leading-relaxed text-sub">{{ labelOf(TRACK, track) }} · {{ labelOf(AGENT_TYPE, applicantType) }} 유형에 면접 종류를 추가합니다. 이 유형의 지원자는 사용 중인 면접 종류마다 질문을 받습니다.<template v-if="AGENT_TYPE[applicantType]?.tip">{{ ' ' + AGENT_TYPE[applicantType].tip }}.</template></p>
       <div class="grid gap-4" :class="exp ? 'sm:grid-cols-2' : ''">
         <div>
           <label class="label mb-1 block" for="kind-name">면접 종류 이름</label>
