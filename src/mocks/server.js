@@ -1911,7 +1911,7 @@ const ngPeople = () => ngRows('applicant').map((r) => ({ id: r.applicant_no, app
 // ---- 신입 면접 질문 엑셀 내려받기(2026-11-27 사용자 결정) ----
 // 질문 상태가 정상 · 개수 부족 · 대체 질문인 지원자 × 면접 종류의 만들어진 질문을 넣고 "질문 상태" 열에 그 상태를 적는다(2026-12-29 고객 요청. 앞에는 정상만).
 // 실패 · 만들기 전 · 만드는 중 · 만들지 않음은 뺀다(면접 종류 단위).
-// 한 줄 = 질문 하나. 범위: 전체 또는 면접일 하루. 사전 리포트는 넣지 않는다. 목업은 줄을 주고 화면이 엑셀 파일로 만든다(실제로는 서버가 파일을 준다).
+// 한 줄 = 질문 하나. 범위: 전체 또는 면접일 하루. 사전 리포트는 넣지 않는다. 줄을 주고 화면이 엑셀 파일로 만든다(실제 서버도 같다).
 const localYmdHm = (isoText) => {
   if (!isoText) return ''
   const d = new Date(isoText)
@@ -1946,10 +1946,11 @@ function ngQuestionExport(params) {
   const picked = [] // [{ r, w, sets[내려줄 것] }]
   people.forEach((r) => {
     const sets = kindsFor('NEW_GRAD', r.applicant_type || 'OPEN').filter((t) => types.includes(t)).map((t) => questionSet('NEW_GRAD', r.applicant_no, r.applicant_type || 'OPEN', t))
-    const ok = sets.filter((s) => ['OK', 'SHORT', 'FALLBACK'].includes(s.status) && s.questions.length)
+    // 고른 질문만 다시 만드는 중이면 상태는 앞의 것이지만 내려주지 않고 만드는 중으로 센다(2026-12-29 PR 검토)
+    const ok = sets.filter((s) => ['OK', 'SHORT', 'FALLBACK'].includes(s.status) && s.questions.length && !s.partialRunning)
     const bad = sets.filter((s) => !ok.includes(s))
-    if (bad.some(needsCheck)) excluded.check += 1
-    else if (bad.some((s) => s.status === 'RUNNING')) excluded.running += 1
+    if (bad.some((s) => !s.partialRunning && needsCheck(s))) excluded.check += 1
+    else if (bad.some((s) => s.status === 'RUNNING' || s.partialRunning)) excluded.running += 1
     else if (bad.length) excluded.other += 1
     if (ok.length) picked.push({ r, w: firstW(r.applicant_no), sets: ok })
   })
