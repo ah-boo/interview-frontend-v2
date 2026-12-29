@@ -800,12 +800,12 @@ function briefInfo(track, id) {
 }
 /**
  * 팝업에 사전 리포트의 잠금과 briefChanged 를 붙인다(API 명세 10.2 · 11.2. 2026-12-09).
- * 잠금: 면접일이 지난 지원자이거나, 질문이 잠긴 면접 종류가 있고 다시 만들 수 있는(잠기지 않았고 쓰는) 면접 종류가 하나도 없을 때. briefChanged: 사전 리포트만 다시 만든 뒤에 질문을 다시 만들지 않았다
+ * 잠금: 면접일이 지난 지원자이거나, 질문이 잠긴 면접 종류가 있을 때. 신입만 다시 만들 수 있는(잠기지 않았고 쓰는) 면접 종류가 하나라도 남으면 잠기지 않는다(경력은 하나라도 잠기면 잠긴다). briefChanged: 사전 리포트만 다시 만든 뒤에 질문을 다시 만들지 않았다
  */
 function withBriefLock(track, id, d) {
   const lockedSets = d.interviews.filter((x) => x.locked)
   const dates = lockedSets.map((x) => x.interviewDate).filter(Boolean).sort()
-  d.briefInfo = { ...d.briefInfo, locked: !!d.applicant.closed || (lockedSets.length > 0 && !d.interviews.some((x) => !x.locked && !x.kindOff)), lockedDate: dates[0] || null }
+  d.briefInfo = { ...d.briefInfo, locked: !!d.applicant.closed || (lockedSets.length > 0 && (track !== 'NEW_GRAD' || !d.interviews.some((x) => !x.locked && !x.kindOff))), lockedDate: dates[0] || null }
   const bj = db.briefJobs.get(`${track}:${id}`)
   d.interviews = d.interviews.map((x) => {
     const job = db.questionJobs.get(questionKey(track, id, x.interviewType))
@@ -1688,11 +1688,12 @@ function sampleQuestions(a, seed, onlyFallback = false, setting = PREP_DEFAULT, 
   const byRank = [...new Set(ranked.map((t) => t.priority))].sort((x, y) => x - y).flatMap((r) => rot(ranked.filter((t) => t.priority === r)))
   const types = [...byRank.filter((t) => !t.onlyFill), ...byRank.filter((t) => t.onlyFill)]
   const picked = perType ? types.flatMap((t) => Array.from({ length: each }, (_, n) => ({ t, n }))) : types.slice(0, setting.maxQuestions).map((t) => ({ t, n: 0 }))
+  let extra = 0 // 유형의 둘째 질문부터는 견본 글을 세트 안에서 차례로 쓴다(스무 개까지 겹치지 않는다)
   return picked.map(({ t, n }, i) => {
     const lines = t.examples.split('\n').map((s) => s.trim()).filter(Boolean)
     const fallback = onlyFallback || !lines.length
     const guide = /^\(.*\)$/.test(lines[0] || '')
-    const text = fallback ? t.fallback : guide ? JOB_KNOWLEDGE[(seed + n) % JOB_KNOWLEDGE.length] : n ? MORE_QUESTIONS[(t.idx * 4 + n - 1) % MORE_QUESTIONS.length] : lines[0]
+    const text = fallback ? t.fallback : guide ? JOB_KNOWLEDGE[(seed + n) % JOB_KNOWLEDGE.length] : n ? MORE_QUESTIONS[(seed + extra++) % MORE_QUESTIONS.length] : lines[0]
     // 예상 꼬리 질문: 질문 유형의 예시에 있는 것을 먼저 쓰고(예시의 첫 문장을 질문으로 쓴 때만), 모자라면 일반 질문으로 설정의 개수까지 채운다
     const more = guide ? KNOWLEDGE_FOLLOWUPS : GENERIC_FOLLOWUPS
     const at = (i * 3) % more.length
@@ -3390,7 +3391,7 @@ const compiled = routes.map(([method, pattern, handler]) => ({
 }))
 
 // 신입의 시즌 주소(API 명세 10.4 · 12.1): /new-grad/seasons/{ID}/… 와 /me/new-grad/seasons/{ID}/… 는 그 시즌을 펼친 뒤 시즌 없는 주소로 바꿔 부른다.
-// 마감한 시즌에는 보기(GET)와 지우기만 된다(409 SEASON_CLOSED). 면접위원은 마감하지 않은 시즌만 볼 수 있다(404 SEASON_NOT_OPEN)
+// 마감한 시즌에는 보기(GET)와 지우기만 된다(409 SEASON_CLOSED). 면접위원은 마감하지 않은 시즌만 볼 수 있다(404 SEASON_NOT_OPEN). 신입 권한이 남아 있으면 마감한 시즌도 본다
 const SEASON_OWN = ['', '/close'] // 시즌 자체의 주소(/new-grad/season… 으로 부른다)
 function seasonRoute(method, path, ctx) {
   const a = path.match(/^\/new-grad\/seasons\/([^/]+)(\/.*)?$/)
