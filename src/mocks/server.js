@@ -7,7 +7,7 @@ import { questionTypeSeeds } from './question-types.js'
 import * as NG from './newgrad.js'
 import * as EX from './experienced.js'
 // 엑셀 내려받기의 칸에 한국어 이름을 넣는다(실제로는 서버가 파일을 만들 때 같은 표를 쓴다)
-import { APPLICANT_TYPE, firstKindName, isJobKind, kindRank, labelOf } from '@/lib/labels.js'
+import { APPLICANT_TYPE, QUESTION_RESULT, firstKindName, isJobKind, kindRank, labelOf } from '@/lib/labels.js'
 import { BADGE_COLORS } from '@/lib/badge-colors.js'
 import { sourceGroups } from './applicant-sources.js'
 
@@ -1909,8 +1909,9 @@ function regenerateCheckQuestions(track, people, only = '', dry = false) {
 const ngPeople = () => ngRows('applicant').map((r) => ({ id: r.applicant_no, applicantType: r.applicant_type || 'OPEN' }))
 
 // ---- 신입 면접 질문 엑셀 내려받기(2026-11-27 사용자 결정) ----
-// 정상(OK)으로 만들어진 지원자 × 면접 종류의 질문만 넣는다. 대체 질문 · 개수 부족 · 실패 · 만들기 전 · 만드는 중 · 만들지 않음은 뺀다(면접 종류 단위).
-// 한 줄 = 질문 하나. 범위: 전체 또는 면접일 하루. 사전 리포트는 넣지 않는다. 목업은 줄을 주고 화면이 엑셀 파일로 만든다(실제로는 서버가 파일을 준다).
+// 질문 상태가 정상 · 개수 부족 · 대체 질문인 지원자 × 면접 종류의 만들어진 질문을 넣고 "질문 상태" 열에 그 상태를 적는다(2026-12-29 고객 요청. 앞에는 정상만).
+// 실패 · 만들기 전 · 만드는 중 · 만들지 않음은 뺀다(면접 종류 단위).
+// 한 줄 = 질문 하나. 범위: 전체 또는 면접일 하루. 사전 리포트는 넣지 않는다. 줄을 주고 화면이 엑셀 파일로 만든다(실제 서버도 같다).
 const localYmdHm = (isoText) => {
   if (!isoText) return ''
   const d = new Date(isoText)
@@ -1942,13 +1943,14 @@ function ngQuestionExport(params) {
   const people = date ? known.filter((r) => firstW(r.applicant_no)?.date === date) : known
   if (date && !people.length) throw new ApiError(404, 'SCHEDULE_DAY_NOT_FOUND', '그 날 면접을 보는 지원자가 없습니다.')
   const excluded = { check: 0, running: 0, other: 0 }
-  const picked = [] // [{ r, w, sets[정상인 것] }]
+  const picked = [] // [{ r, w, sets[내려줄 것] }]
   people.forEach((r) => {
     const sets = kindsFor('NEW_GRAD', r.applicant_type || 'OPEN').filter((t) => types.includes(t)).map((t) => questionSet('NEW_GRAD', r.applicant_no, r.applicant_type || 'OPEN', t))
-    const ok = sets.filter((s) => s.status === 'OK' && s.questions.length)
+    // 고른 질문만 다시 만드는 중이면 상태는 앞의 것이지만 내려주지 않고 만드는 중으로 센다(2026-12-29 PR 검토)
+    const ok = sets.filter((s) => ['OK', 'SHORT', 'FALLBACK'].includes(s.status) && s.questions.length && !s.partialRunning)
     const bad = sets.filter((s) => !ok.includes(s))
-    if (bad.some(needsCheck)) excluded.check += 1
-    else if (bad.some((s) => s.status === 'RUNNING')) excluded.running += 1
+    if (bad.some((s) => !s.partialRunning && needsCheck(s))) excluded.check += 1
+    else if (bad.some((s) => s.status === 'RUNNING' || s.partialRunning)) excluded.running += 1
     else if (bad.length) excluded.other += 1
     if (ok.length) picked.push({ r, w: firstW(r.applicant_no), sets: ok })
   })
@@ -1957,19 +1959,19 @@ function ngQuestionExport(params) {
   const today = todayYmd().replace(/-/g, '')
   const summary = { date: date || null, days, kinds, types, applicants: picked.length, questions, excluded, fileName: `면접질문_신입_${tag}_${today}.xlsx` }
   if (params.countOnly === 'Y') return summary
-  if (!questions) throw new ApiError(409, 'QUESTION_EXPORT_EMPTY', '받을 수 있는 질문이 없습니다. 정상적으로 만들어진 질문만 받을 수 있습니다.')
+  if (!questions) throw new ApiError(409, 'QUESTION_EXPORT_EMPTY', '받을 수 있는 질문이 없습니다. 질문 상태가 정상 · 개수 부족 · 대체 질문인 것만 받을 수 있습니다.')
   // 줄 순서: 면접일 → 조 → 순번 → 면접 종류 → 질문 순서. 일정이 없는 지원자는 맨 뒤에 접수번호 순
   picked.sort((x, y) => (x.w && y.w ? String(x.w.date || '9').localeCompare(String(y.w.date || '9')) || x.w.groupCode.localeCompare(y.w.groupCode, 'ko', { numeric: true }) || x.w.order - y.w.order : x.w ? -1 : y.w ? 1 : 0) || x.r.applicant_no.localeCompare(y.r.applicant_no))
   // 예상 꼬리 질문 열은 파일에 든 가장 많은 개수만큼만(설정의 최대가 4개라 많아야 4열)
   const follow = withFollowUps ? Math.max(0, ...picked.flatMap((p) => p.sets.flatMap((s) => s.questions.map((q) => q.followUps.length)))) : 0
-  const columns = ['번호', '면접일', '조', '순번', '접수번호', '지원자', '유형', '지원 직군', '면접 종류', '질문 순서', '질문 유형', '질문', ...Array.from({ length: follow }, (_, i) => `예상 꼬리 질문 ${i + 1}`), '참고한 지원자 정보', '만든 때']
+  const columns = ['번호', '면접일', '조', '순번', '접수번호', '지원자', '유형', '지원 직군', '면접 종류', '질문 상태', '질문 순서', '질문 유형', '질문', ...Array.from({ length: follow }, (_, i) => `예상 꼬리 질문 ${i + 1}`), '참고한 지원자 정보', '만든 때']
   const rows = []
   picked.forEach(({ r, sets }) => sets.forEach((s) => s.questions.forEach((q) => {
     const w = wOf(r.applicant_no, s.interviewType) // 그 면접 종류의 조와 순번
-    rows.push([rows.length + 1, w?.date || '', w?.groupCode || '', w ? w.order : '', r.applicant_no, r.name, labelOf(APPLICANT_TYPE, r.applicant_type || 'OPEN'), r.job_category, s.interviewTypeName, q.order, q.typeName, q.text, ...Array.from({ length: follow }, (_, i) => q.followUps[i] || ''), q.basis.join(', '), localYmdHm(s.generatedAt)])
+    rows.push([rows.length + 1, w?.date || '', w?.groupCode || '', w ? w.order : '', r.applicant_no, r.name, labelOf(APPLICANT_TYPE, r.applicant_type || 'OPEN'), r.job_category, s.interviewTypeName, labelOf(QUESTION_RESULT, s.status), q.order, q.typeName, q.text, ...Array.from({ length: follow }, (_, i) => q.followUps[i] || ''), q.basis.join(', '), localYmdHm(s.generatedAt)])
   })))
   // 열 너비(글자 수). 질문 · 꼬리 질문 열은 넓게
-  const widths = [6, 11, 7, 6, 12, 9, 7, 16, 10, 8, 18, 60, ...Array(follow).fill(40), 22, 16]
+  const widths = [6, 11, 7, 6, 12, 9, 7, 16, 10, 10, 8, 18, 60, ...Array(follow).fill(40), 22, 16]
   return { ...summary, sheetName: '면접 질문', columns, rows, widths }
 }
 const exPeople = () => exRows('exp_applicant').map((r) => ({ id: r.applicant_id, applicantType: r.applicant_type }))
@@ -2642,7 +2644,7 @@ const routes = [
     else db.ngRegenPlan = null
     return null
   }],
-  // 면접 질문 엑셀 내려받기(2026-11-27 사용자 요청). 정상(OK)으로 만들어진 질문만, 한 줄에 질문 하나. countOnly=Y 면 줄 없이 수만 준다(창을 열 때)
+  // 면접 질문 엑셀 내려받기(2026-11-27 사용자 요청). 정상 · 개수 부족 · 대체 질문인 것의 질문을 한 줄에 하나씩(질문 상태 열. 2026-12-29). countOnly=Y 면 줄 없이 수만 준다(창을 열 때)
   ['GET', '/new-grad/questions/export', (_, { params }) => {
     adminOnly()
     return ngQuestionExport(params || {})

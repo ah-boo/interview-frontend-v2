@@ -249,9 +249,9 @@ watch([q, type, division, job, major, brief, qState], () => {
 watch(page, readList)
 usePageLimit(page, SIZE, () => list.value.total)
 
-// 질문 엑셀 내려받기(2026-11-27 사용자 요청): 정상으로 만들어진 지원자 × 면접 종류가 하나라도 있어야 켜진다
+// 질문 엑셀 내려받기(2026-11-27 사용자 요청): 내려받을 질문(정상 · 개수 부족 · 대체 질문. 2026-12-29)이 있는 지원자 × 면접 종류가 하나라도 있어야 켜진다
 const exportOpen = ref(false)
-const okSets = computed(() => summary.value?.byStatus?.OK || 0)
+const okSets = computed(() => ['OK', 'SHORT', 'FALLBACK'].reduce((n, k) => n + (summary.value?.byStatus?.[k] || 0), 0))
 const uploadedCount = computed(() => (files.value?.items || []).filter((t) => t.upload).length)
 const total = computed(() => files.value?.applicantCount || 0)
 // 면접일이 지난 지원자: 정보를 고칠 수 없다(이름 옆 자물쇠의 도움말. 2026-11-27 사용자 결정). 엑셀을 다시 올려도 그 지원자의 줄은 바뀌지 않는다
@@ -322,7 +322,7 @@ const otherKinds = computed(() => qKinds.value.filter((k) => k.interviewType !==
         <div class="flex flex-wrap items-center justify-end gap-2">
         <template v-if="isQ">
         <button v-if="regenCount && !closed" type="button" class="btn" :disabled="busy" :title="`${kindSum.name} 질문이 ${fresh ? '아직 만들어지지 않은' : '정상적으로 만들어지지 않은'} 지원자 모두: ${kindSum.name} 리포트를 먼저 ${fresh ? '' : '다시 '}만들고 그 리포트로 질문을 만듭니다. 다른 면접 종류는 건드리지 않습니다. 지금 바로 만들지, 시각을 정할지 고릅니다`" @click="regenOpen = true"><RefreshCw :size="16" />{{ kindSum.name }} 질문 {{ regenCount }}명 {{ fresh ? '만들기' : '다시 만들기' }}</button>
-        <button v-if="total" type="button" class="btn" :disabled="!okSets" :title="okSets ? '정상적으로 만들어진 면접 질문을 엑셀 파일로 받습니다' : '정상적으로 만들어진 질문이 없습니다'" @click="exportOpen = true"><Download :size="16" />질문 엑셀 내려받기</button>
+        <button v-if="total" type="button" class="btn" :disabled="!okSets" :title="okSets ? '만들어진 면접 질문(정상 · 개수 부족 · 대체 질문)을 엑셀 파일로 받습니다' : '받을 수 있는 질문이 없습니다'" @click="exportOpen = true"><Download :size="16" />질문 엑셀 내려받기</button>
         </template>
         <button v-else class="btn" :class="{ 'btn-primary': loaded && !failed && !total && !closed }" :disabled="!files || failed || closed" :title="closed ? '마감한 채용 시즌입니다. 보기만 할 수 있습니다' : ''" @click="openUpload"><Upload :size="16" />지원자 파일 올리기</button>
         </div>

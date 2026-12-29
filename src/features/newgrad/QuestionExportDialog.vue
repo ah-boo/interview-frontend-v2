@@ -1,8 +1,8 @@
 <script setup>
 // 신입 > 지원자 · 질문: 면접 질문 엑셀 내려받기 팝업(2026-11-27 사용자 요청 · 결정).
-// 정상으로 만들어진 질문만 받는다(지원자 × 면접 종류 단위). 한 줄에 질문 하나. 범위는 전체 또는 면접일 하루. 사전 리포트는 넣지 않는다.
+// 질문 상태가 정상 · 개수 부족 · 대체 질문인 면접 종류의 질문을 받는다(지원자 × 면접 종류 단위. 2026-12-29 고객 요청. 앞에는 정상만). 상태는 "질문 상태" 열에 나온다. 한 줄에 질문 하나. 범위는 전체 또는 면접일 하루. 사전 리포트는 넣지 않는다.
 // 모양은 면접 일정의 "엑셀 내려받기" 팝업(ScheduleExportDialog.vue)과 같다. 고를 때마다 받을 양과 빠지는 양을 서버에서 다시 센다.
-// 목업은 서버에서 줄을 받아 화면에서 엑셀 파일로 만든다(lib/xlsx-lite.js). 실제로는 서버가 만든 파일을 받는다.
+// 서버에서 줄을 받아 화면에서 엑셀 파일로 만든다(lib/xlsx-lite.js). 실제 서버 · 가짜 서버 모두 같다.
 // [디자인 시안 2026-11-29] 고른 범위의 표시를 옅게(bg-brand-soft/40) 맞췄다. 동작과 데이터는 그대로다.
 import { computed, onMounted, ref, watch } from 'vue'
 import { Download, Info, TriangleAlert } from 'lucide-vue-next'
@@ -32,7 +32,7 @@ const ready = computed(() => !!types.value?.length && (scope.value === 'ALL' || 
 const excludedText = computed(() => {
   const e = count.value?.excluded
   if (!e) return ''
-  return [e.check && `질문 확인 필요 ${e.check}명`, e.running && `질문 만드는 중 ${e.running}명`, e.other && `질문을 만들지 않는 ${e.other}명`].filter(Boolean).join(', ')
+  return [e.check && `질문 실패 · 만들기 전 ${e.check}명`, e.running && `질문 만드는 중 ${e.running}명`, e.other && `질문을 만들지 않는 ${e.other}명`].filter(Boolean).join(', ')
 })
 
 let seq = 0
@@ -122,7 +122,7 @@ async function run() {
           <p class="truncate text-[0.82rem] text-faint" :title="count.fileName">파일 이름: {{ count.fileName }}</p>
         </template>
       </div>
-      <p class="text-[0.82rem] leading-snug text-faint">정상으로 만들어진 질문만 받습니다. 대체 질문 · 개수 부족 · 실패 · 만들기 전 · 만드는 중인 면접 종류는 빠집니다. 한 줄에 질문 하나이고, 면접일 → 조 → 순번 → 면접 종류 → 질문 순서로 놓입니다.</p>
+      <p class="text-[0.82rem] leading-snug text-faint">질문 상태가 정상 · 개수 부족 · 대체 질문인 면접 종류의 질문을 받습니다(상태는 "질문 상태" 열에 나옵니다). 실패 · 만들기 전 · 만드는 중인 면접 종류는 빠집니다. 한 줄에 질문 하나이고, 면접일 → 조 → 순번 → 면접 종류 → 질문 순서로 놓입니다.</p>
     </div>
     <template #footer>
       <button type="button" class="btn" @click="emit('close')">취소</button>
