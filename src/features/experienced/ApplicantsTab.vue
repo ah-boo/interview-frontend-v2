@@ -206,7 +206,7 @@ async function runSync() {
     failed.value = false
     const s = sync.value.lastSync
     // 2026-12-17: 없는 지원자는 새로 받고, 내용이 달라진 지원자는 첨부파일 · 사전 리포트 · 질문을 지우고 새로 만든다. 면접 일정은 따로 받는다(오늘이거나 그 뒤의 것)
-    ui.toast(`지원자 정보를 가져왔습니다. 받은 지원자 ${s.applicants}명 가운데 새 지원자 ${s.added}명${s.updated ? `, 수정된 지원자 ${s.updated}명` : ''}${(s.skipped ?? s.existing) ? `, 바뀐 것이 없는 ${s.skipped ?? s.existing}명은 건너뜀` : ''}. 면접 일정 ${s.interviews}건.${s.untyped ? ` 유형을 정하지 못한 지원자가 ${s.untyped}명 있습니다.` : ''}${s.scheduleAlerts ? ` 맞추지 못한 면접 일정이 ${s.scheduleAlerts}건 있습니다(면접 일정 탭).` : ''}`, s.untyped || s.scheduleAlerts ? 'warn' : 'ok')
+    ui.toast(`지원자 정보를 가져왔습니다. 받은 지원자 ${s.applicants}명 가운데 새 지원자 ${s.added}명${s.updated ? `, 수정된 지원자 ${s.updated}명` : ''}${(s.skipped ?? s.existing) ? `, 바뀐 것이 없는 ${s.skipped ?? s.existing}명은 건너뜀` : ''}. 면접 일정 ${s.interviews}건.${s.untyped ? ` 유형을 정하지 못한 지원자가 ${s.untyped}명 있습니다.` : ''}${s.scheduleAlerts ? ` 맞추지 못한 면접 일정이 ${s.scheduleAlerts}건 있습니다(면접 일정 탭).` : ''}`, s.scheduleAlerts ? 'warn' : 'ok')
   } catch (e) {
     ui.fail(e)
     // 다른 사람이 가져오는 중이다: 그 상태를 읽어 단추를 잠그고 끝나기를 기다린다
@@ -318,7 +318,7 @@ function confirmBulk() {
     <QuestionKindStats v-if="isQ && total && kindSum" :kind="kindSum" />
 
     <!-- 지원자 탭의 요약 한 줄(2026-12-16. v9. 신입과 같다): 지원자 수 · 사전 리포트 생성 · 질문 생성 · 면접 일정 -->
-    <ApplicantSummary v-if="!isQ && !failed && total" :total="list.questionSummary?.total ?? total" :sub="sync?.untypedCount ? `유형 없음 ${sync.untypedCount}명` : ''" :sub-warn="!!sync?.untypedCount" :brief="list.briefSummary" :kinds="qKinds" :files="attachmentSummary" :can-reextract="true" :reextract-busy="busy" @reextract="bulk = 'reextract'" />
+    <ApplicantSummary v-if="!isQ && !failed && total" :total="list.questionSummary?.total ?? total" :sub="sync?.untypedCount ? `유형 없음 ${sync.untypedCount}명` : ''" :brief="list.briefSummary" :kinds="qKinds" :files="attachmentSummary" :can-reextract="true" :reextract-busy="busy" @reextract="bulk = 'reextract'" />
 
     <!-- 지원자 탭: 알림 줄(오른쪽 카드 대신) -->
     <div v-if="!isQ && (notices.length || lastSyncLine)" class="space-y-1">

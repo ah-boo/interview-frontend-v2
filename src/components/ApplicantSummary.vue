@@ -9,7 +9,6 @@ import { computed } from 'vue'
 const props = defineProps({
   total: { type: Number, default: 0 },
   sub: { type: String, default: '' }, // 지원자 수 아래 한 줄(경력: 유형 없음 n명. 신입은 쓰지 않는다)
-  subWarn: { type: Boolean, default: false },
   brief: { type: Object, default: null },
   kinds: { type: Array, default: () => [] },
   // "사전 리포트가 없는 지원자 모두 만들기" 단추(2026-12-16 사용자 요청. 신입만. 2026-12-18 부터 면접 종류마다 하나): 그 면접 종류에 만들 지원자가 있을 때만 보인다
@@ -46,7 +45,7 @@ const briefRest = computed(() => {
     <section class="pr-6">
       <p class="text-[0.86rem] font-semibold text-sub">지원자</p>
       <p class="text-[1.6rem] font-bold leading-tight tabular-nums tracking-[-0.02em]">{{ total }}<span class="ml-0.5 text-[0.95rem] font-semibold text-sub">명</span></p>
-      <p v-if="sub" class="mt-1 text-[0.84rem] tabular-nums" :class="subWarn ? 'text-warn' : 'text-sub'">{{ sub }}</p>
+      <p v-if="sub" class="mt-1 text-[0.84rem] tabular-nums text-sub">{{ sub }}</p>
     </section>
     <section class="border-line md:border-l" :class="files ? 'md:px-5' : 'md:px-6'">
       <p class="text-[0.86rem] font-semibold text-sub">사전 리포트 생성 상태</p>

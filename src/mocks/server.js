@@ -1130,7 +1130,10 @@ function expReportBasis(r) {
   return { interviewers: r.interviewers.length, questions: all.size, asked: askedAny.size }
 }
 
-const expAgentOf = (r) => db.agents.find((a) => a.track === 'EXPERIENCED' && a.applicantType === agentTypeOf('EXPERIENCED', expApplicantRef(r.applicant_id).applicantType) && a.interviewType === r.interview_type)
+// 지원자 줄이 없는 일정은 유형으로 찾지 않는다(빈 유형은 신입박사(석사) 에이전트로 찾으므로 둘을 가른다. 백엔드 ExpScheduleItems.agentOf)
+const expAgentOf = (r) => exRows('exp_applicant').some((x) => x.applicant_id === r.applicant_id)
+  ? db.agents.find((a) => a.track === 'EXPERIENCED' && a.applicantType === agentTypeOf('EXPERIENCED', expApplicantRef(r.applicant_id).applicantType) && a.interviewType === r.interview_type)
+  : undefined
 
 /** 면접 일정: 두 파일을 평가위원조로 이어 조마다 한 줄로 만든다 */
 // ---- 신입 면접 일정의 면접 종류(2026-12-03 사용자 결정): 임원면접 · 기술면접 둘로 고정. 면접 종류마다 조를 따로 짠다 ----
