@@ -657,11 +657,11 @@ function buildExpJobs(syncAt) {
   const ended = rows.filter((r) => expIvStatus(r, syncAt) === 'DONE').sort((a, b) => expIvAt(a, a.end_time) - expIvAt(b, b.end_time))
   const of = (k) => (ended[k] ? jobs.get(ended[k].interview_id) : null)
   // 리포트를 한 번 실패하고 곧 다시 시도한다(35초 뒤 다시 시작 → 20초 뒤 완료)
-  if (of(3)) Object.assign(of(3).report, { startAt: syncAt - 25000, runMs: 20000, gapMs: 40000, fails: ['AI 응답 시간이 넘었습니다.'] })
+  if (of(3)) Object.assign(of(3).report, { startAt: syncAt - 25000, runMs: 20000, gapMs: 40000, fails: ['Agent 를 호출할 수 없습니다: /internal/v1/reports'] })
   // 리포트를 한 번 실패한 뒤 다시 만들어 끝났다(지난 일)
-  if (of(7)) of(7).report.fails = ['AI 응답 시간이 넘었습니다.']
+  if (of(7)) of(7).report.fails = ['Agent 를 호출할 수 없습니다: /internal/v1/reports']
   // 메일 한 통이 세 번 모두 실패했다(주소가 없어 다시 해도 안 된다) → 확인 필요
-  if (of(10)) of(10).mails[1].fails = Array(EXP_JOB_MAX).fill('받는 사람의 메일 주소를 찾을 수 없습니다.')
+  if (of(10)) of(10).mails[1].fails = Array(EXP_JOB_MAX).fill('받는 사람의 메일 주소가 없습니다(사내 사람 정보).')
   // 메일 한 통이 한 번 실패하고 곧 다시 시도한다(44초 뒤 다시 시작 → 6초 뒤 완료)
   if (of(15)) Object.assign(of(15).mails[0], { startAt: syncAt - 12000, runMs: 6000, gapMs: 50000, fails: ['메일 서버가 응답하지 않았습니다.'] })
   // 리포트를 지금 만들고 있다(25초 뒤 완료)
@@ -738,7 +738,7 @@ function expWaitingFor(id, interviewType) {
 }
 /**
  * 인성 면접(HR면접)에 붙이는 앞 면접의 결과(API 명세 11.3 previousInterview): 그 지원자의 끝난 기술면접 AI 리포트의 요약. 리포트가 없으면 null.
- * 견본: 리포트의 항목마다 잘한 점 → strengths, 부족한 점 → concerns, 확인하지 못한 것 → nextRoundChecks(다섯 줄까지). 면접위원 이름과 평가는 없다
+ * 견본: 리포트의 항목마다 잘한 점 → strengths, 부족한 점 → concerns(다섯 줄까지), 다음 면접에서 확인할 점 nextRoundChecks 는 정해 둔 두 줄. 면접위원 이름과 평가는 없다
  */
 function expPreviousInterview(id) {
   const job = exRows('exp_interview').find((x) => x.applicant_id === id && x.interview_type === 'TECH')
@@ -749,7 +749,7 @@ function expPreviousInterview(id) {
   if (!content) return null
   const row = expInterviewRow(job, now)
   const lines = (key) => [...new Set(content.items.map((x) => x[key]).filter(Boolean))].slice(0, 5)
-  return { interviewType: 'TECH', interviewTypeName: row.interviewTypeName, endedAt: row.endedAt, headline: content.headline, strengths: lines('good'), concerns: lines('weak'), nextRoundChecks: lines('unknown') }
+  return { interviewType: 'TECH', interviewTypeName: row.interviewTypeName, endedAt: row.endedAt, headline: content.headline, strengths: lines('good'), concerns: lines('weak'), nextRoundChecks: ['성과에서 본인이 직접 맡은 부분을 사례 하나로 다시 확인해 주세요.', '입사한 뒤 처음 맡을 일을 어떻게 준비할지 구체적으로 물어봐 주세요.'] }
 }
 
 // ---- 면접위원 > 경력 면접 상세: 사전 리포트, 준비된 질문(내가 다시 만든 질문 포함) ----
@@ -800,12 +800,12 @@ function briefInfo(track, id) {
 }
 /**
  * 팝업에 사전 리포트의 잠금과 briefChanged 를 붙인다(API 명세 10.2 · 11.2. 2026-12-09).
- * 잠금: 질문이 잠긴 면접 종류가 하나라도 있거나 면접일이 지난 지원자. briefChanged: 사전 리포트만 다시 만든 뒤에 질문을 다시 만들지 않았다
+ * 잠금: 면접일이 지난 지원자이거나, 질문이 잠긴 면접 종류가 있고 다시 만들 수 있는(잠기지 않았고 쓰는) 면접 종류가 하나도 없을 때. briefChanged: 사전 리포트만 다시 만든 뒤에 질문을 다시 만들지 않았다
  */
 function withBriefLock(track, id, d) {
   const lockedSets = d.interviews.filter((x) => x.locked)
   const dates = lockedSets.map((x) => x.interviewDate).filter(Boolean).sort()
-  d.briefInfo = { ...d.briefInfo, locked: !!d.applicant.closed || lockedSets.length > 0, lockedDate: dates[0] || null }
+  d.briefInfo = { ...d.briefInfo, locked: !!d.applicant.closed || (lockedSets.length > 0 && !d.interviews.some((x) => !x.locked && !x.kindOff)), lockedDate: dates[0] || null }
   const bj = db.briefJobs.get(`${track}:${id}`)
   d.interviews = d.interviews.map((x) => {
     const job = db.questionJobs.get(questionKey(track, id, x.interviewType))
@@ -820,33 +820,42 @@ function withBriefLock(track, id, d) {
  * 면접 종류별 리포트(요약 + 확인할 점)와 질문마다의 확인할 점(API 명세 10.2. 2026-12-14, 경력 11.2. 2026-12-15).
  * 견본: 대체 질문이 아닌 질문의 질문 유형마다 요약 한 칸 + 확인할 점 하나. 사전 리포트를 다시 만드는 동안은 이것도 만드는 중이다.
  */
-const kindPoint = (name) => ({ title: `${name}에서 본인이 한 범위`, detail: `${name}와 관계있는 경험에서 본인이 직접 맡은 일과 그 결과를 확인합니다.` })
+const kindPoint = (name) => ({ title: `${name}: 본인이 한 범위`, detail: '이 유형과 관계있는 경험에서 본인이 직접 맡은 일과 그 결과를 확인합니다.' })
 // 질문의 부가 값(API 명세 10.2 · 11.2 rationale. 2026-12-24): 신입 · 경력 모두 새 Agent 가 만든 모양이다. 선정 근거가 있고 예상 답변 유형은 없으며 평가 가이드는 한 문단.
 // 첫 질문 지수는 경력에만 있다(질문 글로 정한다: 다시 읽어도 같게). 대체 질문에는 아무것도 없다
 const kindScore = (q) => 40 + ([...q.text].reduce((n, c) => n + c.charCodeAt(0), 0) % 56)
 const kindExtra = (q, newGrad = false) => (q.fallback ? { rationale: null, firstScore: null, answerTypes: [], guide: [] } : {
-  rationale: `지원서에 ${q.typeName}와 관계있는 경험을 적었지만 본인이 맡은 범위가 드러나지 않아, 직접 한 일과 그 결과를 확인하려고 골랐습니다.`,
+  rationale: `지원서에 이 질문 유형(${q.typeName})과 관계있는 경험을 적었지만 본인이 맡은 범위가 드러나지 않아, 직접 한 일과 그 결과를 확인하려고 골랐습니다.`,
   firstScore: newGrad ? null : kindScore(q), answerTypes: [],
   guide: ['좋은 답변은 본인이 직접 한 일과 판단 근거를 설명하고 결과를 숫자나 사실로 말합니다. 미흡한 답변은 팀 성과만 말하고 본인이 한 범위가 드러나지 않습니다.'] })
 // 경력의 핵심 이력(API 명세 11.2 · 18.5. 2026-12-24): 그 지원자의 근무경력 · 연구경력 줄에서 만든다
 const expKeyCareers = (brief) => (brief?.history || []).filter((h) => ['근무경력', '연구경력'].includes(h.label)).slice(0, 3).map((h) => {
   const p = h.text.split(' · ')
-  return { title: p.slice(0, 2).join(' '), summary: `${(p.slice(2).join(' · ') || h.text).replace(/\.$/, '')}. 본인이 맡은 범위와 결과는 면접에서 확인이 필요합니다.`, evidence: [{ source: `${h.label} > ${p[0]}`, quote: p[p.length - 1] }] }
+  // 요약에는 기간 글(2016-07 ~ …)을 빼고 한 일만 둔다: 근무경력은 "회사 · 직무 · 기간 · 맡은 일", 연구경력은 "기관 · 제목(기간)"
+  const body = (h.label === '근무경력' ? p.slice(3) : p.slice(1)).join(' · ').replace(/\(\d{4}-\d{2} ~ [^()]*\)$/, '') || h.text
+  return { title: p.slice(0, h.label === '근무경력' ? 2 : 1).join(' '), summary: `${body.replace(/\.$/, '')}. 본인이 맡은 범위와 결과는 면접에서 확인이 필요합니다.`, evidence: [{ source: `${h.label} > ${p[0]}`, quote: p[p.length - 1] }] }
+})
+// 신입의 핵심 이력: 그 지원자의 대내외활동 · 경력 줄에서 만든다(모두에게 같은 견본을 주지 않는다. 2026-12-30)
+const ngKeyCareers = (brief, max) => (brief?.history || []).filter((h) => ['대내외활동', '경력'].includes(h.label)).slice(0, max).map((h) => {
+  const [head, ...rest] = h.text.split(' · ')
+  const title = head.replace(/\(.*\)$/, '')
+  const body = rest.join(' · ') || head
+  return { title, summary: `${body.replace(/\.$/, '')}. 본인이 맡은 범위와 결과는 면접에서 확인이 필요합니다.`, evidence: [{ source: `${h.label === '경력' ? '경력사항' : h.label} > ${title}`, quote: body }] }
 })
 // 신입 · 경력 모두 새 Agent 가 만든 모양이다(API 명세 10.2 · 11.2 · 18장. 2026-12-24): 핵심 이력 keyCareers 와 검증해야 할 내용 verificationItems. career 는 없고 items 는 검증해야 할 내용을 옮긴 것(summary 는 빈 글)
-const KEY_CAREERS = [
-  { title: '캡스톤 디자인 프로젝트 팀장', summary: '4인 팀의 팀장으로 설계와 일정 관리를 맡았고, 측정 데이터를 정리하는 자동화 도구를 만들어 시험 시간을 줄였습니다.', evidence: [{ source: '대내외활동 > 캡스톤 디자인 프로젝트', quote: '4인 팀의 팀장으로 설계와 일정 관리를 맡았습니다.' }] },
-  { title: '학부 연구생 측정 실험', summary: '학부 연구생으로 6개월 동안 측정 데이터 정리를 맡았습니다. 기간과 맡은 범위는 면접에서 확인이 필요합니다.', evidence: [{ source: '에세이 > 에세이1', quote: '학부 연구생으로 측정 실험을 맡았습니다.' }] },
-  { title: '인턴 기간의 자동화 도구 개선', summary: '8주 인턴 동안 측정 데이터 정리와 자동화 도구 개선을 맡았습니다.', evidence: [{ source: '경력사항', quote: '8주 동안 측정 데이터 정리와 자동화 도구 개선을 맡았습니다.' }] },
-]
 function withKindSummary(x, running, brief, newGrad = false) {
   const made = x.questions.filter((q) => !q.fallback)
   const point = kindPoint
-  const items = [...new Map(made.map((q) => [q.typeName, { questionTypeName: q.typeName, summary: '', sources: q.basis.length ? q.basis : ['자기소개서.내용'], checkPoint: point(q.typeName) }])).values()]
-  const careers = newGrad ? KEY_CAREERS.slice(0, isJobKind(x.interviewType) ? 2 : 3) : expKeyCareers(brief)
+  const items = [...new Map(made.map((q) => [q.typeName, { questionTypeId: typeIdOfQuestion(q.id) || null, questionTypeName: q.typeName, summary: '', sources: q.basis.length ? q.basis : ['자기소개서.내용'], checkPoint: point(q.typeName) }])).values()]
+  const careers = newGrad ? ngKeyCareers(brief, isJobKind(x.interviewType) ? 2 : 3) : expKeyCareers(brief)
   const kindSummary = { status: running ? 'RUNNING' : made.length ? 'SUCCEEDED' : 'NONE', generatedAt: made.length ? x.generatedAt : null, reason: '', career: null,
     keyCareers: made.length ? careers : [],
-    verificationItems: items.map((it, i) => ({ questionTypeId: null, questionTypeName: it.questionTypeName, issue: it.checkPoint.title, reason: it.checkPoint.detail, priority: i + 1, evidence: careers.length ? careers[i % careers.length].evidence : [] })),
+    // 검증해야 할 내용: 핵심 이력이 있으면 그 이력에서 무엇이 드러나지 않았는지를 적는다(유형마다 같은 글이 되풀이되지 않게)
+    verificationItems: items.map((it, i) => {
+      const c = careers.length ? careers[i % careers.length] : null
+      return { questionTypeId: it.questionTypeId, questionTypeName: it.questionTypeName, issue: c ? `${c.title}에서 본인이 맡은 범위` : it.checkPoint.title,
+        reason: c ? '지원서에 한 일은 적혀 있지만 본인이 직접 정한 것과 그 결과가 드러나지 않습니다. 맡은 일과 판단 근거를 확인합니다.' : it.checkPoint.detail, priority: i + 1, evidence: c ? c.evidence : [] }
+    }),
     items }
   const questions = x.questions.map((q) => ({ ...q, checkPoint: q.fallback ? null : point(q.typeName), ...kindExtra(q, newGrad) }))
   return { ...x, kindSummary, questions }
@@ -871,6 +880,8 @@ function expBrief(applicantId) {
   if (!works.length) checks.push('근무경력이 없습니다. 연구에서 본인이 맡은 부분과 현업에 바로 쓸 수 있는 점을 확인해 주세요.')
   if (main?.is_employed === 'Y') checks.push('지금 재직 중입니다. 맡고 있는 일을 어떻게 마무리할지와 입사할 수 있는 때를 확인해 주세요.')
   if (works.some((w) => w.work_country !== '대한민국')) checks.push('해외 근무 경력이 있습니다. 그곳에서 맡은 역할을 확인해 주세요.')
+  const period = (from, to) => `${ym(from)} ~ ${to ? ym(to) : '재직 중'}`
+  const eduLines = edus.map((e) => ({ label: '학력', text: `${e.edu_level}${e.is_integrated_phd === 'Y' ? '(석박사통합)' : ''} · ${e.school_name} ${e.major_name} · ${ym(e.admission_date)} ~ ${ym(e.graduation_date)}${e.lab_name ? ` · ${e.lab_name}` : ''}` }))
   return {
     headline: `${final ? `${final.edu_level} · ${final.major_name}` : '학력 없음'} · ${main ? `${main.company_name} ${main.job_duty}` : '근무경력 없음'}`,
     points: [
@@ -880,7 +891,7 @@ function expBrief(applicantId) {
     ],
     checks: checks.slice(0, 3),
     history: [
-      ...edus.map((e) => ({ label: '학력', text: `${e.edu_level}${e.is_integrated_phd === 'Y' ? '(석박사통합)' : ''} · ${e.school_name} ${e.major_name} · ${ym(e.admission_date)} ~ ${ym(e.graduation_date)}${e.lab_name ? ` · ${e.lab_name}` : ''}` })),
+      ...eduLines,
       ...works.map((w) => ({ label: '근무경력', text: `${w.company_name} · ${w.job_duty} · ${ym(w.join_date)} ~ ${w.leave_date ? ym(w.leave_date) : '재직 중'} · ${w.responsibilities}` })),
       ...research.map((x) => ({ label: '연구경력', text: `${x.research_org} · ${x.research_title}(${ym(x.start_date)} ~ ${ym(x.end_date)})` })),
       ...acts.map((x) => ({ label: '활동', text: `${x.activity_name} · ${x.activity_detail}` })),
@@ -889,7 +900,12 @@ function expBrief(applicantId) {
     // 최종학력 · 총경력(API 명세 11.2. 2026-12-15): 가장 높은 학위 + 졸업여부, 근무경력 기간의 합(재직 중이면 이번 달까지)
     finalEducation: expFinalEducation(edus),
     totalCareer: expTotalCareer(works),
-    careerSummary: null, // 가짜 서버는 AI 요약(18.7)을 만들지 않는다: 화면은 가져온 이력의 줄을 보인다
+    // AI 가 지원자마다 한 번 쓰는 학력 · 경력 요약(API 명세 18.7. 2026-12-27)의 견본: 학력 줄 뒤에 "이름(기간): 한 일" 줄
+    careerSummary: [
+      ...eduLines, // 학력 줄은 AI 가 쓰지 않고 가져온 이력의 줄 그대로다
+      ...works.map((w) => ({ label: '근무경력', text: `${w.company_name}(${period(w.join_date, w.leave_date)}): ${String(w.responsibilities || '').replace(/\.$/, '')}` })),
+      ...research.map((x) => ({ label: '연구경력', text: `${x.research_org}(${ym(x.start_date)} ~ ${ym(x.end_date)}): ${x.research_title}` })),
+    ],
     excluded: ['성별', '국적'],
   }
 }
@@ -899,23 +915,23 @@ function expFinalEducation(edus) {
   const best = [...edus].sort((x, y) => rank(x) - rank(y))[0]
   return best ? [best.is_integrated_phd === 'Y' ? '박사' : best.edu_level, best.graduation_status].filter(Boolean).join(' ') : ''
 }
-function expTotalCareer(works) {
+function expTotalCareer(works, joinKey = 'join_date', leaveKey = 'leave_date', prefix = '') {
   if (!works.length) return '없음'
   const mon = (d) => (/^\d{4}-\d{2}/.test(d || '') ? Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7)) - 1 : null)
   const now = mon(todayYmd())
   let months = 0
   let counted = false
   works.forEach((w) => {
-    const from = mon(w.join_date)
+    const from = mon(w[joinKey])
     if (from == null) return
-    const to = w.is_employed === 'Y' ? null : mon(w.leave_date)
+    const to = w.is_employed === 'Y' ? null : mon(w[leaveKey])
     months += Math.max(0, (to ?? now) - from + 1)
     counted = true
   })
-  if (!counted) return `${works.length}건`
+  if (!counted) return `${prefix}${works.length}건`
   const y = Math.floor(months / 12)
   const m = months % 12
-  return y ? `${y}년${m ? ` ${m}개월` : ''}` : `${m}개월`
+  return prefix + (y ? `${y}년${m ? ` ${m}개월` : ''}` : `${m}개월`)
 }
 // 질문 스타일에 맞춘 질문 표현(견본). 개발팀 원본의 규칙 그대로: 기본 질문 스타일 1 · 2 · 3 · 5만 문장을 덧붙이고, 표준 구조화형(4)과 직접 만든 질문 스타일은 원래 문장을 쓴다
 const PERSONA_REWRITE = {
@@ -1545,7 +1561,7 @@ function ngApplicantView(type, code, no, personaId = null) {
       const { kindSummary, questions: made } = withKindSummary(qset, false, ngBrief(no), true)
       const questions = made.map((q) => {
         const o = { ...q }
-        ;['regenerated', 'persona', 'followRegenerated', 'followPersonas'].forEach((k) => delete o[k])
+        ;['persona', 'followPersonas'].forEach((k) => delete o[k])
         return o
       })
       // 면접 종류별 요약(API 명세 12.1 kindSummary. 2026-12-15 면접위원 화면도 관리자와 같은 사전 리포트를 그린다)
@@ -1602,10 +1618,15 @@ function ngBrief(applicantNo) {
     checks: checks.slice(0, 3),
     history,
     excluded: ['생년월일', '국적', '학교지역'],
-    // 최종학력 · 총경력(API 명세 10.2. 2026-12-15). 견본 경력 줄에는 날짜가 없어 서버 규칙대로 "n건"이 된다
+    // 최종학력 · 총경력(API 명세 10.2. 2026-12-15). 총경력은 입사년월 ~ 퇴직년월을 더한 기간이고 모두 인턴이면 "인턴 "을 붙인다(서버 NewGradBrief.totalCareer)
     finalEducation: last ? `${last.edu_level} ${last.graduation_status}` : a.final_education || '',
-    totalCareer: careers.length ? `인턴 ${careers.length}건` : '없음',
-    careerSummary: null, // 가짜 서버는 AI 요약(18.7)을 만들지 않는다
+    totalCareer: expTotalCareer(careers, 'join_year_month', 'leave_year_month', careers.length && careers.every((c) => c.is_intern === 'Y') ? '인턴 ' : ''),
+    // AI 가 지원자마다 한 번 쓰는 학력 · 경력 요약(API 명세 18.7. 2026-12-27)의 견본: 학력 줄 뒤에 "이름(기간): 한 일" 줄
+    careerSummary: [
+      ...history.filter((h) => h.label === '학력'), // 학력 줄은 AI 가 쓰지 않고 가져온 이력의 줄 그대로다
+      ...careers.map((c) => ({ label: '경력', text: `${c.company_name}(${c.join_year_month} ~ ${c.leave_year_month}): ${String(c.career_detail || '').replace(/\.$/, '')}` })),
+      ...acts.map((x) => ({ label: '대내외활동', text: `${x.activity_name}(${x.start_ym} ~ ${x.end_ym}): ${String(x.activity_detail || '').replace(/\.$/, '')}` })),
+    ],
   }
 }
 /** 그 에이전트의 질문 유형으로 만든 질문 견본. 우선순위 순으로 보되, 지원자에 따라 몇 개를 건너뛰어(조건에 맞지 않는 것처럼) 사람마다 조금씩 다르게 한다 */
@@ -1614,6 +1635,47 @@ function ngBrief(applicantNo) {
 const GENERIC_FOLLOWUPS = [
   '그때 본인이 직접 한 일은 무엇이었나요?', '결과를 어떻게 확인했나요?', '다시 한다면 무엇을 다르게 하겠습니까?', '그 경험에서 배운 것을 이후에 어디에 썼나요?',
   '그 판단의 근거는 무엇이었나요?', '주변에서는 어떻게 반응했나요?', '가장 예상과 달랐던 점은 무엇이었나요?', '같은 상황이 지금 온다면 무엇부터 하겠습니까?',
+]
+// 예시 칸에 질문이 아니라 안내 글이 적힌 유형(신입 직무 필수 지식: "(직무별 필수 지식 목록에서 …)")에 쓰는 질문 견본
+const JOB_KNOWLEDGE = [
+  '지원하신 직무에서 가장 기본이 되는 원리 하나를 골라, 왜 그렇게 동작하는지 설명해 주세요.',
+  '그 원리가 실제 제품에서 한계에 부딪히는 경우는 언제이고, 보통 어떻게 풉니까?',
+  '비슷한 목적으로 쓰는 두 가지 기술을 골라 장단점을 비교해 주세요.',
+  '측정값이 이론값과 다르게 나왔다면 무엇부터 의심하시겠습니까?',
+  '성능과 비용이 서로 부딪힐 때 어떤 기준으로 고르시겠습니까?',
+  '전공에서 배운 내용 가운데 지원 직무에 가장 직접 쓰일 것 하나를 골라 설명해 주세요.',
+  '숫자로 확인하기 어려운 결과가 맞는지는 어떻게 확인하시겠습니까?',
+  '기존 방식을 그대로 쓸 수 없는 조건이 주어진다면 어디서부터 바꾸시겠습니까?',
+  '최근 관심 있게 본 기술 변화 하나와, 그것이 지원 직무에 주는 영향을 말씀해 주세요.',
+  '설계나 실험에서 여유를 얼마나 둘지 어떻게 정하시겠습니까?',
+]
+// 지식을 묻는 질문의 예상 꼬리 질문(유형의 생성 기준: 기술 비교, 응용, 분석 · 추론으로 넓힌다)
+const KNOWLEDGE_FOLLOWUPS = [
+  '그렇게 되는 이유를 원리부터 설명해 주세요.', '조건이 달라지면 결과는 어떻게 바뀝니까?', '실제 제품에서는 그 점을 어떻게 다룹니까?',
+  '다른 방법과 비교하면 무엇이 다릅니까?', '그 방법이 맞지 않는 경우는 언제입니까?', '그 판단을 뒷받침하는 근거는 무엇입니까?',
+]
+// 신입은 한 유형으로 질문을 여러 개 만든다. 둘째부터는 예시 문장을 되풀이하지 않고 이 견본을 쓴다(유형마다 다른 자리에서 시작한다)
+const MORE_QUESTIONS = [
+  '지원서에 적은 경험 가운데 본인이 직접 결정한 일 하나를 골라, 그렇게 정한 이유를 말씀해 주세요.',
+  '계획대로 되지 않았던 때가 있었다면 무엇을 가장 먼저 바꾸셨나요?',
+  '함께한 사람들과 의견이 달랐던 때에 어떻게 풀었는지 말씀해 주세요.',
+  '결과가 잘 나왔다는 것을 무엇으로 확인하셨나요?',
+  '맡은 일 가운데 가장 시간이 많이 든 부분은 무엇이었고, 어떻게 줄이셨나요?',
+  '도움을 받은 부분과 혼자 해낸 부분을 나눠서 말씀해 주세요.',
+  '같은 일을 다시 한다면 무엇을 다르게 하시겠습니까?',
+  '그 경험에서 배운 것을 이후에 실제로 써 본 적이 있나요?',
+  '처음 세운 목표와 마지막 결과가 달랐다면 그 차이는 어디에서 생겼나요?',
+  '맡은 역할이 중간에 바뀐 적이 있다면 그 까닭을 말씀해 주세요.',
+  '시간이 모자랐을 때 무엇을 남기고 무엇을 포기하셨나요?',
+  '본인의 판단이 틀렸다는 것을 알게 된 때가 있었나요? 그 뒤에 어떻게 하셨나요?',
+  '그 일을 하면서 스스로 정한 기준이나 원칙이 있었나요?',
+  '주변 사람들은 그때의 본인을 어떻게 평가했나요?',
+  '가장 예상하지 못한 문제는 무엇이었고, 어떻게 알아차리셨나요?',
+  '그 경험을 지원하신 직무에서 어떻게 쓸 수 있다고 보시나요?',
+  '다른 사람에게 일을 맡겨야 했던 때에 무엇을 기준으로 나누셨나요?',
+  '그때 얻은 결과 가운데 지금도 아쉬운 점은 무엇인가요?',
+  '비슷한 상황에 놓인 후배에게 한 가지를 알려 준다면 무엇을 말씀하시겠습니까?',
+  '그 일을 시작하게 된 계기는 무엇이었나요?',
 ]
 function sampleQuestions(a, seed, onlyFallback = false, setting = PREP_DEFAULT, owner = '') {
   // 신입(2026-12-28. API 명세 18.2): 사용 중인 질문 유형마다 설정의 질문 수만큼 만든다. 경력은 유형마다 하나씩 설정의 수까지. 대체 질문은 유형마다 하나다
@@ -1629,11 +1691,14 @@ function sampleQuestions(a, seed, onlyFallback = false, setting = PREP_DEFAULT, 
   return picked.map(({ t, n }, i) => {
     const lines = t.examples.split('\n').map((s) => s.trim()).filter(Boolean)
     const fallback = onlyFallback || !lines.length
-    // 예상 꼬리 질문: 질문 유형의 예시에 있는 것을 먼저 쓰고, 모자라면 일반 질문으로 설정의 개수까지 채운다
-    const at = (i * 3) % GENERIC_FOLLOWUPS.length
-    const follow = [...lines.slice(1), ...GENERIC_FOLLOWUPS.slice(at), ...GENERIC_FOLLOWUPS.slice(0, at)].slice(0, setting.maxFollowUps)
+    const guide = /^\(.*\)$/.test(lines[0] || '')
+    const text = fallback ? t.fallback : guide ? JOB_KNOWLEDGE[(seed + n) % JOB_KNOWLEDGE.length] : n ? MORE_QUESTIONS[(t.idx * 4 + n - 1) % MORE_QUESTIONS.length] : lines[0]
+    // 예상 꼬리 질문: 질문 유형의 예시에 있는 것을 먼저 쓰고(예시의 첫 문장을 질문으로 쓴 때만), 모자라면 일반 질문으로 설정의 개수까지 채운다
+    const more = guide ? KNOWLEDGE_FOLLOWUPS : GENERIC_FOLLOWUPS
+    const at = (i * 3) % more.length
+    const follow = [...(guide || n ? [] : lines.slice(1)), ...more.slice(at), ...more.slice(0, at)].slice(0, setting.maxFollowUps)
     return {
-      id: questionId(qPrefix(a.track), `${owner}|${a.id}|${seed}|${onlyFallback ? 'F' : ''}|${t.id}${n ? `|${n}` : ''}`, { typeId: t.id }), order: i + 1, text: fallback ? t.fallback : n ? `${lines[0]} (견본 ${n + 1})` : lines[0], followUps: fallback ? [] : follow,
+      id: questionId(qPrefix(a.track), `${owner}|${a.id}|${seed}|${onlyFallback ? 'F' : ''}|${t.id}${n ? `|${n}` : ''}`, { typeId: t.id }), order: i + 1, text, followUps: fallback ? [] : follow,
       typeName: t.name, priority: t.priority, basis: [...new Set((t.conditions || []).map((c) => names[c.source] || c.source))], fallback, // 질문 유형의 대상 조건이 글(rule)로 바뀐 뒤로는 conditions 가 없다
     }
   }).filter((q) => q.text)
@@ -1744,15 +1809,15 @@ function questionSetBase(track, id, applicantType, interviewType) {
   const beforeInterview = lock.date ? new Date(`${lock.date}T02:00:00`).getTime() - 2 * 86400000 : Infinity
   const generatedAt = iso(job ? job.startedAt + job.runMs : Math.min(lastBatchAt(), beforeInterview))
   if (!questions.length) return { ...base, status: 'FAILED', reason: prepOf(a).items.some((x) => x.enabled) ? '조건을 만족하는 질문 유형이 없습니다.' : '사용 중인 질문 유형이 없습니다.' }
-  if (issue === 'FALLBACK') return { ...base, status: 'FALLBACK', reason: 'AI 응답 시간이 초과되어 대체 질문을 넣었습니다.', generatedAt, questions }
+  if (issue === 'FALLBACK') return { ...base, status: 'FALLBACK', reason: `AI가 만들지 못한 질문 ${questions.length}개에 대체 질문을 넣었습니다.`, generatedAt, questions }
   if (issue === 'SHORT' && questions.length < base.target) {
     // 신입: 모자란 유형마다 [유형 이름 만든 수/목표 수] AI 가 적은 이유(API 명세 10장)
     const why = track !== 'NEW_GRAD' ? '' : prepOf(a).items.filter((x) => x.enabled).map((x) => [x.name, questions.filter((q) => q.typeName === x.name).length])
       .filter(([, made]) => made < setting.maxQuestions).map(([name, made]) => ` [${name} ${made}/${setting.maxQuestions}] 지원자 자료에 이 유형으로 물을 경험이 더 없습니다.`).join('')
     return { ...base, status: 'SHORT', reason: `AI가 질문 ${base.target}개 가운데 ${questions.length}개만 만들었습니다.${why}`, generatedAt, questions }
   }
-  // 질문 수는 "최대"다. 조건을 만족하는 질문 유형이 모자라 덜 만들어진 것은 정상으로 보고 까닭만 적는다
-  if (questions.length < base.target) return { ...base, status: 'OK', reason: `조건을 만족하는 질문 유형이 ${questions.length}개라 최대 ${base.target}개 가운데 ${questions.length}개를 만들었습니다.`, generatedAt, questions }
+  // 목표 수보다 적게 만들어졌으면 까닭이 무엇이든 개수 부족이다(서버와 같다. 개수 부족은 확인 필요: 2026-12-28 사용자 결정)
+  if (questions.length < base.target) return { ...base, status: 'SHORT', reason: `AI가 질문 ${base.target}개 가운데 ${questions.length}개만 만들었습니다.`, generatedAt, questions }
   return { ...base, status: 'OK', generatedAt, questions }
 }
 /** 짧은 모양: 다른 응답(질문 생성 결과 · 리포트 · 면접 방)에 붙인다 */
@@ -3342,7 +3407,7 @@ function seasonRoute(method, path, ctx) {
   }
   const b = path.match(/^\/me\/new-grad\/seasons\/([^/]+)(\/.*)$/)
   if (b) {
-    const s = db.ngSeasons.find((x) => x.id === b[1] && !x.isDeleted && x.status !== 'CLOSED')
+    const s = db.ngSeasons.find((x) => x.id === b[1] && !x.isDeleted && (x.status !== 'CLOSED' || !!liveGrant(me())?.newGradLast))
     if (!s) throw new ApiError(404, 'SEASON_NOT_OPEN', '마감했거나 지운 채용 시즌의 조입니다. 신입 면접 목록으로 돌아가 주세요.')
     activateSeason(s.id)
     ctx.season = s

@@ -88,7 +88,7 @@ export class MockRoomSocket {
     this.roots = ctx.questions.filter((q) => !q.parentQuestionId && q.source !== 'FOLLOW_UP').map((q) => ({ id: q.id, text: q.text, expected: ctx.questions.filter((x) => x.parentQuestionId === q.id).map((x) => ({ id: x.id, text: x.text })) }))
     this.script = buildScript(this.roots, ctx.applicant)
     // 방을 나갔다 다시 들어와도 대본이 처음부터 다시 나오지 않게, 어디까지 틀었는지를 방에 적어 둔다(목업 전용 값)
-    this.memo = ctx.room.mock || (ctx.room.mock = { index: 0, autoCount: new Map(), suggestCount: 0 })
+    this.memo = ctx.room.mock || (ctx.room.mock = { index: 0, autoCount: new Map() })
     this.seq = mockStore.lastSeq(this.roomId)
     this.offered = new Set(ctx.room.followUps.map((f) => f.preparedQuestionId).filter(Boolean)) // 이미 추천한 예상 꼬리 질문
     this.currentRoot = null
@@ -179,9 +179,11 @@ export class MockRoomSocket {
     }
     const list = made.map((x) => ({ ...x, origin: 'ANSWER' })).slice(0, this.pick)
     if (!list.length) return
-    // 같은 발화에서 두 번 추천하면(지금 만들기) id 가 겹치지 않게 한다
-    const n = ++this.memo.suggestCount
-    const items = list.map((x, i) => ({ id: `f-${basedOnSeq}-${n}-${i + 1}`, ...x }))
+    // id 는 Agent 와 같은 꼴 f-<기준 발화>-<번호>. 같은 발화에서 두 번 추천하면(지금 만들기) 번호를 이어 매긴다
+    const counts = this.memo.followCount || (this.memo.followCount = new Map())
+    const from = counts.get(basedOnSeq) || 0
+    counts.set(basedOnSeq, from + list.length)
+    const items = list.map((x, i) => ({ id: `f-${basedOnSeq}-${from + i + 1}`, ...x }))
     mockStore.saveFollowUps(this.roomId, basedOnSeq, items)
     this.lastOffer = items
     this.emit({ type: 'followup.suggested', basedOnSeq, items })

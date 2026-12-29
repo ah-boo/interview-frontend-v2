@@ -98,19 +98,17 @@ export function systemStatus() {
     checkedAt: new Date().toISOString(),
     services: [
       { key: 'BACKEND', name: '백엔드', detail: '면접 기록 저장', status: 'OK', note: '' },
-      { key: 'DB', name: 'DB', detail: 'Oracle', status: 'OK', note: '' },
+      { key: 'DB', name: 'DB', detail: '면접 데이터 저장소', status: 'OK', note: '' },
       { key: 'AGENT', name: 'Agent', detail: '면접 방 실시간 처리', status: 'OK', note: '' },
-      { key: 'STT', name: '음성 인식', detail: 'Whisper', status: 'OK', note: '' },
-      { key: 'LLM', name: 'LLM', detail: '질문 · 꼬리 질문 · 리포트', status: 'DEGRADED', note: '응답이 평소보다 느립니다. 꼬리 질문과 리포트가 늦게 나올 수 있습니다.' },
+      { key: 'STT', name: '음성 인식', detail: '면접 중의 말을 글로 옮김', status: 'OK', note: '' },
+      { key: 'LLM', name: 'LLM', detail: '질문 · 꼬리 질문 · 리포트', status: 'DEGRADED', note: 'LLM 응답이 느리거나 일부 요청이 실패하고 있습니다.' },
     ],
-    // 지금 요청하면 얼마나 기다리는지(초). usual 은 평소 값
+    // 지금 요청하면 얼마나 기다리는지(초). usual 은 평소 값. 서버는 AI 리포트만 준다(사전 리포트 · 질문은 재지 않는다)
     waits: [
-      { key: 'BRIEFING', label: '사전 리포트와 질문 만들기', seconds: 45, usual: 30 },
-      { key: 'REPORT', label: 'AI 리포트 초안', seconds: 110, usual: 80 },
+      { key: 'REPORT', label: 'AI 리포트 만들기', seconds: 110, usual: 80 },
     ],
     // 분석 작업 대기열: AI 작업 종류마다 기다리는 것과 돌고 있는 것
     queue: [
-      { key: 'BRIEFING', label: '사전 리포트와 질문', waiting: 3, running: 2 },
       { key: 'REPORT', label: 'AI 리포트', waiting: 1, running: 1 },
     ],
     // 일별 면접 세션: 최근 7일(오늘 포함)에 시작한 면접 방의 수

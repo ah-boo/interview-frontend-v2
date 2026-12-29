@@ -159,7 +159,7 @@ function activityRows() {
 
 function careerRows() {
   return PEOPLE.flatMap((p, i) => (i % 3 === 0 || p[2] === 'INTERN'
-    ? [{ applicant_no: p[0], seq: 1, company_name: pick(['○○전자', '△△반도체', '□□소프트'], i), department: pick(['공정개발팀', '회로설계팀', '플랫폼개발팀'], i), position: '인턴', job_duty: p[5], location: pick(['수원', '화성', '판교'], i), is_intern: 'Y', career_detail: '8주 동안 측정 데이터 정리와 자동화 도구 개선을 맡았습니다.' }]
+    ? [{ applicant_no: p[0], seq: 1, company_name: pick(['○○전자', '△△반도체', '□□소프트'], i), department: pick(['공정개발팀', '회로설계팀', '플랫폼개발팀'], i), position: '인턴', job_duty: p[5], location: pick(['수원', '화성', '판교'], i), is_intern: 'Y', is_employed: 'N', join_year_month: '2025-07', leave_year_month: '2025-08', career_detail: '8주 동안 측정 데이터 정리와 자동화 도구 개선을 맡았습니다.' }]
     : []))
 }
 
