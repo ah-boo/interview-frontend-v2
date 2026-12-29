@@ -2086,11 +2086,12 @@ const agent = (id) => {
   if (!a) throw new ApiError(404, 'AGENT_NOT_FOUND', '에이전트를 찾을 수 없습니다.')
   return a
 }
-// 질문 생성 설정(2026-11-27 사용자 결정): 지원자 한 명에게 만드는 질문의 최대 수(1~10), 질문마다 붙이는 예상 꼬리 질문의 최대 수(0~4).
+// 질문 생성 설정(2026-11-27 사용자 결정): 지원자 한 명에게 만드는 질문의 최대 수(1~10. 2026-12-29: 경력은 1~20), 질문마다 붙이는 예상 꼬리 질문의 최대 수(0~4).
 // 기본 질문 스타일은 2026-12-03 사용자 지시로 뺐다(질문 준비 탭에서 고르지 않는다).
 // 저장한 뒤에 만드는 질문부터 쓴다. 이미 만든 질문은 바뀌지 않고, 다시 만들 때 새 값이 쓰인다.
 const PREP_DEFAULT = { maxQuestions: 5, maxFollowUps: 2 }
-const PREP_LIMIT = { maxQuestions: { min: 1, max: 10 }, maxFollowUps: { min: 0, max: 4 } }
+// 질문 수의 범위는 구분마다 다르다: 신입 1~10(질문 유형마다), 경력 1~20(면접 종류 전체. 2026-12-29 고객 요청)
+const prepLimit = (a) => ({ maxQuestions: { min: 1, max: a.track === 'EXPERIENCED' ? 20 : 10 }, maxFollowUps: { min: 0, max: 4 } })
 /** 에이전트의 질문 유형 · 설정을 바꾸기 전에, 그 에이전트로 만든 잠긴 질문을 굳힌다(실제로는 만든 질문을 저장하므로 필요 없다) */
 function freezeLocked(a) {
   const ids = a.track === 'NEW_GRAD' ? ngRows('applicant').filter((r) => (r.applicant_type || 'OPEN') === a.applicantType).map((r) => r.applicant_no) : exRows('exp_applicant').filter((r) => agentTypeOf('EXPERIENCED', r.applicant_type) === a.applicantType).map((r) => r.applicant_id)
@@ -2126,7 +2127,7 @@ function prepSetting(a) {
   return { maxQuestions: s.maxQuestions, maxFollowUps: s.maxFollowUps, savedAt: s.savedAt, savedBy: s.savedBy }
 }
 /** 질문 준비 탭의 응답: 공통 금지 질문 · 질문 유형 · 질문 생성 설정과 그 범위 */
-const prepView = (a) => ({ ...prepOf(a), setting: prepSetting(a), limits: PREP_LIMIT })
+const prepView = (a) => ({ ...prepOf(a), setting: prepSetting(a), limits: prepLimit(a) })
 function followUpOf(a) {
   if (!db.agentFollowUp.has(a.id)) db.agentFollowUp.set(a.id, { ...D.followUpDefault(a), updatedAt: null, updatedBy: null })
   return db.agentFollowUp.get(a.id)
@@ -2347,7 +2348,8 @@ const routes = [
     const inRange = (v, lim) => Number.isInteger(v) && v >= lim.min && v <= lim.max
     const maxQuestions = Number(body?.maxQuestions)
     const maxFollowUps = Number(body?.maxFollowUps)
-    if (!inRange(maxQuestions, PREP_LIMIT.maxQuestions) || !inRange(maxFollowUps, PREP_LIMIT.maxFollowUps)) throw new ApiError(400, 'VALIDATION', '질문은 1~10개, 예상 꼬리 질문은 0~4개 사이에서 정해 주세요.')
+    const lim = prepLimit(a)
+    if (!inRange(maxQuestions, lim.maxQuestions) || !inRange(maxFollowUps, lim.maxFollowUps)) throw new ApiError(400, 'VALIDATION', `질문은 1~${lim.maxQuestions.max}개, 예상 꼬리 질문은 0~4개 사이에서 정해 주세요.`)
     freezeLocked(a)
     prepOf(a).setting = { maxQuestions, maxFollowUps, savedAt: new Date().toISOString(), savedBy: me().name }
     return prepView(a)
