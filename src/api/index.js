@@ -133,7 +133,7 @@ export const newGradApi = {
   cancelRegeneratePlan: (interviewType) => http.del(ng('/questions/regenerate-plan'), interviewType ? { interviewType } : undefined), // interviewType 을 주면 그 면접 종류의 예약만 취소한다(2026-12-18)
   // 시즌을 정해 읽는 예약(시즌 화면 밖에서 쓴다: 시스템 상태). 보고 있는 시즌(setNewGradSeason)과 상관없다
   regeneratePlanOf: (seasonId) => http.get(`/new-grad/seasons/${seasonId}/questions/regenerate-plan`),
-  // 면접 질문 엑셀 내려받기(정상으로 만들어진 질문만, 한 줄에 질문 하나). { date(없으면 전체), interviewTypes('PERSONALITY,JOB'), followUps('Y'|'N'), countOnly('Y' 면 줄 없이 수만) }
+  // 면접 질문 엑셀 내려받기(질문 상태가 정상 · 개수 부족 · 대체 질문인 것, 한 줄에 질문 하나. "질문 상태" 열이 있다). { date(없으면 전체), interviewTypes('PERSONALITY,JOB'), followUps('Y'|'N'), countOnly('Y' 면 줄 없이 수만) }
   // → { date, days[{ date, applicants }], applicants, questions, excluded{ check, running, other }, fileName, sheetName, columns, rows, widths }. 줄을 받아 화면에서 엑셀 파일로 만든다
   questionExport: (params) => http.get(ng('/questions/export'), params),
   // 일정 파일은 칸 넷이다: 면접 종류(인성 PERSONALITY · 직무 JOB) × 파일(지원자 일정 APPLICANT · 면접위원 INTERVIEWER)
