@@ -123,7 +123,7 @@ function workRows() {
       return {
         applicant_id: p.id, seq: k + 1, company_name: pick(COMPANIES, p.i + k * 3), is_employed: last ? 'Y' : 'N', join_date: join, leave_date: leave,
         is_main_career: last ? 'Y' : 'N', job_title: pick(['선임', '책임', '파트장', '수석'], p.i + k), job_duty: p.field[2], work_country: p.i % 19 === 7 && !last ? '미국' : '대한민국',
-        responsibilities: `${p.field[2]} 업무에서 ${pick(['양산 이관', '수율 개선', '신규 공정 평가', '성능 최적화', '불량 분석'], p.i + k)}을(를) 맡았습니다.`,
+        responsibilities: `${p.field[2]} 업무에서 ${pick(['양산 이관', '수율 개선', '신규 공정 평가', '성능 최적화', '불량 분석'], p.i + k)} 일을 맡았습니다.`,
       }
     })
   })
@@ -136,7 +136,7 @@ function researchRows() {
       applicant_id: p.id, seq: k + 1, research_org: k === 0 ? `${pick(SCHOOLS, p.i)} ${p.field[2]} 연구실` : pick(['국가반도체연구원', '산학협력단 공동과제', '해외 방문 연구'], p.i),
       start_date: ymd(2014 + (p.i % 6) + k * 2, 3), end_date: ymd(2016 + (p.i % 6) + k * 2, 2, 20),
       research_title: k === 0 ? p.field[3] : `${p.field[3]}의 양산 적용성 검토`,
-      research_detail: `${p.field[3]}을(를) 주제로 실험을 설계하고 결과를 분석했습니다. ${k === 0 ? '학위 논문의 바탕이 된 연구입니다.' : '공동 연구에서 측정과 분석을 맡았습니다.'}`,
+      research_detail: `${p.field[3]} 주제로 실험을 설계하고 결과를 분석했습니다. ${k === 0 ? '학위 논문의 바탕이 된 연구입니다.' : '공동 연구에서 측정과 분석을 맡았습니다.'}`,
     }))
   })
 }

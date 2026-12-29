@@ -32,7 +32,7 @@ src/
   mocks/             가짜 백엔드(server.js), 가짜 Agent 소켓(socket.js), 견본 데이터(data.js, newgrad.js, experienced.js, question-types.js, applicant-sources.js: 대상 조건에서 고르는 지원자 정보와 항목)
   stores/            pinia: auth(로그인한 사람, 처음 화면), ui(테마, 알림, 설명 보기, 빠른 이동 창).
   lib/               labels.js(열거형→한국어·색), format.js(날짜·시각), poll.js(기다리며 다시 읽기), question-check.js(지원자 · 질문 탭의 질문 확인. 신입 · 경력이 같이 쓴다),
-                     unsaved.js(저장하지 않은 변경 지키기), floatWindow.js(질문 창), presence.js(면접 방의 접속 중 · 참석을 20초마다 알리고 받는다), xlsx-lite.js(엑셀 파일 만들기), badge-colors.js(질문 스타일 배지 색의 고정 목록), links.js(다른 시스템으로 가는 주소), expRoute.js(경력 면접 화면 주소를 면접 종류 코드 + 지원자 번호로 만든다. expTo)
+                     unsaved.js(저장하지 않은 변경 지키기), floatWindow.js(질문 창), presence.js(면접 방의 접속 중 · 참석을 20초마다 알리고 받는다), xlsx-lite.js(엑셀 파일 만들기), badge-colors.js(질문 스타일 배지 색의 고정 목록), links.js(다른 시스템으로 가는 주소), expRoute.js(경력 면접 화면 주소를 면접 종류 코드 + 지원자 번호로 만든다. expTo), page.js(목록 한 쪽의 줄 수. usePageLimit)
   components/        여러 화면이 같이 쓰는 것. 틀: AppShell, Modal, SegmentedButtons(머리줄의 관리자 | 면접위원 화면 전환). 상태 표시: StatusBadge, TrackBadge, YnBadge, EmptyState, LoadFailed(읽기 실패), Toasts.
                      묻는 창: ConfirmDialog(되돌릴 수 없는 일), UnsavedDialog(저장하지 않은 변경). 목록 도구: SearchBox, FilterTabs, Pager, StatStrip.
                      지원자: BriefCard(사전 리포트 카드) · PreReport(사전 리포트 내용. 관리자 지원자 상세와 면접위원 화면이 같이 쓴다), ApplicantDetailDialog(지원자 탭의 지원자 상세), ApplicantQuestionDialog(질문 탭의 질문 상세), QuestionKindStats(면접 종류 요약 카드), ApplicantSummary(지원자 탭 맨 위의 요약 한 줄), PreparedQuestionList, QuestionDetailPopup(면접위원 화면에서 메인 질문에 마우스를 올리면 뜨는 질문 상세), QuestionResultBadges, AttachmentBadge, AttachmentList, AiReportView(AI 리포트 본문. 핵심 검증사항 확인 결과 포함), PersonaBadge(질문에 적용된 질문 스타일).
