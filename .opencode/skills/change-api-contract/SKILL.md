@@ -14,7 +14,7 @@ API 명세 원본은 세 레포 공통 문서의 `03-api-contract.md`다. 이 �
    - 필드 추가(선택 값) → 호환. 받는 쪽은 없는 필드를 견뎌야 한다.
    - 필드 이름 변경·삭제, 열거형 값 삭제, 필수 값 추가 → 깨짐. 아래 "배포 순서"의 세 단계로 한다.
 3. **세 명이 합의한다.** 합의 전에는 코드를 고치지 않는다.
-4. **원본을 고치고, 같은 날 세 레포의 복사본(`docs/contract/api-contract.md`)을 같은 내용으로 덮어쓴다.** 표와 JSON 예시를 둘 다 고친다. API 명세 네 개(원본과 세 레포의 복사본)는 **문서만 담은 PR**로 먼저 올린다(제목에 `[API 변경]`, 세 명 모두 확인, 네 파일이 같은지 비교).
+4. **원본을 고치고, 같은 날 frontend · backend 의 복사본(`docs/contract/api-contract.md`)을 같은 내용으로 덮어쓴다.** 표와 JSON 예시를 둘 다 고친다. API 명세 세 개(원본과 두 복사본)는 **문서만 담은 PR**로 먼저 올린다(제목에 `[API 변경]`, 세 명 모두 확인, 세 파일이 같은지 비교).
 5. **이 레포의 코드는 그 뒤에 따로 올린다**:
    - REST: `src/api/index.js`, `src/mocks/server.js`, 쓰는 화면
    - WebSocket 이벤트: `src/features/room/room-state.js`, `src/mocks/socket.js`

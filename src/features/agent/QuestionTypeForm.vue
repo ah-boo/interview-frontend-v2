@@ -113,7 +113,7 @@ const answer = (a, k) => (item.value.rule = appendSentence(item.value.rule, a.ad
       <div>
         <label class="label mb-1 block" for="qf-purpose">확인하려는 것</label>
         <input id="qf-purpose" v-model="item.purpose" class="input" maxlength="200" autocomplete="off" :placeholder="EX.purpose" />
-        <p class="help-note mt-1 text-[0.82rem] leading-snug text-faint">AI가 이 글을 보고 지원자마다 확인할 점을 쓰고, 확인할 점 하나에 질문 하나를 만듭니다(신입 지원자 상세의 ‘확인할 점과 질문’).</p>
+        <p class="help-note mt-1 text-[0.82rem] leading-snug text-faint">AI가 이 글을 보고 지원자마다 핵심 검증 사항과 질문을 만듭니다.</p>
       </div>
 
       <!-- 대상 -->

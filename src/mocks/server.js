@@ -1728,7 +1728,7 @@ function ngInterviewDate(applicantNo, type) {
   return (type ? [type] : NG_KINDS.map((k) => k.code)).map((t) => ngDateMap(t).get(applicantNo)).filter(Boolean).sort().pop() || null
 }
 /**
- * 질문 잠금: 면접일이 오늘이거나 지났으면(경력은 면접 방에서 시작했어도) 그 면접 종류의 질문을 다시 만들 수 없다. 면접에 쓴 질문을 기록으로 그대로 둔다.
+ * 질문 잠금: 면접일이 지났으면(다음 날부터. 경력은 면접 방에서 시작했어도) 그 면접 종류의 질문을 다시 만들 수 없다. 면접에 쓴 질문을 기록으로 그대로 둔다.
  * 일정이 없는 지원자는 잠기지 않는다.
  */
 function questionLock(track, id, interviewType) {

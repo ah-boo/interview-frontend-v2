@@ -23,7 +23,7 @@ description: 사내에 먼저 반입돼 있던 기존 프로젝트(Python + Vue�
 | LLM 호출, 프롬프트, STT·오디오, 화자 판정, 질문 매칭 | **agent** (`interview-agent`) |
 | 화면이 Python 서버를 직접 부르던 AI 기능 | backend가 받아서 agent를 부른다(프론트는 backend만 안다. 예외: 면접 방 WebSocket) |
 
-기능 하나가 세 레포에 걸치면 레포마다 작업을 나누고, 사이를 잇는 API 명세를 먼저 정한다(skill `change-api-contract`). 다른 두 레포의 `port-legacy-feature` skill에 각자의 절차가 있다.
+기능 하나가 세 레포에 걸치면 레포마다 작업을 나누고, 사이를 잇는 API 명세를 먼저 정한다(skill `change-api-contract`). backend 레포의 `port-legacy-feature` skill에 그쪽의 절차가 있다.
 
 ## 3단계: 이미 있는지 확인한다
 같은 기능이 이름만 다르게 이미 있을 수 있다. 아래에서 찾아본다.

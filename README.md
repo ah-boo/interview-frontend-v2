@@ -28,7 +28,7 @@ npm run dev:api
 | --- | --- | --- |
 | `VITE_API_MODE` | `mock` / `api` | `mock`이면 네트워크 없이 `src/mocks`(가짜 서버)가 답한다 |
 | `VITE_API_BASE_URL` | 예: `http://localhost:8080/api/v1` | 백엔드 주소. 운영은 같은 도메인의 `/api/v1` |
-| `VITE_AUDIO_KEEP` | `true` / (없음) | Agent가 녹음을 보관하도록 바뀌면 `true`. 면접 시작 안내 문구가 달라진다 |
+| `VITE_AUDIO_KEEP` | `true` / (없음) | 면접 시작 안내 문구만 바꾼다(`true`: 녹음을 보관한다는 문구). Agent 는 2026-12-30 부터 녹음을 저장하고 지우지 않는다. 문구와 보관 기간은 정하는 중이라 지금은 넣지 않는다 |
 | `VITE_ROUTER` | `hash` / (없음) | `hash`면 주소의 `#` 뒤로 화면을 구분한다. 서버 없이 여는 목업용 |
 
 파일: `.env.mock`(npm run dev), `.env.development`(npm run dev:api), `.env.production`(npm run build), `.env.demo`(npm run build:mockup).
