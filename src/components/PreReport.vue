@@ -2,7 +2,7 @@
 // 사전 리포트의 내용(카드 틀은 부르는 쪽이 그린다). 2026-12-15 사용자 결정 "면접위원 화면도 맞추자"(초안대로):
 // 관리자의 지원자 상세(ApplicantDetailDialog.vue)의 왼쪽 칸을 떼어 내 면접위원 화면(BriefCard.vue 를 거쳐 신입 조 준비 · 조 면접, 경력 사전 리포트 · 면접 방)과 같이 쓴다.
 // 2026-12-18 사용자 지시 "사전보고서 템플릿도 다듬자": 모양을 바꿨다(값은 그대로). 리포트 한 장이고 구역은 크게 셋이다(학력 · 경력 / 요약 / 핵심 검증 사항. 구역마다 카드로 나눴다가 "하나로 묶어서, 하나의 형식으로"라는 지시로 한 장에 줄로 가른다).
-//   머리줄  최종학력 | 총 경력(brief.finalEducation · totalCareer). 이름 · 지원 분야는 부르는 쪽(BriefCard · 화면 머리)이 그린다
+//   머리줄  최종학력 | 총 경력(brief.finalEducation · totalCareer). 신입은 최종학력 대신 지원 학력(brief.applyEducation. 2026-12-31 사용자 결정). 이름 · 지원 분야는 부르는 쪽(BriefCard · 화면 머리)이 그린다
 //   ① 학력 · 경력 요약: "학력: … / 경력: …"처럼 이름표 + 글의 줄. 면접 종류별 리포트의 kind.career(글이 "이름표: 글" 줄이면 줄로 나눈다. 옛 모양). 없으면 아래 2026-12-28 의 모양(건수 한 줄 + 경력 · 활동 줄)
 //   ② 면접 종류별 요약: 직무 "전문지식 · 실무역량 요약", 인성 "경험기반 행동 · 역량 요약". 이름표(kind.items 의 questionTypeName) + 글(summary)
 //   ③ 면접 중 핵심 검증 사항: 번호 + 제목 + 설명(kind.items 의 checkPoint). 면접 중에 가장 많이 보는 칸이라 이것만 브랜드 색 세로선을 준다
@@ -100,6 +100,7 @@ const previousTitle = computed(() => `${props.previous?.interviewTypeName || '�
 const previousNote = computed(() => `AI 리포트 요약${props.previous?.endedAt ? ` · ${md(props.previous.endedAt).replace(/ \(.\)$/, '')} 면접` : ''}`)
 // 만들지 못한 것은 "없음"과 다르게 보인다(AGENTS.md 규칙 10)
 const failed = computed(() => props.kind?.status === 'FAILED')
+const education = computed(() => props.brief?.applyEducation || props.brief?.finalEducation || '')
 const EMPTY_CLASS = 'text-[0.86rem] text-sub'
 const FAILED_CLASS = 'border-l-2 border-bad pl-3 text-[0.86rem] text-bad'
 </script>
@@ -107,12 +108,12 @@ const FAILED_CLASS = 'border-l-2 border-bad pl-3 text-[0.86rem] text-bad'
 <template>
   <!-- 리포트 한 장: 머리줄 + 구역들이 줄 하나로 나뉜다. 구역은 모두 같은 틀(제목 + "이름: 글" 줄)이다 -->
   <div class="pre-report break-keep leading-relaxed" :class="compact ? 'text-[0.9rem]' : 'text-[0.93rem]'">
-    <!-- 머리줄: 최종학력 | 총 경력 -->
-    <dl v-if="brief.finalEducation || brief.totalCareer" class="flex flex-wrap items-baseline gap-y-1 rounded-md bg-sunken px-3.5 py-2.5">
-      <div v-if="brief.finalEducation" class="flex items-baseline gap-2 pr-4">
-        <dt class="text-[0.82rem] text-sub">최종학력</dt><dd class="font-semibold text-ink">{{ brief.finalEducation }}</dd>
+    <!-- 머리줄: 최종학력(신입은 지원 학력) | 총 경력 -->
+    <dl v-if="education || brief.totalCareer" class="flex flex-wrap items-baseline gap-y-1 rounded-md bg-sunken px-3.5 py-2.5">
+      <div v-if="education" class="flex items-baseline gap-2 pr-4">
+        <dt class="text-[0.82rem] text-sub">{{ 'applyEducation' in brief ? '지원 학력' : '최종학력' }}</dt><dd class="font-semibold text-ink">{{ education }}</dd>
       </div>
-      <div v-if="brief.totalCareer" class="flex items-baseline gap-2" :class="brief.finalEducation ? 'border-l border-line pl-4' : ''">
+      <div v-if="brief.totalCareer" class="flex items-baseline gap-2" :class="education ? 'border-l border-line pl-4' : ''">
         <dt class="text-[0.82rem] text-sub">총 경력</dt><dd class="font-semibold tabular-nums text-ink">{{ brief.totalCareer }}</dd>
       </div>
     </dl>

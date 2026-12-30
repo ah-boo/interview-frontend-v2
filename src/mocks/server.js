@@ -305,7 +305,7 @@ function applicantRow(r) {
   return {
     ...closedView('NEW_GRAD', r.applicant_no),
     applicantNo: r.applicant_no, name: r.name, applicantType: r.applicant_type, applyDivision: r.apply_division, jobGroup: r.job_group,
-    jobCategory: r.job_category, majorField: r.major_field, finalEducation: r.final_education,
+    jobCategory: r.job_category, majorField: r.major_field, applyEducation: r.apply_education,
     counts: {
       education: countOf('applicant_education', r.applicant_no), course: countOf('applicant_course', r.applicant_no),
       certificate: countOf('applicant_certificate', r.applicant_no), award: countOf('applicant_award', r.applicant_no),
@@ -906,23 +906,25 @@ function expFinalEducation(edus) {
   const best = [...edus].sort((x, y) => rank(x) - rank(y))[0]
   return best ? [best.is_integrated_phd === 'Y' ? '박사' : best.edu_level, best.graduation_status].filter(Boolean).join(' ') : ''
 }
-function expTotalCareer(works, joinKey = 'join_date', leaveKey = 'leave_date', prefix = '') {
+function monthsText(months) {
+  const y = Math.floor(months / 12)
+  const m = months % 12
+  return y ? `${y}년${m ? ` ${m}개월` : ''}` : `${m}개월`
+}
+function expTotalCareer(works) {
   if (!works.length) return '없음'
   const mon = (d) => (/^\d{4}-\d{2}/.test(d || '') ? Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7)) - 1 : null)
   const now = mon(todayYmd())
   let months = 0
   let counted = false
   works.forEach((w) => {
-    const from = mon(w[joinKey])
+    const from = mon(w.join_date)
     if (from == null) return
-    const to = w.is_employed === 'Y' ? null : mon(w[leaveKey])
+    const to = w.is_employed === 'Y' ? null : mon(w.leave_date)
     months += Math.max(0, (to ?? now) - from + 1)
     counted = true
   })
-  if (!counted) return `${prefix}${works.length}건`
-  const y = Math.floor(months / 12)
-  const m = months % 12
-  return prefix + (y ? `${y}년${m ? ` ${m}개월` : ''}` : `${m}개월`)
+  return counted ? monthsText(months) : `${works.length}건`
 }
 // 질문 스타일에 맞춘 질문 표현(견본). 개발팀 원본의 규칙 그대로: 기본 질문 스타일 1 · 2 · 3 · 5만 문장을 덧붙이고, 표준 구조화형(4)과 직접 만든 질문 스타일은 원래 문장을 쓴다
 const PERSONA_REWRITE = {
@@ -1548,7 +1550,7 @@ function ngApplicantView(type, code, no, personaId = null) {
   const info = ngRows('applicant').find((r) => r.applicant_no === no)
   const applicantType = info?.applicant_type || 'OPEN'
   return withPersonas({
-    applicant: { ...row, applicantType, finalEducation: info?.final_education || '' },
+    applicant: { ...row, applicantType, applyEducation: info?.apply_education || '' },
     brief: ngBrief(no),
     // 그 조의 면접 종류 하나만(2026-12-05. API 명세 12.1). 쓰다가 끈 면접 종류는 이미 만든 질문을 보여 준다
     interviews: kindsFor('NEW_GRAD', applicantType).filter((t) => t === g.interviewType).map((interviewType) => {
@@ -1618,10 +1620,28 @@ function ngBrief(applicantNo) {
     checks: checks.slice(0, 3),
     history,
     excluded: ['생년월일', '국적', '학교지역'],
-    // 최종학력 · 총경력(API 명세 10.2. 2026-12-15). 총경력은 입사년월 ~ 퇴직년월을 더한 기간이고 모두 인턴이면 "인턴 "을 붙인다(서버 NewGradBrief.totalCareer)
-    finalEducation: last ? `${last.edu_level} ${last.graduation_status}` : a.final_education || '',
-    totalCareer: expTotalCareer(careers, 'join_year_month', 'leave_year_month', careers.length && careers.every((c) => c.is_intern === 'Y') ? '인턴 ' : ''),
+    // 지원 학력 · 총경력(API 명세 10.2. 2026-12-31. 서버 NewGradBrief.applyEducation · totalCareer)
+    applyEducation: a.apply_education ? [a.apply_education, a.graduation_status].filter(Boolean).join(' ') : '',
+    totalCareer: ngTotalCareer(careers),
   }
+}
+/** 신입 총 경력: 인턴을 포함한 기간(겹친 달은 한 번) + 인턴이 있으면 "(인턴 …)". 없으면 "경력없음" */
+function ngTotalCareer(careers) {
+  if (!careers.length) return '경력없음'
+  const interns = careers.filter((c) => c.is_intern === 'Y')
+  return ngPeriod(careers) + (interns.length ? ` (인턴 ${ngPeriod(interns)})` : '')
+}
+function ngPeriod(careers) {
+  const mon = (d) => (/^\d{4}-\d{2}/.test(d || '') ? Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7)) - 1 : null)
+  const months = new Set()
+  careers.forEach((c) => {
+    const from = mon(c.join_year_month)
+    const to = c.is_employed === 'Y' ? null : mon(c.leave_year_month)
+    if (from == null || (to == null && c.is_employed === 'N')) return
+    for (let m = from; m <= (to ?? mon(todayYmd())); m += 1) months.add(m)
+  })
+  if (!months.size) return `${careers.length}건`
+  return monthsText(months.size)
 }
 /** 그 에이전트의 질문 유형으로 만든 질문 견본. 우선순위 순으로 보되, 지원자에 따라 몇 개를 건너뛰어(조건에 맞지 않는 것처럼) 사람마다 조금씩 다르게 한다 */
 // 예상 꼬리 질문의 견본이 모자랄 때 채우는 일반 질문(질문 유형의 예시에는 꼬리 질문이 한두 개뿐이다)
