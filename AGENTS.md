@@ -1,6 +1,6 @@
 # AGENTS.md — interview-frontend
 
-DSInterview(면접 지원 서비스)의 화면(면접관·관리자용). 세 레포 중 하나다: **frontend(여기)**, backend(Spring, 기록의 주인), agent(Python, AI·음성).
+DSInterview(면접 지원 서비스)의 화면(면접위원·관리자용). 세 레포 중 하나다: **frontend(여기)**, backend(Spring, 기록의 주인), agent(Python, AI·음성).
 
 ## 스택 (바꾸지 않는다)
 
