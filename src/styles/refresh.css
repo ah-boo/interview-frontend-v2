@@ -163,7 +163,7 @@ button[role="switch"]::after { content: ""; position: absolute; top: -6px; botto
 @media (prefers-reduced-motion: reduce) {
   .toast-leave-active { transition: none; }
 }
-/* 둘째 줄 탭(면접 종류): 화면 탭(지원자 · 질문 · 면접 일정) 아래에 또 놓이는 탭은 한 단계 작게 */
+/* 둘째 줄 탭(면접 종류): 화면 탭(지원자 · 면접 일정) 아래에 또 놓이는 탭은 한 단계 작게 */
 .tab.tab-sub { height: 2.25rem; font-size: 0.8667rem; }
 /* 보는 방식을 바꾸는 묶음 단추(목록 · 카드 · 현황판 · 달력). 머리줄의 SegmentedButtons 와 같은 모양 */
 .seg { display: flex; align-items: center; gap: 2px; height: 2rem; padding: 0 3px; border-radius: 0.375rem; background: rgb(var(--sunken)); }

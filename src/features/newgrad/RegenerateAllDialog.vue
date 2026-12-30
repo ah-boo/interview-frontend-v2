@@ -1,27 +1,28 @@
 <script setup>
-// 신입 > 지원자 · 질문: "질문 n명 다시 만들기"(확인이 필요한 지원자 모두)를 누르면 뜨는 창(2026-11-29 사용자 지시).
+// 신입 > 지원자: "질문 n명 다시 만들기"(확인이 필요한 지원자 모두)를 누르면 뜨는 창(2026-11-29 사용자 지시).
 // 지금 바로 만들지, 시각을 정해 그때부터 만들지 고른다. 모양은 질문 엑셀 내려받기 창(QuestionExportDialog.vue)의 범위 고르기와 같다.
 //  - 지금 바로: 지금부터 면접일이 가까운 지원자부터 차례로 만든다(한꺼번에 접수하지 않는다. 사내 LLM 의 호출 제한 때문이다).
 //  - 시각을 정해: 그 시각부터 면접일이 가까운 지원자부터 차례로 만든다. 오늘 그 시각이 지났으면 내일이다. 예약은 하나만 둔다.
 // 저장은 부모가 한다(submit 이 약속을 돌려준다. 끝나면 창을 닫는다).
-// 2026-12-18 사용자 지시 "직무/인성 따로따로 다시 만들기": 면접 종류 하나의 창이다(kindName). 그 면접 종류의 리포트를 먼저 다시 만들고 그 리포트로 질문을 만든다고 적고,
+// 2026-12-18 사용자 지시 "직무/인성 따로따로 다시 만들기": 면접 종류마다 만든다(kinds. 2026-12-30: "전체 다시 만들기"는 여러 면접 종류를 한 번에 준다). 그 면접 종류의 리포트를 먼저 다시 만들고 그 리포트로 질문을 만든다고 적고,
 //   다른 면접 종류(others)는 건드리지 않는다고 알린다. 예약은 면접 종류마다 하나다(2026-12-18 사용자 확인): 다른 면접 종류의 예약은 그대로이고,
-//   이 면접 종류의 예약이 이미 있으면(ownPlan) 이번에 누른 것으로 바뀐다고 한 줄로 알린다.
+//   이 면접 종류의 예약이 이미 있으면(plans) 이번에 누른 것으로 바뀐다고 한 줄로 알린다.
 import { computed, ref } from 'vue'
 import { RefreshCw } from 'lucide-vue-next'
 import { mdhm } from '@/lib/format.js'
+import { regenFresh } from '@/lib/question-check.js'
 import Modal from '@/components/Modal.vue'
 
 const props = defineProps({
-  count: { type: Number, required: true }, // 그 면접 종류에서 접수될 지원자 수(목록의 interviewKinds[].regenTargets)
-  kindName: { type: String, default: '' }, // 다시 만들 면접 종류의 이름("기술면접")
-  others: { type: String, default: '' }, // 그 밖의 면접 종류 이름("임원면접"). 건드리지 않는다고 적는다
-  ownPlan: { type: Object, default: null }, // 이 면접 종류에 이미 있는 예약 { started, startAt }. 없으면 null
-  fresh: Boolean, // 모두 한 번도 만든 적이 없다("다시"를 빼고 적는다)
+  kinds: { type: Array, required: true }, // 다시 만들 면접 종류(목록 응답의 interviewKinds 줄). 접수될 지원자 수는 regenTargets
+  others: { type: String, default: '' }, // 고르지 않은 면접 종류 이름("임원면접"). 건드리지 않는다고 적는다
+  plans: { type: Array, default: () => [] }, // 고른 면접 종류에 이미 있는 예약 [{ name, started, startAt }]
   submit: { type: Function, required: true }, // (startAt | '') => Promise. '' 이면 지금 바로
 })
 const emit = defineEmits(['close'])
 
+const fresh = computed(() => regenFresh('question', props.kinds)) // 모두 한 번도 만든 적이 없다("다시"를 빼고 적는다)
+const title = computed(() => `${props.kinds.length === 1 ? `${props.kinds[0].name} 질문 ${props.kinds[0].regenTargets}명` : '질문 전체'} ${fresh.value ? '만들기' : '다시 만들기'}`)
 const mode = ref('NOW') // NOW | LATER
 const hour = ref('21:00')
 // 고를 수 있는 시각: 한 시간 단위
@@ -48,11 +49,11 @@ async function go() {
 </script>
 
 <template>
-  <Modal :title="`${kindName} 질문 ${count}명 ${fresh ? '만들기' : '다시 만들기'}`" @close="emit('close')">
+  <Modal :title="title" @close="emit('close')">
     <div class="space-y-3">
-      <p class="text-[0.93rem] leading-relaxed text-sub"><b class="font-semibold text-ink">{{ kindName }}</b> 질문이 {{ fresh ? '아직 만들어지지 않은' : '정상적으로 만들어지지 않은' }} 지원자 <b class="font-semibold tabular-nums text-ink">{{ count }}명</b>이 대상입니다. 먼저 <b class="font-semibold text-ink">{{ kindName }} 리포트</b>를 {{ fresh ? '' : '다시 ' }}만들고, 그 리포트로 {{ kindName }} 질문을 만듭니다.</p>
-      <p v-if="others" class="text-[0.93rem] text-sub">{{ others }}의 리포트와 질문은 건드리지 않습니다.</p>
-<p v-if="ownPlan" class="border-l-2 border-brand pl-3 text-[0.88rem] leading-snug text-sub" role="status">{{ kindName }} 다시 만들기가 이미 {{ ownPlan.started ? '차례로 진행 중입니다' : `${mdhm(ownPlan.startAt)}부터로 예약되어 있습니다` }}. 여기서 누르면 그 예약이 이번 것으로 바뀝니다.</p>
+      <p class="text-[0.93rem] leading-relaxed text-sub">질문이 {{ fresh ? '아직 만들어지지 않은' : '정상적으로 만들어지지 않은' }} 지원자가 대상입니다: <template v-for="(k, i) in kinds" :key="k.interviewType">{{ i ? ' · ' : '' }}<b class="font-semibold tabular-nums text-ink">{{ k.name }} {{ k.regenTargets }}명</b></template>. {{ kinds.length > 1 ? '면접마다 ' : '' }}리포트를 먼저 {{ fresh ? '' : '다시 ' }}만들고, 그 리포트로 질문을 만듭니다.</p>
+      <p class="text-[0.93rem] text-sub">{{ others ? `${others}의 리포트와 질문은 건드리지 않습니다.` : '한 지원자의 면접 가운데 정상인 것은 그대로 둡니다.' }}</p>
+      <p v-for="p in plans" :key="p.interviewType" class="border-l-2 border-brand pl-3 text-[0.88rem] leading-snug text-sub" role="status">{{ p.name }} 다시 만들기가 이미 {{ p.started ? '차례로 진행 중입니다' : `${mdhm(p.startAt)}부터로 예약되어 있습니다` }}. 여기서 누르면 그 예약이 이번 것으로 바뀝니다.</p>
       <div class="space-y-1.5" role="radiogroup" aria-label="만드는 때">
         <label class="flex cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2.5" :class="mode === 'NOW' ? 'border-brand bg-brand-soft/40' : 'border-line'">
           <input v-model="mode" type="radio" value="NOW" class="h-4 w-4 accent-[rgb(var(--brand))]" :disabled="busy" />

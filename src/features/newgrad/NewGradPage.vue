@@ -1,7 +1,6 @@
 <script setup>
-// 신입 > 채용 시즌 하나: 탭 셋(지원자, 질문, 면접 일정). 탭은 주소의 ?tab= 에 남긴다(없으면 지원자. 질문은 ?tab=questions, 면접 일정은 ?tab=schedule).
-// 2026-12-14 사용자 결정(목업 877e77c "지원자, 질문, 면접 일정 3개의 탭으로 나누는게 사용자 입장에서는 깔끔할꺼 같아"):
-//   그전의 "지원자 · 질문" 탭을 둘로 나눴다. 두 탭은 같은 파일(ApplicantsTab.vue)을 view 로 나눠 그린다(목록 읽기 · 지원자 팝업이 같다).
+// 신입 > 채용 시즌 하나: 탭 둘(지원자, 면접 일정). 탭은 주소의 ?tab= 에 남긴다(없거나 모르는 값이면 지원자, 면접 일정은 ?tab=schedule).
+// 2026-12-14 에 나눴던 질문 탭은 2026-12-30 사용자 결정으로 지원자 탭에 합치고 지웠다. 예전 주소 ?tab=questions 는 지원자 탭이 나온다.
 // 탭마다 머리 오른쪽의 주요 단추가 달라서, 머리(NewGradHead)는 각 탭 파일이 그린다.
 // 2026-12-03 사용자 결정: 신입은 채용 시즌(DB 표 new_grad_recruitment = 채용 마스터) 아래에 지원자 · 면접 일정 · 면접위원 매칭을 둔다.
 //   신입을 누르면 채용 시즌 목록(SeasonListPage.vue)이 먼저 나오고, 시즌을 누르면 이 화면(주소 /new-grad/seasons/{시즌 번호})이 그 시즌의 것으로 열린다.
@@ -25,7 +24,7 @@ const props = defineProps({ id: { type: String, required: true } })
 const route = useRoute()
 const router = useRouter()
 const ui = useUi()
-const TAB = { applicants: ApplicantsTab, questions: ApplicantsTab, schedule: ScheduleTab }
+const TAB = { applicants: ApplicantsTab, schedule: ScheduleTab }
 const tab = computed(() => (Object.hasOwn(TAB, route.query.tab) ? String(route.query.tab) : 'applicants'))
 
 const season = ref(null)
@@ -82,7 +81,7 @@ provide('ngSeason', { season, closed, ask: (what) => (asking.value = what), relo
   </div>
   <div v-else-if="!season" class="space-y-2"><div v-for="n in 4" :key="n" class="h-14 animate-pulse rounded-md bg-sunken" /></div>
   <template v-else>
-    <component :is="TAB[tab]" :key="`${season.id}:${tab}`" v-bind="tab === 'questions' ? { view: 'questions' } : {}" />
+    <component :is="TAB[tab]" :key="`${season.id}:${tab}`" />
 
     <ConfirmDialog v-if="asking === 'close'" title="채용 시즌을 마감할까요?" confirm-label="마감" :busy="busy" @confirm="run" @cancel="asking = null">
       <p><b class="text-ink">{{ season.name }}</b>을 마감하면 보기만 할 수 있습니다. 지원자 파일 · 일정 파일 올리기, 조 고치기, 질문 다시 만들기가 막힙니다. 면접위원은 권한이 끝나는 날까지 자기 조를 볼 수 있습니다.</p>

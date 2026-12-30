@@ -1,6 +1,6 @@
 <script setup>
 // 신입 > 채용 시즌 목록(2026-12-03 사용자 결정: 채용 마스터를 만들고 그 아래에 지원자 · 면접위원을 매칭한다).
-// 신입 메뉴를 누르면 이 화면이 먼저 나온다. 줄을 누르면 그 시즌의 지원자 · 질문 / 면접 일정 화면(NewGradPage.vue, /new-grad/seasons/{번호})으로 간다.
+// 신입 메뉴를 누르면 이 화면이 먼저 나온다. 줄을 누르면 그 시즌의 지원자 / 면접 일정 화면(NewGradPage.vue, /new-grad/seasons/{번호})으로 간다.
 // 모양은 기존 목록 화면(지원자 목록)과 같다: 제목 줄 오른쪽에 주요 단추, 카드 맨 위 도구 줄(검색 · 탭 · 건수), 마지막 열은 화살표.
 // 정한 것(권장안 그대로. 2026-12-03 사용자 "권장안으로 개발해줘"):
 //   - 마감하지 않은 시즌을 여러 개 둘 수 있다. 마감한 시즌은 보기만 한다(다시 열기는 없다. API 명세 10.4). 지우기는 삭제 표시로 남긴다(그 아래 지원자 · 일정 · 질문도 함께).
@@ -75,7 +75,7 @@ function created(s) {
 
     <section class="card min-w-0">
       <div class="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
-        <!-- 상태는 고르기로(2026-12-16 사용자 요청. 지원자 · 질문 탭의 검색 줄과 같은 모양: 고르기 → 검색) -->
+        <!-- 상태는 고르기로(2026-12-16 사용자 요청. 지원자 탭의 검색 줄과 같은 모양: 고르기 → 검색) -->
         <select v-model="status" class="input h-9 w-[150px] shrink-0" aria-label="상태">
           <option v-for="t in TABS" :key="t.value || 'all'" :value="t.value">{{ t.value ? t.label : '상태 전체' }}</option>
         </select>
