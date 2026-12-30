@@ -136,6 +136,8 @@ function regenerate() {
 const sortBy = ref('priority')
 // 질문 스타일 칩(2026-12-15. 2-C): null = 기본 질문. 질문 스타일 질문은 보기만 한다(고르기 · 다시 만들기는 기본 질문에서)
 const persona = ref(null)
+// 고른 사이에 그 질문을 만들기 시작했거나 질문이 바뀌었으면(다른 관리자 · 자동 생성) 고른 것을 비운다: 단추가 남으면 눌러도 거절된다(2026-12-30 PR 검토)
+watch(() => pickable.value && set.value.questions.map((q) => q.id).join(), clearPicks)
 const personaDetail = ref(null)
 const personaLoading = ref(false)
 const personaError = ref('')

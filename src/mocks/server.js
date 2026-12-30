@@ -65,7 +65,7 @@ const db = {
   // 화면이 조를 고칠 때 이 값을 보내 그 사이에 다른 사람이 고쳤는지 본다(API 명세 10장. 2026-12-06 version 을 없앰)
   ngGroupStamp: new Map(),
   ngRegenPlan: null, // 시각을 정해 예약한 "확인 필요 모두 다시 만들기" 면접 종류 코드 → { startAt, requestedAt, requestedBy, interviewType }(면접 종류마다 하나. 2026-12-18. ngPlans())
-  // 신입 "사전 리포트 · 질문 n명 만들기"를 면접 종류를 골라 누른 것(2026-12-18): 면접 종류 코드 → { queue, by, nextAt }. 고르지 않고 누른 것은 ngFill
+  // 신입 사전 리포트 "n명 만들기"를 면접 종류를 골라 누른 것(2026-12-18): 면접 종류 코드 → { queue, by, nextAt }. 고르지 않고 누른 것은 ngFill
   ngFillKinds: {},
   // 면접 방의 참석 · 접속 중(API 명세 12.1. 2026-12-18): 방 열쇠("EXP:면접 키" · "NG:시즌:면접 종류:조") → Map(사번 → { attended, lastAt(마지막으로 알린 때), sim(견본: 늘 접속 중) })
   presence: new Map(),
@@ -1856,7 +1856,7 @@ function dayOf(ms) {
   d.setHours(0, 0, 0, 0)
   return d.getTime()
 }
-/** 신입 "사전 리포트 · 질문 n명 만들기"의 다음 지원자: 앞 사람이 끝났으면 한 명을 접수하고, 더 없으면 끝낸다 */
+/** 신입 사전 리포트 "n명 만들기"의 다음 지원자: 앞 사람이 끝났으면 한 명을 접수하고, 더 없으면 끝낸다 */
 function ngFillStep() {
   // 2026-12-18: 고르지 않고 누른 것(ngFill)과 면접 종류를 골라 누른 것(ngFillKinds)을 따로 돌린다(서로 바꾸지 않는다. API 명세 10.3)
   const step = (f, done) => {
@@ -1869,8 +1869,8 @@ function ngFillStep() {
   step(db.ngFill, () => { db.ngFill = null })
   Object.keys(db.ngFillKinds).forEach((type) => step(db.ngFillKinds[type], () => { delete db.ngFillKinds[type] }))
 }
-/** 면접 종류를 골라 "사전 리포트가 없는 지원자 모두 만들기"를 누르면 잡힐 지원자인가(API 명세 10.2 · 11.2 briefTargets): 공통 부분이나 그 면접 종류의 사전 리포트가 미생성 · 실패고, 잠기지 않았고 만드는 중이 아니다. 경력 HR면접이 기술면접을 기다리면 넣지 않는다 */
-const briefTargetOf = (state, s) => !!s.agent && !s.kindOff && !s.locked && s.status !== 'RUNNING' && !s.partialRunning && !s.waitingFor && (['NONE', 'FAILED'].includes(state.briefState) || s.status === 'NONE')
+/** 면접 종류를 골라 "사전 리포트가 없는 지원자 모두 만들기"를 누르면 잡힐 지원자인가(API 명세 10.2 · 11.2 briefTargets): 공통 부분이나 그 면접 종류의 사전 리포트가 미생성 · 실패고, 잠기지 않았고 만드는 중이 아니다. 경력 HR면접이 기술면접을 기다리거나 첨부파일을 추출하는 중이면 넣지 않는다 */
+const briefTargetOf = (state, s, id) => !!s.agent && !s.kindOff && !s.locked && s.status !== 'RUNNING' && !s.partialRunning && !s.waitingFor && (['NONE', 'FAILED'].includes(state.briefState) || s.status === 'NONE') && !attachmentsOf(id).some((f) => f.status === 'RUNNING')
 /** 면접 종류를 골라 "모두 다시 만들기"를 누르면 접수될 것인가(regenTargets) */
 const regenTargetOf = (s) => needsCheck(s) && !!s.agent && s.status !== 'RUNNING' && !s.partialRunning
 /** 그 구분에서 고를 수 있는 면접 종류 코드인가. 아니면 400 VALIDATION(API 명세 10.3 · 11.3) */
@@ -2080,7 +2080,7 @@ function kindSummaries(track, people) {
         const b = kindBriefState(state.briefState, s)
         k.briefs[b === 'NONE' && s.waitingFor ? 'waiting' : { READY: 'ready', RUNNING: 'running', FAILED: 'failed' }[b] || 'none'] += 1
       }
-      if (briefTargetOf(state, s)) k.briefTargets += 1
+      if (briefTargetOf(state, s, p.id)) k.briefTargets += 1
       k.total += 1
       k.byStatus[s.status] = (k.byStatus[s.status] || 0) + 1
       if (s.status === 'RUNNING' || s.partialRunning) k.running += 1
@@ -2635,7 +2635,7 @@ const routes = [
         const s = kindsFor('NEW_GRAD', p.applicantType).includes(only) ? questionSet('NEW_GRAD', p.id, p.applicantType, only) : null
         if (!s) return
         const state = personState('NEW_GRAD', p)
-        if (briefTargetOf(state, s)) queue.push({ id: p.id, jobs: [{ type: only, agentId: s.agent.id }] })
+        if (briefTargetOf(state, s, p.id)) queue.push({ id: p.id, jobs: [{ type: only, agentId: s.agent.id }] })
         else if (s.locked && ['NONE', 'FAILED'].includes(state.briefState)) skipped += 1
       })
       if (!queue.length) throw new ApiError(409, 'BRIEF_NOTHING', skipped ? '면접일이 지나 사전 리포트를 만들 수 있는 지원자가 없습니다.' : '사전 리포트를 만들 지원자가 없습니다.')
@@ -2881,7 +2881,7 @@ const routes = [
     const only = txt(body?.interviewType)
     if (!only) throw new ApiError(400, 'VALIDATION', '면접 종류를 확인해 주세요.')
     checkKindCode('EXPERIENCED', only)
-    const targets = exPeople().filter((p) => kindsFor('EXPERIENCED', p.applicantType).includes(only) && briefTargetOf(personState('EXPERIENCED', p), questionSet('EXPERIENCED', p.id, p.applicantType, only)))
+    const targets = exPeople().filter((p) => kindsFor('EXPERIENCED', p.applicantType).includes(only) && briefTargetOf(personState('EXPERIENCED', p), questionSet('EXPERIENCED', p.id, p.applicantType, only), p.id))
     if (!targets.length) throw new ApiError(409, 'BRIEF_NOTHING', '사전 리포트를 만들 지원자가 없습니다.')
     targets.forEach((p, i) => startQuestionJob('EXPERIENCED', p.id, only, Math.min(i, 20) * 350, questionSet('EXPERIENCED', p.id, p.applicantType, only).agent.id))
     return { applicants: targets.length, sets: targets.length, interviewType: only }

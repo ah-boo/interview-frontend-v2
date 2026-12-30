@@ -371,7 +371,7 @@ const rowToSchedule = (a) => router.push({ name: 'newgrad-season', params: route
       :busy="busy"
       @prev="prev"
       @next="next"
-      @regenerate="(types) => regenerateOne(types, true)"
+      @regenerate="regenerateOne"
       @regenerate-picked="regeneratePicked"
       @close="close"
     />

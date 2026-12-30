@@ -353,7 +353,7 @@ function confirmReextractAll() {
       :busy="busy"
       @prev="prev"
       @next="next"
-      @regenerate="(types) => regenerateOne(types, true)"
+      @regenerate="regenerateOne"
       @regenerate-picked="regeneratePicked"
       @close="close"
     >
