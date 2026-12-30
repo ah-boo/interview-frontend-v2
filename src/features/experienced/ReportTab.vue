@@ -165,7 +165,7 @@ const reportNote = (r) => {
           <EmptyState v-if="filtered" title="찾는 면접이 없습니다" hint="이름이나 지원자ID, 상태를 다시 확인해 주세요.">
             <template #icon><FileText :size="22" /></template>
           </EmptyState>
-          <EmptyState v-else-if="!list.applicantCount" title="가져온 지원자가 없습니다" hint="지원자 · 질문 탭에서 지원자 정보를 가져오면 면접 일정이 함께 들어오고, 면접이 끝나면 여기에 나옵니다.">
+          <EmptyState v-else-if="!list.applicantCount" title="가져온 지원자가 없습니다" hint="지원자 탭에서 지원자 정보를 가져오면 면접 일정이 함께 들어오고, 면접이 끝나면 여기에 나옵니다.">
             <template #icon><FileText :size="22" /></template>
           </EmptyState>
           <EmptyState v-else title="끝난 면접이 없습니다" hint="면접이 끝나면 AI 리포트를 만들고 면접위원에게 메일로 보냅니다. 그 진행이 여기에 나옵니다.">

@@ -65,7 +65,7 @@ const db = {
   // 화면이 조를 고칠 때 이 값을 보내 그 사이에 다른 사람이 고쳤는지 본다(API 명세 10장. 2026-12-06 version 을 없앰)
   ngGroupStamp: new Map(),
   ngRegenPlan: null, // 시각을 정해 예약한 "확인 필요 모두 다시 만들기" 면접 종류 코드 → { startAt, requestedAt, requestedBy, interviewType }(면접 종류마다 하나. 2026-12-18. ngPlans())
-  // 신입 "사전 리포트 · 질문 n명 만들기"를 면접 종류를 골라 누른 것(2026-12-18): 면접 종류 코드 → { queue, by, nextAt }. 고르지 않고 누른 것은 ngFill
+  // 신입 사전 리포트 "n명 만들기"를 면접 종류를 골라 누른 것(2026-12-18): 면접 종류 코드 → { queue, by, nextAt }. 고르지 않고 누른 것은 ngFill
   ngFillKinds: {},
   // 면접 방의 참석 · 접속 중(API 명세 12.1. 2026-12-18): 방 열쇠("EXP:면접 키" · "NG:시즌:면접 종류:조") → Map(사번 → { attended, lastAt(마지막으로 알린 때), sim(견본: 늘 접속 중) })
   presence: new Map(),
@@ -810,7 +810,7 @@ function withBriefLock(track, id, d) {
     // 새 사전 리포트가 다 만들어진 뒤부터(서버도 끝난 리포트만 '지금 쓰는 것'으로 본다)
     const out = { ...x, briefChanged: !!bj && bj.startedAt + bj.runMs <= Date.now() && !!x.questions.length && (!job || job.startedAt < bj.startedAt) }
     // 경력도 2026-12-15 부터 같은 순서로 만든다(API 명세 11.2. 첫 질문 지수 · 예상 답변 유형 · 평가 가이드 포함). 사전 리포트도 질문도 둘 다 새 Agent 모양이다(2026-12-24)
-    return withKindSummary(out, bj && Date.now() < bj.startedAt + bj.runMs, d.brief, track !== 'EXPERIENCED')
+    return withKindSummary(out, out.status === 'RUNNING' || (bj && Date.now() < bj.startedAt + bj.runMs), d.brief, track !== 'EXPERIENCED')
   })
   return d
 }
@@ -995,7 +995,7 @@ function myExpInterviewView(r, personaId = null) {
     followUp: { pick: a ? followUpOf(a).count : 0 },
     // 면접이 시작됐다(진행 중 · 완료). 화면은 쓰지 않는다(2026-12-15)
     regenLocked: row.status !== 'SCHEDULED',
-    // 준비된 질문: 관리자 화면(경력 > 지원자 · 질문)의 생성 결과와 같은 것이다(질문 스타일을 고르면 그 말투). 없으면 questionNote 에 까닭이 온다
+    // 준비된 질문: 관리자 화면(경력 > 지원자)의 생성 결과와 같은 것이다(질문 스타일을 고르면 그 말투). 없으면 questionNote 에 까닭이 온다
     // 기본 질문의 id 는 면접 방의 질문 id 와 같다(API 명세 12.2)
     questions: chip.questions.map((q) => ({ ...q, id: q.defaultQuestionId ? q.id : expQid(r, `q${typeIdOfQuestion(q.id)}`), baseText: q.text })),
     questionNote: chip.note || questionNote(qset),
@@ -1556,7 +1556,7 @@ function ngApplicantView(type, code, no, personaId = null) {
       const agent = agentBrief(a)
       const interviewTypeName = a ? a.name : kindName('NEW_GRAD', applicantType, interviewType)
       if (!a || !shownKind(a)) return { interviewType, interviewTypeName, agent, questions: [], regen: null, note: '', defaultPersona: null }
-      // 관리자 화면(신입 > 지원자 · 질문)의 생성 결과와 같은 것이다. 다시 만든 표시 칸은 주지 않는다
+      // 관리자 화면(신입 > 지원자)의 생성 결과와 같은 것이다. 다시 만든 표시 칸은 주지 않는다
       const qset = questionSet('NEW_GRAD', no, applicantType, interviewType)
       const { kindSummary, questions: made } = withKindSummary(qset, false, ngBrief(no), true)
       const questions = made.map((q) => {
@@ -1856,7 +1856,7 @@ function dayOf(ms) {
   d.setHours(0, 0, 0, 0)
   return d.getTime()
 }
-/** 신입 "사전 리포트 · 질문 n명 만들기"의 다음 지원자: 앞 사람이 끝났으면 한 명을 접수하고, 더 없으면 끝낸다 */
+/** 신입 사전 리포트 "n명 만들기"의 다음 지원자: 앞 사람이 끝났으면 한 명을 접수하고, 더 없으면 끝낸다 */
 function ngFillStep() {
   // 2026-12-18: 고르지 않고 누른 것(ngFill)과 면접 종류를 골라 누른 것(ngFillKinds)을 따로 돌린다(서로 바꾸지 않는다. API 명세 10.3)
   const step = (f, done) => {
@@ -1869,8 +1869,8 @@ function ngFillStep() {
   step(db.ngFill, () => { db.ngFill = null })
   Object.keys(db.ngFillKinds).forEach((type) => step(db.ngFillKinds[type], () => { delete db.ngFillKinds[type] }))
 }
-/** 면접 종류를 골라 "사전 리포트가 없는 지원자 모두 만들기"를 누르면 잡힐 지원자인가(API 명세 10.2 briefTargets): 사전 리포트가 미생성 · 실패이거나 그 면접 종류를 한 번도 만들지 않았고, 잠기지 않았고 만드는 중이 아니다 */
-const briefTargetOf = (state, s) => !!s.agent && !s.kindOff && !s.locked && s.status !== 'RUNNING' && !s.partialRunning && (['NONE', 'FAILED'].includes(state.briefState) || s.status === 'NONE')
+/** 면접 종류를 골라 "사전 리포트가 없는 지원자 모두 만들기"를 누르면 잡힐 지원자인가(API 명세 10.2 · 11.2 briefTargets): 공통 부분이나 그 면접 종류의 사전 리포트가 미생성 · 실패고, 잠기지 않았고 만드는 중이 아니다. 경력 HR면접이 기술면접을 기다리거나 첨부파일을 추출하는 중이면 넣지 않는다 */
+const briefTargetOf = (state, s, id) => !!s.agent && !s.kindOff && !s.locked && s.status !== 'RUNNING' && !s.partialRunning && !s.waitingFor && (['NONE', 'FAILED'].includes(state.briefState) || s.status === 'NONE') && !attachmentsOf(id).some((f) => f.status === 'RUNNING')
 /** 면접 종류를 골라 "모두 다시 만들기"를 누르면 접수될 것인가(regenTargets) */
 const regenTargetOf = (s) => needsCheck(s) && !!s.agent && s.status !== 'RUNNING' && !s.partialRunning
 /** 그 구분에서 고를 수 있는 면접 종류 코드인가. 아니면 400 VALIDATION(API 명세 10.3 · 11.3) */
@@ -2040,17 +2040,16 @@ const exPeople = () => exRows('exp_applicant').map((r) => ({ id: r.applicant_id,
 function applicantsWithQuestions(track, rows, idOf, typeOf, toRow, params, people) {
   if (track === 'NEW_GRAD') ngFillStep()
   const withSets = rows.map((r) => ({ r, sets: kindsFor(track, typeOf(r)).map((type) => questionSet(track, idOf(r), typeOf(r), type)) }))
-  // interviewType(신입 질문 탭의 면접 종류. 2026-12-14)을 주면 "확인 필요만"을 그 면접 종류로 거른다
-  const only = txt(params?.interviewType)
-  const kept = params?.questionState === 'OK' ? withSets.filter((x) => (only ? x.sets.some((s) => s.interviewType === only && s.status === 'OK') : questionStateOf(x.sets) === 'OK'))
+  const kept = params?.questionState === 'OK' ? withSets.filter((x) => questionStateOf(x.sets) === 'OK')
     : params?.questionState !== 'CHECK' ? withSets
-    : only ? withSets.filter((x) => x.sets.some((s) => s.interviewType === only && s.status !== 'RUNNING' && !s.partialRunning && needsCheck(s)))
     : withSets.filter((x) => questionStateOf(x.sets) === 'CHECK')
   const res = paged(kept, params)
   // 지원자 상태 · 면접 종류 요약: 신입(2026-12-14)과 경력(2026-12-15. 신입과 같은 구성) 모두
   const stateOf = track === 'NEW_GRAD' ? (x) => ngApplicantState(idOf(x.r), x.sets) : (x) => expApplicantState(idOf(x.r), x.sets)
-  return { ...res, items: res.items.map((x) => ({ ...toRow(x.r), questions: x.sets.map(questionBrief), questionState: questionStateOf(x.sets), ...stateOf(x) })), questionSummary: questionSummary(track, people), briefSummary: briefSummaryOf(track, people), interviewKinds: kindSummaries(track, people) }
+  return { ...res, items: res.items.map((x) => ({ ...toRow(x.r), questions: x.sets.map((q) => ({ ...questionBrief(q), briefState: kindBriefState(stateOf(x).briefState, q) })), questionState: questionStateOf(x.sets), ...stateOf(x) })), questionSummary: questionSummary(track, people), briefSummary: briefSummaryOf(track, people), interviewKinds: kindSummaries(track, people) }
 }
+/** 면접 종류마다의 사전 리포트 상태(목록의 신호등. API 명세 10.2. 2026-12-30): 그 면접 종류의 질문을 만든 적이 없으면 리포트도 없다고 본다(경력 HR면접은 기술면접 뒤에 만든다) */
+const kindBriefState = (state, q) => (state === 'READY' && !q.generatedAt && ['NONE', 'RUNNING'].includes(q.status) ? q.status : state)
 /** 지원자 한 명의 상태(목록 줄과 같은 규칙): 그 유형의 면접 종류마다 질문 묶음을 읽어 사전 리포트 · 일정 상태를 준다 */
 const personState = (track, p) => {
   const sets = kindsFor(track, p.applicantType).map((type) => questionSet(track, p.id, p.applicantType, type))
@@ -2072,11 +2071,16 @@ function kindSummaries(track, people) {
     const dated = new Set(state.schedules.filter((x) => x.date).map((x) => x.interviewType))
     kindsFor(track, p.applicantType).forEach((type) => {
       const s = questionSet(track, p.id, p.applicantType, type)
-      // regenTargets(2026-12-18. 신입 · 경력) · briefTargets · briefFilling(신입만): 면접 종류마다 따로 만들기의 단추가 쓴다(API 명세 10.2 · 11.2)
-      if (!out.has(type)) out.set(type, { interviewType: type, name: s.interviewTypeName || ngKindName(type), total: 0, ok: 0, check: 0, running: 0, generated: 0, byStatus: { OK: 0, SHORT: 0, FALLBACK: 0, FAILED: 0, NONE: 0, RUNNING: 0, SKIPPED: 0 }, locked: 0, scheduled: 0, regenTargets: 0, ...(track === 'NEW_GRAD' ? { briefTargets: 0, briefFilling: !!db.ngFillKinds[type] } : {}) })
+      // regenTargets(2026-12-18) · briefTargets(경력은 2026-12-30 부터) · briefFilling(신입만): 면접 종류마다 따로 만들기의 단추가 쓴다(API 명세 10.2 · 11.2)
+      if (!out.has(type)) out.set(type, { interviewType: type, name: s.interviewTypeName || ngKindName(type), total: 0, ok: 0, check: 0, running: 0, generated: 0, byStatus: { OK: 0, SHORT: 0, FALLBACK: 0, FAILED: 0, NONE: 0, RUNNING: 0, SKIPPED: 0 }, locked: 0, scheduled: 0, regenTargets: 0, briefTargets: 0, briefs: { ready: 0, running: 0, failed: 0, none: 0, ...(track === 'NEW_GRAD' ? {} : { waiting: 0 }) }, ...(track === 'NEW_GRAD' ? { briefFilling: !!db.ngFillKinds[type] } : {}) })
       const k = out.get(type)
       if (regenTargetOf(s)) k.regenTargets += 1
-      if (track === 'NEW_GRAD' && briefTargetOf(state, s)) k.briefTargets += 1
+      // 사전 리포트의 상태마다의 수(2026-12-30). 기술면접을 기다리는 HR면접은 none 이 아니라 waiting
+      if (!s.kindOff && s.status !== 'SKIPPED') {
+        const b = kindBriefState(state.briefState, s)
+        k.briefs[b === 'NONE' && s.waitingFor ? 'waiting' : { READY: 'ready', RUNNING: 'running', FAILED: 'failed' }[b] || 'none'] += 1
+      }
+      if (briefTargetOf(state, s, p.id)) k.briefTargets += 1
       k.total += 1
       k.byStatus[s.status] = (k.byStatus[s.status] || 0) + 1
       if (s.status === 'RUNNING' || s.partialRunning) k.running += 1
@@ -2599,6 +2603,7 @@ const routes = [
   }],
   // 그 지원자의 질문을 다시 만든다. { interviewType } 을 주면 그 면접 종류(정상이어도), 안 주면 확인이 필요한 면접 종류 모두
   // { interviewType, questionIds } 를 주면 그 면접 종류에서 고른 질문만(요청 안에서. API 명세 10.3)
+  // withReport(2026-12-30)는 따로 다루지 않는다: 모의 서버는 질문을 만드는 동안 그 면접 종류의 리포트도 늘 만드는 중으로 보인다(kindSummary)
   ['POST', '/new-grad/applicants/:no/questions/regenerate', async ([no], { body }) => {
     adminOnly()
     const d = applicantDetail('NEW_GRAD', no)
@@ -2630,7 +2635,7 @@ const routes = [
         const s = kindsFor('NEW_GRAD', p.applicantType).includes(only) ? questionSet('NEW_GRAD', p.id, p.applicantType, only) : null
         if (!s) return
         const state = personState('NEW_GRAD', p)
-        if (briefTargetOf(state, s)) queue.push({ id: p.id, jobs: [{ type: only, agentId: s.agent.id }] })
+        if (briefTargetOf(state, s, p.id)) queue.push({ id: p.id, jobs: [{ type: only, agentId: s.agent.id }] })
         else if (s.locked && ['NONE', 'FAILED'].includes(state.briefState)) skipped += 1
       })
       if (!queue.length) throw new ApiError(409, 'BRIEF_NOTHING', skipped ? '면접일이 지나 사전 리포트를 만들 수 있는 지원자가 없습니다.' : '사전 리포트를 만들 지원자가 없습니다.')
@@ -2869,6 +2874,17 @@ const routes = [
     adminOnly()
     startBriefJob('EXPERIENCED', id)
     return applicantDetail('EXPERIENCED', id)
+  }],
+  // 그 면접 종류의 사전 리포트가 없는 지원자 모두 만들기(API 명세 11.3. 2026-12-30): 리포트, 이어서 질문. body { interviewType }
+  ['POST', '/experienced/pre-interview-reports/regenerate-missing', (_, { body }) => {
+    adminOnly()
+    const only = txt(body?.interviewType)
+    if (!only) throw new ApiError(400, 'VALIDATION', '면접 종류를 확인해 주세요.')
+    checkKindCode('EXPERIENCED', only)
+    const targets = exPeople().filter((p) => kindsFor('EXPERIENCED', p.applicantType).includes(only) && briefTargetOf(personState('EXPERIENCED', p), questionSet('EXPERIENCED', p.id, p.applicantType, only), p.id))
+    if (!targets.length) throw new ApiError(409, 'BRIEF_NOTHING', '사전 리포트를 만들 지원자가 없습니다.')
+    targets.forEach((p, i) => startQuestionJob('EXPERIENCED', p.id, only, Math.min(i, 20) * 350, questionSet('EXPERIENCED', p.id, p.applicantType, only).agent.id))
+    return { applicants: targets.length, sets: targets.length, interviewType: only }
   }],
   // body { interviewType? }(2026-12-18): 주면 그 면접 종류의 것만
   ['POST', '/experienced/questions/regenerate-check', (_, { body }) => {
