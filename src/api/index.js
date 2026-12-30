@@ -20,7 +20,7 @@ export const interviewApi = {
   // 면접 방의 내 메모는 2026-12-16 에 없앴다(API 명세 8장)
 }
 
-// 경력 면접 방(API 명세 17장 · 3장). id 는 방 ERM…
+// 경력 면접 방(API 명세 17장 · 18.6). id 는 방 ERM…
 export const roomApi = {
   open: (interviewId) => http.post(`/interviews/${interviewId}/room`), // { id, interviewId, status(CREATED · LIVE · ENDED), startedAt, startedBy, endedAt, endedBy } (시작 · 끝낸 사람은 이름)
   get: (id) => http.get(`/rooms/${id}`),
@@ -36,7 +36,7 @@ export const roomApi = {
 // 에이전트(구분 · 유형 · 면접 종류마다 하나). API 명세 7장(제안. 세 레포 합의 전).
 export const agentApi = {
   // 에이전트 = 면접 종류 하나(구분 · 유형 · 면접 종류). 유형 하나에 면접 종류 여러 개(1대N. 2026-11-27).
-  // 줄마다 { id, track, applicantType, interviewType(면접 종류 코드), name(이름), order, liveEnabled, enabled, questionTypes[], maxQuestions(최대 질문 수. 신입은 사용 중인 질문 유형마다 만드는 수, 경력은 전체 수. 2026-12-28), maxFollowUps(예상 꼬리 질문 수), followUpCount(실시간 꼬리 질문을 한 번에 추천하는 수), reportItemCount(리포트 항목 수), use{ applicants, interviews, reports, any }, last(유형의 마지막 면접 종류인가) }
+  // 줄마다 { id, track, applicantType, interviewType(면접 종류 코드), name(이름), order, liveEnabled, enabled, questionTypes[], maxQuestions(지원자 한 명에게 만드는 최대 질문 수), maxFollowUps(예상 꼬리 질문 수), followUpCount(실시간 꼬리 질문을 한 번에 추천하는 수), reportItemCount(리포트 항목 수), use{ applicants, interviews, reports, any }, last(유형의 마지막 면접 종류인가) }
   list: () => http.get('/agents'),
   get: (id) => http.get(`/agents/${id}`),
   // 면접 종류 추가: { track, applicantType, name, code(경력만. 채용 시스템의 면접 종류 코드), liveEnabled?, copyFrom: { agentId, parts['QUESTION'|'FOLLOW_UP'|'REPORT'] } | null } → 추가한 면접 종류(사용 여부 N)
@@ -59,13 +59,12 @@ export const agentApi = {
   // 2026-12-15: 가져오기 API(POST import)를 없앴다. 화면이 고른 것을 "새로 추가"로 붙이고 저장 줄의 "저장"으로 addQuestionType 한다
   importableQuestionTypes: (id) => http.get(`/agents/${id}/question-types/importable`),
   saveQuestionBan: (id, ban) => http.put(`/agents/${id}/question-ban`, { ban }),
-  // 질문 생성 설정: { maxQuestions(신입 1~10: 질문 유형마다 만드는 수, 경력 1~20: 면접 종류 전체. 범위는 응답의 limits), maxFollowUps(0~4. 질문마다 예상 꼬리 질문) }. 기본 질문 스타일(personaId)는 2026-12-05에 뺐다. 답은 questionTypes 와 같은 모양(setting · limits 가 들어 있다)
+  // 질문 생성 설정: { maxQuestions(1~10. 면접 종류 전체. 범위는 응답의 limits), maxFollowUps(0~4. 질문마다 예상 꼬리 질문) }. 기본 질문 스타일(personaId)는 2026-12-05에 뺐다. 답은 questionTypes 와 같은 모양(setting · limits 가 들어 있다)
   saveQuestionSetting: (id, body) => http.put(`/agents/${id}/question-setting`, body),
   // 꼬리 질문 추천: 면접 중 실시간 꼬리 질문의 지침
   followUp: (id) => http.get(`/agents/${id}/follow-up`),
   followUpDefault: (id) => http.get(`/agents/${id}/follow-up/default`),
   saveFollowUp: (id, body) => http.put(`/agents/${id}/follow-up`, body),
-  testFollowUp: (id, body) => http.post(`/agents/${id}/follow-up/test`, body), // { answer, setting }
   // 리포트 작성: 리포트 항목과 작성 기준
   report: (id) => http.get(`/agents/${id}/report`),
   reportDefault: (id) => http.get(`/agents/${id}/report/default`),

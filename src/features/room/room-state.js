@@ -1,9 +1,9 @@
-// 방의 화면 상태와, Agent 이벤트(API 명세 3.2)를 그 상태에 반영하는 순수 함수. 화면 · 소켓과 떨어져 있다.
+// 방의 화면 상태와, Agent 이벤트(API 명세 18.6)를 그 상태에 반영하는 순수 함수. 화면 · 소켓과 떨어져 있다.
 // 가져온 곳: 개발팀 interview-frontend 의 features/room/room-state.js.
 // 바꾼 것:
 //   - 추천한 꼬리 질문에 출처(origin: PREPARED 미리 만든 질문 · ANSWER 답변에서 만듦)가 붙는다(기존 목업의 규칙. 제안 값).
 //   - questionTree: 미리 만든 예상 꼬리 질문을 추천해서 채택하면 그 질문이 가지로 나타나므로, 그 추천을 한 번 더 그리지 않는다.
-//     추천과 그 질문은 preparedQuestionId 로 잇는다(2026-12-24. API 명세 3.2). 질문 스타일을 고르면 글이 서로 달라 글로는 못 찾는다.
+//     추천과 그 질문은 preparedQuestionId 로 잇는다(2026-12-24). 질문 스타일을 고르면 글이 서로 달라 글로는 못 찾는다.
 //   - 같은 발화에 추천이 두 번 오면(자동 추천 뒤에 "꼬리 질문 지금 만들기") 앞의 추천을 지우지 않고 둘 다 둔다(기존 목업: 앞서 추천한 것은 숫자 없이 남는다).
 //   - 안내 글의 낱말(꼬리 질문). 단위 테스트 파일(room-state.test.js)은 가져오지 않았다(목업에 테스트 도구가 없다).
 
@@ -14,8 +14,8 @@ export function createRoomState() {
     // [{ basedOnSeq, items: [{ id, text, rationale, origin, preparedQuestionId?, used, spoken }] }] 최신이 앞. spoken = 말로 물어 자동 채택됨
     followUps: [],
     questions: [],
+    candidate: null, // { seq, questionId, text } 면접위원의 말이 이 질문 같은데 확실하지 않다(question.candidate). 마이크를 맡은 단말이 확인한다
     lastMatchedQuestionId: null,
-    status: { stt: 'OK', llm: 'OK', queueDepth: 0, audioConnected: false },
     models: { stt: '', llm: '' },
     notices: [], // 화면에 띄울 오류 문장
   }
@@ -23,7 +23,7 @@ export function createRoomState() {
 
 const MAX_FOLLOW_UP_GROUPS = 12
 
-// 저장된 꼬리 질문을 추천한 묶음별로 되살린다(방에 다시 들어올 때. 한 번에 추천한 것이 한 묶음, 저장된 순서가 추천한 순서다). 최신 묶음이 앞이다
+// 저장된 꼬리 질문을 추천한 묶음별로 되살린다(방에 다시 들어올 때. 한 번에 추천한 것이 한 묶음(저장한 때가 같다), 저장된 순서가 추천한 순서다). 최신 묶음이 앞이다
 export function savedFollowUpGroups(saved, questions) {
   const groups = []
   saved.forEach((f) => {
@@ -31,7 +31,7 @@ export function savedFollowUpGroups(saved, questions) {
     // 미리 만든 추천(id 가 p-<예상 꼬리 질문 id>)은 같은 부모 질문의 것이 한 묶음이다(질문 하나가 물어질 때 함께 왔다).
     // 기준 발화로 묶으면 받아 적은 말 없이 연달아 누른 질문들의 추천이 한 묶음으로 합쳐진다
     const parent = questions.find((q) => String(q.id) === String(f.preparedQuestionId))?.parentQuestionId
-    const batch = id.startsWith('p-') ? `p:${parent ?? f.basedOnSeq}` : `${f.basedOnSeq}:${id.replace(/-\d+$/, '')}`
+    const batch = id.startsWith('p-') ? `p:${parent ?? f.basedOnSeq}` : `${f.basedOnSeq}:${f.createdAt}`
     let g = groups.find((x) => x.batch === batch)
     if (!g) groups.push((g = { batch, basedOnSeq: f.basedOnSeq, items: [] }))
     g.items.push({ id: f.clientId ?? f.id, text: f.text, rationale: f.rationale, origin: f.origin, preparedQuestionId: f.preparedQuestionId ?? null, used: !!f.used, spoken: f.usedMethod === 'SPOKEN' })
@@ -79,15 +79,24 @@ export function applyEvent(state, e) {
       const u = state.utterances.find((x) => x.seq === e.seq)
       if (u) u.matchedQuestionId = e.questionId
       state.lastMatchedQuestionId = e.questionId
+      state.candidate = null
       break
     }
+    case 'question.candidate': {
+      const text = state.questions.find((x) => x.id === e.questionId)?.text ?? state.followUps.flatMap((g) => g.items).find((x) => String(x.id) === String(e.questionId))?.text
+      state.candidate = text ? { seq: e.seq, questionId: e.questionId, text } : null
+      break
+    }
+    case 'question.impromptu': // 준비하지 않은 질문을 물었다. 대화에는 그대로 남으므로 앞의 확인만 치운다
+      state.candidate = null
+      break
     case 'followup.suggested': {
       // 같은 묶음이 다시 오면(재접속) 바꿔 끼우고, 같은 발화의 다른 묶음은 그대로 둔다
       const ids = new Set(e.items.map((x) => String(x.id)))
       // 오래된 묶음은 버리되 미리 만든 추천(PREPARED)은 세지 않고 남긴다: 숨겨 둔 예상 꼬리 질문은 그 추천으로만 채택할 수 있다
       let answers = 0
       state.followUps = [
-        { basedOnSeq: e.basedOnSeq, items: e.items.map((x) => ({ ...x, used: false })) },
+        { basedOnSeq: e.basedOnSeq, items: e.items.map((x) => ({ ...x, origin: x.origin === 'LIVE' ? 'ANSWER' : x.origin, used: false })) },
         ...state.followUps.filter((g) => !g.items.some((x) => ids.has(String(x.id)))),
       ].filter((g) => g.items[0]?.origin === 'PREPARED' || ++answers <= MAX_FOLLOW_UP_GROUPS)
       break
@@ -96,12 +105,9 @@ export function applyEvent(state, e) {
       // 면접위원이 추천된 꼬리 질문을 말로 물었다. 표시만 남기고, 질문 목록에 올리는 일은 use-room.js 가 한다.
       const item = state.followUps.flatMap((g) => g.items).find((x) => String(x.id) === String(e.id))
       if (item) Object.assign(item, { spoken: true, spokenAtSeq: e.seq })
+      state.candidate = null
       break
     }
-    case 'status':
-      state.status = { ...state.status, ...e }
-      delete state.status.type
-      break
     case 'error':
       state.notices = [...state.notices.slice(-2), { code: e.code, message: e.message, at: Date.now() }]
       break
@@ -112,16 +118,15 @@ export function applyEvent(state, e) {
 }
 
 /**
- * 모델 상태(status 이벤트의 stt·llm)를 면접위원에게 보여 줄 문장으로 바꾼다. 알릴 것이 없으면 ''.
- * 상태가 풀릴 때까지 계속 떠 있어야 하는 안내다: 왜 글이나 꼬리 질문이 안 나오는지, 그동안 무엇을 하면 되는지.
+ * 준비된 질문을 물었다: 그 질문에 숨겨 둔 예상 꼬리 질문을 미리 만든 추천으로 올린다(2026-12-30). Agent 는 답변에서 만든 것만 추천한다.
+ * 서버도 물었음을 받을 때 같은 id(p-<예상 꼬리 질문 id>)로 저장하므로, 채택할 때 그 id 로 찾는다(use-room.js adoptFollowUp).
  */
-export function statusNotice(status) {
-  const stt = status?.stt
-  const llm = status?.llm
-  if (stt === 'DOWN') return '음성 인식이 멈췄습니다. 음성은 계속 받고 있어 면접 뒤에 글로 바뀝니다.'
-  if (llm === 'DOWN') return '꼬리 질문 추천과 문장 다듬기가 멈췄습니다. 받아 적기와 준비한 질문은 그대로 쓸 수 있습니다.'
-  if (stt === 'DEGRADED') return '음성 인식이 밀리고 있습니다. 글이 평소보다 늦게 나타납니다.'
-  return ''
+export function suggestPrepared(state, questionId, seq) {
+  const offered = new Set(state.followUps.flatMap((g) => g.items.map((x) => x.preparedQuestionId)))
+  const items = state.questions
+    .filter((q) => q.hidden && q.parentQuestionId === questionId && !offered.has(q.id))
+    .map((q) => ({ id: `p-${q.id}`, text: q.text, rationale: '', origin: 'PREPARED', preparedQuestionId: q.id }))
+  if (items.length) applyEvent(state, { type: 'followup.suggested', basedOnSeq: seq, items })
 }
 
 /** 연속된 같은 화자의 발화를 한 덩어리로 묶는다(화면 표시용). */

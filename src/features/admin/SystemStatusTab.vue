@@ -159,7 +159,7 @@ const md = (iso) => {
           </header>
           <p v-if="!models" class="pt-3 text-[0.9rem] text-sub" role="status">AI 모델 정보를 읽지 못했습니다. 10초 뒤에 다시 읽습니다.</p>
           <p v-else-if="models.agentStatus === 'DOWN'" class="pt-3 text-[0.9rem] text-sub">Agent 에 연결할 수 없어 모델 정보를 읽지 못했습니다. 위의 서비스별 상태에서 Agent 를 확인해 주세요.</p>
-          <p v-else-if="!modelItems.length" class="pt-3 text-[0.9rem] text-sub">Agent 가 모델 정보를 주지 않았습니다. Agent 가 이 기능이 들어가기 전의 것이면 모델 정보가 오지 않습니다.</p>
+          <p v-else-if="!modelItems.length" class="pt-3 text-[0.9rem] text-sub">Agent 가 모델 정보를 주지 않습니다. 쓰는 모델은 Agent 서버의 설정에서 확인해 주세요.</p>
           <table v-else class="w-full">
             <thead>
               <tr class="border-b border-line">
@@ -190,7 +190,7 @@ const md = (iso) => {
               </tr>
             </tbody>
           </table>
-          <p v-if="models && modelItems.length" class="pt-2.5 text-[0.8rem] leading-snug text-faint">모델이 지연되거나 멈추면 그 줄의 일이 함께 늦어지거나 멈춥니다. 면접위원의 말이 준비한 질문 가운데 어느 것인지 찾는 일은 지금 AI 모델 없이 글자 비교로 합니다.</p>
+          <p v-if="models && modelItems.length" class="pt-2.5 text-[0.8rem] leading-snug text-faint">모델이 지연되거나 멈추면 그 줄의 일이 함께 늦어지거나 멈춥니다. </p>
         </section>
 
         <section v-if="days.length">
