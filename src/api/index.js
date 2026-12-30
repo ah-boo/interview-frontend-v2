@@ -20,7 +20,7 @@ export const interviewApi = {
   // 면접 방의 내 메모는 2026-12-16 에 없앴다(API 명세 8장)
 }
 
-// 경력 면접 방(API 명세 17장 · 3장). id 는 방 ERM…
+// 경력 면접 방(API 명세 17장 · 18.6). id 는 방 ERM…
 export const roomApi = {
   open: (interviewId) => http.post(`/interviews/${interviewId}/room`), // { id, interviewId, status(CREATED · LIVE · ENDED), startedAt, startedBy, endedAt, endedBy } (시작 · 끝낸 사람은 이름)
   get: (id) => http.get(`/rooms/${id}`),
@@ -36,7 +36,7 @@ export const roomApi = {
 // 에이전트(구분 · 유형 · 면접 종류마다 하나). API 명세 7장(제안. 세 레포 합의 전).
 export const agentApi = {
   // 에이전트 = 면접 종류 하나(구분 · 유형 · 면접 종류). 유형 하나에 면접 종류 여러 개(1대N. 2026-11-27).
-  // 줄마다 { id, track, applicantType, interviewType(면접 종류 코드), name(이름), order, liveEnabled, enabled, questionTypes[], maxQuestions(최대 질문 수), maxFollowUps(예상 꼬리 질문 수), followUpCount(실시간 꼬리 질문을 한 번에 추천하는 수), reportItemCount(리포트 항목 수), use{ applicants, interviews, reports, any }, last(유형의 마지막 면접 종류인가) }
+  // 줄마다 { id, track, applicantType, interviewType(면접 종류 코드), name(이름), order, liveEnabled, enabled, questionTypes[], maxQuestions(지원자 한 명에게 만드는 최대 질문 수), maxFollowUps(예상 꼬리 질문 수), followUpCount(실시간 꼬리 질문을 한 번에 추천하는 수), reportItemCount(리포트 항목 수), use{ applicants, interviews, reports, any }, last(유형의 마지막 면접 종류인가) }
   list: () => http.get('/agents'),
   get: (id) => http.get(`/agents/${id}`),
   // 면접 종류 추가: { track, applicantType, name, code(경력만. 채용 시스템의 면접 종류 코드), liveEnabled?, copyFrom: { agentId, parts['QUESTION'|'FOLLOW_UP'|'REPORT'] } | null } → 추가한 면접 종류(사용 여부 N)
@@ -59,13 +59,12 @@ export const agentApi = {
   // 2026-12-15: 가져오기 API(POST import)를 없앴다. 화면이 고른 것을 "새로 추가"로 붙이고 저장 줄의 "저장"으로 addQuestionType 한다
   importableQuestionTypes: (id) => http.get(`/agents/${id}/question-types/importable`),
   saveQuestionBan: (id, ban) => http.put(`/agents/${id}/question-ban`, { ban }),
-  // 질문 생성 설정: { maxQuestions(1~10), maxFollowUps(0~4. 질문마다 예상 꼬리 질문) }. 기본 질문 스타일(personaId)는 2026-12-05에 뺐다. 답은 questionTypes 와 같은 모양(setting · limits 가 들어 있다)
+  // 질문 생성 설정: { maxQuestions(1~10. 면접 종류 전체. 범위는 응답의 limits), maxFollowUps(0~4. 질문마다 예상 꼬리 질문) }. 기본 질문 스타일(personaId)는 2026-12-05에 뺐다. 답은 questionTypes 와 같은 모양(setting · limits 가 들어 있다)
   saveQuestionSetting: (id, body) => http.put(`/agents/${id}/question-setting`, body),
   // 꼬리 질문 추천: 면접 중 실시간 꼬리 질문의 지침
   followUp: (id) => http.get(`/agents/${id}/follow-up`),
   followUpDefault: (id) => http.get(`/agents/${id}/follow-up/default`),
   saveFollowUp: (id, body) => http.put(`/agents/${id}/follow-up`, body),
-  testFollowUp: (id, body) => http.post(`/agents/${id}/follow-up/test`, body), // { answer, setting }
   // 리포트 작성: 리포트 항목과 작성 기준
   report: (id) => http.get(`/agents/${id}/report`),
   reportDefault: (id) => http.get(`/agents/${id}/report/default`),
@@ -133,7 +132,7 @@ export const newGradApi = {
   cancelRegeneratePlan: (interviewType) => http.del(ng('/questions/regenerate-plan'), interviewType ? { interviewType } : undefined), // interviewType 을 주면 그 면접 종류의 예약만 취소한다(2026-12-18)
   // 시즌을 정해 읽는 예약(시즌 화면 밖에서 쓴다: 시스템 상태). 보고 있는 시즌(setNewGradSeason)과 상관없다
   regeneratePlanOf: (seasonId) => http.get(`/new-grad/seasons/${seasonId}/questions/regenerate-plan`),
-  // 면접 질문 엑셀 내려받기(정상으로 만들어진 질문만, 한 줄에 질문 하나). { date(없으면 전체), interviewTypes('PERSONALITY,JOB'), followUps('Y'|'N'), countOnly('Y' 면 줄 없이 수만) }
+  // 면접 질문 엑셀 내려받기(질문 상태가 정상 · 개수 부족 · 대체 질문인 것, 한 줄에 질문 하나. "질문 상태" 열이 있다). { date(없으면 전체), interviewTypes('PERSONALITY,JOB'), followUps('Y'|'N'), countOnly('Y' 면 줄 없이 수만) }
   // → { date, days[{ date, applicants }], applicants, questions, excluded{ check, running, other }, fileName, sheetName, columns, rows, widths }. 줄을 받아 화면에서 엑셀 파일로 만든다
   questionExport: (params) => http.get(ng('/questions/export'), params),
   // 일정 파일은 칸 넷이다: 면접 종류(인성 PERSONALITY · 직무 JOB) × 파일(지원자 일정 APPLICANT · 면접위원 INTERVIEWER)

@@ -12,7 +12,7 @@
 //   "처음 질문으로" 띠(RegenBand) · 질문 체크 칸을 뺐다. 대신 준비된 질문 머리 아래에 질문 스타일 칩(기본 + 사용 중인 질문 스타일)을 두고, 칩을 누르면 그 말투로 바꾼 질문을 읽는다.
 //   고른 칩은 이 브라우저에 기억해 면접 방과 다른 면접에도 그대로 쓴다(experiencedPersona.js). 질문은 관리자 화면에서만 다시 만든다.
 // 2026-12-23: 칩을 준비된 질문 머리의 오른쪽 끝 선택 상자(PersonaSelect.vue)로 바꿨다. "… 에이전트의 질문 유형으로 미리 만든 질문입니다" 안내 줄은 지웠다(사용자 지시).
-// 2026-12-21 HR면접(API 명세 11.3 · 12.2): 기술면접이 끝나기를 기다리는 동안(waitingFor 'JOB')은 질문 · 요약 자리에 "기술면접이 끝나면 만들어집니다"를 적고,
+// 2026-12-21 HR면접(API 명세 11.3 · 12.2): 기술면접이 끝나기를 기다리는 동안(waitingFor 'TECH')은 질문 · 요약 자리에 "기술면접이 끝나면 만들어집니다"를 적고,
 //   끝난 기술면접의 AI 리포트가 있으면(previousInterview) 사전 리포트에 "기술면접 결과 요약"을 보인다.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -103,7 +103,7 @@ function pickPersona(id) {
           <EmptyState v-else-if="!it.agent.enabled && !it.questions.length" title="이 면접 종류는 사용하지 않습니다" hint="면접 종류를 사용하지 않아 질문을 만들지 않았습니다.">
             <template #icon><ListChecks :size="22" /></template>
           </EmptyState>
-          <EmptyState v-else-if="it.waitingFor === 'JOB' && !it.questions.length" title="기술면접이 끝나면 만들어집니다" hint="이 지원자의 기술면접이 끝나면 그 AI 리포트를 반영해 요약과 질문을 만듭니다.">
+          <EmptyState v-else-if="it.waitingFor === 'TECH' && !it.questions.length" title="기술면접이 끝나면 만들어집니다" hint="이 지원자의 기술면접이 끝나면 그 AI 리포트를 반영해 요약과 질문을 만듭니다.">
             <template #icon><ListChecks :size="22" /></template>
           </EmptyState>
           <EmptyState v-else-if="!it.questions.length" title="미리 만든 질문이 없습니다" :hint="it.questionNote || '에이전트에 사용 중인 질문 유형이 없어 질문을 만들지 못했습니다.'">

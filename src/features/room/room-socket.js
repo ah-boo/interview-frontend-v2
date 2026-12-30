@@ -1,5 +1,5 @@
 // 가져온 곳: 개발팀 interview-frontend 의 features/room/room-socket.js. 바꾼 것: 모의 소켓에 주소를 넘긴다(이 단말이 마이크를 보내는지 알린다. 2026-11-27).
-// Agent WebSocket(API 명세 3장)을 감싼다. mock 주소(mock://)면 모의 소켓을 쓴다.
+// Agent WebSocket(API 명세 18.6)을 감싼다. mock 주소(mock://)면 모의 소켓을 쓴다.
 // 돌려주는 객체: { send(json), sendAudio(arrayBuffer), close() }
 
 export async function openRoomSocket({ url, ticket, roomId, onEvent, onOpen, onClose }) {
@@ -37,5 +37,8 @@ export async function openRoomSocket({ url, ticket, roomId, onEvent, onOpen, onC
   }
 }
 
-/** 같은 방식으로는 다시 붙지 않는 닫힘 코드: 정상 종료, 인증 실패, 마이크 단말 중복(4409는 use-room.js가 듣기 전용으로 바꿔 다시 붙는다) */
-export const FINAL_CLOSE_CODES = [1000, 4401, 4409]
+/**
+ * 같은 방식으로는 다시 붙지 않는 닫힘 코드: 정상 종료, 면접 종류가 맞지 않음, 마이크 단말 중복(4409는 use-room.js가 듣기 전용으로 바꿔 다시 붙는다).
+ * 4401 은 넣지 않는다(2026-12-30): Agent 는 백엔드가 잠깐 답하지 못해 방을 열지 못한 때도 4401 로 닫는다. 입장권은 붙을 때마다 새로 받고, 끝난 방은 입장권에서 409 로 멈춘다.
+ */
+export const FINAL_CLOSE_CODES = [1000, 4403, 4409]

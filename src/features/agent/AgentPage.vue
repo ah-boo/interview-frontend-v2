@@ -20,7 +20,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import LoadFailed from '@/components/LoadFailed.vue'
 import { agentApi } from '@/api/index.js'
 import { useUi } from '@/stores/ui.js'
-import { APPLICANT_TYPE, TRACK, kindName, kindRank, labelOf } from '@/lib/labels.js'
+import { AGENT_TYPE, TRACK, kindName, kindRank, labelOf } from '@/lib/labels.js'
 
 const ui = useUi()
 const route = useRoute()
@@ -111,7 +111,7 @@ function added(a) {
         <h1 class="h-page">에이전트 관리</h1>
         <p class="text-[0.9rem] text-sub">유형과 면접 종류를 고르고, 그 아래에서 질문 유형 · 생성 설정 · 꼬리 질문 · 리포트를 바로 고칩니다</p>
       </div>
-      <button v-if="type" type="button" class="btn" :title="`${labelOf(APPLICANT_TYPE, type.key)} 유형에 면접 종류를 추가합니다`" @click="adding = true"><Plus :size="16" />면접 종류 추가</button>
+      <button v-if="type" type="button" class="btn" :title="`${labelOf(AGENT_TYPE, type.key)} 유형에 면접 종류를 추가합니다`" @click="adding = true"><Plus :size="16" />면접 종류 추가</button>
     </div>
 
     <!-- 구분(바꾸기 단추) · 유형(칩) -->
@@ -125,9 +125,11 @@ function added(a) {
       <span class="text-[0.86rem] text-faint">유형</span>
       <span class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="유형">
         <button v-for="t in types" :key="t.key" type="button" role="radio" :aria-checked="type?.key === t.key" class="h-9 rounded-md border px-3.5 text-[0.9rem] font-semibold transition-colors active:bg-line/60" :class="type?.key === t.key ? 'border-ink bg-sunken text-ink' : 'border-transparent text-sub hover:bg-sunken hover:text-ink'" @click="pickType(t.key)">
-          {{ labelOf(APPLICANT_TYPE, t.key) }}
+          {{ labelOf(AGENT_TYPE, t.key) }}
         </button>
       </span>
+      <!-- 경력은 에이전트 유형이 둘이라 어느 지원자가 쓰는지 적는다(2026-12-29) -->
+      <span v-if="AGENT_TYPE[type?.key]?.tip" class="text-[0.84rem] text-faint">{{ AGENT_TYPE[type.key].tip }}</span>
     </div>
 
     <section v-if="agent" class="card">

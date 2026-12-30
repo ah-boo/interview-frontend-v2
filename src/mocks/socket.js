@@ -1,11 +1,10 @@
-// 모의 Agent 소켓. 실제 WebSocket과 같은 이벤트(API 명세 3장)를 대본대로 내보낸다.
+// 모의 Agent 소켓. 실제 WebSocket과 같은 이벤트(API 명세 18.6)를 대본대로 내보낸다.
 // 마이크 오디오는 받기만 하고 버린다. "말하고 있다"는 것만 흉내 낸다.
 //
 // 가져온 곳: 개발팀 interview-frontend 의 mocks/socket.js.
 // 바꾼 것:
 //   - 대본을 정해 둔 글(주문 처리 시스템 이야기)이 아니라 그 면접의 준비된 질문과 지원자의 견본 값(회사 · 직무 · 연구 주제)으로 만든다(아래 buildScript).
-//   - 꼬리 질문 추천을 기존 목업의 규칙대로 한다: 답변이 끝나면 그 질문의 예상 꼬리 질문 가운데 아직 묻지도 추천하지도 않은 것(미리 만든 질문)과
-//     방금 답변에서 만든 것(답변에서 만듦)을 섞어 한 번에 pick 개까지, 같은 질문에는 자동으로 max 번까지 추천한다. "꼬리 질문 지금 만들기"는 max 와 상관없다.
+//   - 답변이 끝나면 그 답변에서 만든 꼬리 질문을 한 번에 pick 개까지 추천한다. 미리 만든 예상 꼬리 질문은 서버와 화면이 올린다(room-state.js suggestPrepared).
 //   - 시연용 설명 띠(멈춤 · 배속)를 가져오지 않아 자체 시계의 멈춤 · 배속이 없다.
 import { mockStore } from './server.js'
 
@@ -14,7 +13,7 @@ const plain = (s) => s.replace(/[?.!,]/g, '').replace(/\s+/g, ' ').trim()
 
 /**
  * 시연 대본. roots: 준비된 질문 [{ id, text }], who: 지원자의 견본 값 { place(회사 또는 연구 기관), duty(직무), topic(연구 주제), work(근무경력이 있는가) }
- * 줄: { speaker, raw(받아 적은 그대로), refined(다듬은 글), q(면접위원이 물은 준비된 질문의 순번), root(그 답변이 어느 질문의 답인가), made[답변에서 만든 꼬리 질문], speak(앞의 추천을 말로 묻는다) }
+ * 줄: { speaker, raw(받아 적은 그대로), refined(다듬은 글), q(면접위원이 물은 준비된 질문의 순번), unsure(그 질문이 맞는지 화면에 묻는다), root(그 답변이 어느 질문의 답인가), made[답변에서 만든 꼬리 질문], speak(앞의 추천을 말로 묻는다) }
  * 지원자의 답은 질문과 꼭 맞지 않는다(어느 질문에도 쓸 수 있는 글을 돌려 쓴다).
  */
 function buildScript(roots, who) {
@@ -52,7 +51,7 @@ function buildScript(roots, who) {
   // 준비한 순서와 다르게 묻는 장면: 네 번째 질문을 세 번째보다 먼저 묻는다(질문은 내용으로 찾으므로 순서와 상관없이 표시된다)
   const order = roots.length >= 4 ? [0, 1, 3, 2, ...roots.slice(4).map((_, i) => i + 4)] : roots.map((_, i) => i)
   order.forEach((i, n) => {
-    lines.push(n === 0 ? { ...ask(i, '네 안녕하세요 자리에 편하게 앉으시고요 먼저'), refined: `안녕하세요. 편하게 앉으세요. 먼저, ${roots[i].text}` } : ask(i, n % 2 ? '네 알겠습니다 그러면' : '네 다음으로'))
+    lines.push(n === 0 ? { ...ask(i, '네 안녕하세요 자리에 편하게 앉으시고요 먼저'), refined: `안녕하세요. 편하게 앉으세요. 먼저, ${roots[i].text}` } : { ...ask(i, n % 2 ? '네 알겠습니다 그러면' : '네 다음으로'), unsure: n === 2 })
     lines.push(answer(i, n))
     if (n === 1) {
       // 면접위원이 추천된 꼬리 질문을 누르지 않고 말로 묻는 장면 → 누르지 않아도 채택된다. 이어지는 답변에서 같은 질문의 두 번째 추천이 나온다
@@ -83,33 +82,27 @@ export class MockRoomSocket {
     this.manualRole = 'AUTO'
     const ctx = mockStore.context(this.roomId)
     this.pick = Math.max(1, ctx.pick || 1)
-    this.max = ctx.max
-    // 준비된 질문과 그 예상 꼬리 질문
-    this.roots = ctx.questions.filter((q) => !q.parentQuestionId && q.source !== 'FOLLOW_UP').map((q) => ({ id: q.id, text: q.text, expected: ctx.questions.filter((x) => x.parentQuestionId === q.id).map((x) => ({ id: x.id, text: x.text })) }))
+    this.roots = ctx.questions.filter((q) => !q.parentQuestionId && q.source !== 'FOLLOW_UP').map((q) => ({ id: q.id, text: q.text }))
     this.script = buildScript(this.roots, ctx.applicant)
     // 방을 나갔다 다시 들어와도 대본이 처음부터 다시 나오지 않게, 어디까지 틀었는지를 방에 적어 둔다(목업 전용 값)
-    this.memo = ctx.room.mock || (ctx.room.mock = { index: 0, autoCount: new Map(), suggestCount: 0 })
-    this.seq = mockStore.lastSeq(this.roomId)
-    this.offered = new Set(ctx.room.followUps.map((f) => f.questionId).filter(Boolean)) // 이미 추천한 예상 꼬리 질문
-    this.currentRoot = null
+    this.memo = ctx.room.mock || (ctx.room.mock = { index: 0 })
+    // 마이크는 한 사람만(2026-11-27 사용자 결정). 다른 면접위원이 맡고 있으면 4409 로 닫는다(화면이 듣기 전용으로 다시 붙는다)
+    const taken = this.wantsAudio && mockStore.audioTaken(this.roomId)
+    // 목업에는 화면이 하나뿐이라 붙을 때마다 Agent 의 방이 새로 열린다: 말의 번호는 1부터, 앞의 번호는 0 이하로 밀린다
+    if (!taken) mockStore.reopen(this.roomId)
+    this.seq = 0
+    this.answerSeq = 0 // 지금 질문에 대한 마지막 답변(없으면 0). "지금 만들기"는 답변이 있어야 된다
     this.lastOffer = [] // 가장 최근에 추천한 것(말로 묻는 장면에서 쓴다)
-    // 마이크는 한 사람만(2026-11-27 사용자 결정). 마이크를 보내지 않는 단말이거나 다른 면접위원이 맡고 있으면 듣기 전용이다: 오디오를 받지 않는다(대본을 틀지 않는다)
-    const taken = mockStore.audioTaken(this.roomId)
-    this.listenOnly = !this.wantsAudio || taken
+    this.listenOnly = !this.wantsAudio
     this.ticker = setInterval(() => this.tick(), TICK)
     this.later(() => {
-      this.emit({ type: 'ready', roomId: this.roomId, audio: !this.listenOnly, sttModel: 'mock-whisper', llmModel: 'mock-llm', lastSeq: this.seq })
-      this.emit({ type: 'status', stt: 'OK', llm: 'OK', queueDepth: 0, audioConnected: this.audioOn() })
-      if (this.wantsAudio && taken) this.emit({ type: 'error', code: 'AUDIO_ALREADY_CONNECTED', message: '다른 단말이 마이크를 보내고 있습니다.' })
+      if (taken) {
+        this.emit({ type: 'error', code: 'AUDIO_ALREADY_CONNECTED', message: '이미 음성을 보내는 단말이 있습니다' })
+        this.listenOnly = true // 맡은 사람의 자리를 비우지 않는다
+        return this.close(4409)
+      }
+      this.emit({ type: 'ready', sttModel: 'mock-whisper', llmModel: 'mock-llm', lastSeq: this.seq, audio: !this.listenOnly })
     }, 200)
-    // 듣기 전용 단말: 마이크 단말의 연결이 끊기거나 다시 붙으면 알린다(실제 Agent 의 status.audioConnected)
-    this.lastAudioOn = null
-    this.watcher = setInterval(() => {
-      if (!this.listenOnly) return
-      const on = this.audioOn()
-      if (on !== this.lastAudioOn) this.emit({ type: 'status', audioConnected: on })
-      this.lastAudioOn = on
-    }, 1000)
   }
 
   /** 흐른 시간만큼 자체 시계를 돌리고, 때가 된 일을 순서대로 한다 */
@@ -136,43 +129,23 @@ export class MockRoomSocket {
   }
 
   send(msg) {
-    if (msg.type === 'role') this.manualRole = msg.role
+    if (msg.type === 'role') this.manualRole = msg.value
     if (msg.type === 'ping') this.emit({ type: 'pong' })
-    if (msg.type === 'question.asked' && !this.listenOnly) {
-      const root = this.roots.find((x) => x.id === msg.questionId)
-      if (root) this.currentRoot = root
-    }
+    if (msg.type === 'question.asked') this.answerSeq = 0
     if (msg.type === 'utterance.fix') {
       mockStore.saveUtterance(this.roomId, { seq: msg.seq, speaker: msg.speaker, speakerMethod: 'MANUAL' })
       this.emit({ type: 'transcript.updated', seq: msg.seq, speaker: msg.speaker, speakerMethod: 'MANUAL' })
     }
-    // "꼬리 질문 지금 만들기": 자동 추천 횟수와 상관없이 지금 질문에 대해 바로 추천한다
+    // "꼬리 질문 지금 만들기": 지금까지의 답변으로 바로 추천한다
     if (msg.type === 'followup.request') {
-      this.later(() => this.suggest(this.seq, this.currentRoot, [{ text: '방금 답변에서 본인이 직접 결정한 부분은 무엇인가요?', rationale: '요청으로 만듦' }], false), 900)
+      if (!this.answerSeq) return this.emit({ type: 'error', code: 'NO_CONTEXT', message: '현재 질문이나 답변이 아직 없습니다' })
+      this.later(() => this.suggest(this.answerSeq, [{ text: '방금 답변에서 본인이 직접 결정한 부분은 무엇인가요?', rationale: '요청으로 만듦' }]), 900)
     }
   }
 
-  /**
-   * 꼬리 질문을 추천한다. 그 질문의 예상 꼬리 질문 가운데 아직 묻지도 추천하지도 않은 것 하나(미리 만든 질문)를 앞에 두고,
-   * 답변에서 만든 것을 이어 붙여 한 번에 pick 개까지. auto 면 같은 질문에 max 번까지만 한다.
-   */
-  suggest(basedOnSeq, root, made, auto = true) {
-    if (auto && root) {
-      const done = this.memo.autoCount.get(root.id) || 0
-      if (done >= this.max) return
-      this.memo.autoCount.set(root.id, done + 1)
-    }
-    const asked = new Set(mockStore.context(this.roomId).questions.filter((q) => q.asked).map((q) => q.id))
-    const prepared = root?.expected.find((x) => !this.offered.has(x.id) && !asked.has(x.id))
-    const list = [
-      ...(prepared ? [{ text: prepared.text, rationale: '질문을 만들 때 미리 붙인 예상 꼬리 질문', origin: 'PREPARED', questionId: prepared.id }] : []),
-      ...made.map((x) => ({ ...x, origin: 'ANSWER', questionId: null })),
-    ].slice(0, this.pick)
-    if (!list.length) return
-    if (prepared && list[0].questionId) this.offered.add(prepared.id)
-    // 같은 발화에서 두 번 추천하면(지금 만들기) id 가 겹치지 않게 한다
-    const n = ++this.memo.suggestCount
-    const items = list.map((x, i) => ({ id: `f-${basedOnSeq}-${n}-${i + 1}`, ...x }))
+  /** 답변에서 만든 꼬리 질문을 추천한다. 한 번에 pick 개까지 */
+  suggest(basedOnSeq, made) {
+    const items = made.slice(0, this.pick).map((x) => ({ id: `F-${Math.random().toString(16).slice(2, 14)}`, ...x, origin: 'LIVE', questionId: null }))
     mockStore.saveFollowUps(this.roomId, basedOnSeq, items)
     this.lastOffer = items
     this.emit({ type: 'followup.suggested', basedOnSeq, items })
@@ -191,57 +164,37 @@ export class MockRoomSocket {
       line = { speaker: 'INTERVIEWER', raw: `아 그리고 방금 말씀하신 것 중에 ${plain(spoken.text)}`, refined: spoken.text }
     }
     const seq = ++this.seq
-    const words = line.raw.split(' ')
-    const step = 150
-    // 부분 전사: 낱말이 조금씩 늘어난다
-    words.forEach((_, i) => {
-      if (i % 3 === 2 || i === words.length - 1) {
-        this.later(() => this.emit({ type: 'transcript.partial', seq, text: words.slice(0, i + 1).join(' ') }), step * (i + 1))
-      }
-    })
-    const talk = step * words.length
-    let t = talk + 900
+    const talk = 150 * line.raw.split(' ').length
     const root = line.q !== undefined ? this.roots[line.q] : null
+    const speaker = () => (this.manualRole !== 'AUTO' ? this.manualRole : line.speaker)
+    // 말이 끝나면 받아 적은 그대로를 먼저 보내고, 다듬기 · 화자 구분 · 질문 찾기가 끝나면 한꺼번에 알린다
+    this.later(() => this.emit({ type: 'transcript.partial', seq, text: line.raw }), talk)
+    let t = talk + 1600
     this.later(() => {
-      const speaker = this.manualRole !== 'AUTO' ? this.manualRole : line.speaker
-      const method = this.manualRole !== 'AUTO' ? 'MANUAL' : root ? 'QUESTION_MATCH' : 'LLM'
-      const u = { seq, speaker, speakerMethod: method, rawText: line.raw, refinedText: line.refined, startMs: seq * 20000, endMs: seq * 20000 + talk, matchedQuestionId: null, source: 'LIVE' }
-      if (root) {
-        u.matchedQuestionId = root.id
-        mockStore.markAsked(this.roomId, root.id, seq)
-        this.currentRoot = root
-      }
-      mockStore.saveUtterance(this.roomId, u)
+      const matched = root && !line.unsure ? root.id : null
+      const u = { seq, speaker: speaker(), speakerMethod: this.manualRole !== 'AUTO' ? 'FIXED_ROLE' : 'LLM', rawText: line.raw, refinedText: line.refined, startMs: seq * 20000, endMs: seq * 20000 + talk, matchedQuestionId: matched, source: 'LIVE' }
+      if (matched) this.emit({ type: 'question.matched', seq, questionId: matched, similarity: 0.86 })
+      else if (root) this.emit({ type: 'question.candidate', seq, questionId: root.id, similarity: 0.64 })
+      else if (spoken) this.emit({ type: 'followup.matched', seq, id: spoken.id, similarity: 0.81 }) // 추천된 꼬리 질문을 말로 물었다 → 누르지 않아도 채택된다
+      else if (u.speaker === 'INTERVIEWER') this.emit({ type: 'question.impromptu', seq, text: line.refined })
+      this.answerSeq = u.speaker === 'INTERVIEWER' ? 0 : seq
       this.emit({ type: 'transcript.final', ...u })
+      mockStore.saveUtterance(this.roomId, { ...u, speakerMethod: u.speakerMethod === 'FIXED_ROLE' ? 'CHANNEL' : u.speakerMethod })
+      if (matched) mockStore.markAsked(this.roomId, matched, seq)
     }, t)
-    if (root) {
-      t += 700
-      this.later(() => this.emit({ type: 'question.matched', seq, questionId: root.id, similarity: 0.86 }), t)
-    }
-    if (spoken) {
-      // 추천된 꼬리 질문을 말로 물었다 → 누르지 않아도 채택된다
-      t += 700
-      this.later(() => this.emit({ type: 'followup.matched', seq, id: spoken.id, similarity: 0.81 }), t)
-    }
     if (line.made) {
       t += 1500
-      this.later(() => this.suggest(seq, line.root !== undefined ? this.roots[line.root] : this.currentRoot, line.made), t)
+      this.later(() => this.suggest(seq, line.made), t)
     }
     this.later(() => this.next(), t + 1500)
   }
 
-  /** 마이크를 맡은 단말이 있는가(이 단말이 마이크를 보내면 늘 있다) */
-  audioOn() {
-    return !this.listenOnly || mockStore.audioOn(this.roomId)
-  }
-
-  close() {
+  close(code = 1000) {
     // 마이크를 맡은 단말이 나가면 다른 면접위원이 이어 받을 수 있게 비운다
     if (!this.listenOnly) mockStore.releaseAudio(this.roomId)
     this.running = false
     clearInterval(this.ticker)
-    clearInterval(this.watcher)
     this.queue = []
-    this.onclose({ code: 1000 })
+    this.onclose({ code })
   }
 }

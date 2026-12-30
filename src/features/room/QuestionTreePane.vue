@@ -131,7 +131,7 @@ watch(
               <Sparkles v-else :size="15" class="mt-1 shrink-0 text-faint" />
               <span class="min-w-0">
                 <!-- 방금 추천된 묶음(숫자 키가 붙은 것)만 굵게. 앞서 추천된 것은 한 단계 낮춘다 -->
-                <span class="block leading-snug text-brand" :class="hotkeyOf(c.f) ? 'text-[1.02rem] font-bold' : 'text-[0.97rem] font-medium'">{{ c.f.text }}</span>
+                <span class="block leading-snug text-brand" :class="hotkeyOf(c.f) ? 'text-[1.02rem] font-bold' : 'text-[0.97rem] font-medium'">{{ c.text ?? c.f.text }}</span>
                 <span class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.78rem] leading-snug text-sub">
                   <StatusBadge v-if="c.f.origin" :map="FOLLOW_UP_ORIGIN" :value="c.f.origin" class="h-[20px] text-[0.76rem]" />
                   <span v-if="c.f.rationale" class="min-w-0">{{ c.f.rationale }}</span>
@@ -150,7 +150,7 @@ watch(
             <span class="mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded border" :class="c.q.asked ? 'border-ok bg-ok text-on-tone' : 'border-line text-faint'"><Check v-if="c.q.asked" :size="12" :stroke-width="3" /></span>{{ c.q.text }}
           </button>
           <button v-else type="button" class="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-[0.95rem] font-semibold text-brand hover:bg-sunken" :disabled="readonly || c.f.used" @click="emit('adopt', c.f)">
-            <Sparkles :size="15" class="mt-1 shrink-0 text-faint" />{{ c.f.text }}
+            <Sparkles :size="15" class="mt-1 shrink-0 text-faint" />{{ c.text ?? c.f.text }}
           </button>
         </template>
       </div>

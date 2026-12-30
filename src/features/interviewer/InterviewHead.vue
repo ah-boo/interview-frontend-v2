@@ -29,7 +29,7 @@ const STEPS = [
           <span class="badge tone-neutral">{{ kindName(it.interviewType, it.interviewTypeName, 'EXPERIENCED') }}</span>
           <StatusBadge :map="INTERVIEW_STATUS" :value="it.status" />
         </h1>
-        <p class="mt-0.5 text-[0.93rem] text-sub">{{ labelOf(APPLICANT_TYPE, it.applicant.applicantType) }} · {{ it.applicant.applyDeptName }} · <span class="tabular-nums">{{ it.applicant.applicantId }}</span></p>
+        <p class="mt-0.5 text-[0.93rem] text-sub">{{ labelOf(APPLICANT_TYPE, it.applicant.applicantType, '유형 없음') }} · {{ it.applicant.applyDeptName }} · <span class="tabular-nums">{{ it.applicant.applicantId }}</span></p>
         <!-- 언제 · 어디서: 시각만 본문 색으로 올려 이름 다음으로 읽히게 한다 -->
         <p class="mt-1 text-[0.93rem] tabular-nums text-sub"><b class="font-semibold text-ink">{{ md(it.scheduledAt) }} {{ it.startTime }} ~ {{ it.endTime }}</b> · 면접위원 {{ it.interviewers.map((x) => x.name).join(', ') }}</p>
       </div>

@@ -16,7 +16,7 @@ import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { Check, CornerDownRight } from 'lucide-vue-next'
 
 const props = defineProps({
-  // { order, text, typeName, priority?, checkPoint?, followUps[], guide?[], answerTypes?[], firstScore?, basis?[] }
+  // { order, text, typeName, priority?, rationale?(있으면 checkPoint 대신 보인다), checkPoint?, followUps[], guide?[], answerTypes?[], firstScore?, basis?[] }
   q: { type: Object, required: true },
   disabled: Boolean,
 })
@@ -30,7 +30,7 @@ const open = ref(false)
 const place = ref({})
 const covers = ref(false) // 질문을 덮는가
 const tip = ref(null) // 왼쪽에 띄웠을 때 질문을 가리키는 꼭지의 높이
-const has = computed(() => !!(props.q.checkPoint || props.q.followUps?.length || props.q.guide?.length || props.q.answerTypes?.length || props.q.firstScore != null || props.q.basis?.length))
+const has = computed(() => !!(props.q.rationale || props.q.checkPoint || props.q.followUps?.length || props.q.guide?.length || props.q.answerTypes?.length || props.q.firstScore != null || props.q.basis?.length))
 let timer = 0
 let win = null
 
@@ -91,10 +91,13 @@ onBeforeUnmount(hide)
       </span>
       <span class="block divide-y divide-line px-4 py-0.5">
         <span v-if="covers" class="block py-2.5 text-[1rem] font-semibold leading-snug">{{ q.text }}</span>
-        <span v-if="q.checkPoint" class="block py-2.5">
+        <span v-if="q.rationale || q.checkPoint" class="block py-2.5">
           <span class="label block">질문 선정 근거</span>
-          <span class="mt-0.5 block text-[0.95rem] font-semibold leading-snug">{{ q.checkPoint.title }}</span>
-          <span v-if="q.checkPoint.detail" class="mt-0.5 block leading-snug text-sub">{{ q.checkPoint.detail }}</span>
+          <span v-if="q.rationale" class="mt-0.5 block leading-snug">{{ q.rationale }}</span>
+          <template v-else>
+            <span class="mt-0.5 block text-[0.95rem] font-semibold leading-snug">{{ q.checkPoint.title }}</span>
+            <span v-if="q.checkPoint.detail" class="mt-0.5 block leading-snug text-sub">{{ q.checkPoint.detail }}</span>
+          </template>
         </span>
         <span v-if="q.followUps?.length" class="block py-2.5">
           <span class="label block">예상 꼬리 질문</span>

@@ -148,7 +148,7 @@ const go = (it) => (dup(it)
           </div>
           <div class="min-w-0 flex-1">
             <p class="truncate text-[1.45rem] font-bold leading-tight tracking-tight">{{ next.applicant.name }}</p>
-            <p class="mt-0.5 truncate text-[0.95rem] text-sub">{{ labelOf(APPLICANT_TYPE, next.applicant.applicantType) }} · {{ next.applicant.applyDeptName }}</p>
+            <p class="mt-0.5 truncate text-[0.95rem] text-sub">{{ labelOf(APPLICANT_TYPE, next.applicant.applicantType, '유형 없음') }} · {{ next.applicant.applyDeptName }}</p>
             <p class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.88rem] text-sub">
               <span class="badge tone-neutral">{{ kindName(next.interviewType, next.interviewTypeName, 'EXPERIENCED') }}</span>
               <span class="flex items-center gap-1 tabular-nums"><Clock :size="15" class="text-faint" />{{ minutes(next) }}분</span>
@@ -188,7 +188,7 @@ const go = (it) => (dup(it)
                     <span class="relative my-auto h-2.5 w-2.5 rounded-full border-2" :class="ended(it) ? 'border-line bg-line' : live(it) ? 'border-live bg-live' : it === next ? 'border-brand bg-brand' : 'border-faint bg-surface'" />
                   </span>
                   <span class="min-w-0 flex-1" :class="ended(it) ? 'opacity-70' : ''">
-                    <span class="block truncate font-semibold">{{ it.applicant.name }} <span class="font-normal text-sub">· {{ labelOf(APPLICANT_TYPE, it.applicant.applicantType) }}</span></span>
+                    <span class="block truncate font-semibold">{{ it.applicant.name }} <span class="font-normal text-sub">· {{ labelOf(APPLICANT_TYPE, it.applicant.applicantType, '유형 없음') }}</span></span>
                     <span class="block truncate text-[0.84rem] text-faint">{{ kindName(it.interviewType, it.interviewTypeName, 'EXPERIENCED') }} · {{ it.applicant.applyDeptName }}</span>
                   </span>
                   <span v-if="dup(it)" class="badge tone-warn" title="같은 지원자의 같은 면접 종류로 겹쳐 들어온 일정입니다. 열 수 없습니다">겹친 일정</span>

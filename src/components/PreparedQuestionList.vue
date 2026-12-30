@@ -10,7 +10,7 @@
 //   "다시 만듦" 대신 그 질문 스타일의 배지가 질문 유형 배지 앞에, 예상 꼬리 질문에는 "예상 꼬리 n" 글자 뒤에 붙는다(관리자 화면의 질문에는 이 값이 없다).
 // runningIds(2026-12-09): 고른 질문을 다시 만드는 동안 그 질문에 "다시 만드는 중"을 붙인다(서버는 어느 질문인지 주지 않아 팝업이 기억해 넘긴다).
 // expandable(2026-12-15. 신입 질문 탭의 "질문 상세", v9 목업의 질문 카드 펼치기): 질문을 누르거나 오른쪽 화살표를 누르면 카드 아래에
-//   질문 선정 근거(바탕 확인할 점 checkPoint 의 제목 · 내용) · 질문 우선순위(n순위 · 유형) · 참고한 지원자 정보를 펼친다. 예상 꼬리 질문은 고를 수 있게 늘 보인다.
+//   질문 선정 근거(2026-12-24: 새 Agent 가 질문마다 쓴 글 rationale. 없으면 전처럼 바탕 확인할 점 checkPoint 의 제목 · 내용) · 질문 우선순위(n순위 · 유형) · 참고한 지원자 정보를 펼친다. 예상 꼬리 질문은 고를 수 있게 늘 보인다.
 //   2026-12-15(2-B): 펼친 칸에 첫 질문 지수(막대) · 예상 답변 유형(배지) · 평가 가이드(체크 줄)도 보인다(API 명세 10.2 의 firstScore · answerTypes · guide).
 //     값이 없는 질문(대체 질문 · 칸을 더하기 전에 만든 질문)은 그 줄을 그리지 않는다. 메타 줄에도 "첫 질문 지수 n".
 // 2026-12-23(사용자 결정): 펼치지 않는 목록(면접위원의 경력 사전 리포트)은 질문에 마우스를 올리면 같은 내용이 팝업으로 뜬다(QuestionDetailPopup.vue).
@@ -69,7 +69,8 @@ const followRunning = (q, i) => props.runningIds.includes(q.id) || props.running
         <span v-if="expandable && isOpen(q)" class="mt-2 block space-y-2 rounded-md bg-sunken px-3 py-2.5 text-[0.88rem]">
           <span class="block">
             <span class="label block">질문 선정 근거</span>
-            <template v-if="q.checkPoint"><span class="mt-0.5 block font-semibold leading-snug">{{ q.checkPoint.title }}</span><span v-if="q.checkPoint.detail" class="mt-0.5 block leading-snug text-sub">{{ q.checkPoint.detail }}</span></template>
+            <span v-if="q.rationale" class="mt-0.5 block leading-snug">{{ q.rationale }}</span>
+            <template v-else-if="q.checkPoint"><span class="mt-0.5 block font-semibold leading-snug">{{ q.checkPoint.title }}</span><span v-if="q.checkPoint.detail" class="mt-0.5 block leading-snug text-sub">{{ q.checkPoint.detail }}</span></template>
             <span v-else class="mt-0.5 block text-faint">{{ q.fallback ? '대체 질문이라 바탕이 된 확인할 점이 없습니다.' : '확인할 점 없이 만든 질문입니다.' }}</span>
           </span>
           <span class="flex flex-wrap gap-x-8 gap-y-2">

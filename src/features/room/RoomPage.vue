@@ -30,7 +30,7 @@
 //   위쪽 줄은 진행 중에 단추로 꽉 차서(1366) 칩을 넣지 않았다. 별도 창(면접 준비 창 · 질문 창)에도 같은 칩을 작게 둔다. 주 면접위원 값은 API 에 없다: 마이크 표시는 내가 마이크를 맡았을 때 내 칩에만 붙인다.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowLeft, AudioLines, FileText, ListChecks, ListTree, Lock, Mic, MicOff, MonitorSpeaker, PanelRightClose, PanelRightOpen, PictureInPicture2, Play, Square, TriangleAlert, Wifi, WifiOff, X } from 'lucide-vue-next'
+import { ArrowLeft, AudioLines, FileText, ListChecks, ListTree, Lock, MessageCircleQuestion, Mic, MicOff, MonitorSpeaker, PanelRightClose, PanelRightOpen, PictureInPicture2, Play, Square, TriangleAlert, Wifi, WifiOff, X } from 'lucide-vue-next'
 // 창 안 알림의 색(components/Toasts.vue 와 같게. 2026-12-19 검토: 오류는 닫기 단추로 닫고 주의 색을 둔다)
 const TOAST_TONE = { bad: 'bg-bad text-on-tone', ok: 'bg-ok text-on-tone', warn: 'bg-warn text-on-tone' }
 import Modal from '@/components/Modal.vue'
@@ -42,7 +42,6 @@ import PresenceChips from '@/components/PresenceChips.vue'
 import { useRoom } from './use-room.js'
 import PersonaSelect from '@/features/interviewer/PersonaSelect.vue'
 import { readExperiencedPersona, saveExperiencedPersona } from '@/features/interviewer/experiencedPersona.js'
-import { statusNotice } from './room-state.js'
 import { useMicrophone } from './use-microphone.js'
 import { usePcSound } from './use-pc-sound.js'
 import { myApi, roomApi } from '@/api/index.js'
@@ -84,7 +83,7 @@ const canPip = typeof window !== 'undefined' && 'documentPictureInPicture' in wi
 
 // 질문 스타일(2026-12-15. API 명세 17.1. 2026-12-23 칩 → 선택 상자): 사전 리포트 화면에서 고른 것을 그대로 쓰고 여기서도 바꿀 수 있다. 질문의 글만 바뀐다(id · 물었음 · 채택은 그대로)
 const personaId = ref(readExperiencedPersona())
-const { state, room, connection, audioOwner, audioFree, takeOverAudio, load, restyle, connect, disconnect, sendAudio, send, setRole, fixSpeaker, toggleAsked, adoptFollowUp } = useRoom(props.id, personaId)
+const { state, room, connection, audioOwner, audioFree, takeOverAudio, load, restyle, connect, disconnect, sendAudio, send, setRole, fixSpeaker, toggleAsked, adoptFollowUp, answerCandidate } = useRoom(props.id, personaId)
 const chips = computed(() => it.value?.personas || [])
 // 이 면접 면접위원의 참석 · 접속 중(2026-12-18). 방을 연 뒤에 부르기 시작한다(아래 onMounted)
 const { people: presence, stale: presenceStale, start: startPresence } = usePresence(() => myApi.experiencedPresence(props.id))
@@ -196,10 +195,12 @@ async function goLive() {
   }
 }
 
-/** 마이크를 맡은 면접위원의 연결이 끊겼을 때: 이 노트북의 마이크로 이어 받는다 */
+/** 마이크를 맡은 면접위원이 없는 것 같을 때: 이 노트북의 마이크로 이어 받는다 */
 async function takeOver() {
   try {
-    await takeOverAudio()
+    const mine = await takeOverAudio()
+    if (gone) return
+    if (!mine) return ui.toast('다른 면접위원의 노트북이 마이크를 맡고 있어 듣기 전용으로 이어 갑니다.')
     const ok = await mic.start()
     if (!ok && isMock) sendAudio(new ArrayBuffer(0))
     if (gone || !(ok || isMock)) return // 마이크를 켜지 못한 까닭은 화면 위에 나온다(mic.error)
@@ -312,6 +313,7 @@ async function adopt(item) {
     ui.fail(e)
   }
 }
+const confirmCandidate = (yes) => answerCandidate(yes).catch((e) => ui.fail(e))
 function requestFollowUp() {
   requesting.value = true
   send({ type: 'followup.request' })
@@ -338,8 +340,6 @@ const notice = computed(() => {
   if (mic.error.value) return mic.error.value
   if (pc.error.value) return pc.error.value
   if (connection.value === 'reconnecting') return '서버와 연결이 끊겼습니다. 다시 연결하는 중입니다. 준비된 질문은 계속 볼 수 있습니다.'
-  const model = statusNotice(state.status)
-  if (model) return model
   const last = state.notices[state.notices.length - 1]
   return last && now.value - last.at < 8000 ? last.message : ''
 })
@@ -407,7 +407,7 @@ async function closeFloat() {
     <header class="flex h-[52px] shrink-0 items-center gap-3 border-b border-line bg-surface px-3">
       <button type="button" class="btn btn-ghost btn-icon btn-sm" aria-label="나가기" title="나가기 (면접은 계속됩니다)" @click="askLeave"><ArrowLeft :size="18" /></button>
       <div v-if="it" class="min-w-0 shrink leading-tight">
-        <p class="truncate font-bold">{{ it.applicant.name }} <span class="font-medium text-sub">· {{ labelOf(APPLICANT_TYPE, it.applicant.applicantType) }} · {{ it.applicant.applyDeptName }}</span></p>
+        <p class="truncate font-bold">{{ it.applicant.name }} <span class="font-medium text-sub">· {{ labelOf(APPLICANT_TYPE, it.applicant.applicantType, '유형 없음') }} · {{ it.applicant.applyDeptName }}</span></p>
         <p class="truncate text-[0.78rem] text-faint">{{ sub }}</p>
       </div>
 
@@ -482,7 +482,7 @@ async function closeFloat() {
                 <span v-for="n in 10" :key="n" class="w-1 rounded-sm transition-colors" :class="mic.level.value * 10 >= n ? 'bg-ok' : 'bg-line'" :style="{ height: `${30 + n * 7}%` }" />
               </span>
             </button>
-            <span v-else class="badge tone-neutral" :title="audioFree ? '마이크를 맡은 단말이 없습니다' : '다른 면접위원의 노트북이 마이크를 맡고 있습니다'">듣기 전용</span>
+            <span v-else class="badge tone-neutral" :title="audioFree ? '1분 넘게 받아 적은 말이 없습니다' : '다른 면접위원의 노트북이 마이크를 맡고 있습니다'">듣기 전용</span>
           </template>
           <button type="button" class="btn btn-danger btn-sm" @click="confirmEnd = true"><Square :size="13" fill="currentColor" />면접 종료</button>
         </template>
@@ -490,10 +490,16 @@ async function closeFloat() {
     </header>
 
     <p v-if="notice" class="flex shrink-0 items-center gap-2 bg-warn-soft px-4 py-1.5 text-[0.88rem] font-medium text-warn" role="status"><TriangleAlert :size="15" />{{ notice }}</p>
-    <!-- 마이크를 맡은 면접위원의 연결이 끊겼을 때: 듣기 전용 단말 가운데 한 사람이 이어 받는다 -->
+    <!-- 받아 적은 말이 한동안 없을 때(마이크를 맡은 면접위원의 연결이 끊겼을 수 있다): 듣기 전용 단말 가운데 한 사람이 이어 받는다 -->
     <p v-if="live && !locked && audioFree" class="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-warn-soft px-4 py-1.5 text-[0.88rem] font-medium text-warn" role="status">
-      <MicOff :size="15" />지금 마이크를 맡은 면접위원이 없습니다. 대화를 받아 적으려면 한 사람이 마이크를 이어 받아 주세요.
+      <MicOff :size="15" />1분 넘게 받아 적은 말이 없습니다. 마이크를 맡은 면접위원이 없으면 한 사람이 이어 받아 주세요.
       <button type="button" class="btn btn-sm ml-2" @click="takeOver"><Mic :size="14" />이 노트북의 마이크로 이어 받기</button>
+    </p>
+    <!-- 말로 물은 것이 이 질문인지 확실하지 않을 때: 마이크를 맡은 면접위원이 확인한다 -->
+    <p v-if="live && !locked && state.candidate" class="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-brand-soft/60 px-4 py-1.5 text-[0.88rem] font-medium text-brand-ink" role="status">
+      <MessageCircleQuestion :size="15" />이 질문을 하셨나요? ‘{{ state.candidate.text }}’
+      <button type="button" class="btn btn-sm ml-2" @click="confirmCandidate(true)">네</button>
+      <button type="button" class="btn btn-ghost btn-sm" @click="confirmCandidate(false)">아니요</button>
     </p>
     <!-- 화상 면접이라고 골랐는데 지원자 소리가 아직 꺼져 있다 -->
     <p v-if="live && !locked && audioOwner && wantPc && !pc.active.value" class="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-brand-soft/60 px-4 py-1.5 text-[0.88rem] font-medium text-brand-ink" role="status">
@@ -578,8 +584,13 @@ async function closeFloat() {
               </p>
               <p v-if="notice" class="flex shrink-0 items-start gap-2 rounded-md bg-warn-soft px-3 py-1.5 text-[0.84rem] font-medium leading-snug text-warn" role="status"><TriangleAlert :size="15" class="mt-0.5 shrink-0" />{{ notice }}</p>
               <p v-if="live && !locked && audioFree" class="flex shrink-0 flex-wrap items-center gap-2 rounded-md bg-warn-soft px-3 py-1.5 text-[0.84rem] font-medium leading-snug text-warn" role="status">
-                <MicOff :size="15" class="shrink-0" />마이크를 맡은 면접위원이 없습니다.
+                <MicOff :size="15" class="shrink-0" />1분 넘게 받아 적은 말이 없습니다.
                 <button type="button" class="btn btn-sm" @click="takeOver"><Mic :size="14" />이 노트북의 마이크로 이어 받기</button>
+              </p>
+              <p v-if="live && !locked && state.candidate" class="flex shrink-0 flex-wrap items-center gap-2 rounded-md bg-brand-soft/60 px-3 py-1.5 text-[0.84rem] font-medium leading-snug text-brand-ink" role="status">
+                <MessageCircleQuestion :size="15" class="shrink-0" />이 질문을 하셨나요? ‘{{ state.candidate.text }}’
+                <button type="button" class="btn btn-sm" @click="confirmCandidate(true)">네</button>
+                <button type="button" class="btn btn-ghost btn-sm" @click="confirmCandidate(false)">아니요</button>
               </p>
               <!-- 화상 면접: 소리 공유 창은 본 화면에서 눌러야 뜬다. 창에는 안내만 둔다 -->
               <p v-if="live && !locked && audioOwner && wantPc && !pc.active.value" class="flex shrink-0 items-start gap-2 rounded-md bg-brand-soft/60 px-3 py-1.5 text-[0.84rem] font-medium leading-snug text-brand-ink" role="status"><MonitorSpeaker :size="15" class="mt-0.5 shrink-0" />지원자 목소리를 받으려면 본 화면 위쪽의 ‘소리 공유 켜기’를 눌러 주세요.</p>

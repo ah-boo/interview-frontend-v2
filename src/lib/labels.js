@@ -22,6 +22,13 @@ export const APPLICANT_TYPE = {
   CAREER_PHD: { label: '기업경력+박사' },
   CAREER_MASTER: { label: '기업경력+석사' },
 }
+// 에이전트 유형의 이름(2026-12-29 고객 요청). 경력은 지원자의 유형 넷(위)을 화면에 그대로 보여 주고 에이전트는 둘로 관리한다:
+// PHD = 신입박사(석사)(지원자 유형 신입박사 · 유형 없음이 쓴다), CAREER = 기업체(기업경력 · +박사 · +석사가 쓴다). 서버 ApplicantType 의 agentLabel 과 같다
+export const AGENT_TYPE = {
+  ...APPLICANT_TYPE,
+  PHD: { label: '신입박사(석사)', tip: '신입박사와 유형 없음 지원자가 이 에이전트를 씁니다' },
+  CAREER: { label: '기업체', tip: '기업경력 · 기업경력+박사 · 기업경력+석사 지원자가 이 에이전트를 씁니다' },
+}
 
 // 견본 면접 종류의 처음 이름. 면접 종류는 유형마다 관리자가 더하고 이름을 고친다(2026-11-27 사용자 결정) — 화면은 서버가 준 이름(interviewTypeName · name)을 먼저 쓰고(kindName), 없을 때만 이 표를 쓴다
 // 순서는 직무 → 인성이다(2026-12-18 사용자 지시. 대부분 기술면접을 먼저 보고 임원면접을 본다). 아래 sortKinds 를 본다
@@ -29,10 +36,10 @@ export const INTERVIEW_TYPE = {
   JOB: { label: '기술면접' },
   PERSONALITY: { label: '임원면접' },
 }
-// 경력은 이름이 다르다(2026-12-17 고객 요청. 코드는 신입과 같다)
+// 경력은 이름도 코드도 다르다(이름 2026-12-17 고객 요청, 코드 2026-12-24 사용자 결정: 기술면접 TECH · HR면접 HR)
 export const EXP_INTERVIEW_TYPE = {
-  JOB: { label: '기술면접' },
-  PERSONALITY: { label: 'HR면접' },
+  TECH: { label: '기술면접' },
+  HR: { label: 'HR면접' },
 }
 /** 면접 종류의 처음 이름(구분마다 다르다). 정해 둔 이름이 없으면 코드 */
 export const firstKindName = (track, code) => labelOf(track === 'EXPERIENCED' ? EXP_INTERVIEW_TYPE : INTERVIEW_TYPE, code, code || '')
@@ -57,8 +64,8 @@ export const QUESTION_RESULT = {
   SKIPPED: { label: '만들지 않음', tone: 'idle' },
   WAITING_JOB: { label: '기술면접 뒤', tone: 'idle' }, // 화면이 정한다(아래 questionResultKey). 경력 HR면접이 기술면접이 끝나기를 기다린다(API 명세 11.3 waitingFor. 2026-12-21)
 }
-/** 질문 생성 결과의 표(QUESTION_RESULT)에서 찾을 값: 기술면접을 기다리는 것(waitingFor 'JOB' · status NONE)은 "만들기 전"과 나눠 WAITING_JOB */
-export const questionResultKey = (x) => (x?.waitingFor === 'JOB' && x.status === 'NONE' ? 'WAITING_JOB' : x?.status)
+/** 질문 생성 결과의 표(QUESTION_RESULT)에서 찾을 값: 기술면접을 기다리는 것(waitingFor 'TECH' · status NONE)은 "만들기 전"과 나눠 WAITING_JOB */
+export const questionResultKey = (x) => (x?.waitingFor === 'TECH' && x.status === 'NONE' ? 'WAITING_JOB' : x?.status)
 
 // 신입 지원자 탭의 지원자 상태 세 칸(2026-12-14 사용자 결정 "Y/N보다는 생성/미생성 같은 텍스트로", 글은 목업 f658ab4 의 권장안).
 // API 명세 10.2 의 briefState · questionState · scheduleState. 'idle' 은 main.css 에 없는 이름이라 회색 점이 나온다(세 칸 모두 점 있는 배지로 맞춘다)
@@ -99,6 +106,7 @@ export const SCHEDULE_MATCH = {
   MATCHED: { label: '맞춤', tone: 'ok', tip: '' },
   DUPLICATE: { label: '겹친 일정', tone: 'warn', tip: '같은 지원자의 같은 면접 종류에 맞춘 일정이 이미 있습니다. 빠른 일정 하나만 면접으로 만들었습니다. 채용 시스템에서 겹친 일정을 정리한 뒤 다시 가져와 주세요.' },
   UNKNOWN_KIND: { label: '없는 면접 종류', tone: 'bad', tip: '이 지원자의 유형에 그 코드의 면접 종류가 없습니다. 에이전트 관리에서 면접 종류를 더한 뒤 다시 가져와 주세요.' },
+  // 2026-12-29 부터 새로 생기지 않는다(유형 없는 지원자도 신입박사(석사) 에이전트로 맞춘다). 앞에 저장된 일정에만 남아 있다
   NO_TYPE: { label: '유형 없음', tone: 'warn', tip: '지원자의 유형을 정하지 못해 면접 종류를 맞추지 못했습니다(학력 · 근무경력으로 정합니다).' },
   NO_APPLICANT: { label: '없는 지원자', tone: 'bad', tip: '우리 쪽에 없는 지원자의 일정입니다.' },
 }
@@ -182,7 +190,8 @@ export const SPEAKER_METHOD = {
   QUESTION_MATCH: { label: '질문과 일치' },
   RULE: { label: '말투 규칙' },
   LLM: { label: 'AI 문맥 판정' },
-  CHANNEL: { label: '마이크 분리' },
+  CHANNEL: { label: '역할 고정' }, // 저장된 값. 실시간으로는 FIXED_ROLE 로 온다(면접위원이 화자를 고정해 둔 동안의 말)
+  FIXED_ROLE: { label: '역할 고정' },
   NONE: { label: '' },
 }
 // 면접 방에서 추천한 꼬리 질문의 출처(명세에 없는 제안 값). PREPARED 는 회색 점, ANSWER 는 파란 점
@@ -229,7 +238,7 @@ export const MODEL_ROLE = {
 // 2026-12-07 사용자 지시 "쓰는 곳을 모두 표기": Agent 의 graphs/runner.py · speaker/chain.py · live/ 에서 센 것이다. 부르는 일이 늘면 여기에도 더한다.
 // 넣지 않은 것: 평가 채점(Agent 에 기능은 있으나 화면에서 쓰는지 확인하지 못했다), 임베딩(지금 설정은 쓰지 않음이고 /health 가 내려 주지 않는다)
 export const MODEL_SLOT = {
-  'llm.fast': { label: '빠른 LLM', when: '면접 중의 작업', uses: ['받아 적은 문장 다듬기', '화자 구분', '면접 중 꼬리 질문 추천', '꼬리 질문 테스트'] },
+  'llm.fast': { label: '빠른 LLM', when: '면접 중의 작업', uses: ['받아 적은 문장 다듬기', '화자 구분', '면접 중 꼬리 질문 추천'] },
   'llm.quality': { label: '품질 LLM', when: '면접 전 · 후의 작업', uses: ['사전 리포트', '기본 질문 만들기', '예상 꼬리 질문', 'AI 리포트', '질문 유형의 대상 조건 테스트'] },
   'stt.live': { label: '실시간 음성 인식', when: '면접 중의 작업', uses: ['면접 중 받아 적기'] },
   'stt.post': { label: '면접 뒤 음성 인식', when: '면접이 끝난 뒤의 작업', uses: ['전체 음성 다시 받아 적기'] },
@@ -259,18 +268,22 @@ export const ROLE = {
 /** 면접 종류의 이름: 서버가 준 이름, 없으면 그 구분(track)의 처음 이름, 그것도 없으면 코드 */
 export const kindName = (code, name, track) => name || firstKindName(track, code)
 /**
- * 면접 종류의 순서(2026-12-18 사용자 지시): 한 화면에 두 면접 종류가 함께 나오면 직무(JOB. 경력은 기술면접) → 인성(PERSONALITY. 경력은 HR면접) 순서로 보인다.
+ * 면접 종류의 순서(2026-12-18 사용자 지시): 한 화면에 두 면접 종류가 함께 나오면 직무(JOB. 경력은 TECH) → 인성(PERSONALITY. 경력은 HR면접) 순서로 보인다.
  * 관리자가 더한 그 밖의 면접 종류는 받은 순서 그대로 두 종류의 뒤에 온다. 서버가 준 순서에 기대지 않고, 목록을 그리는 곳에서 sortKinds 로 늘어놓는다.
  */
 export const KIND_ORDER = ['JOB', 'PERSONALITY']
-export const kindRank = (code) => (KIND_ORDER.includes(code) ? KIND_ORDER.indexOf(code) : KIND_ORDER.length)
+// 경력의 코드(TECH · HR)도 같은 자리다: 직무 0, 인성 1, 그 밖 2
+const KIND_RANK = { JOB: 0, TECH: 0, PERSONALITY: 1, HR: 1 }
+export const kindRank = (code) => KIND_RANK[code] ?? 2
+/** 직무 쪽 면접 종류인가(신입 JOB · 경력 TECH) */
+export const isJobKind = (code) => kindRank(code) === 0
 /** 면접 종류가 든 목록을 직무 → 인성 → 그 밖(받은 순서)으로 늘어놓은 새 배열. key: 면접 종류 코드가 든 칸 이름이나 꺼내는 함수 */
 export function sortKinds(list, key = 'interviewType') {
   const codeOf = typeof key === 'function' ? key : (x) => x?.[key]
   return [...(list || [])].sort((a, b) => kindRank(codeOf(a)) - kindRank(codeOf(b)))
 }
-/** 에이전트(= 면접 종류 하나)의 이름: "신입 · 공채 · 임원면접", "경력 · 기업경력 · HR면접" */
-export const agentLabel = (a) => (a ? [labelOf(TRACK, a.track), labelOf(APPLICANT_TYPE, a.applicantType), kindName(a.interviewType, a.name, a.track)].join(' · ') : '')
+/** 에이전트(= 면접 종류 하나)의 이름: "신입 · 공채 · 임원면접", "경력 · 기업체 · HR면접" */
+export const agentLabel = (a) => (a ? [labelOf(TRACK, a.track), labelOf(AGENT_TYPE, a.applicantType), kindName(a.interviewType, a.name, a.track)].join(' · ') : '')
 
 /** 값의 이름: 이 파일의 이름 → fallback(주지 않았으면 코드 값 글자, 값이 비면 '-') */
 export function labelOf(map, key, fallback) {

@@ -123,7 +123,7 @@ function workRows() {
       return {
         applicant_id: p.id, seq: k + 1, company_name: pick(COMPANIES, p.i + k * 3), is_employed: last ? 'Y' : 'N', join_date: join, leave_date: leave,
         is_main_career: last ? 'Y' : 'N', job_title: pick(['선임', '책임', '파트장', '수석'], p.i + k), job_duty: p.field[2], work_country: p.i % 19 === 7 && !last ? '미국' : '대한민국',
-        responsibilities: `${p.field[2]} 업무에서 ${pick(['양산 이관', '수율 개선', '신규 공정 평가', '성능 최적화', '불량 분석'], p.i + k)}을(를) 맡았습니다.`,
+        responsibilities: `${p.field[2]} 업무에서 ${pick(['양산 이관', '수율 개선', '신규 공정 평가', '성능 최적화', '불량 분석'], p.i + k)} 일을 맡았습니다.`,
       }
     })
   })
@@ -136,7 +136,7 @@ function researchRows() {
       applicant_id: p.id, seq: k + 1, research_org: k === 0 ? `${pick(SCHOOLS, p.i)} ${p.field[2]} 연구실` : pick(['국가반도체연구원', '산학협력단 공동과제', '해외 방문 연구'], p.i),
       start_date: ymd(2014 + (p.i % 6) + k * 2, 3), end_date: ymd(2016 + (p.i % 6) + k * 2, 2, 20),
       research_title: k === 0 ? p.field[3] : `${p.field[3]}의 양산 적용성 검토`,
-      research_detail: `${p.field[3]}을(를) 주제로 실험을 설계하고 결과를 분석했습니다. ${k === 0 ? '학위 논문의 바탕이 된 연구입니다.' : '공동 연구에서 측정과 분석을 맡았습니다.'}`,
+      research_detail: `${p.field[3]} 주제로 실험을 설계하고 결과를 분석했습니다. ${k === 0 ? '학위 논문의 바탕이 된 연구입니다.' : '공동 연구에서 측정과 분석을 맡았습니다.'}`,
     }))
   })
 }
@@ -244,7 +244,7 @@ const plusHour = (hm) => `${String(Number(hm.slice(0, 2)) + 1).padStart(2, '0')}
 const interviewer = (name, no, dept) => ({ employee_no: no, name, dept_name: dept, knox_id: `iv${no.slice(1)}` })
 
 /** 면접 키(API 명세 17장): EIV + 날짜 8자리 + 번호 8자리. 견본은 지원자 순번과 면접 종류로 번호를 정한다(직무 짝수, 인성 홀수) */
-const expInterviewKey = (i, type) => `EIV20261201${String((i + 1) * 2 + (type === 'JOB' ? 0 : 1)).padStart(8, '0')}`
+const expInterviewKey = (i, type) => `EIV20261201${String((i + 1) * 2 + (type === 'TECH' ? 0 : 1)).padStart(8, '0')}`
 
 function interviewRows() {
   const scheduled = PEOPLE.filter((p) => p.i % 15 !== 14)
@@ -253,7 +253,7 @@ function interviewRows() {
   const hitsDemo = (date, slot) => date === demoAt.date && minOf(SLOTS[slot]) < demoAt.end && minOf(SLOTS[slot]) + 60 > demoAt.start
   const dp = PEOPLE[DEMO_APPLICANT]
   const demoRow = {
-    interview_id: expInterviewKey(dp.i, 'JOB'), applicant_id: dp.id, interview_type: 'JOB',
+    interview_id: expInterviewKey(dp.i, 'TECH'), applicant_id: dp.id, interview_type: 'TECH',
     interview_date: demoAt.date, start_time: hmOf(demoAt.start), end_time: hmOf(demoAt.end), room_name: 'A동 304호',
     interviewers: DEMO_SEATS.map((x) => ({ employee_no: x.who[0], name: x.who[1], dept_name: x.who[2], knox_id: x.who[3] })),
   }
@@ -267,14 +267,14 @@ function interviewRows() {
       interview_date: date, start_time: SLOTS[slot], end_time: plusHour(SLOTS[slot]), room_name: room, interviewers,
     })
     return [
-      row('JOB', si, `A동 30${(di % 3) + 1}호`, [0, 1, 2].map((k) => {
+      row('TECH', si, `A동 30${(di % 3) + 1}호`, [0, 1, 2].map((k) => {
         // 다음 평일은 신입 견본에서 이 셋이 A1 조에 들어가는 날이다. 같은 날 두 곳에 들어가지 않게 그날은 넣지 않는다
         const demo = NG_DEMO_OFFSETS.includes(DAY_OFFSETS[di]) || hitsDemo(date, si) ? null : [...DEMO_SEATS, ADMIN_SEAT].find((x) => x.seat === k && x.slots.includes(si))
         if (demo) return { employee_no: demo.who[0], name: demo.who[1], dept_name: demo.who[2], knox_id: demo.who[3] }
         const n = (deptIdx * 3 + k) % JOB_INTERVIEWERS.length
         return interviewer(JOB_INTERVIEWERS[n], `K${2001 + n}`, p.dept[1])
       })),
-      row('PERSONALITY', (si + 2) % SLOTS.length, `B동 50${(di % 2) + 1}호`, [0, 1, 2].map((k) => {
+      row('HR', (si + 2) % SLOTS.length, `B동 50${(di % 2) + 1}호`, [0, 1, 2].map((k) => {
         // 견본 관리자(E1001)는 HR면접에도 든다(셋째 자리, 그날의 1 · 3번째 지원자. 2026-12-21: 로그인해서 HR면접의 "기술면접 뒤" 안내와 기술면접 결과 요약을 볼 수 있게).
         // 그 HR면접은 3 · 5번째 칸이라 관리자가 드는 기술면접(1 · 4번째 칸)과 겹치지 않는다
         if (k === 2 && HR_ADMIN_SLOTS.includes(si)) return { employee_no: ADMIN_SEAT.who[0], name: ADMIN_SEAT.who[1], dept_name: ADMIN_SEAT.who[2], knox_id: ADMIN_SEAT.who[3] }
@@ -315,32 +315,13 @@ const REPORT_ITEM_TEXT = {
   '협업과 소통': () => ({ good: '의견이 다른 상대의 사정을 먼저 정리하고 합의점을 찾은 과정을 설명했습니다.', weak: '합의한 뒤 결과를 어떻게 나눴는지는 드러나지 않았습니다.', quote: '상대 팀의 일정이 왜 그렇게 잡혔는지부터 물었고, 겹치는 구간만 다시 나눴습니다.', unknown: '의견이 끝까지 갈렸을 때의 대처.' }),
 }
 const reportItemFallback = (name) => ({ good: `‘${name}’과(와) 관련해 본인의 역할과 행동을 사례로 설명했습니다.`, weak: `‘${name}’을(를) 판단할 답변이 일부 질문에서 짧았습니다.`, quote: '그때 제가 맡은 부분은 일정 조율과 결과 정리였습니다.', unknown: '결과를 숫자로 확인한 방법.' })
-const HEADLINES = {
-  JOB: [
-    (p) => `${p.field[2]} 경험을 맡은 범위와 결과까지 구체적으로 설명했습니다. 대안을 비교한 근거는 더 확인이 필요합니다.`,
-    () => '문제의 원인을 좁혀 간 과정이 논리적이었습니다. 성과를 어떻게 쟀는지는 답이 짧았습니다.',
-    () => '기술을 고른 이유를 분명히 말했습니다. 함께 한 일에서 본인의 역할은 일부만 드러났습니다.',
-  ],
-  PERSONALITY: [
-    () => '이해관계가 다른 부서와 조율한 사례가 구체적이었습니다. 지원한 이유도 일관되게 설명했습니다.',
-    () => '지금까지의 선택과 이번 지원의 연결을 분명히 말했습니다. 갈등 상황에서의 행동은 더 확인이 필요합니다.',
-    () => '새 조직에 적응한 경험을 단계별로 설명했습니다. 어려웠던 순간의 대처는 답이 짧았습니다.',
-  ],
-}
 /**
  * 그 면접의 AI 리포트 견본. items: 에이전트의 리포트 항목 [{ name, description }], include: 리포트에 넣을 것 { good, bad, quote, unknown }
  * 점수나 등급은 없다(4차 미팅: 평가 기능 제외).
  */
-export function expReportSample(applicantId, interviewType, items, include, questionCount = 5) {
+export function expReportSample(applicantId, items, include) {
   const p = PEOPLE.find((x) => x.id === applicantId)
-  // 전체 의견에 적는 질문 수는 그 면접에 준비된 질문 수와 같게 한다(가짜 서버가 넘겨준다)
-  const n = Math.max(2, questionCount)
   return {
-    // 관리자가 더한 면접 종류(PERSONALITY · JOB이 아닌 코드)는 기술면접의 글을 쓴다(견본)
-    headline: (HEADLINES[interviewType] || HEADLINES.JOB)[p.i % 3](p),
-    overall: interviewType === 'JOB'
-      ? `지원자는 ‘${p.field[3]}’와 관련한 경험을 중심으로 답했습니다. 질문 ${n}개 가운데 ${Math.max(1, n - 1 - (p.i % 2))}개에서 본인이 직접 한 일과 결과를 나눠 설명했고, 나머지는 팀 단위의 설명에 머물렀습니다.`
-      : `지원자는 실제로 있었던 일을 중심으로 답했습니다. 질문 ${n}개에서 상황과 본인의 행동은 분명했고, 결과를 어떻게 확인했는지는 일부 질문에서 빠졌습니다.`,
     items: items.map((it) => {
       const t = (REPORT_ITEM_TEXT[it.name] || (() => reportItemFallback(it.name)))(p)
       return { name: it.name, description: it.description || '', good: include.good ? t.good : null, weak: include.bad ? t.weak : null, quote: include.quote ? t.quote : null, unknown: include.unknown ? t.unknown : null }

@@ -1,6 +1,6 @@
 // 가상 데이터. 가져온 화면이 쓰는 것만 둔다. 모양은 개발팀 interview-frontend 의 mocks/data.js 와 맞춘다.
 
-import { firstKindName } from '@/lib/labels.js'
+import { firstKindName, isJobKind } from '@/lib/labels.js'
 
 // E1001~E1006 의 이름 · 부서는 백엔드 견본 사람 정보(resources/people/sample-people.tsv)와 같다(2026-12-06 점검 L5). E1007 · E1008 은 목업의 견본 일정에만 있다
 export const users = [
@@ -20,14 +20,15 @@ export const users = [
 // liveEnabled: 면접 AI 사용 여부. enabled: 사용 여부. madeSets: 모의 서버만 쓰는 값으로 질문을 만든 적이 있는가(사용 여부를 꺼도 만든 질문은 보인다. 응답에는 싣지 않는다. 2026-12-15 everUsed 를 없앴다). 붙은 질문 유형은 mocks/server.js 가 응답에 붙인다.
 const AGENT_TYPES = [
   ['NEW_GRAD', 'OPEN'], ['NEW_GRAD', 'INTERN'], ['NEW_GRAD', 'SCHOLARSHIP'],
-  ['EXPERIENCED', 'PHD'], ['EXPERIENCED', 'CAREER'], ['EXPERIENCED', 'CAREER_PHD'], ['EXPERIENCED', 'CAREER_MASTER'],
+  ['EXPERIENCED', 'PHD'], ['EXPERIENCED', 'CAREER'], // 경력 에이전트 유형은 둘이다(2026-12-29. PHD = 신입박사(석사), CAREER = 기업체)
 ]
 // 에이전트 ID: AGT + 날짜 8자리 + 번호 8자리(API 명세 7절. 2026-12-05 새 DB 구상)
 export const agentId = (n) => `AGT20261204${String(n).padStart(8, '0')}`
 export const agents = AGENT_TYPES.flatMap(([track, applicantType], i) =>
   // 순서는 직무 → 인성이다(2026-12-18 사용자 지시. order 1 = 직무). ID 는 예전 그대로 둔다(인성이 홀수, 직무가 짝수)
-  ['JOB', 'PERSONALITY'].map((interviewType, j) => ({
-    id: agentId(i * 2 + (interviewType === 'JOB' ? 2 : 1)), track, applicantType, interviewType, name: firstKindName(track, interviewType), order: j + 1,
+  // 면접 종류 코드는 구분마다 다르다: 신입 JOB · PERSONALITY, 경력 TECH · HR(2026-12-24)
+  (track === 'EXPERIENCED' ? ['TECH', 'HR'] : ['JOB', 'PERSONALITY']).map((interviewType, j) => ({
+    id: agentId(i * 2 + (j === 0 ? 2 : 1)), track, applicantType, interviewType, name: firstKindName(track, interviewType), order: j + 1,
     // 2026-11-26 사용자 결정: 면접 AI 사용 여부는 신입 N · 경력 Y, 사용 여부는 모두 Y
     liveEnabled: track === 'EXPERIENCED', enabled: true, madeSets: true,
   })),
@@ -44,20 +45,20 @@ export const followUpDefault = (agent) => ({
  * 리포트 작성의 기본값. 리포트 항목은 면접 종류와 구분에 따라 다르다.
  * 2026-12-03 사용자 결정: 리포트 항목에 글로벌인재포털의 평가 항목을 넣는다. (면접위원이 이 항목마다 평가를 적던 것은 2026-12-16 에 없앴다.)
  * 2026-12-09 경력의 견본을 사용자가 알려 준 항목으로 바꿨다(목업 76ff600). 이름은 받은 그대로이고, 설명은 목업이 붙인 그대로다. 백엔드 AgentConfigDefaults 와 같아야 한다.
- *   HR면접(PERSONALITY): 직무 및 경력에 대한 이해 · 성격/문화적 적합성/열정/소통 · 지식/경험/창의성 · 종합의견
- *   기술면접(JOB): 보유 역량 및 업무 경험 및 성과 · 보유기술/자격증/외국어 · 조직적응 · 종합의견
+ *   HR면접(HR): 직무 및 경력에 대한 이해 · 성격/문화적 적합성/열정/소통 · 지식/경험/창의성 · 종합의견
+ *   기술면접(TECH): 보유 역량 및 업무 경험 및 성과 · 보유기술/자격증/외국어 · 조직적응 · 종합의견
  *   신입의 견본은 그대로다.
  */
 export function reportDefault(agent) {
   const exp = agent.track === 'EXPERIENCED'
-  const items = agent.interviewType === 'JOB' && exp
+  const items = isJobKind(agent.interviewType) && exp
     ? [
         { name: '보유 역량 및 업무 경험 및 성과', description: '보유한 역량과 업무 경험, 성과를 구체적인 사례와 결과로 설명하는가' },
         { name: '보유기술/자격증/외국어', description: '직무에 필요한 기술 · 자격증 · 외국어를 실제로 쓴 수준이 확인되는가' },
         { name: '조직적응', description: '새 조직의 방식에 맞추고 구성원과 함께 일한 경험이 있는가' },
         { name: '종합의견', description: '기술면접 전체를 종합한 의견' },
       ]
-    : agent.interviewType === 'JOB'
+    : isJobKind(agent.interviewType)
     ? [
         { name: '직무 역량', description: '직무 지식과 경험을 구체적 사례로 설명하는가' },
         { name: '문제 해결', description: '문제의 원인을 파악하고 해결한 과정이 논리적인가' },
@@ -82,13 +83,6 @@ export function reportDefault(agent) {
   }
 }
 
-// 꼬리 질문 테스트가 돌려주는 글(정해 둔 글이다. 실제로는 AI가 답변을 읽고 만든다)
-export const followUpSamples = [
-  '그 일에서 본인이 직접 맡은 부분은 무엇이었나요?',
-  '결과를 숫자로 말한다면 어느 정도였나요?',
-  '그 방법을 고른 이유와, 함께 검토한 다른 방법은 무엇이었나요?',
-]
-
 // ---- 시스템 상태 (API 명세 2.13) ----
 // 값은 화면 모양을 보기 위한 가짜 값이다. 실제로는 백엔드가 각 서비스와 AI 작업 기록에서 모은다.
 // 개발팀 원본에서 뺀 것: AI 참고 평가(4차 미팅: 시스템 안의 평가 기능 제외). "보고서"는 우리 용어 "리포트"로 적는다.
@@ -97,19 +91,17 @@ export function systemStatus() {
     checkedAt: new Date().toISOString(),
     services: [
       { key: 'BACKEND', name: '백엔드', detail: '면접 기록 저장', status: 'OK', note: '' },
-      { key: 'DB', name: 'DB', detail: 'Oracle', status: 'OK', note: '' },
+      { key: 'DB', name: 'DB', detail: '면접 데이터 저장소', status: 'OK', note: '' },
       { key: 'AGENT', name: 'Agent', detail: '면접 방 실시간 처리', status: 'OK', note: '' },
-      { key: 'STT', name: '음성 인식', detail: 'Whisper', status: 'OK', note: '' },
-      { key: 'LLM', name: 'LLM', detail: '질문 · 꼬리 질문 · 리포트', status: 'DEGRADED', note: '응답이 평소보다 느립니다. 꼬리 질문과 리포트가 늦게 나올 수 있습니다.' },
+      { key: 'STT', name: '음성 인식', detail: '면접 중의 말을 글로 옮김', status: 'OK', note: '' },
+      { key: 'LLM', name: 'LLM', detail: '질문 · 꼬리 질문 · 리포트', status: 'DEGRADED', note: 'LLM 응답이 느리거나 일부 요청이 실패하고 있습니다.' },
     ],
-    // 지금 요청하면 얼마나 기다리는지(초). usual 은 평소 값
+    // 지금 요청하면 얼마나 기다리는지(초). usual 은 평소 값. 서버는 AI 리포트만 준다(사전 리포트 · 질문은 재지 않는다)
     waits: [
-      { key: 'BRIEFING', label: '사전 리포트와 질문 만들기', seconds: 45, usual: 30 },
-      { key: 'REPORT', label: 'AI 리포트 초안', seconds: 110, usual: 80 },
+      { key: 'REPORT', label: 'AI 리포트 만들기', seconds: 110, usual: 80 },
     ],
     // 분석 작업 대기열: AI 작업 종류마다 기다리는 것과 돌고 있는 것
     queue: [
-      { key: 'BRIEFING', label: '사전 리포트와 질문', waiting: 3, running: 2 },
       { key: 'REPORT', label: 'AI 리포트', waiting: 1, running: 1 },
     ],
     // 일별 면접 세션: 최근 7일(오늘 포함)에 시작한 면접 방의 수
@@ -153,30 +145,4 @@ export const personas = [
   { id: 'PSN2026120400000003', name: '상황 가정형', tone: 'GRAY', description: '질문 주제를 입사 후 겪을 만한 상황으로 바꿔 어떻게 할지 묻습니다.', interviewStyle: '질문 주제를 입사 후 생길 법한 가정 상황으로 바꿔 묻고, 조건을 바꿔도 판단 기준이 유지되는지 확인한다.', questionLength: 'MEDIUM', followUpGuide: '답변이 모호하면 같은 상황에서 가장 먼저 할 행동을 묻는다.\n성과가 과해 보이면 시간, 자원, 사람 중 하나를 줄여 다시 묻는다.\n답변이 충분하면 다른 사람이 반대하면 어떻게 할지 묻는다.', guard: '정답이 정해진 상황은 만들지 않는다.', enabled: true },
   { id: 'PSN2026120400000004', name: '기술 심층형', tone: 'NAVY', description: '질문 주제는 그대로 두고, 답변의 근거와 판단 기준을 한 단계씩 더 파고듭니다.', interviewStyle: '답변의 근거를 구체적인 사례, 수치, 판단 기준으로 한 단계씩 더 파고들고, 다른 선택지와 비교한 이유를 묻는다.', questionLength: 'MEDIUM', followUpGuide: '답변이 모호하면 무엇을 근거로 그렇게 판단했는지 구체적인 사례를 묻는다.\n성과가 과해 보이면 수치가 나오면 어떻게 측정했는지 묻는다.\n답변이 충분하면 다른 선택지와 비교해 그 선택을 한 이유를 묻는다.', guard: '질문 유형의 주제를 벗어나 기술 지식 시험으로 바꾸지 않는다.', enabled: true },
   { id: 'PSN2026120400000005', name: '컬처핏형', tone: 'GREEN', description: '일하는 방식과 가치관이 조직과 맞는지 대화하듯 확인합니다.', interviewStyle: '질문 주제에서 지원자가 중요하게 본 가치와 동기를 묻고, 그 가치가 일하는 방식으로 어떻게 이어지는지 다시 묻는다.', questionLength: 'MEDIUM', followUpGuide: '답변이 모호하면 왜 그 선택을 했는지 이유를 묻는다.\n성과가 과해 보이면 성과보다 과정에서 중요했던 점을 묻는다.\n답변이 충분하면 우리 조직에서 같은 상황이면 어떨지 묻는다.', guard: '종교, 가족 관계, 사생활은 묻지 않는다. 특정 성향을 정답으로 보지 않는다.', enabled: true },
-]
-
-// ---- AI 모델 (화면 시안, API 명세에 아직 없다) ----
-// 모델을 더하려면 이 목록에 한 줄을 더한다(id, kind: 'LLM' | 'STT', name, note, status). 화면은 목록을 그대로 읽는다.
-// 어느 작업이 어느 모델을 쓰는지와 상태는 화면을 보기 위한 가짜 값이다. 실제로는 Agent 의 설정(config/providers.yaml)이 정한다.
-export const aiModels = [
-  { id: 'gemma4', kind: 'LLM', name: 'Gemma 4', note: 'LLM', status: 'OK' },
-  { id: 'gauss', kind: 'LLM', name: '가우스', note: 'LLM', status: 'OK' },
-  { id: 'ds-assistant', kind: 'LLM', name: 'DS Assistant', note: 'LLM', status: 'DEGRADED' },
-  { id: 'stt-whisper', kind: 'STT', name: 'Whisper large-v3', note: '음성을 글로 옮긴다', status: 'OK' },
-]
-// AI 작업마다 지금 쓰는 모델. group: REALTIME(면접 중) | QUALITY(면접 전·후) | STT
-// 개발팀 원본에서 뺀 것: EVALUATION(AI 참고 평가. 4차 미팅: 평가 기능 제외). REPORT 의 이름은 "면접 보고서" → "AI 리포트".
-export const aiModelTasks = [
-  { key: 'REFINE', group: 'REALTIME', kind: 'LLM', label: '문장 다듬기 · 화자 구분', description: '받아 적은 말을 읽기 좋게 고치고 누가 한 말인지 가린다', modelId: 'gemma4', usualSeconds: 2 },
-  { key: 'FOLLOW_UP', group: 'REALTIME', kind: 'LLM', label: '꼬리 질문 추천', description: '지원자의 답이 끝나면 이어서 물을 질문을 만든다', modelId: 'gemma4', usualSeconds: 4 },
-  { key: 'BRIEFING', group: 'QUALITY', kind: 'LLM', label: '사전 리포트와 질문', description: '지원자 정보를 읽고 요약과 준비된 질문을 만든다', modelId: 'ds-assistant', usualSeconds: 30 },
-  { key: 'REPORT', group: 'QUALITY', kind: 'LLM', label: 'AI 리포트', description: '면접이 끝나면 대화 내용으로 리포트를 만든다', modelId: 'ds-assistant', usualSeconds: 80 },
-  { key: 'STT', group: 'STT', kind: 'STT', label: '음성 인식', description: '면접 중의 말과 면접 뒤 전체 음성을 글로 옮긴다', modelId: 'stt-whisper', usualSeconds: 2 },
-]
-// 시스템 관리 > AI 모델(보기 전용)에 보이는 역할별 모델. 이름은 위 aiModels 의 견본과 같다
-export const aiModelRoles = [
-  { role: 'llm.fast', kind: 'LLM', model: 'Gemma 4', impl: 'openai_compatible', fake: false, status: 'OK' },
-  { role: 'llm.quality', kind: 'LLM', model: 'DS Assistant', impl: 'openai_compatible', fake: false, status: 'DEGRADED' },
-  { role: 'stt.live', kind: 'STT', model: 'Whisper large-v3', impl: 'whisper_http', fake: false, status: 'OK' },
-  { role: 'stt.post', kind: 'STT', model: 'Whisper large-v3', impl: 'whisper_http', fake: false, status: 'OK' },
 ]
