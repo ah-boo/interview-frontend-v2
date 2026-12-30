@@ -51,7 +51,7 @@ npm ci
 
 ### 세 레포를 함께 띄우기
 
-순서: 백엔드(`./gradlew bootRun`) → Agent(`.venv/Scripts/python -m uvicorn app.main:app --port 8000`, 리눅스는 `.venv/bin/python`. 실제 모델을 `.env` 에 적었으면 `--env-file .env` 를 붙인다) → 프론트(`npm run dev:api`). Agent는 환경변수 `BACKEND_MODE=http`로 띄워야 전사·꼬리 질문이 백엔드에 저장된다(Agent `docs/setup.md`). `fake` 이면 사전 리포트 · 질문도 Agent 의 견본 지원자만 알아, 백엔드의 지원자로 만들면 실패한다.
+순서: 백엔드(`./gradlew bootRun`) → Agent(`.venv/Scripts/python -m uvicorn app.main:app --port 8000`, 리눅스는 `.venv/bin/python`. 워커는 하나만) → 프론트(`npm run dev:api`). Agent의 `.env` 에 `USE_MOCK_BACKEND=false` 와 백엔드 주소 · 키, LLM · Whisper 의 주소를 넣어야 한다(Agent `README.md`). 기본값은 Agent 안의 견본 백엔드라, 백엔드의 지원자로 만들면 실패하고 전사·꼬리 질문도 저장되지 않는다. Agent 에는 가짜 모델이 없다(2026-12-30).
 
 ## 마이크
 

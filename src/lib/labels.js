@@ -190,7 +190,8 @@ export const SPEAKER_METHOD = {
   QUESTION_MATCH: { label: '질문과 일치' },
   RULE: { label: '말투 규칙' },
   LLM: { label: 'AI 문맥 판정' },
-  CHANNEL: { label: '마이크 분리' },
+  CHANNEL: { label: '역할 고정' }, // 저장된 값. 실시간으로는 FIXED_ROLE 로 온다(면접위원이 화자를 고정해 둔 동안의 말)
+  FIXED_ROLE: { label: '역할 고정' },
   NONE: { label: '' },
 }
 // 면접 방에서 추천한 꼬리 질문의 출처(명세에 없는 제안 값). PREPARED 는 회색 점, ANSWER 는 파란 점
@@ -237,7 +238,7 @@ export const MODEL_ROLE = {
 // 2026-12-07 사용자 지시 "쓰는 곳을 모두 표기": Agent 의 graphs/runner.py · speaker/chain.py · live/ 에서 센 것이다. 부르는 일이 늘면 여기에도 더한다.
 // 넣지 않은 것: 평가 채점(Agent 에 기능은 있으나 화면에서 쓰는지 확인하지 못했다), 임베딩(지금 설정은 쓰지 않음이고 /health 가 내려 주지 않는다)
 export const MODEL_SLOT = {
-  'llm.fast': { label: '빠른 LLM', when: '면접 중의 작업', uses: ['받아 적은 문장 다듬기', '화자 구분', '면접 중 꼬리 질문 추천', '꼬리 질문 테스트'] },
+  'llm.fast': { label: '빠른 LLM', when: '면접 중의 작업', uses: ['받아 적은 문장 다듬기', '화자 구분', '면접 중 꼬리 질문 추천'] },
   'llm.quality': { label: '품질 LLM', when: '면접 전 · 후의 작업', uses: ['사전 리포트', '기본 질문 만들기', '예상 꼬리 질문', 'AI 리포트', '질문 유형의 대상 조건 테스트'] },
   'stt.live': { label: '실시간 음성 인식', when: '면접 중의 작업', uses: ['면접 중 받아 적기'] },
   'stt.post': { label: '면접 뒤 음성 인식', when: '면접이 끝난 뒤의 작업', uses: ['전체 음성 다시 받아 적기'] },

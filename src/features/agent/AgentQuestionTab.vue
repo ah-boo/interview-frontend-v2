@@ -275,20 +275,16 @@ const sel = computed({ get: () => rows.value.find((r) => r.id === selId.value) |
 const rankOf = (r) => `${groups.value.findIndex((g) => g.items.includes(r)) + 1}순위`
 const statusOf = (r) => ruleStatus(r, sources.value)
 const showRules = ref(false)
-// 신입은 사용 중인 질문 유형마다 설정의 질문 수만큼 만든다(2026-12-28. API 명세 7장 · 18.2). 경력은 면접 종류 하나의 전체 수다
-const perType = computed(() => props.agent.track === 'NEW_GRAD')
-const RULES = computed(() => [
+const RULES = [
   '지원자마다 대상 조건에 해당하는 질문 유형을 우선순위대로 고릅니다. ‘모든 지원자’ 질문 유형은 늘 해당합니다.',
   '같은 순위 묶음 안에서는 지원서와 관련이 큰 질문 유형부터 고르고, 한 영역에 질문이 몰리지 않게 나눠 만듭니다.',
-  perType.value
-    ? '사용 중인 질문 유형마다 생성 설정의 질문 수까지 만들고, 질문마다 정한 수까지 예상 꼬리 질문을 붙입니다. 지원자 자료가 모자라 그 수를 채우지 못한 유형은 AI가 적은 이유와 함께 ‘개수 부족’으로 보입니다.'
-    : '생성 설정의 최대 질문 수까지 만들고, 질문마다 정한 수까지 예상 꼬리 질문을 붙입니다.',
+  '생성 설정의 최대 질문 수까지 만들고, 질문마다 정한 수까지 예상 꼬리 질문을 붙입니다.',
   '대상 조건에 해당하지 않으면 건너뛰고 다음 순위로 넘어갑니다. 판단이 애매할 때는 질문 유형마다 정한 대로 합니다.',
   '‘모자랄 때만’ 질문 유형은 위 순위로 질문 수를 채우지 못했을 때만 씁니다.',
   'AI가 질문을 만들지 못하면 그 질문 유형의 대체 질문을 넣습니다.',
   '그래도 모자라면 모자란 채로 둡니다(확인할 점 하나에 질문 하나).',
   '질문 유형마다 ‘확인하려는 것’으로 지원자의 확인할 점을 먼저 쓰고, 확인할 점 하나에 질문 하나를 만듭니다.',
-])
+]
 const COMMON = ['같은 경험이나 영역에 질문이 몰리지 않게 한다.', '특이사항이 없는 지원자도 주요 활동과 경험으로 질문을 만든다.', '학교명 · 성별 · 나이 등 블라인드 정보는 질문과 근거에 넣지 않는다.']
 </script>
 
@@ -365,12 +361,12 @@ const COMMON = ['같은 경험이나 영역에 질문이 몰리지 않게 한다
     <!-- 생성 설정 -->
     <div v-else class="max-w-[760px] space-y-6 p-4">
       <!-- 이 탭의 저장 줄은 생성 설정 · 공통 금지 질문만 저장한다(2026-12-15) -->
-      <p class="border-l-2 border-brand pl-3.5 text-[0.95rem] font-semibold leading-snug">지금 저장된 설정: {{ perType ? '질문 유형마다' : '지원자 한 명에게' }} 질문 최대 {{ setting.maxQuestions }}개, {{ setting.maxFollowUps ? `질문마다 예상 꼬리 질문 최대 ${setting.maxFollowUps}개` : '예상 꼬리 질문은 만들지 않음' }}</p>
+      <p class="border-l-2 border-brand pl-3.5 text-[0.95rem] font-semibold leading-snug">지금 저장된 설정: 지원자 한 명에게 질문 최대 {{ setting.maxQuestions }}개, {{ setting.maxFollowUps ? `질문마다 예상 꼬리 질문 최대 ${setting.maxFollowUps}개` : '예상 꼬리 질문은 만들지 않음' }}</p>
       <div class="grid gap-6 sm:grid-cols-2">
         <div>
-          <p class="label mb-1">{{ perType ? '질문 유형마다 만드는 최대 질문 수' : '지원자 한 명에게 만드는 최대 질문 수' }}</p>
+          <p class="label mb-1">지원자 한 명에게 만드는 최대 질문 수</p>
           <div class="flex items-center gap-2"><NumberStepper v-model="form.maxQuestions" :min="limits.maxQuestions.min" :max="limits.maxQuestions.max" :disabled="saving" /><span class="text-[0.9rem] text-sub">개</span></div>
-          <p class="mt-1 text-[0.82rem] leading-snug text-faint">{{ perType ? '사용 중인 질문 유형 하나마다 만드는 질문의 최대 개수' : '면접 한 번에 만드는 질문의 최대 개수' }} ({{ limits.maxQuestions.min }}~{{ limits.maxQuestions.max }}){{ perType ? '. 유형이 3개이고 5개로 정하면 15개까지 만듭니다' : '' }}</p>
+          <p class="mt-1 text-[0.82rem] leading-snug text-faint">면접 한 번에 만드는 질문의 최대 개수 ({{ limits.maxQuestions.min }}~{{ limits.maxQuestions.max }})</p>
         </div>
         <div>
           <p class="label mb-1">질문마다 예상 꼬리 질문 수</p>

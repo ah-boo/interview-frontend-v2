@@ -12,7 +12,7 @@ api/index.js ── api/http.js ──┬─ fetch → 백엔드 /api/v1        
                               └─ mocks/server.js (메모리 상태)    (VITE_API_MODE=mock)
 
 면접 방만 추가로:
-features/room/use-room.js ── room-socket.js ──┬─ WebSocket → Agent /ws/v1/rooms/{id}
+features/room/use-room.js ── room-socket.js ──┬─ WebSocket → Agent /experienced/live/{면접 키}
                                               └─ mocks/socket.js (대본 재생)
 features/room/use-microphone.js ── public/audio/pcm16-worklet.js (16kHz PCM16)
 features/room/use-pc-sound.js ── use-microphone.js 의 mixIn (화상 면접: 노트북에서 나는 소리를 같은 갈래에 섞는다)
@@ -32,7 +32,7 @@ features/room/use-pc-sound.js ── use-microphone.js 의 mixIn (화상 면접:
 | --- | --- | --- | --- |
 | 관리자 | 신입 | `features/newgrad/` | 채용 시즌 목록(`SeasonListPage.vue`) → 시즌 하나(`NewGradPage.vue`. 주소 `/new-grad/seasons/{시즌 ID}`). 탭 셋: 지원자 · 질문(둘 다 `ApplicantsTab.vue`. 2026-12-14 나눔), 면접 일정(`ScheduleTab.vue`. 인성 · 기술면접마다 조가 따로) |
 | 관리자 | 경력 | `features/experienced/` | 탭 넷: 지원자 · 질문(둘 다 `ApplicantsTab.vue`. 2026-12-15 신입과 같은 구성으로 나눔. 시즌은 없다), 면접 일정(`ScheduleTab.vue`. 처음에는 오늘, 오늘 면접이 없으면 다음 면접일. 일정은 100건씩 쪽으로 받는다. 2026-12-07), AI 리포트(`ReportTab.vue`. 2026-12-05 "면접 평가"에서 이름을 바꿨다) |
-| 관리자 | 에이전트 관리 | `features/agent/` | 한 화면(`AgentPage.vue`. 2026-12-14): 구분 · 유형 칩(경력은 2026-12-29 부터 신입박사(석사) · 기업체 둘) · 면접 종류 탭 → 면접 종류 줄(`AgentKindBar.vue`. 이름 · 코드는 "면접 종류 고치기" 창, 면접 AI 스위치는 경력만. 2026-12-15) → 아래 탭(질문 유형 · 생성 설정 `AgentQuestionTab.vue`(탭마다 따로 저장. 2026-12-15. 최대 질문 수의 범위는 서버가 준 `limits` 를 따른다: 신입은 질문 유형마다 1 ~ 10, 경력은 모두 합쳐 1 ~ 20) + `QuestionTypeForm.vue`, 꼬리 질문 추천, 리포트 작성). 저장은 탭마다 아래 저장 줄(`SaveBar.vue`) |
+| 관리자 | 에이전트 관리 | `features/agent/` | 한 화면(`AgentPage.vue`. 2026-12-14): 구분 · 유형 칩(경력은 2026-12-29 부터 신입박사(석사) · 기업체 둘) · 면접 종류 탭 → 면접 종류 줄(`AgentKindBar.vue`. 이름 · 코드는 "면접 종류 고치기" 창, 면접 AI 스위치는 경력만. 2026-12-15) → 아래 탭(질문 유형 · 생성 설정 `AgentQuestionTab.vue`(탭마다 따로 저장. 2026-12-15. 최대 질문 수의 범위는 서버가 준 `limits` 를 따른다: 신입 · 경력 모두 전체 1 ~ 10. 2026-12-30) + `QuestionTypeForm.vue`, 꼬리 질문 추천, 리포트 작성). 저장은 탭마다 아래 저장 줄(`SaveBar.vue`) |
 | 관리자 | 질문 스타일 | `features/personas/` | `PersonaPage.vue`(목록), `PersonaDialog.vue`(추가 · 수정, 배지 색. 사용 중 다섯 개가 차 있으면 사용 안 함으로 저장하고 안내. 2026-12-15), `PersonaCompare.vue`(테스트), `persona-examples.js`(견본 틀 · 예시 질문) |
 | 관리자 | 시스템 관리 | `features/admin/` | 탭 둘: 사용자와 권한, 시스템 상태(코드 관리 · 질문 은행 탭은 2026-12-15 에 없앴다. 사용자와 권한(`UsersTab.vue`)에서 사람은 Knox ID 로, 부서는 부서 코드로 가리킨다. 부서 코드는 120자까지라 목록에서는 줄여 보이고(마우스를 올리면 전체) 창에서는 줄을 바꾼다. 부서 지우기는 코드를 주소에 넣을 때 인코딩한다. 모의 서버도 부서를 이름이 아니라 코드로 맞춘다(2026-12-19. 백엔드와 같다: 코드가 정확히 같은 부서의 사람만 그 부서 사람). AI 모델 탭은 2026-12-18 에 시스템 상태에 합쳤다) |
 | 면접위원 | 첫 화면 | `features/interviewer/` | 면접 일정(`HomePage.vue`. 2026-12-16): 신입 · 경력 카드에 오늘 · 다가오는 면접을 세어 보이고, 눌러 그쪽 화면으로 간다. 카드 위의 "다음 면접" 한 줄(2026-12-19)에서 사전 리포트 · 면접 방(경력)이나 조 화면(신입. 오늘이면 "조 면접 입장"으로 질문 창을 띄우고 들어간다)으로 바로 간다(`next-interview.js`). `GET /me/new-grad/groups` · `GET /me/experienced/interviews` 를 함께 읽는다 |

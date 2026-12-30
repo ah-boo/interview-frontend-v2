@@ -1,5 +1,5 @@
 <script setup>
-// AI 리포트 한 건의 본문: 작업 상태에 따른 안내(만드는 중 · 다시 시도 예정 · 실패)와, 만들어진 뒤의 내용(한 줄 요약, 전체 의견, 리포트 항목별 정리).
+// AI 리포트 한 건의 본문: 작업 상태에 따른 안내(만드는 중 · 다시 시도 예정 · 실패)와, 만들어진 뒤의 내용(핵심 검증 사항 확인 결과, 리포트 항목별 정리). 한 줄 요약 · 전체 의견은 2026-12-30 앞에 만든 리포트에만 있다.
 // 관리자의 경력 > 면접 평가 상세 팝업과 면접위원의 면접 후 화면이 같이 쓴다(같은 리포트를 두 곳에서 같은 모양으로 보여 준다).
 // report: { status, attempts, maxAttempts, doneAt, error, nextRetryAt, skipReason, model, content: { headline, overall, checks[], items[], basis? } | null }
 // checks: [{ title, typeName, status, finding, quote }] — 면접 전에 만든 핵심 검증사항이 면접에서 확인됐는가(2026-12-16). 없으면(옛 리포트 포함) 그 칸을 그리지 않는다
@@ -36,9 +36,9 @@ const failText = computed(() => `${r.value.attempts}번 시도했지만 리포�
     </div>
 
     <template v-if="c">
-      <p class="text-[0.82rem] tabular-nums text-faint">{{ mdhm(r.doneAt) }}에 만듦<template v-if="auth.isAdmin"> · {{ r.model }}</template><template v-if="r.attempts > 1"> · {{ r.attempts }}번째 시도에 만들어짐</template></p>
-      <p class="text-[1.02rem] font-bold leading-snug">{{ c.headline }}</p>
-      <div>
+      <p class="text-[0.82rem] tabular-nums text-faint">{{ mdhm(r.doneAt) }}에 만듦<template v-if="auth.isAdmin && r.model"> · {{ r.model }}</template><template v-if="r.attempts > 1"> · {{ r.attempts }}번째 시도에 만들어짐</template></p>
+      <p v-if="c.headline" class="text-[1.02rem] font-bold leading-snug">{{ c.headline }}</p>
+      <div v-if="c.overall">
         <p class="label mb-1">전체 의견</p>
         <p class="text-[0.93rem] leading-relaxed">{{ c.overall }}</p>
       </div>
@@ -50,7 +50,7 @@ const failText = computed(() => `${r.value.attempts}번 시도했지만 리포�
             <span class="w-[84px] shrink-0"><StatusBadge :map="CHECK_RESULT" :value="k.status" /></span>
             <div class="min-w-0 space-y-1">
               <p><b class="font-semibold">{{ k.title }}</b><span v-if="k.typeName" class="ml-2 text-[0.82rem] text-faint">{{ k.typeName }}</span></p>
-              <p class="text-[0.9rem] leading-snug">{{ k.finding }}</p>
+              <p v-if="k.finding" class="text-[0.9rem] leading-snug">{{ k.finding }}</p>
               <p v-if="k.quote" class="text-[0.86rem] leading-snug text-sub">“{{ k.quote }}”</p>
             </div>
           </li>

@@ -28,7 +28,6 @@ const db = {
     { id: 8009, employeeNo: 'E1009', name: '배성훈', department: '공정개발팀', role: 'INTERVIEWER', grant: { newGradLast: ymdAdd(todayYmd(), -12), experiencedLast: null } },
   ],
   personas: clone(D.personas),
-  aiModels: { tasks: clone(D.aiModelTasks), history: [] },
   agents: clone(D.agents),
   agentPrep: new Map(), // 에이전트 id → { ban, banAt, banBy, items[질문 유형, 우선순위 순] }
   agentFollowUp: new Map(), // 에이전트 id → 꼬리 질문 지침
@@ -696,11 +695,11 @@ function expReportRow(r, now) {
   const row = expInterviewRow(r, now)
   return { interviewId: row.interviewId, applicant: row.applicant, interviewType: row.interviewType, interviewTypeName: row.interviewTypeName, scheduledAt: row.scheduledAt, endedAt: row.endedAt, room: row.room, report: jobView(s.report), mail: s.mail, state: s.state }
 }
-/** 면접 전에 만든 핵심 검증사항(질문 유형마다 하나)이 면접에서 확인됐는가(API 명세 11.2 의 checks). 견본: 확인됨 · 일부 확인 · 확인 안 됨을 차례로 */
+/** 면접 전에 만든 핵심 검증사항(질문 유형마다 하나)이 면접에서 확인됐는가(API 명세 11.2 의 checks). 견본: 확인됨 · 일부 확인 · 확인 안 됨을 차례로. 설명(finding)은 Agent 가 주지 않아 비어 있고 따온 답변만 있다 */
 const CHECK_SAMPLES = [
-  { status: 'CONFIRMED', finding: '맡은 범위와 직접 한 일을 사례로 나눠 설명했습니다.', quote: '그때 제가 맡은 부분은 일정 조율과 결과 정리였습니다.' },
-  { status: 'PARTIAL', finding: '결과는 말했지만, 본인이 한 일과 팀이 한 일을 나눠 설명하지 않았습니다.', quote: '팀에서 같이 정해서 진행했습니다.' },
-  { status: 'NOT_CONFIRMED', finding: '면접에서 이 점을 확인할 답변이 없었습니다.', quote: null },
+  { status: 'CONFIRMED', finding: '', quote: '그때 제가 맡은 부분은 일정 조율과 결과 정리였습니다.' },
+  { status: 'PARTIAL', finding: '', quote: '팀에서 같이 정해서 진행했습니다.' },
+  { status: 'NOT_CONFIRMED', finding: '', quote: null },
 ]
 const expReportChecks = (r) => [...new Set(expQuestionsFor(r).questions.filter((q) => q.checkPoint).map((q) => q.typeName))]
   .map((name, i) => ({ title: kindPoint(name).title, typeName: name, ...CHECK_SAMPLES[i % 3] }))
@@ -708,13 +707,12 @@ const expReportChecks = (r) => [...new Set(expQuestionsFor(r).questions.filter((
 function expReportBody(r, s) {
   const a = expAgentOf(r)
   const setting = a ? reportOf(a) : null
-  const model = D.aiModels.find((m) => m.id === db.aiModels.tasks.find((t) => t.key === 'REPORT')?.modelId)
   return {
     agent: agentBrief(a),
     report: {
-      ...jobView(s.report), model: model?.name || '',
-      // 모든 면접위원의 질문을 참고한다(basis. 2026-11-27 사용자 결정). 전체 의견에 적는 질문 수도 그 수를 쓴다
-      content: s.report.status === 'SUCCEEDED' && setting ? (() => { const basis = expReportBasis(r); return { ...EX.expReportSample(r.applicant_id, r.interview_type, setting.items, setting.include, basis.questions || 5), checks: expReportChecks(r), basis } })() : null,
+      ...jobView(s.report), model: '', // Agent 가 모델 이름을 알려 주지 않는다
+      // 모든 면접위원의 질문을 참고한다(basis. 2026-11-27 사용자 결정). 
+      content: s.report.status === 'SUCCEEDED' && setting ? (() => { const basis = expReportBasis(r); return { ...EX.expReportSample(r.applicant_id, setting.items, setting.include), checks: expReportChecks(r), basis } })() : null,
     },
   }
 }
@@ -749,7 +747,7 @@ function expPreviousInterview(id) {
   if (!content) return null
   const row = expInterviewRow(job, now)
   const lines = (key) => [...new Set(content.items.map((x) => x[key]).filter(Boolean))].slice(0, 5)
-  return { interviewType: 'TECH', interviewTypeName: row.interviewTypeName, endedAt: row.endedAt, headline: content.headline, strengths: lines('good'), concerns: lines('weak'), nextRoundChecks: ['성과에서 본인이 직접 맡은 부분을 사례 하나로 다시 확인해 주세요.', '입사한 뒤 처음 맡을 일을 어떻게 준비할지 구체적으로 물어봐 주세요.'] }
+  return { interviewType: 'TECH', interviewTypeName: row.interviewTypeName, endedAt: row.endedAt, headline: '', strengths: lines('good'), concerns: lines('weak'), nextRoundChecks: ['성과에서 본인이 직접 맡은 부분을 사례 하나로 다시 확인해 주세요.', '입사한 뒤 처음 맡을 일을 어떻게 준비할지 구체적으로 물어봐 주세요.'] }
 }
 
 // ---- 면접위원 > 경력 면접 상세: 사전 리포트, 준비된 질문(내가 다시 만든 질문 포함) ----
@@ -880,7 +878,6 @@ function expBrief(applicantId) {
   if (!works.length) checks.push('근무경력이 없습니다. 연구에서 본인이 맡은 부분과 현업에 바로 쓸 수 있는 점을 확인해 주세요.')
   if (main?.is_employed === 'Y') checks.push('지금 재직 중입니다. 맡고 있는 일을 어떻게 마무리할지와 입사할 수 있는 때를 확인해 주세요.')
   if (works.some((w) => w.work_country !== '대한민국')) checks.push('해외 근무 경력이 있습니다. 그곳에서 맡은 역할을 확인해 주세요.')
-  const period = (from, to) => `${ym(from)} ~ ${to ? ym(to) : '재직 중'}`
   const eduLines = edus.map((e) => ({ label: '학력', text: `${e.edu_level}${e.is_integrated_phd === 'Y' ? '(석박사통합)' : ''} · ${e.school_name} ${e.major_name} · ${ym(e.admission_date)} ~ ${ym(e.graduation_date)}${e.lab_name ? ` · ${e.lab_name}` : ''}` }))
   return {
     headline: `${final ? `${final.edu_level} · ${final.major_name}` : '학력 없음'} · ${main ? `${main.company_name} ${main.job_duty}` : '근무경력 없음'}`,
@@ -900,12 +897,6 @@ function expBrief(applicantId) {
     // 최종학력 · 총경력(API 명세 11.2. 2026-12-15): 가장 높은 학위 + 졸업여부, 근무경력 기간의 합(재직 중이면 이번 달까지)
     finalEducation: expFinalEducation(edus),
     totalCareer: expTotalCareer(works),
-    // AI 가 지원자마다 한 번 쓰는 학력 · 경력 요약(API 명세 18.7. 2026-12-27)의 견본: 학력 줄 뒤에 "이름(기간): 한 일" 줄
-    careerSummary: [
-      ...eduLines, // 학력 줄은 AI 가 쓰지 않고 가져온 이력의 줄 그대로다
-      ...works.map((w) => ({ label: '근무경력', text: `${w.company_name}(${period(w.join_date, w.leave_date)}): ${String(w.responsibilities || '').replace(/\.$/, '')}` })),
-      ...research.map((x) => ({ label: '연구경력', text: `${x.research_org}(${ym(x.start_date)} ~ ${ym(x.end_date)}): ${x.research_title}` })),
-    ],
     excluded: ['성별', '국적'],
   }
 }
@@ -1001,7 +992,7 @@ function myExpInterviewView(r, personaId = null) {
     personaStale: false,
     durationMinutes: Math.round((expIvAt(r, r.end_time) - expIvAt(r, r.start_time)) / 60000),
     // 면접 방의 꼬리 질문 추천: pick = 한 번에 추천하는 수(에이전트의 꼬리 질문 추천 설정), max = 질문 하나에 자동으로 추천하는 횟수
-    followUp: { pick: a ? followUpOf(a).count : 0, max: EXP_FOLLOWUP_MAX },
+    followUp: { pick: a ? followUpOf(a).count : 0 },
     // 면접이 시작됐다(진행 중 · 완료). 화면은 쓰지 않는다(2026-12-15)
     regenLocked: row.status !== 'SCHEDULED',
     // 준비된 질문: 관리자 화면(경력 > 지원자 · 질문)의 생성 결과와 같은 것이다(질문 스타일을 고르면 그 말투). 없으면 questionNote 에 까닭이 온다
@@ -1044,7 +1035,6 @@ function expTranscript(r, questions) {
 }
 
 // ---- 면접위원 > 경력 > 면접 방 ----
-const EXP_FOLLOWUP_MAX = 2 // 질문 하나에 실시간 꼬리 질문을 자동으로 추천하는 횟수(임의. 기존 목업은 면접마다 정했는데 새 목업에는 정하는 곳이 아직 없다)
 /** 그 면접의 방. 없으면 만든다 */
 function expRoomOf(r) {
   if (!db.expRooms.has(r.interview_id)) {
@@ -1112,6 +1102,16 @@ function markExpAsked(room, employeeNo, questionId, asked, atSeq) {
   if (!asked) return mine.set(questionId, { asked: false, askedAtSeq: null })
   const latest = [...mine.values()].reduce((m, x) => Math.max(m, x.askedAtSeq || 0), 0)
   return mine.set(questionId, { asked: true, askedAtSeq: atSeq ?? (lastUtteranceSeq(room) || latest + 1) })
+}
+/** 추천을 방에 저장한다. 한 번에 추천한 것은 저장한 때(createdAt)가 같다 */
+function pushFollowUps(room, basedOnSeq, items) {
+  const createdAt = new Date().toISOString()
+  items.forEach((x) => room.followUps.push({ id: datedId('EFR'), clientId: x.id, basedOnSeq, text: x.text, rationale: x.rationale, origin: x.origin, preparedQuestionId: x.preparedQuestionId || null, usedBy: [], createdAt }))
+}
+/** 준비된 질문을 물었으면 숨겨 둔 예상 꼬리 질문을 추천으로 넣는다(방마다 한 번. id 는 화면이 붙이는 것과 같은 p-<질문 id>) */
+function suggestExpPrepared({ room, r }, questionId, basedOnSeq) {
+  pushFollowUps(room, basedOnSeq, expRoomQuestions(r).filter((q) => q.hidden && q.parentQuestionId === questionId && !room.followUps.some((f) => f.preparedQuestionId === q.id))
+    .map((q) => ({ id: `p-${q.id}`, text: q.text, rationale: '', origin: 'PREPARED', preparedQuestionId: q.id })))
 }
 /** 채택한 답변 추천을 그 면접위원의 질문 목록에 올린다(다른 면접위원의 목록에는 올라가지 않는다). 질문 ID 는 그 추천의 ID(EFR) 다 */
 function addExpQuestion(r, fu, employeeNo = me().employeeNo) {
@@ -1621,12 +1621,6 @@ function ngBrief(applicantNo) {
     // 최종학력 · 총경력(API 명세 10.2. 2026-12-15). 총경력은 입사년월 ~ 퇴직년월을 더한 기간이고 모두 인턴이면 "인턴 "을 붙인다(서버 NewGradBrief.totalCareer)
     finalEducation: last ? `${last.edu_level} ${last.graduation_status}` : a.final_education || '',
     totalCareer: expTotalCareer(careers, 'join_year_month', 'leave_year_month', careers.length && careers.every((c) => c.is_intern === 'Y') ? '인턴 ' : ''),
-    // AI 가 지원자마다 한 번 쓰는 학력 · 경력 요약(API 명세 18.7. 2026-12-27)의 견본: 학력 줄 뒤에 "이름(기간): 한 일" 줄
-    careerSummary: [
-      ...history.filter((h) => h.label === '학력'), // 학력 줄은 AI 가 쓰지 않고 가져온 이력의 줄 그대로다
-      ...careers.map((c) => ({ label: '경력', text: `${c.company_name}(${c.join_year_month} ~ ${c.leave_year_month}): ${String(c.career_detail || '').replace(/\.$/, '')}` })),
-      ...acts.map((x) => ({ label: '대내외활동', text: `${x.activity_name}(${x.start_ym} ~ ${x.end_ym}): ${String(x.activity_detail || '').replace(/\.$/, '')}` })),
-    ],
   }
 }
 /** 그 에이전트의 질문 유형으로 만든 질문 견본. 우선순위 순으로 보되, 지원자에 따라 몇 개를 건너뛰어(조건에 맞지 않는 것처럼) 사람마다 조금씩 다르게 한다 */
@@ -1678,16 +1672,16 @@ const MORE_QUESTIONS = [
   '그 일을 시작하게 된 계기는 무엇이었나요?',
 ]
 function sampleQuestions(a, seed, onlyFallback = false, setting = PREP_DEFAULT, owner = '') {
-  // 신입(2026-12-28. API 명세 18.2): 사용 중인 질문 유형마다 설정의 질문 수만큼 만든다. 경력은 유형마다 하나씩 설정의 수까지. 대체 질문은 유형마다 하나다
-  const perType = a.track === 'NEW_GRAD'
-  const each = perType && !onlyFallback ? setting.maxQuestions : 1
+  // 지원자 한 명에게 설정의 수까지(2026-12-30). 신입은 유형이 모자라면 같은 유형으로 이어 만든다(견본). 대체 질문은 유형마다 하나다
+  const newGrad = a.track === 'NEW_GRAD'
   const names = Object.fromEntries([...NG.APPLICANT_TABLES, ...EX.EXP_TABLES].map((t) => [t.key, t.name]))
   // 2026-12-14: 순위(rank) 순. 같은 순위 묶음 안에서는 지원자마다 고르는 차례가 다르다(실제로는 지원서와 관련이 큰 것부터). "모자랄 때만"은 맨 뒤
-  const ranked = prepOf(a).items.map((t, i) => ({ ...t, priority: t.rank || i + 1, idx: i })).filter((t) => t.enabled).filter((t) => perType || (seed + t.idx) % 4 !== 3)
+  const ranked = prepOf(a).items.map((t, i) => ({ ...t, priority: t.rank || i + 1, idx: i })).filter((t) => t.enabled).filter((t) => newGrad || (seed + t.idx) % 4 !== 3)
   const rot = (list) => (list.length > 1 ? [...list.slice(seed % list.length), ...list.slice(0, seed % list.length)] : list)
   const byRank = [...new Set(ranked.map((t) => t.priority))].sort((x, y) => x - y).flatMap((r) => rot(ranked.filter((t) => t.priority === r)))
   const types = [...byRank.filter((t) => !t.onlyFill), ...byRank.filter((t) => t.onlyFill)]
-  const picked = perType ? types.flatMap((t) => Array.from({ length: each }, (_, n) => ({ t, n }))) : types.slice(0, setting.maxQuestions).map((t) => ({ t, n: 0 }))
+  const count = newGrad && !onlyFallback && types.length ? setting.maxQuestions : Math.min(types.length, setting.maxQuestions)
+  const picked = Array.from({ length: count }, (_, i) => ({ t: types[i % types.length], n: Math.floor(i / types.length) }))
   let extra = 0 // 유형의 둘째 질문부터는 견본 글을 세트 안에서 차례로 쓴다(스무 개까지 겹치지 않는다)
   return picked.map(({ t, n }, i) => {
     const lines = t.examples.split('\n').map((s) => s.trim()).filter(Boolean)
@@ -1781,8 +1775,7 @@ function questionSetBase(track, id, applicantType, interviewType) {
   const setting = job?.setting || PREP_DEFAULT
   const base = {
     interviewType, interviewTypeName: a ? a.name : kindName(track, applicantType, interviewType), agent: agentBrief(a),
-    // 신입의 목표 수 = 사용 중인 질문 유형 수 × 설정의 질문 수(2026-12-28. API 명세 10장)
-    target: a && track === 'NEW_GRAD' ? setting.maxQuestions * Math.max(1, prepOf(a).items.filter((x) => x.enabled).length) : setting.maxQuestions,
+    target: setting.maxQuestions,
     maxFollowUps: setting.maxFollowUps, locked: lock.locked, interviewDate: lock.date, round: job ? job.round : 0, regeneratedBy: job ? job.by : '', generatedAt: null, reason: '', questions: [],
     ...(track === 'EXPERIENCED' ? { waitingFor: null } : {}), // 경력만(API 명세 11.3. 2026-12-21)
   }
@@ -1812,10 +1805,7 @@ function questionSetBase(track, id, applicantType, interviewType) {
   if (!questions.length) return { ...base, status: 'FAILED', reason: prepOf(a).items.some((x) => x.enabled) ? '조건을 만족하는 질문 유형이 없습니다.' : '사용 중인 질문 유형이 없습니다.' }
   if (issue === 'FALLBACK') return { ...base, status: 'FALLBACK', reason: `AI가 만들지 못한 질문 ${questions.length}개에 대체 질문을 넣었습니다.`, generatedAt, questions }
   if (issue === 'SHORT' && questions.length < base.target) {
-    // 신입: 모자란 유형마다 [유형 이름 만든 수/목표 수] AI 가 적은 이유(API 명세 10장)
-    const why = track !== 'NEW_GRAD' ? '' : prepOf(a).items.filter((x) => x.enabled).map((x) => [x.name, questions.filter((q) => q.typeName === x.name).length])
-      .filter(([, made]) => made < setting.maxQuestions).map(([name, made]) => ` [${name} ${made}/${setting.maxQuestions}] 지원자 자료에 이 유형으로 물을 경험이 더 없습니다.`).join('')
-    return { ...base, status: 'SHORT', reason: `AI가 질문 ${base.target}개 가운데 ${questions.length}개만 만들었습니다.${why}`, generatedAt, questions }
+    return { ...base, status: 'SHORT', reason: `AI가 질문 ${base.target}개 가운데 ${questions.length}개만 만들었습니다.`, generatedAt, questions }
   }
   // 목표 수보다 적게 만들어졌으면 까닭이 무엇이든 개수 부족이다(서버와 같다. 개수 부족은 확인 필요: 2026-12-28 사용자 결정)
   if (questions.length < base.target) return { ...base, status: 'SHORT', reason: `AI가 질문 ${base.target}개 가운데 ${questions.length}개만 만들었습니다.`, generatedAt, questions }
@@ -2152,12 +2142,11 @@ const agent = (id) => {
   if (!a) throw new ApiError(404, 'AGENT_NOT_FOUND', '에이전트를 찾을 수 없습니다.')
   return a
 }
-// 질문 생성 설정(2026-11-27 사용자 결정): 지원자 한 명에게 만드는 질문의 최대 수(1~10. 2026-12-29: 경력은 1~20), 질문마다 붙이는 예상 꼬리 질문의 최대 수(0~4).
+// 질문 생성 설정(2026-11-27 사용자 결정): 지원자 한 명에게 만드는 질문의 최대 수(1~10), 질문마다 붙이는 예상 꼬리 질문의 최대 수(0~4).
 // 기본 질문 스타일은 2026-12-03 사용자 지시로 뺐다(질문 준비 탭에서 고르지 않는다).
 // 저장한 뒤에 만드는 질문부터 쓴다. 이미 만든 질문은 바뀌지 않고, 다시 만들 때 새 값이 쓰인다.
 const PREP_DEFAULT = { maxQuestions: 5, maxFollowUps: 2 }
-// 질문 수의 범위는 구분마다 다르다: 신입 1~10(질문 유형마다), 경력 1~20(면접 종류 전체. 2026-12-29 고객 요청)
-const prepLimit = (a) => ({ maxQuestions: { min: 1, max: a.track === 'EXPERIENCED' ? 20 : 10 }, maxFollowUps: { min: 0, max: 4 } })
+const prepLimit = () => ({ maxQuestions: { min: 1, max: 10 }, maxFollowUps: { min: 0, max: 4 } })
 /** 에이전트의 질문 유형 · 설정을 바꾸기 전에, 그 에이전트로 만든 잠긴 질문을 굳힌다(실제로는 만든 질문을 저장하므로 필요 없다) */
 function freezeLocked(a) {
   const ids = a.track === 'NEW_GRAD' ? ngRows('applicant').filter((r) => (r.applicant_type || 'OPEN') === a.applicantType).map((r) => r.applicant_no) : exRows('exp_applicant').filter((r) => agentTypeOf('EXPERIENCED', r.applicant_type) === a.applicantType).map((r) => r.applicant_id)
@@ -2193,7 +2182,7 @@ function prepSetting(a) {
   return { maxQuestions: s.maxQuestions, maxFollowUps: s.maxFollowUps, savedAt: s.savedAt, savedBy: s.savedBy }
 }
 /** 질문 준비 탭의 응답: 공통 금지 질문 · 질문 유형 · 질문 생성 설정과 그 범위 */
-const prepView = (a) => ({ ...prepOf(a), setting: prepSetting(a), limits: prepLimit(a) })
+const prepView = (a) => ({ ...prepOf(a), setting: prepSetting(a), limits: prepLimit() })
 function followUpOf(a) {
   if (!db.agentFollowUp.has(a.id)) db.agentFollowUp.set(a.id, { ...D.followUpDefault(a), updatedAt: null, updatedBy: null })
   return db.agentFollowUp.get(a.id)
@@ -2414,7 +2403,7 @@ const routes = [
     const inRange = (v, lim) => Number.isInteger(v) && v >= lim.min && v <= lim.max
     const maxQuestions = Number(body?.maxQuestions)
     const maxFollowUps = Number(body?.maxFollowUps)
-    const lim = prepLimit(a)
+    const lim = prepLimit()
     if (!inRange(maxQuestions, lim.maxQuestions) || !inRange(maxFollowUps, lim.maxFollowUps)) throw new ApiError(400, 'VALIDATION', `질문은 1~${lim.maxQuestions.max}개, 예상 꼬리 질문은 0~4개 사이에서 정해 주세요.`)
     freezeLocked(a)
     prepOf(a).setting = { maxQuestions, maxFollowUps, savedAt: new Date().toISOString(), savedBy: me().name }
@@ -2523,15 +2512,6 @@ const routes = [
     db.agentReport.set(a.id, s)
     return s
   }],
-  ['POST', '/agents/:id/follow-up/test', ([id], { body }) => {
-    adminOnly()
-    const a = agent(id)
-    if (!a.liveEnabled) throw new ApiError(409, 'LIVE_DISABLED', '면접 AI를 쓰지 않는 에이전트는 실시간 꼬리 질문이 없어 테스트할 수 없습니다.')
-    if (!txt(body?.answer)) throw new ApiError(400, 'VALIDATION', '샘플 답변을 적어 주세요.')
-    const count = Math.min(3, Math.max(1, Number(body?.setting?.count) || 1))
-    return { items: D.followUpSamples.slice(0, count) }
-  }],
-
   // ---- 신입(명세에 아직 없는 제안). 모두 관리자만 ----
   ['GET', '/new-grad/applicant-files', () => {
     adminOnly()
@@ -3129,7 +3109,7 @@ const routes = [
   ['POST', '/rooms/:id/ticket', ([id], { body }) => {
     const { room, r } = expRoomById(id)
     // 마이크를 맡은 단말의 면접위원 = 메인 면접위원. 받아 적은 대화로 저절로 붙는 물었음 표시는 이 사람의 질문 목록에만 붙는다(2026-11-27 사용자 결정)
-    // 진행 중인 방에 다른 사람이 이미 마이크를 맡았으면 바꾸지 않는다(실제 Agent 는 두 번째 마이크 단말을 4409 로 닫는다. 목업은 소켓이 AUDIO_ALREADY_CONNECTED 를 알린다)
+    // 진행 중인 방에 다른 사람이 이미 마이크를 맡았으면 바꾸지 않는다(Agent 와 가짜 소켓 모두 두 번째 마이크 단말을 4409 로 닫는다)
     const a = expAgentOf(r)
     if (!a || !a.enabled || !a.liveEnabled) throw new ApiError(409, 'LIVE_DISABLED', '실시간 기능을 쓰지 않는 면접입니다.')
     if (expRoomState(r, Date.now()).status === 'ENDED') throw new ApiError(409, 'ROOM_ALREADY_ENDED', '이미 끝난 면접입니다.')
@@ -3137,7 +3117,7 @@ const routes = [
     // 목업: 이 단말이 마이크를 보내려 하는지 가짜 소켓에 알린다(실제 Agent 는 입장권으로 안다)
     return { ticket: 'mock-ticket', agentWsUrl: `mock://rooms/${room.id}?audio=${body?.audio ? 1 : 0}`, expiresIn: 300 }
   }],
-  ['GET', '/rooms/:id/utterances', ([id], { params }) => ({ items: expRoomById(id).room.utterances.filter((u) => u.seq > Number(params?.afterSeq || 0)) })],
+  ['GET', '/rooms/:id/utterances', ([id], { params }) => ({ items: expRoomById(id).room.utterances.filter((u) => params?.afterSeq == null || u.seq > Number(params.afterSeq)) })],
   // 추천은 모두가 같이 본다. used(채택했는가)는 면접위원마다 다르다
   // used · questionId 는 나의 채택이다(API 명세 17.1): 채택했으면 질문 목록에 나오는 id(PREPARED 는 그 예상 꼬리 질문의 EQI, ANSWER 는 추천 자체의 EFR), 아니면 null
   // preparedQuestionId 는 미리 만든 추천이 가리키는 예상 꼬리 질문이다(누가 채택했든 같다. 2026-12-24)
@@ -3174,6 +3154,7 @@ const routes = [
     const q = expRoomQuestions(r).find((x) => x.id === id)
     if (!q) throw new ApiError(404, 'QUESTION_NOT_FOUND', '질문을 찾을 수 없습니다.')
     if (typeof body?.asked === 'boolean') markExpAsked(expRoomOf(r), me().employeeNo, id, body.asked, body.askedAtSeq ?? undefined)
+    if (body?.asked === true && expRoomState(r, Date.now()).status === 'LIVE') suggestExpPrepared({ room: expRoomOf(r), r }, id, body.askedAtSeq ?? null)
     return expRoomQuestions(r).find((x) => x.id === id)
   }],
 
@@ -3334,7 +3315,7 @@ const routes = [
   // ---- 시스템 관리 > AI 모델(보기 전용. API 명세 13장, 제안) ----
   ['GET', '/admin/models', () => {
     adminOnly()
-    return { checkedAt: new Date().toISOString(), agentStatus: 'OK', items: D.aiModelRoles }
+    return { checkedAt: new Date().toISOString(), agentStatus: 'OK', items: [] } // 지금 쓰는 Agent 는 모델 정보를 주지 않는다
   }],
 ]
 
@@ -3349,18 +3330,24 @@ export const mockStore = {
     const research = exOf('exp_research_career', r.applicant_id)[0] || null
     return {
       // 대본은 메인 면접위원(마이크를 맡은 사람)의 질문으로 만든다
-      room, questions: expRoomQuestions(r, room.audioBy || me().employeeNo), pick: view.followUp.pick, max: view.followUp.max,
+      room, questions: expRoomQuestions(r, room.audioBy || me().employeeNo), pick: view.followUp.pick,
       applicant: { name: view.applicant.name, place: main ? main.company_name : research ? research.research_org : '', work: !!main, ...EX.expSampleField(r.applicant_id) },
     }
   },
-  lastSeq: (roomId) => lastUtteranceSeq(expRoomById(roomId).room),
+  /** Agent 의 방이 새로 열렸다: 말의 번호가 1부터 다시 시작하므로 저장된 번호를 0 이하로 민다(백엔드와 같다. API 명세 18.6) */
+  reopen(roomId) {
+    const { room } = expRoomById(roomId)
+    const last = lastUtteranceSeq(room)
+    if (last <= 0) return
+    room.utterances.forEach((u) => (u.seq -= last))
+    room.followUps.forEach((f) => f.basedOnSeq != null && (f.basedOnSeq -= last))
+    room.asked.forEach((mine) => mine.forEach((x) => x.askedAtSeq != null && (x.askedAtSeq -= last)))
+  },
   /** 다른 면접위원이 이 방의 마이크를 맡고 있는가(그러면 이 단말은 듣기 전용이다) */
   audioTaken(roomId) {
     const { room } = expRoomById(roomId)
     return !!room.audioBy && room.audioBy !== me().employeeNo
   },
-  /** 마이크를 맡은 단말이 있는가 */
-  audioOn: (roomId) => !!expRoomById(roomId).room.audioBy,
   /** 마이크를 맡은 단말의 연결이 끊겼다(방을 나갔다): 다른 면접위원이 이어 받을 수 있게 비운다 */
   releaseAudio(roomId) {
     const { room } = expRoomById(roomId)
@@ -3372,15 +3359,15 @@ export const mockStore = {
     if (i >= 0) list[i] = { ...list[i], ...u }
     else list.push(u)
   },
-  /** items: [{ id(화면이 쓰는 id), text, rationale, origin('PREPARED' 미리 만든 질문 | 'ANSWER' 답변에서 만듦), preparedQuestionId(미리 만든 예상 꼬리 질문의 id) }] */
+  /** 답변에서 만든 추천을 저장한다. items: [{ id(화면이 쓰는 id), text, rationale }] */
   saveFollowUps(roomId, basedOnSeq, items) {
-    const list = expRoomById(roomId).room.followUps
-    items.forEach((x) => list.push({ id: datedId('EFR'), clientId: x.id, basedOnSeq, text: x.text, rationale: x.rationale, origin: x.origin, preparedQuestionId: x.preparedQuestionId || null, usedBy: [], createdAt: new Date().toISOString() }))
+    pushFollowUps(expRoomById(roomId).room, basedOnSeq, items.map((x) => ({ ...x, origin: 'ANSWER' })))
   },
   /** 받아 적은 대화에서 찾은 질문: 메인 면접위원(마이크를 맡은 사람)의 목록에만 표시한다 */
   markAsked(roomId, questionId, atSeq) {
     const { room } = expRoomById(roomId)
     markExpAsked(room, room.audioBy || me().employeeNo, questionId, true, atSeq)
+    suggestExpPrepared(expRoomById(roomId), questionId, atSeq)
   },
 }
 

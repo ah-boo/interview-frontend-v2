@@ -315,32 +315,13 @@ const REPORT_ITEM_TEXT = {
   '협업과 소통': () => ({ good: '의견이 다른 상대의 사정을 먼저 정리하고 합의점을 찾은 과정을 설명했습니다.', weak: '합의한 뒤 결과를 어떻게 나눴는지는 드러나지 않았습니다.', quote: '상대 팀의 일정이 왜 그렇게 잡혔는지부터 물었고, 겹치는 구간만 다시 나눴습니다.', unknown: '의견이 끝까지 갈렸을 때의 대처.' }),
 }
 const reportItemFallback = (name) => ({ good: `‘${name}’과(와) 관련해 본인의 역할과 행동을 사례로 설명했습니다.`, weak: `‘${name}’을(를) 판단할 답변이 일부 질문에서 짧았습니다.`, quote: '그때 제가 맡은 부분은 일정 조율과 결과 정리였습니다.', unknown: '결과를 숫자로 확인한 방법.' })
-const HEADLINES = {
-  TECH: [
-    (p) => `${p.field[2]} 경험을 맡은 범위와 결과까지 구체적으로 설명했습니다. 대안을 비교한 근거는 더 확인이 필요합니다.`,
-    () => '문제의 원인을 좁혀 간 과정이 논리적이었습니다. 성과를 어떻게 쟀는지는 답이 짧았습니다.',
-    () => '기술을 고른 이유를 분명히 말했습니다. 함께 한 일에서 본인의 역할은 일부만 드러났습니다.',
-  ],
-  HR: [
-    () => '이해관계가 다른 부서와 조율한 사례가 구체적이었습니다. 지원한 이유도 일관되게 설명했습니다.',
-    () => '지금까지의 선택과 이번 지원의 연결을 분명히 말했습니다. 갈등 상황에서의 행동은 더 확인이 필요합니다.',
-    () => '새 조직에 적응한 경험을 단계별로 설명했습니다. 어려웠던 순간의 대처는 답이 짧았습니다.',
-  ],
-}
 /**
  * 그 면접의 AI 리포트 견본. items: 에이전트의 리포트 항목 [{ name, description }], include: 리포트에 넣을 것 { good, bad, quote, unknown }
  * 점수나 등급은 없다(4차 미팅: 평가 기능 제외).
  */
-export function expReportSample(applicantId, interviewType, items, include, questionCount = 5) {
+export function expReportSample(applicantId, items, include) {
   const p = PEOPLE.find((x) => x.id === applicantId)
-  // 전체 의견에 적는 질문 수는 그 면접에 준비된 질문 수와 같게 한다(가짜 서버가 넘겨준다)
-  const n = Math.max(2, questionCount)
   return {
-    // 관리자가 더한 면접 종류(TECH · HR 이 아닌 코드)는 기술면접의 글을 쓴다(견본)
-    headline: (HEADLINES[interviewType] || HEADLINES.TECH)[p.i % 3](p),
-    overall: interviewType === 'TECH'
-      ? `지원자는 ‘${p.field[3]}’와 관련한 경험을 중심으로 답했습니다. 질문 ${n}개 가운데 ${Math.max(1, n - 1 - (p.i % 2))}개에서 본인이 직접 한 일과 결과를 나눠 설명했고, 나머지는 팀 단위의 설명에 머물렀습니다.`
-      : `지원자는 실제로 있었던 일을 중심으로 답했습니다. 질문 ${n}개에서 상황과 본인의 행동은 분명했고, 결과를 어떻게 확인했는지는 일부 질문에서 빠졌습니다.`,
     items: items.map((it) => {
       const t = (REPORT_ITEM_TEXT[it.name] || (() => reportItemFallback(it.name)))(p)
       return { name: it.name, description: it.description || '', good: include.good ? t.good : null, weak: include.bad ? t.weak : null, quote: include.quote ? t.quote : null, unknown: include.unknown ? t.unknown : null }
