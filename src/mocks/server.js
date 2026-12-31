@@ -1633,12 +1633,13 @@ function ngTotalCareer(careers) {
 }
 function ngPeriod(careers) {
   const mon = (d) => (/^\d{4}-\d{2}/.test(d || '') ? Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7)) - 1 : null)
+  const now = mon(todayYmd())
   const months = new Set()
   careers.forEach((c) => {
     const from = mon(c.join_year_month)
-    const to = c.is_employed === 'Y' ? null : mon(c.leave_year_month)
-    if (from == null || (to == null && c.is_employed === 'N')) return
-    for (let m = from; m <= (to ?? mon(todayYmd())); m += 1) months.add(m)
+    const to = c.is_employed === 'Y' ? now : mon(c.leave_year_month)
+    if (from == null || to == null) return
+    for (let m = from; m <= Math.min(to, now); m += 1) months.add(m)
   })
   if (!months.size) return `${careers.length}건`
   return monthsText(months.size)
