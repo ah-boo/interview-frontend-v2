@@ -1693,7 +1693,7 @@ const MORE_QUESTIONS = [
   '그 일을 시작하게 된 계기는 무엇이었나요?',
 ]
 function sampleQuestions(a, seed, onlyFallback = false, setting = PREP_DEFAULT, owner = '') {
-  // 지원자 한 명에게 설정의 수까지(2026-12-30). 신입은 유형이 모자라면 같은 유형으로 이어 만든다(견본). 대체 질문은 유형마다 하나다
+  // 신입은 순위 묶음마다 설정의 수만큼(묶음 안의 유형을 돌려 가며), 경력은 지원자 한 명에게 설정의 수까지(2026-12-31). 대체 질문은 유형마다 하나다
   const newGrad = a.track === 'NEW_GRAD'
   const names = Object.fromEntries([...NG.APPLICANT_TABLES, ...EX.EXP_TABLES].map((t) => [t.key, t.name]))
   // 2026-12-14: 순위(rank) 순. 같은 순위 묶음 안에서는 지원자마다 고르는 차례가 다르다(실제로는 지원서와 관련이 큰 것부터). "모자랄 때만"은 맨 뒤
@@ -1701,8 +1701,10 @@ function sampleQuestions(a, seed, onlyFallback = false, setting = PREP_DEFAULT, 
   const rot = (list) => (list.length > 1 ? [...list.slice(seed % list.length), ...list.slice(0, seed % list.length)] : list)
   const byRank = [...new Set(ranked.map((t) => t.priority))].sort((x, y) => x - y).flatMap((r) => rot(ranked.filter((t) => t.priority === r)))
   const types = [...byRank.filter((t) => !t.onlyFill), ...byRank.filter((t) => t.onlyFill)]
-  const count = newGrad && !onlyFallback && types.length ? setting.maxQuestions : Math.min(types.length, setting.maxQuestions)
-  const picked = Array.from({ length: count }, (_, i) => ({ t: types[i % types.length], n: Math.floor(i / types.length) }))
+  const cycle = (list, count) => Array.from({ length: count }, (_, i) => ({ t: list[i % list.length], n: Math.floor(i / list.length) }))
+  const picked = newGrad && !onlyFallback
+    ? [...new Set(byRank.map((t) => t.priority))].flatMap((r) => cycle(byRank.filter((t) => t.priority === r), setting.maxQuestions))
+    : cycle(types, Math.min(types.length, setting.maxQuestions))
   let extra = 0 // 유형의 둘째 질문부터는 견본 글을 세트 안에서 차례로 쓴다(스무 개까지 겹치지 않는다)
   return picked.map(({ t, n }, i) => {
     const lines = t.examples.split('\n').map((s) => s.trim()).filter(Boolean)
@@ -1796,7 +1798,7 @@ function questionSetBase(track, id, applicantType, interviewType) {
   const setting = job?.setting || PREP_DEFAULT
   const base = {
     interviewType, interviewTypeName: a ? a.name : kindName(track, applicantType, interviewType), agent: agentBrief(a),
-    target: setting.maxQuestions,
+    target: setting.maxQuestions * (track === 'NEW_GRAD' && a ? rankGroups(a) : 1),
     maxFollowUps: setting.maxFollowUps, locked: lock.locked, interviewDate: lock.date, round: job ? job.round : 0, regeneratedBy: job ? job.by : '', generatedAt: null, reason: '', questions: [],
     ...(track === 'EXPERIENCED' ? { waitingFor: null } : {}), // 경력만(API 명세 11.3. 2026-12-21)
   }
@@ -1819,17 +1821,14 @@ function questionSetBase(track, id, applicantType, interviewType) {
   // job.fixed: 고른 질문만 다시 만든 묶음(그때의 질문을 그대로 둔다. 2026-12-06)
   let questions = lock.locked && db.frozenQuestions.has(key) ? db.frozenQuestions.get(key) : job?.fixed || sampleQuestions(a, seed + (job ? job.round * 2 + 1 : 0), issue === 'FALLBACK', setting, key)
   if (lock.locked && !db.frozenQuestions.has(key)) db.frozenQuestions.set(key, questions)
-  if (issue === 'SHORT') questions = questions.slice(0, Math.max(1, base.target - 2))
+  if (issue === 'SHORT') questions = questions.slice(0, Math.max(1, Math.floor(base.target / 2)))
   // 만든 때: 다시 만들었으면 그때, 아니면 지난 자동 생성. 면접일이 있으면 면접일 이틀 전의 자동 생성보다 늦지 않게 한다(지난 면접의 질문이 면접 뒤에 만들어진 것으로 보이지 않게)
   const beforeInterview = lock.date ? new Date(`${lock.date}T02:00:00`).getTime() - 2 * 86400000 : Infinity
   const generatedAt = iso(job ? job.startedAt + job.runMs : Math.min(lastBatchAt(), beforeInterview))
   if (!questions.length) return { ...base, status: 'FAILED', reason: prepOf(a).items.some((x) => x.enabled) ? '조건을 만족하는 질문 유형이 없습니다.' : '사용 중인 질문 유형이 없습니다.' }
   if (issue === 'FALLBACK') return { ...base, status: 'FALLBACK', reason: `AI가 만들지 못한 질문 ${questions.length}개에 대체 질문을 넣었습니다.`, generatedAt, questions }
-  if (issue === 'SHORT' && questions.length < base.target) {
-    return { ...base, status: 'SHORT', reason: `AI가 질문 ${base.target}개 가운데 ${questions.length}개만 만들었습니다.`, generatedAt, questions }
-  }
-  // 목표 수보다 적게 만들어졌으면 까닭이 무엇이든 개수 부족이다(서버와 같다. 개수 부족은 확인 필요: 2026-12-28 사용자 결정)
-  if (questions.length < base.target) return { ...base, status: 'SHORT', reason: `AI가 질문 ${base.target}개 가운데 ${questions.length}개만 만들었습니다.`, generatedAt, questions }
+  // 목표의 70% 를 넘지 못했으면 까닭이 무엇이든 개수 부족이다(서버와 같다. 딱 70% 도 부족. 2026-12-31 사용자 결정. 개수 부족은 확인 필요: 2026-12-28)
+  if (questions.length * 10 <= base.target * 7) return { ...base, status: 'SHORT', reason: `AI가 질문을 ${questions.length}개만 만들었습니다.`, generatedAt, questions }
   return { ...base, status: 'OK', generatedAt, questions }
 }
 /** 짧은 모양: 다른 응답(질문 생성 결과 · 리포트 · 면접 방)에 붙인다 */
@@ -2167,11 +2166,11 @@ const agent = (id) => {
   if (!a) throw new ApiError(404, 'AGENT_NOT_FOUND', '에이전트를 찾을 수 없습니다.')
   return a
 }
-// 질문 생성 설정(2026-11-27 사용자 결정): 지원자 한 명에게 만드는 질문의 최대 수(1~10), 질문마다 붙이는 예상 꼬리 질문의 최대 수(0~4).
+// 질문 생성 설정(2026-11-27 사용자 결정): 질문의 최대 수(신입은 순위 묶음마다 1~10, 경력은 지원자 한 명에게 1~20. 2026-12-31), 질문마다 붙이는 예상 꼬리 질문의 최대 수(0~4).
 // 기본 질문 스타일은 2026-12-03 사용자 지시로 뺐다(질문 준비 탭에서 고르지 않는다).
 // 저장한 뒤에 만드는 질문부터 쓴다. 이미 만든 질문은 바뀌지 않고, 다시 만들 때 새 값이 쓰인다.
 const PREP_DEFAULT = { maxQuestions: 5, maxFollowUps: 2 }
-const prepLimit = () => ({ maxQuestions: { min: 1, max: 10 }, maxFollowUps: { min: 0, max: 4 } })
+const prepLimit = (a) => ({ maxQuestions: { min: 1, max: a.track === 'EXPERIENCED' ? 20 : 10 }, maxFollowUps: { min: 0, max: 4 } })
 /** 에이전트의 질문 유형 · 설정을 바꾸기 전에, 그 에이전트로 만든 잠긴 질문을 굳힌다(실제로는 만든 질문을 저장하므로 필요 없다) */
 function freezeLocked(a) {
   const ids = a.track === 'NEW_GRAD' ? ngRows('applicant').filter((r) => (r.applicant_type || 'OPEN') === a.applicantType).map((r) => r.applicant_no) : exRows('exp_applicant').filter((r) => agentTypeOf('EXPERIENCED', r.applicant_type) === a.applicantType).map((r) => r.applicant_id)
@@ -2207,7 +2206,9 @@ function prepSetting(a) {
   return { maxQuestions: s.maxQuestions, maxFollowUps: s.maxFollowUps, savedAt: s.savedAt, savedBy: s.savedBy }
 }
 /** 질문 준비 탭의 응답: 공통 금지 질문 · 질문 유형 · 질문 생성 설정과 그 범위 */
-const prepView = (a) => ({ ...prepOf(a), setting: prepSetting(a), limits: prepLimit() })
+const prepView = (a) => ({ ...prepOf(a), setting: prepSetting(a), limits: prepLimit(a) })
+/** 사용 중인 질문 유형의 순위 묶음 수(없으면 1) */
+const rankGroups = (a) => new Set(prepOf(a).items.filter((t) => t.enabled).map((t) => t.rank)).size || 1
 function followUpOf(a) {
   if (!db.agentFollowUp.has(a.id)) db.agentFollowUp.set(a.id, { ...D.followUpDefault(a), updatedAt: null, updatedBy: null })
   return db.agentFollowUp.get(a.id)
@@ -2428,7 +2429,7 @@ const routes = [
     const inRange = (v, lim) => Number.isInteger(v) && v >= lim.min && v <= lim.max
     const maxQuestions = Number(body?.maxQuestions)
     const maxFollowUps = Number(body?.maxFollowUps)
-    const lim = prepLimit()
+    const lim = prepLimit(a)
     if (!inRange(maxQuestions, lim.maxQuestions) || !inRange(maxFollowUps, lim.maxFollowUps)) throw new ApiError(400, 'VALIDATION', `질문은 1~${lim.maxQuestions.max}개, 예상 꼬리 질문은 0~4개 사이에서 정해 주세요.`)
     freezeLocked(a)
     prepOf(a).setting = { maxQuestions, maxFollowUps, savedAt: new Date().toISOString(), savedBy: me().name }
