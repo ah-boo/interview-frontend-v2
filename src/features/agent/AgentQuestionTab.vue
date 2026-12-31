@@ -140,7 +140,10 @@ const orderDirty = computed(() => {
 const newCount = computed(() => rows.value.filter((r) => r.isNew).length)
 const editCount = computed(() => rows.value.filter((r) => !r.isNew && rowDirty(r)).length)
 const setting = computed(() => data.value?.setting || null)
-const limits = computed(() => data.value?.limits || { maxQuestions: { min: 1, max: 10 }, maxFollowUps: { min: 0, max: 4 } })
+// 신입의 최대 질문 수는 순위 묶음마다, 경력은 지원자 한 명의 면접 전체다(2026-12-31). 묶음 수는 저장된 질문 유형으로 센다(사용 중인 것만)
+const newGrad = computed(() => props.agent.track === 'NEW_GRAD')
+const groupCount = computed(() => new Set((data.value?.items || []).filter((x) => x.enabled).map((x) => x.rank)).size)
+const limits = computed(() => data.value?.limits || { maxQuestions: { min: 1, max: newGrad.value ? 10 : 20 }, maxFollowUps: { min: 0, max: 4 } })
 const settingDirty = computed(() => !!setting.value && (form.value.maxQuestions !== setting.value.maxQuestions || form.value.maxFollowUps !== setting.value.maxFollowUps))
 const banDirty = computed(() => ban.value !== (data.value?.ban || ''))
 const isTypes = computed(() => props.view === 'types')
@@ -275,16 +278,16 @@ const sel = computed({ get: () => rows.value.find((r) => r.id === selId.value) |
 const rankOf = (r) => `${groups.value.findIndex((g) => g.items.includes(r)) + 1}순위`
 const statusOf = (r) => ruleStatus(r, sources.value)
 const showRules = ref(false)
-const RULES = [
+const RULES = computed(() => [
   '지원자마다 대상 조건에 해당하는 질문 유형을 우선순위대로 고릅니다. ‘모든 지원자’ 질문 유형은 늘 해당합니다.',
   '같은 순위 묶음 안에서는 지원서와 관련이 큰 질문 유형부터 고르고, 한 영역에 질문이 몰리지 않게 나눠 만듭니다.',
-  '생성 설정의 최대 질문 수까지 만들고, 질문마다 정한 수까지 예상 꼬리 질문을 붙입니다.',
+  `${newGrad.value ? '순위 묶음마다 ' : ''}생성 설정의 최대 질문 수까지 만들고, 질문마다 정한 수까지 예상 꼬리 질문을 붙입니다.`,
   '대상 조건에 해당하지 않으면 건너뛰고 다음 순위로 넘어갑니다. 판단이 애매할 때는 질문 유형마다 정한 대로 합니다.',
-  '‘모자랄 때만’ 질문 유형은 위 순위로 질문 수를 채우지 못했을 때만 씁니다.',
+  ...(newGrad.value ? [] : ['‘모자랄 때만’ 질문 유형은 위 순위로 질문 수를 채우지 못했을 때만 씁니다.']),
   'AI가 질문을 만들지 못하면 그 질문 유형의 대체 질문을 넣습니다.',
-  '그래도 모자라면 모자란 채로 둡니다(확인할 점 하나에 질문 하나).',
-  '질문 유형마다 ‘확인하려는 것’으로 지원자의 확인할 점을 먼저 쓰고, 확인할 점 하나에 질문 하나를 만듭니다.',
-]
+  '그래도 모자라면 모자란 채로 둡니다.',
+  '질문 유형마다 ‘확인하려는 것’을 보고 지원자의 핵심 검증 사항과 질문을 만듭니다.',
+])
 const COMMON = ['같은 경험이나 영역에 질문이 몰리지 않게 한다.', '특이사항이 없는 지원자도 주요 활동과 경험으로 질문을 만든다.', '학교명 · 성별 · 나이 등 블라인드 정보는 질문과 근거에 넣지 않는다.']
 </script>
 
@@ -361,12 +364,13 @@ const COMMON = ['같은 경험이나 영역에 질문이 몰리지 않게 한다
     <!-- 생성 설정 -->
     <div v-else class="max-w-[760px] space-y-6 p-4">
       <!-- 이 탭의 저장 줄은 생성 설정 · 공통 금지 질문만 저장한다(2026-12-15) -->
-      <p class="border-l-2 border-brand pl-3.5 text-[0.95rem] font-semibold leading-snug">지금 저장된 설정: 지원자 한 명에게 질문 최대 {{ setting.maxQuestions }}개, {{ setting.maxFollowUps ? `질문마다 예상 꼬리 질문 최대 ${setting.maxFollowUps}개` : '예상 꼬리 질문은 만들지 않음' }}</p>
+      <p class="border-l-2 border-brand pl-3.5 text-[0.95rem] font-semibold leading-snug">지금 저장된 설정: {{ newGrad ? '질문 유형 묶음마다' : '지원자 한 명에게' }} 질문 최대 {{ setting.maxQuestions }}개, {{ setting.maxFollowUps ? `질문마다 예상 꼬리 질문 최대 ${setting.maxFollowUps}개` : '예상 꼬리 질문은 만들지 않음' }}</p>
       <div class="grid gap-6 sm:grid-cols-2">
         <div>
-          <p class="label mb-1">지원자 한 명에게 만드는 최대 질문 수</p>
+          <p class="label mb-1">{{ newGrad ? '질문 유형 묶음마다 만드는 최대 질문 수' : '지원자 한 명에게 만드는 최대 질문 수' }}</p>
           <div class="flex items-center gap-2"><NumberStepper v-model="form.maxQuestions" :min="limits.maxQuestions.min" :max="limits.maxQuestions.max" :disabled="saving" /><span class="text-[0.9rem] text-sub">개</span></div>
-          <p class="mt-1 text-[0.82rem] leading-snug text-faint">면접 한 번에 만드는 질문의 최대 개수 ({{ limits.maxQuestions.min }}~{{ limits.maxQuestions.max }})</p>
+          <p class="mt-1 text-[0.82rem] leading-snug text-faint">{{ newGrad ? '같은 순위 묶음 하나에서 만드는 질문의 최대 개수' : '면접 한 번에 만드는 질문의 최대 개수' }} ({{ limits.maxQuestions.min }}~{{ limits.maxQuestions.max }})</p>
+          <p v-if="newGrad && groupCount" class="mt-1 text-[0.82rem] leading-snug text-sub">사용 중인 묶음 {{ groupCount }}개 × {{ form.maxQuestions }}개 = 지원자 한 명에게 최대 {{ groupCount * form.maxQuestions }}개</p>
         </div>
         <div>
           <p class="label mb-1">질문마다 예상 꼬리 질문 수</p>

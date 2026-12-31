@@ -5,8 +5,8 @@
 // 가져온 곳: 기존 목업(interview-mockup-2026-w53.html)의 채용 시즌 상세 > 일정 관리 탭(경력). 개발팀 원본에 없는 화면이라 모양을 보고 새로 썼다.
 // 바꾼 것:
 //   - 따로 된 "일정 다시 가져오기"가 없다. 지원자 정보를 가져오면 일정이 함께 들어온다(2026-11-27 사용자 말).
-//   - 질문 상태 열과 "3일 안에 질문이 준비되지 않은 면접" 경고를 뺐다. 질문 확인은 지원자 · 질문 탭에서 한다.
-//   - 줄을 눌러도 열리는 것이 없다(지원자 팝업은 지원자 · 질문 탭에 있다). 지원부서 고르기는 넣었다가 뺐다(2026-11-27 사용자 지시).
+//   - 질문 상태 열과 "3일 안에 질문이 준비되지 않은 면접" 경고를 뺐다. 질문 확인은 지원자 탭에서 한다.
+//   - 줄을 눌러도 열리는 것이 없다(지원자 팝업은 지원자 탭에 있다). 지원부서 고르기는 넣었다가 뺐다(2026-11-27 사용자 지시).
 //   - 들어오면 오늘 날짜 탭이 골라져 있다. 오늘 면접이 없으면 전체(2026-11-27 사용자 지시)이고, 그때는 오늘 뒤의 첫 면접일로 내려가 있다(2026-11-30).
 //     2026-12-07: 전체는 모든 면접을 한 번에 읽어 느리므로, 오늘 면접이 없으면 오늘 뒤의 첫 면접일 탭을 고른다(없으면 마지막 지난 면접일). 전체는 직접 고를 수 있다.
 //   - 시간이 지났는데 열리지 않은 면접은 상태 칸에 "지남 · 열리지 않음"으로 적는다(2026-11-30 사용자 결정. 상태는 바꾸지 않는다).
@@ -231,7 +231,7 @@ const typeLabel = (t) => (t ? labelOf(APPLICANT_TYPE, t) : '유형 없음')
           <p class="help-note border-t border-line px-4 py-2.5 text-[0.8rem] leading-snug text-faint">면접 일정은 채용 시스템에 등록된 그대로 보여 줍니다. 이 화면에서는 고칠 수 없습니다. 끝난 면접은 흐리게 보이고, AI 리포트와 메일 발송은 AI 리포트 탭에서 봅니다.</p>
         </template>
         <template v-else-if="data">
-          <EmptyState v-if="!synced" title="가져온 면접 일정이 없습니다" hint="지원자 · 질문 탭에서 지원자 정보를 가져오면 면접 일정이 함께 들어옵니다.">
+          <EmptyState v-if="!synced" title="가져온 면접 일정이 없습니다" hint="지원자 탭에서 지원자 정보를 가져오면 면접 일정이 함께 들어옵니다.">
             <template #icon><CalendarDays :size="22" /></template>
             <RouterLink :to="{ name: 'experienced' }" class="btn btn-primary">지원자 정보 가져오러 가기</RouterLink>
           </EmptyState>
@@ -252,7 +252,7 @@ const typeLabel = (t) => (t ? labelOf(APPLICANT_TYPE, t) : '유형 없음')
               <template v-if="synced"><CircleCheckBig :size="17" class="text-ok" />지원자 {{ data.applicantCount - data.unscheduled.length }}명의 면접 일정을 가져왔습니다</template>
               <template v-else><CircleOff :size="17" class="text-faint" />아직 가져온 적이 없습니다</template>
             </p>
-            <p class="help-note text-[0.86rem] leading-relaxed text-sub">경력은 지원자 정보를 가져올 때 채용 시스템에 등록된 면접 일정(면접일, 시간, 면접위원)도 함께 가져옵니다. 일정을 바꾸려면 채용 시스템에서 고친 뒤 지원자 · 질문 탭에서 다시 가져옵니다. 면접일이 지났거나 면접 방에서 시작한 일정은 다시 가져와도 바뀌지 않습니다.</p>
+            <p class="help-note text-[0.86rem] leading-relaxed text-sub">경력은 지원자 정보를 가져올 때 채용 시스템에 등록된 면접 일정(면접일, 시간, 면접위원)도 함께 가져옵니다. 일정을 바꾸려면 채용 시스템에서 고친 뒤 지원자 탭에서 다시 가져옵니다. 면접일이 지났거나 면접 방에서 시작한 일정은 다시 가져와도 바뀌지 않습니다.</p>
             <ul v-if="synced" class="divide-y divide-line rounded-md bg-sunken text-[0.88rem]">
               <li v-for="t in sortKinds(data.byType)" :key="t.interviewType" class="flex items-center justify-between gap-3 px-3 py-2">
                 <span class="font-semibold">{{ kindName(t.interviewType, t.interviewTypeName, 'EXPERIENCED') }}</span>

@@ -36,7 +36,7 @@ export const roomApi = {
 // 에이전트(구분 · 유형 · 면접 종류마다 하나). API 명세 7장(제안. 세 레포 합의 전).
 export const agentApi = {
   // 에이전트 = 면접 종류 하나(구분 · 유형 · 면접 종류). 유형 하나에 면접 종류 여러 개(1대N. 2026-11-27).
-  // 줄마다 { id, track, applicantType, interviewType(면접 종류 코드), name(이름), order, liveEnabled, enabled, questionTypes[], maxQuestions(지원자 한 명에게 만드는 최대 질문 수), maxFollowUps(예상 꼬리 질문 수), followUpCount(실시간 꼬리 질문을 한 번에 추천하는 수), reportItemCount(리포트 항목 수), use{ applicants, interviews, reports, any }, last(유형의 마지막 면접 종류인가) }
+  // 줄마다 { id, track, applicantType, interviewType(면접 종류 코드), name(이름), order, liveEnabled, enabled, questionTypes[], maxQuestions(최대 질문 수. 신입은 순위 묶음마다, 경력은 지원자 한 명에게), maxFollowUps(예상 꼬리 질문 수), followUpCount(실시간 꼬리 질문을 한 번에 추천하는 수), reportItemCount(리포트 항목 수), use{ applicants, interviews, reports, any }, last(유형의 마지막 면접 종류인가) }
   list: () => http.get('/agents'),
   get: (id) => http.get(`/agents/${id}`),
   // 면접 종류 추가: { track, applicantType, name, code(경력만. 채용 시스템의 면접 종류 코드), liveEnabled?, copyFrom: { agentId, parts['QUESTION'|'FOLLOW_UP'|'REPORT'] } | null } → 추가한 면접 종류(사용 여부 N)
@@ -59,7 +59,7 @@ export const agentApi = {
   // 2026-12-15: 가져오기 API(POST import)를 없앴다. 화면이 고른 것을 "새로 추가"로 붙이고 저장 줄의 "저장"으로 addQuestionType 한다
   importableQuestionTypes: (id) => http.get(`/agents/${id}/question-types/importable`),
   saveQuestionBan: (id, ban) => http.put(`/agents/${id}/question-ban`, { ban }),
-  // 질문 생성 설정: { maxQuestions(1~10. 면접 종류 전체. 범위는 응답의 limits), maxFollowUps(0~4. 질문마다 예상 꼬리 질문) }. 기본 질문 스타일(personaId)는 2026-12-05에 뺐다. 답은 questionTypes 와 같은 모양(setting · limits 가 들어 있다)
+  // 질문 생성 설정: { maxQuestions(신입은 순위 묶음마다 1~10, 경력은 면접 종류 전체 1~20. 범위는 응답의 limits), maxFollowUps(0~4. 질문마다 예상 꼬리 질문) }. 기본 질문 스타일(personaId)는 2026-12-05에 뺐다. 답은 questionTypes 와 같은 모양(setting · limits 가 들어 있다)
   saveQuestionSetting: (id, body) => http.put(`/agents/${id}/question-setting`, body),
   // 꼬리 질문 추천: 면접 중 실시간 꼬리 질문의 지침
   followUp: (id) => http.get(`/agents/${id}/follow-up`),
@@ -87,9 +87,9 @@ export const experiencedApi = {
   applicant: (applicantId, personaId) => http.get(`/experienced/applicants/${applicantId}`, personaId ? { personaId } : undefined), // 지원자 팝업: { applicant, brief, interviews[면접 종류마다 생성 결과와 질문, personas[질문 스타일 칩]], questionState, attachments[첨부파일마다 추출 결과와 뽑힌 글], attachmentState }
   // 그 지원자의 질문을 다시 만든다. interviewType 을 주면 그 면접 종류(정상이어도), 안 주면 확인이 필요한 면접 종류 모두. 답은 applicant 와 같은 모양
   // questionIds 를 주면 그 면접 종류에서 고른 질문만 요청 안에서 다시 만든다(사전 리포트는 그대로. API 명세 11.3. 2026-12-06). 지금 질문이 아니면 409 QUESTION_CHANGED
-  regenerateBrief: (applicantId) => http.post(`/experienced/applicants/${applicantId}/pre-interview-report/regenerate`), // 사전 리포트만 다시 만든다(질문은 그대로. 2026-12-09). 답은 지원자 팝업과 같은 모양. 409 BRIEF_LOCKED · BRIEF_RUNNING
-  regenerateQuestions: (applicantId, interviewType, questionIds) => http.post(`/experienced/applicants/${applicantId}/questions/regenerate`, interviewType ? { interviewType, ...(questionIds?.length ? { questionIds } : {}) } : {}),
+  regenerateQuestions: (applicantId, interviewType, questionIds, withReport) => http.post(`/experienced/applicants/${applicantId}/questions/regenerate`, interviewType ? { interviewType, ...(questionIds?.length ? { questionIds } : {}), ...(withReport ? { withReport } : {}) } : {}), // withReport(2026-12-30): 그 면접 종류의 리포트부터 새로 만든다
   // 확인이 필요한 지원자 모두 → { applicants, sets, interviewType }. interviewType(2026-12-18)을 주면 그 면접 종류만: 그 면접 종류의 리포트를 먼저 다시 만들고 질문을 만든다(다른 면접 종류는 그대로). 목록의 interviewKinds[].regenTargets 가 접수될 수다
+  regenerateMissingBriefs: (interviewType) => http.post('/experienced/pre-interview-reports/regenerate-missing', { interviewType }), // 그 면접 종류의 사전 리포트가 없는 지원자 모두: 리포트를 만들고 이어서 질문(2026-12-30). interviewKinds[].briefTargets 가 접수될 수다. 409 BRIEF_NOTHING
   regenerateCheckQuestions: (interviewType) => http.post('/experienced/questions/regenerate-check', interviewType ? { interviewType } : undefined),
   // 첨부파일의 글자를 다시 추출한다. seq 를 주면 그 파일(정상이어도), 안 주면 그 지원자의 확인이 필요한 파일 모두. 답은 applicant 와 같은 모양
   reextractAttachments: (applicantId, seq) => http.post(`/experienced/applicants/${applicantId}/attachments/re-extract`, seq ? { seq } : {}),
@@ -120,8 +120,7 @@ export const newGradApi = {
   applicant: (applicantNo, personaId) => http.get(ng(`/applicants/${applicantNo}`), personaId ? { personaId } : undefined), // 지원자 팝업: { applicant, brief, briefInfo, interviews[면접 종류마다 생성 결과와 질문, personas[질문 스타일 칩]], questionState }. personaId: 그 질문 스타일의 질문(2026-12-15)
   // 그 지원자의 질문을 다시 만든다. interviewType 을 주면 그 면접 종류(정상이어도), 안 주면 확인이 필요한 면접 종류 모두. 답은 applicant 와 같은 모양
   // questionIds 를 주면 그 면접 종류에서 고른 질문만 요청 안에서 다시 만든다(사전 리포트는 그대로. API 명세 10.3. 2026-12-06). 지금 질문이 아니면 409 QUESTION_CHANGED
-  regenerateBrief: (applicantNo) => http.post(ng(`/applicants/${applicantNo}/pre-interview-report/regenerate`)), // 사전 리포트만 다시 만든다(질문은 그대로. 2026-12-09). 409 BRIEF_LOCKED · BRIEF_RUNNING · SEASON_CLOSED
-  regenerateQuestions: (applicantNo, interviewType, questionIds) => http.post(ng(`/applicants/${applicantNo}/questions/regenerate`), interviewType ? { interviewType, ...(questionIds?.length ? { questionIds } : {}) } : {}),
+  regenerateQuestions: (applicantNo, interviewType, questionIds, withReport) => http.post(ng(`/applicants/${applicantNo}/questions/regenerate`), interviewType ? { interviewType, ...(questionIds?.length ? { questionIds } : {}), ...(withReport ? { withReport } : {}) } : {}), // withReport(2026-12-30): 그 면접 종류의 리포트부터 새로 만든다
   // 사전 리포트가 미생성 · 실패인 지원자 모두: 사전 리포트를 만들고 이어서 질문을 다시 만든다 → { applicants, sets, skippedLocked, interviewType }. 409 BRIEF_NOTHING(2026-12-16)
   // interviewType(2026-12-18)을 주면 그 면접 종류의 리포트와 질문만 만든다(목록의 interviewKinds[].briefTargets 가 잡힐 수, 도는 동안 briefFilling)
   regenerateMissingBriefs: (interviewType) => http.post(ng('/pre-interview-reports/regenerate-missing'), interviewType ? { interviewType } : undefined),
@@ -189,7 +188,6 @@ export const myApi = {
   newGradGroups: () => http.get('/me/new-grad/groups'), // { items[{ seasonId, seasonName, interviewType, interviewTypeName, groupCode, date, interviewers, applicants }] }
   newGradGroup: (season, type, code) => http.get(`/me/new-grad/seasons/${season}/groups/${type}/${encodeURIComponent(code)}`), // 조 하나(조 면접 화면)
   // 조 면접 화면에 들어왔음을 알린다(2026-12-17. API 명세 12.1). 면접일이면 서버가 내 참석을 남긴다 → 204
-  enterNewGradGroup: (season, type, code) => http.post(`/me/new-grad/seasons/${season}/groups/${type}/${encodeURIComponent(code)}/enter`),
   // 접속 중(2026-12-18. API 명세 12.1): "지금 있다"고 알리고 그 방 면접위원의 참석 · 접속 중을 받는다 → { onlineSeconds, interviewers[{ employeeNo, name, attended, online, me }] }. 요청 본문 없음.
   // 신입은 조마다(면접일이면 참석도 남긴다. enter 를 따로 부르지 않아도 된다), 경력은 면접마다(참석은 방 열기가 남기므로 방을 연 뒤에 부른다)
   newGradGroupPresence: (season, type, code) => http.post(`/me/new-grad/seasons/${season}/groups/${type}/${encodeURIComponent(code)}/presence`),

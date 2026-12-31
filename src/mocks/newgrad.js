@@ -89,7 +89,7 @@ function applicantRows() {
     hobby_skill: pick(['등산, 사진', '러닝, 독서', '코딩 대회 참가', '기타 연주', '요리, 수영'], i),
     respected_person: pick(['지도교수', '아버지', '고등학교 은사', '동아리 선배'], i),
     respected_reason: pick(['끝까지 원인을 찾는 태도를 배웠습니다.', '약속을 지키는 모습을 보며 자랐습니다.', '모르는 것을 모른다고 말하는 용기를 배웠습니다.', '후배를 먼저 챙기는 모습을 닮고 싶습니다.'], i),
-    test_type: 'GSAT', final_education: p[7], apply_education: p[7],
+    test_type: 'GSAT', final_education: p[7], apply_education: p[7], graduation_status: '졸업예정',
     // 국적 · 학교지역은 블라인드 칸이라 견본에서도 뺐다(2026-12-04 DB 대조 점검 C-2. DB는 저장하지 않는다). 병역은 2026-12-15 부터 저장만 하고 화면에 나오지 않아 견본에 두지 않는다
     main_activities: pick(['캡스톤 디자인 팀장', '학부 연구생', '교내 프로그래밍 동아리 운영', '공모전 2회 참가'], i),
   }))
@@ -159,7 +159,9 @@ function activityRows() {
 
 function careerRows() {
   return PEOPLE.flatMap((p, i) => (i % 3 === 0 || p[2] === 'INTERN'
-    ? [{ applicant_no: p[0], seq: 1, company_name: pick(['○○전자', '△△반도체', '□□소프트'], i), department: pick(['공정개발팀', '회로설계팀', '플랫폼개발팀'], i), position: '인턴', job_duty: p[5], location: pick(['수원', '화성', '판교'], i), is_intern: 'Y', is_employed: 'N', join_year_month: '2025-07', leave_year_month: '2025-08', career_detail: '8주 동안 측정 데이터 정리와 자동화 도구 개선을 맡았습니다.' }]
+    ? [{ applicant_no: p[0], seq: 1, company_name: pick(['○○전자', '△△반도체', '□□소프트'], i), department: pick(['공정개발팀', '회로설계팀', '플랫폼개발팀'], i), position: '인턴', job_duty: p[5], location: pick(['수원', '화성', '판교'], i), is_intern: 'Y', is_employed: 'N', join_year_month: '2025-07', leave_year_month: '2025-08', career_detail: '8주 동안 측정 데이터 정리와 자동화 도구 개선을 맡았습니다.' },
+      // 인턴과 일반 경력이 같이 있는 지원자(총 경력 "n년 m개월 (인턴 m개월)")
+      ...(i % 9 === 3 ? [{ applicant_no: p[0], seq: 2, company_name: '◇◇테크', department: '품질팀', position: '사원', job_duty: p[5], location: '천안', is_intern: 'N', is_employed: 'N', join_year_month: '2024-03', leave_year_month: '2025-04', career_detail: '검사 장비의 측정 기준을 정리하고 불량 보고서를 썼습니다.' }] : [])]
     : []))
 }
 

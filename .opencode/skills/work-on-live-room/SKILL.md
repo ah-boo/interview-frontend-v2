@@ -7,7 +7,7 @@ description: 면접 중 화면(질문과 꼬리질문 나무, 사전 리포트, 
 
 ## 먼저 읽을 것
 - `docs/realtime-room.md` (배치, 흐름, 면접 AI를 쓰지 않는 면접, 질문과 꼬리질문 나무, 끊겼을 때, 단축키, 화면 규칙)
-- `docs/contract/api-contract.md` 3장 (WebSocket 메시지)
+- `docs/contract/api-contract.md` 18.6 (WebSocket 메시지)
 
 ## 구조 요약
 면접 방의 주소는 `/interviews/exp/{면접 종류 코드}/{지원자 번호}/room` 이다(2026-12-18). `RoomPage.vue` 는 라우트에 바로 달리지 않고 들머리(`features/interviewer/ExpInterviewEntry.vue`)가 면접 키를 찾아 `id` prop 으로 넘긴다. 다른 화면으로 가는 링크는 `lib/expRoute.js` 의 `expTo` 로 만든다.
@@ -28,15 +28,15 @@ description: 면접 중 화면(질문과 꼬리질문 나무, 사전 리포트, 
 - 면접위원 칩(접속 중 · 참석 · 미접속. 2026-12-18): `components/PresenceChips.vue` + `lib/presence.js`(방을 연 뒤 20초마다 `…/presence`). Agent 소켓과 상관없는 백엔드 호출이다. 실패해도 알리지 않는다.
 
 ## 새 서버 이벤트를 화면에 반영하기
-1. API 명세 3.2에 이벤트가 있는지 확인(없으면 skill `change-api-contract`).
+1. API 명세 18.6에 이벤트가 있는지 확인(없으면 skill `change-api-contract`).
 2. `room-state.js`
    - 필요한 상태를 `createRoomState()`에 더한다.
    - `applyEvent`의 `switch`에 `case`를 더한다. **여기서는 네트워크·DOM·타이머를 쓰지 않는다.**
 3. 그 이벤트가 순서가 바뀌어 오거나 두 번 와도 괜찮은지 확인한다(단위 테스트 도구가 지금 없으므로 `mocks/socket.js`에서 그렇게 내보내 화면에서 본다).
 4. `mocks/socket.js`가 같은 이벤트를 내보내게 해서 `npm run dev`에서 볼 수 있게 한다.
 5. 칸 컴포넌트에서 `state`를 그린다. 질문·꼬리질문에 관한 것이면 `QuestionTreePane.vue`, 발화에 관한 것이면 `TranscriptPane.vue`와 `RoomPage.vue`의 "방금 들은 말" 줄이다. 실시간 기능이 잠긴 방에는 이벤트가 오지 않는다.
-6. 이벤트를 받고 **저장까지 해야 하면**(백엔드 호출) `room-state.js`가 아니라 `use-room.js`의 `onEvent`에서 한다. 예: `followup.matched`(면접관이 제안된 꼬리질문을 말로 물음) → `room-state.js`는 `spoken` 표시만 남기고, `use-room.js`의 `onFollowUpSpoken`이 누른 것과 같이 질문 목록에 올리고 "물음"으로 표시한다.
-   - 이벤트는 방의 모든 단말에 간다. 저장은 **마이크를 보내는 단말 하나만** 한다(`audioOwner`). 나머지(듣기 전용) 단말은 `question.matched` · `followup.matched` 를 쓰지 않는다. 물었음 · 채택은 면접위원마다 따로이고, 자기 목록은 손으로 표시한다. 모두가 저장하면 같은 질문이 여러 번 생긴다.
+6. 이벤트를 받고 **저장까지 해야 하면**(백엔드 호출) `room-state.js`가 아니라 `use-room.js`의 `receive`에서 한다. 예: `followup.matched`(면접위원이 제안된 꼬리질문을 말로 물음) → `room-state.js`는 `spoken` 표시만 남기고, `use-room.js`의 `onFollowUpSpoken`이 누른 것과 같이 질문 목록에 올리고 "물음"으로 표시한다.
+   - 이벤트는 방의 모든 단말에 간다. 저장은 **마이크를 보내는 단말 하나만** 한다(`audioOwner`). 나머지(듣기 전용) 단말은 `question.matched` · `question.candidate` · `followup.matched` 를 쓰지 않는다. 물었음 · 채택은 면접위원마다 따로이고, 자기 목록은 손으로 표시한다. 모두가 저장하면 같은 질문이 여러 번 생긴다.
 
 ## 새 클라이언트 메시지를 보내기
 `use-room.js`에 동작 함수를 더하고(`send({ type: '…' })`), 화면은 그 함수를 부른다. 화면을 먼저 바꾸고(낙관적 갱신) 서버가 같은 내용을 이벤트로 돌려주면 덮어쓰이게 한다. `mocks/socket.js`의 `send`에도 처리 한 줄.
@@ -52,7 +52,7 @@ description: 면접 중 화면(질문과 꼬리질문 나무, 사전 리포트, 
 - **대화는 접힌 것이 기본이다.** 접혀 있어도 "방금 들은 말" 줄로 전사가 들어오는 것을 알 수 있어야 한다.
 - **잠금은 `RoomPage.vue`의 `locked`로만 판단한다.** 잠긴 방에서 입장권을 요청하거나(백엔드가 `409 LIVE_DISABLED`로 답한다) 소켓·마이크를 여는 코드를 더하지 않는다.
 - 단축키는 입력 칸에 초점이 있을 때 동작하면 안 된다(`RoomPage.vue`의 `onKey`).
-- **자동으로 잡힌 것은 되돌릴 수 있어야 한다.** 말로 인식해 "물음"·채택이 된 것은 틀릴 수 있다(글자 겹침 기준이라 비슷한 다른 질문이 잡힐 수 있다). 질문을 다시 누르면 풀리는 동작을 깨지 않는다.
+- **자동으로 잡힌 것은 되돌릴 수 있어야 한다.** 말로 인식해 "물음"·채택이 된 것은 틀릴 수 있다(AI 가 뜻으로 견주므로 비슷한 다른 질문이 잡힐 수 있다). 질문을 다시 누르면 풀리는 동작을 깨지 않는다.
 
 ## 확인
 - `npm run dev` → 면접위원(E1002)으로 로그인 → 경력 → 오늘 일정 → 면접 방 입장 → (먼저 뜬 면접 준비 창 안에서) 면접 시작.

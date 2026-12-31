@@ -1,5 +1,5 @@
 <script setup>
-// 위쪽 줄의 시스템 상태 버튼: 면접관이 음성 인식과 LLM이 지금 괜찮은지, 얼마나 기다리는지 한눈에 본다.
+// 위쪽 줄의 시스템 상태 버튼: 면접위원이 음성 인식과 LLM이 지금 괜찮은지, 얼마나 기다리는지 한눈에 본다.
 // 누르면 서비스별 상태와 예상 대기 시간이 뜬다. 30초마다 다시 읽는다.
 // API 명세 2.13(api/index.js 의 systemApi).
 import { computed, onMounted, ref } from 'vue'
