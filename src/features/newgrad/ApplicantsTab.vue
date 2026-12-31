@@ -308,7 +308,7 @@ const rowToSchedule = (a) => router.push({ name: 'newgrad-season', params: route
                 </td>
                 <td class="td">
                   <span class="block whitespace-nowrap">{{ a.majorField }}</span>
-                  <span class="block text-[0.84rem] text-faint">{{ a.finalEducation }}</span>
+                  <span class="block text-[0.84rem] text-faint">{{ a.applyEducation }}</span>
                 </td>
                 <!-- 신호등 세 칸(2026-12-30 사용자 결정): 면접 종류마다 동그라미 하나, 마우스를 올리면 자세한 내용 -->
                 <td class="td"><ApplicantLights :applicant="a" of="brief" @pick="(type) => openAt(a, type)" /></td>

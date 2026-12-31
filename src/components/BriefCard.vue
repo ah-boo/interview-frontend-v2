@@ -7,7 +7,7 @@
 //         2026-11-27 사용자 지적 "위에 이름이 있는데 리포트에 또 이름이 나온다"
 // 가져온 곳: 기존 목업 사전 리포트의 "핵심" · "확인할 점" · "이력" · "요약과 질문에서 제외한 항목".
 // (2026-12-09) 슬롯 둘: side(카드 머리 오른쪽. 없으면 side 글), notice(머리 바로 아래의 줄). 관리자의 지원자 팝업이 "사전 리포트 다시 만들기" 단추와 묻는 줄을 넣는다.
-// brief: { headline, points[], checks[], history[{ label, text }], excluded[], finalEducation, totalCareer } | null(지원자 정보가 없어 만들지 못함)
+// brief: { headline, points[], checks[], history[{ label, text }], excluded[], finalEducation(신입은 applyEducation), totalCareer } | null(지원자 정보가 없어 만들지 못함)
 // 2026-12-15 사용자 결정 "면접위원 화면도 맞추자"(초안대로): 내용은 관리자 지원자 상세와 같은 components/PreReport.vue 가 그린다
 //   (최종학력 · 총경력, ① 학력 · 경력 요약, ② 면접 종류별 요약, ③ 면접 중 핵심 검증사항). 그전의 한 줄 요약 · 핵심 · 확인할 점 · 이력 모양은 없앴다.
 //   kind: 그 면접의 면접 종류별 요약(API 명세 12.1 interviews[].kindSummary · 12.2 kindSummary), interviewType · kindLabel: ② 의 제목.
