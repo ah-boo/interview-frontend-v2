@@ -33,7 +33,7 @@ const lights = computed(() => {
     }
     return {
       ...base, light: lightOf(x.status), label: labelOf(QUESTION_RESULT, questionResultKey(x)),
-      notes: [x.target ? `질문 ${x.count} / ${x.target}개` : '', x.reason, x.generatedAt ? `만든 때 ${mdhm(x.generatedAt)}` : ''].filter(Boolean),
+      notes: [x.count ? `질문 ${x.count}개` : '', x.reason, x.generatedAt ? `만든 때 ${mdhm(x.generatedAt)}` : ''].filter(Boolean),
     }
   })
 })
